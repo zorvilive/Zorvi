@@ -213,6 +213,29 @@ if (!process.env.DATABASE_URL) {
     await createSession(req, res, user.id);
     res.json({ user: { id: Number(user.id), email: user.email } });
   }));
+  // Real account password rotation; never accepts/admin-stores plaintext secrets.
+  // Revokes every session so a previously exposed password can't stay logged in.
+  app.post('/api/auth/change-password', authLimit, requireUser, asyncHandler(async (req, res) => {
+    const current = req.body?.current_password;
+    const replacement = req.body?.new_password;
+    if (typeof current !== 'string' || current.length > 128 ||
+        typeof replacement !== 'string' || replacement.length < 12 || replacement.length > 128 ||
+        current === replacement) return res.status(400).json({ error: 'Choose a different password of 12–128 characters' });
+    const row = (await query('SELECT password_hash,salt FROM users WHERE id=$1', [req.user.id])).rows[0];
+    if (!row) return res.status(401).json({ error: 'Sign in again' });
+    const actual = Buffer.from(await passwordHash(current, row.salt), 'hex');
+    const expected = Buffer.from(row.password_hash, 'hex');
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    const nextSalt = crypto.randomBytes(16).toString('hex');
+    const nextHash = await passwordHash(replacement, nextSalt);
+    await query('UPDATE users SET salt=$1,password_hash=$2 WHERE id=$3', [nextSalt,nextHash,req.user.id]);
+    await query('DELETE FROM sessions WHERE user_id=$1', [req.user.id]);
+    res.clearCookie(cookieName, { path:'/', httpOnly:true, secure:production, sameSite:'strict' });
+    res.json({ success: true });
+  }));
+
   app.post('/api/auth/logout', asyncHandler(async (req, res) => {
     const token = getToken(req);
     if (token) await query('DELETE FROM sessions WHERE token_hash=$1', [digest(token)]);
@@ -359,9 +382,23 @@ if (!process.env.DATABASE_URL) {
       ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
       DO UPDATE SET title=EXCLUDED.title,episode_title=EXCLUDED.episode_title,poster_path=EXCLUDED.poster_path,
         position_seconds=EXCLUDED.position_seconds,duration_seconds=EXCLUDED.duration_seconds,
-        completed=EXCLUDED.completed,source_id=EXCLUDED.source_id,last_watched_at=EXCLUDED.last_watched_at`, record);
+        completed=EXCLUDED.completed,source_id=EXCLUDED.source_id,last_watched_at=EXCLUDED.last_watched_at,
+        tracked_seconds=zorvi_watch_progress.tracked_seconds+
+          CASE WHEN
+            EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at BETWEEN 3000 AND 90000
+            AND EXCLUDED.position_seconds > zorvi_watch_progress.position_seconds
+            AND EXCLUDED.position_seconds-zorvi_watch_progress.position_seconds <=
+              (EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at)/1000.0+5
+          THEN LEAST(
+            EXCLUDED.position_seconds-zorvi_watch_progress.position_seconds,
+            (EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at)/1000.0,
+            60.0
+          ) ELSE 0 END`, record);
     res.json({ success: true, completed: Boolean(completed) });
   }));
+
+  // Server-enforced administration and signed-in activity endpoints.
+  const admin = require('./zorvi-admin-routes')({ app, query, requireUser, userFromRequest, asyncHandler });
 
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
@@ -369,6 +406,11 @@ if (!process.env.DATABASE_URL) {
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
+  app.get('/profile/security', asyncHandler(async (req, res) => {
+    if (!await userFromRequest(req)) return res.redirect(302,'/login?return=%2Fprofile%2Fsecurity');
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(page('zorvi-security.html'));
+  }));
   app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
   app.get(['/profile','/profile/continue','/profile/history','/profile/movies',
     '/profile/series','/profile/settings'], (req, res) => res.sendFile(page('zorvi-profile.html')));
@@ -385,6 +427,7 @@ if (!process.env.DATABASE_URL) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
     }
     await initDatabase();
+    await admin.initialize();
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
     });

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090612">
+  <title>Zorvi · Administration</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/zorvi-admin.css">
+  <script src="/assets/zorvi-admin.js" defer></script>
+  <script src="/assets/zorvi-activity.js" defer></script>
+</head>
+<body>
+  <div class="galaxy-glow" aria-hidden="true"></div>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Admin navigation">
+      <a class="brand" href="/" aria-label="Back to Zorvi"><span class="brand-orb">✦</span> ZORVI<span class="brand-dot">.</span></a>
+      <div class="sidebar-kicker">PRIVATE WORKSPACE</div>
+      <div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Administration</strong><small>Restricted access</small></span></div>
+      <div class="sidebar-label">INSIGHTS</div>
+      <nav id="adminNav" class="section-nav">
+        <button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>◈</span> Overview</button>
+        <button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Live statistics</span></div><a class="back-link" href="/profile">← Back to profile</a><a class="back-link" href="/">← Open Zorvi</a></div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar"><div class="path">ZORVI <span>/</span> ADMIN PANEL <span>/</span> <span id="breadcrumb">OVERVIEW</span></div><div class="top-actions"><span class="private-label"><span class="status-dot"></span> PRIVATE</span><button class="refresh" type="button" id="refreshBtn">↻ <span>Refresh</span></button></div></div>
+      <header class="page-header"><div><div class="eyebrow">THE ZORVI UNIVERSE <span>✦</span> LIVE INSIGHTS</div><h1 id="pageTitle">Your universe, <em>at a glance.</em></h1><p id="pageSubtitle">Real activity from your Zorvi accounts, watchlists and supported playback.</p></div><div class="updated"><span class="pulse-dot"></span> <span id="lastUpdated">Connecting to your data…</span></div></header>
+      <div class="error" id="error" role="alert" hidden></div>
+      <section id="overviewPage" aria-label="Dashboard overview">
+        <div class="stat-grid">
+          <article class="stat-card"><div class="stat-top"><span>ACTIVE NOW</span><span class="stat-symbol cyan">◌</span></div><div class="stat-number" id="activeNow">—</div><p>Signed-in visitors in the last 5 minutes</p><span class="stat-line cyan-line"></span></article>
+          <article class="stat-card"><div class="stat-top"><span>REGISTERED USERS</span><span class="stat-symbol purple">♙</span></div><div class="stat-number" id="registeredUsers">—</div><p><span id="newRegistrations">—</span> new accounts in the last 7 days</p><span class="stat-line purple-line"></span></article>
+          <article class="stat-card"><div class="stat-top"><span>TRACKED WATCH TIME</span><span class="stat-symbol cyan">◴</span></div><div class="stat-number" id="watchTime">—</div><p>Estimated from real, supported player updates</p><span class="stat-line cyan-line"></span></article>
+          <article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Distinct signed-in accounts seen today (UTC)</p><span class="stat-line gold-line"></span></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">ENGAGEMENT</div><h2>Audience activity</h2><p>Daily active signed-in accounts over the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Daily active users chart"></div><div class="chart-legend"><span><i></i> Active users</span><span class="muted">New registrations shown below each day</span></div></section>
+          <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">LIBRARY</div><h2>Viewing summary</h2><p>Based on real saved records</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed TV episodes</small></span></div><div class="metric-row"><span class="metric-icon">♥</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Saved watchlist entries</small></span></div><div class="metric-row"><span class="metric-icon">◷</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Accounts with measurable viewing time</small></span></div></div></section>
+        </div>
+        <section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">WHAT PEOPLE WATCH</div><h2>Most watched titles</h2><p>Ranked by estimated measured time, not video duration</p></div><span class="tiny-pill">ALL TIME</span></div><div id="topContent" class="top-content-list"><div class="empty">Checking viewing activity…</div></div></section>
+        <p class="disclaimer"><strong>How these numbers work:</strong> Active users are signed-in accounts that load Zorvi while the tab is visible. Playback time is an estimate from forward-moving video positions on supported native players. Embedded sources without playback APIs are not counted. These are not verified streaming-provider analytics.</p>
+      </section>
+      <section id="usersPage" hidden aria-label="Registered users"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT ACTIVITY</div><h2>Registered users</h2><p>Most recently active or registered accounts. Up to 100 are displayed.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search accounts" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>ACCOUNT</th><th>LAST ACTIVE</th><th>TRACKED VIEWING</th><th>JOINED</th></tr></thead><tbody id="userRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" id="userCount">Loading</div></div></section>
+      <footer class="foot">ZORVI ADMINISTRATION <span>✦</span> Private analytics · No third-party tracking · Data refreshes every 30 seconds</footer>
+    </main>
+  </div>
+</body>
+</html>

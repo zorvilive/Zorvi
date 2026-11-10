@@ -3,6 +3,38 @@
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 
 .profile-nav a[href="/admin"]{color:#dcf4f0;background:linear-gradient(100deg,#9675d628,#60c2b222);border-color:#91d8d535;font-weight:750}.profile-nav a[href="/admin"]:hover{background:linear-gradient(100deg,#9675d643,#60c2b234)}
+
+/* Zorvi layout chooser: premium account settings extension */
+.appearance-settings{margin-top:24px;padding:28px;border:1px solid rgba(214,173,255,.22);border-radius:25px;
+  background:radial-gradient(ellipse at 95% 0%,rgba(146,87,219,.15),transparent 55%),rgba(22,15,41,.55)}
+.appearance-intro{margin-bottom:21px}.appearance-intro h2{font-size:clamp(23px,3vw,30px);letter-spacing:-.035em;margin:7px 0}
+.appearance-intro p.muted{font-size:13px;max-width:720px;margin:0}
+.layout-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.layout-choice{position:relative;text-align:left;min-width:0;display:flex;flex-direction:column;gap:6px;
+  border-radius:18px;padding:11px 11px 16px;cursor:pointer;color:#fff;border:1px solid rgba(204,173,252,.25);
+  background:linear-gradient(160deg,rgba(37,26,61,.83),rgba(14,10,30,.93));transition:transform .22s,border-color .22s,box-shadow .22s}
+.layout-choice:hover{transform:translateY(-3px);border-color:rgba(235,192,255,.63)}
+.layout-choice.selected{border-color:#deb6ff;box-shadow:0 0 0 1px rgba(199,134,250,.6),0 13px 39px rgba(96,31,133,.22)}
+.layout-art{height:125px;position:relative;display:grid;border-radius:12px;overflow:hidden;background:linear-gradient(125deg,#332052,#100c26 63%);padding:12px;gap:6px}
+.layout-art:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 77% 18%,#bd7bec5c,transparent 49%)}
+.layout-art i{position:relative;display:block;border:1px solid #b9a1db4c;background:linear-gradient(140deg,#936fc57d,#2a1e4d 80%);border-radius:5px}
+.layout-art-cinematic{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr)}
+.layout-art-cinematic i:nth-child(n+4){height:27px}
+.layout-art-showcase{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
+.layout-art-showcase i:first-child{grid-column:span 2;grid-row:span 2;background:linear-gradient(135deg,#c081cb,#47317d 75%)}
+.layout-art-showcase i:nth-child(n+6){display:none}
+.layout-art-gallery{grid-template-columns:repeat(6,1fr);grid-template-rows:1fr}
+.layout-art-gallery i{border-radius:3px;background:linear-gradient(140deg,#d9aaf05c,#6444888c)}
+.layout-choice-heading{margin:8px 5px 0;font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:5px}
+.layout-picked{display:none;letter-spacing:.08em;font-size:9px;font-weight:800;color:#e8b9ff}
+.selected .layout-picked{display:inline}
+.layout-choice-sub{font-size:12px;color:#bfafd4;margin:0 5px;line-height:1.4;min-height:36px}
+.layout-chips{margin:5px 5px 0;display:flex;flex-wrap:wrap;gap:5px}
+.layout-chips em{font:700 9px 'DM Sans',sans-serif;letter-spacing:.06em;font-style:normal;border:1px solid #cea6ef3b;border-radius:99px;padding:5px 8px;color:#cdaee7}
+.appearance-preview-link{display:inline-flex;margin-top:8px;color:#edceff;font-weight:700;font-size:13px}
+.appearance-preview-link:hover{text-decoration:underline}
+@media(max-width:950px){.layout-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.appearance-settings{padding:16px}.layout-choices{grid-template-columns:1fr}.layout-art{height:135px}.layout-choice-sub{min-height:auto}}
 </style></head>
 <body><div class="nebula" aria-hidden="true"></div><header class="z-header"><a href="/" class="logo" aria-label="Zorvi homepage">ZORVI<span>✦</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">TV Series</a><a href="/my-list">My List</a></nav><span class="header-tag">YOUR UNIVERSE</span></header>
 <div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a></nav><button id="logout" class="logout">Sign out</button></aside>
@@ -95,8 +127,42 @@
     for(const [key,title] of toggles){const label=elt('label','check');const check=elt('input');check.type='checkbox';check.checked=Boolean(settings[key]);label.append(check,elt('span','',title));form.append(label);elements[key]=check;}
     const submit=elt('button','btn','Save settings');submit.type='submit';const status=elt('p','form-message');status.setAttribute('role','status');form.append(submit,status);
     form.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;status.textContent='Saving…';try{const result=await api('/api/profile/settings',{method:'PUT',body:JSON.stringify({display_name:name.value,autoplay_next:elements.autoplay_next.checked,reduced_motion:elements.reduced_motion.checked})});status.textContent='Settings saved';settings=result.settings;document.documentElement.classList.toggle('reduce-motion',Boolean(settings.reduced_motion)); $('profileName').textContent=settings.display_name||profile.email.split('@')[0];}catch(e){status.textContent=e.message;}finally{submit.disabled=false;}});
-    area.append(form);
-    const security=elt('a','btn ghost','Change account password');
+
+area.append(form);
+// Zorvi appearance preferences are scoped to this account on this browser.
+const appearance=elt('section','appearance-settings');
+const apIntro=elt('div','appearance-intro');
+apIntro.innerHTML='<p class="eyebrow">YOUR VIEW OF ZORVI</p><h2>Make the universe yours.</h2><p class="muted">Three complete browsing layouts. Same stories, same Zorvi atmosphere. Your choice saves automatically on this device.</p>';
+appearance.append(apIntro);
+const choices=elt('div','layout-choices');
+const definitions=[
+  {id:'cinematic',name:'Cinematic',sub:'The original Zorvi experience',chips:['LANDSCAPE','SCROLLING ROWS']},
+  {id:'showcase',name:'Showcase',sub:'Editorial spotlights and curated grids',chips:['FEATURE LEADS','EDITORIAL']},
+  {id:'gallery',name:'Gallery',sub:'Poster-first shelves for collectors',chips:['PORTRAIT ART','GRID VIEW']}
+];
+const key='zorvi_layout_v1_'+String(profile.id);
+let chosen='cinematic';try{const value=localStorage.getItem(key);if(definitions.some(o=>o.id===value))chosen=value;}catch{}
+const note=elt('p','form-message');note.setAttribute('role','status');
+const cards=[];
+for(const definition of definitions){
+  const button=elt('button','layout-choice'+(chosen===definition.id?' selected':''));
+  button.type='button';button.dataset.layout=definition.id;button.setAttribute('aria-pressed',String(chosen===definition.id));
+  button.innerHTML='<span class="layout-art layout-art-'+definition.id+'"><i></i><i></i><i></i><i></i><i></i><i></i></span>'+
+    '<span class="layout-choice-heading">'+definition.name+'<span class="layout-picked">✦ SELECTED</span></span>'+
+    '<span class="layout-choice-sub">'+definition.sub+'</span><span class="layout-chips">'+definition.chips.map(x=>'<em>'+x+'</em>').join('')+'</span>';
+  button.addEventListener('click',()=>{
+    try{localStorage.setItem(key,definition.id);}catch{note.textContent='Your browser could not save this preference.';return;}
+    chosen=definition.id;
+    for(const card of cards){const yes=card.dataset.layout===chosen;card.classList.toggle('selected',yes);card.setAttribute('aria-pressed',String(yes));}
+    note.textContent=definition.name+' layout selected. Your homepage will use this view.';
+  });
+  cards.push(button);choices.append(button);
+}
+appearance.append(choices,note);
+const preview=elt('a','appearance-preview-link','Preview your new homepage ↗');preview.href='/';appearance.append(preview);
+area.append(appearance);
+const security=elt('a','btn ghost','Change account password');
+
     security.href='/profile/security';
     security.style.display='inline-block';
     security.style.marginTop='18px';

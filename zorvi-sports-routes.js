@@ -89,23 +89,51 @@ function loadConfig() {
   const filename = path.resolve(__dirname, 'zorvi-sports-streams.json');
   try {
     const file = JSON.parse(fs.readFileSync(filename, 'utf8'));
-    return { streams: Array.isArray(file.streams) ? file.streams.slice(0, 100) : [], events: Array.isArray(file.events) ? file.events.slice(0, 100) : [] };
+    return { streams: Array.isArray(file.streams) ? file.streams.slice(0, 100) : [], events: Array.isArray(file.events) ? file.events.slice(0, 100) : [], channels: Array.isArray(file.channels) ? file.channels.slice(0, 500) : [] };
   } catch (error) {
     if (error.code !== 'ENOENT') console.error('Sports config invalid:', error.message);
-    return { streams: [], events: [] };
+    return { streams: [], events: [], channels: [] };
   }
 }
+// Only configured sources whose distribution rights are confirmed are listed.
+// A geographic restriction is NOT an offline status. A source can be viewable
+// in one country even when a different country's player rejects it.
+// Do not probe providers with proxies, rewrite tokens or bypass their access controls.
+function sourceIsOffline(candidate) {
+  const status = safeString(candidate?.status || '', 30).toLowerCase();
+  return candidate?.available === false || candidate?.offline === true || candidate?.dead === true
+    || ['offline', 'dead', 'removed', 'unavailable', 'disconnected'].includes(status);
+}
+// Streams requiring any kind of login, subscription, account or DRM are never
+// catalogued or returned by the playback API. Geography alone is different.
+function requiresAccount(candidate) {
+  if (!candidate || typeof candidate !== 'object') return false;
+  return candidate.requiresAuth === true || candidate.requiresLogin === true
+    || candidate.loginRequired === true || candidate.accountRequired === true
+    || candidate.subscriptionRequired === true || candidate.needsSubscription === true
+    || candidate.paywalled === true || candidate.drm === true
+    || ['login', 'sign-in', 'signin', 'account', 'subscription', 'paid', 'authenticated', 'provider-login'].includes(
+      safeString(candidate.access || '', 40).toLowerCase());
+}
 function licensedSource(candidate) {
-  const type = safeString(candidate?.type, 12).toLowerCase();
+  if (!candidate || candidate.rightsCleared !== true || sourceIsOffline(candidate)
+      || requiresAccount(candidate)) return null;
+  const geoRestricted = candidate.geoRestricted === true;
+  // Geo restriction alone does not hide a stream. Every other access restriction does.
+  if (candidate.restricted === true && !geoRestricted) return null;
+  // publicAccess is required even for viewers in a permitted region.
+  if (candidate.publicAccess !== true) return null;
+  const label = safeString(candidate.label || 'Watch stream', 65);
+  const type = safeString(candidate.type, 12).toLowerCase();
   if (!['mp4', 'webm', 'hls', 'iframe'].includes(type)) return null;
-  const iframeDomains = safeString(process.env.SPORTS_ALLOWED_EMBED_HOSTS || '', 1000).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const iframeDomains = safeString(process.env.SPORTS_ALLOWED_EMBED_HOSTS || '', 1000)
+    .split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
   if (type === 'iframe' && !iframeDomains.length) return null;
   const url = webUrl(candidate.url, type === 'iframe' ? iframeDomains : null);
   if (!url) return null;
-  return { type, url, label: safeString(candidate.label || 'Watch stream', 65) };
+  return { type, url, label, geoRestricted, access: 'direct' };
 }
 function customEvent(x) {
-  if (!x || typeof x !== 'object') return null;
   if (!/^zorvi:[a-zA-Z0-9_-]{2,48}$/.test(x.id || '')) return null;
   const start = isoDate(x.start);
   if (!start || !safeString(x.title, 140)) return null;
@@ -164,7 +192,16 @@ module.exports = function installSportsRoutes(app) {
         const validated = licensedSource(stream);
         if (validated) streamsById.set(id, validated);
       }
-      const output = { events: unique.map(e => ({ ...e, video: streamsById.has(e.id) })), source, partial: failures > 0,
+      // A configured broadcast with account requirements should not advertise
+      // its event as a selectable PPV/live-video listing.
+      const hiddenEventIds = new Set(config.streams
+        .filter(stream => requiresAccount(stream))
+        .map(stream => safeString(stream.id, 90)));
+      const output = { events: unique.filter(e => !hiddenEventIds.has(e.id)).map(e => {
+        const stream = streamsById.get(e.id);
+        return { ...e, video: Boolean(stream), access: stream?.access || null,
+          geoRestricted: stream?.geoRestricted === true };
+      }), source, partial: failures > 0,
         updatedAt: new Date().toISOString() };
       cache.data = { ...output, streamsById };
       cache.until = Date.now() + (events.length ? FEED_TTL : 45000);
@@ -172,6 +209,32 @@ module.exports = function installSportsRoutes(app) {
     })().finally(() => { cache.job = null; });
     return cache.job;
   }
+  // Live TV returns configured permitted channels, including region-limited ones;
+  // offline/dead sources are excluded. No direct stream URLs in catalog responses.
+  function availableChannels() {
+    const config = loadConfig();
+    const usable = new Map();
+    for (const item of config.channels) {
+      const id = safeString(item?.id, 60);
+      if (!/^[a-z0-9][a-z0-9_-]{1,59}$/i.test(id) || usable.has(id)) continue;
+      const source = requiresAccount(item) ? null : licensedSource(item.stream);
+      if (!source || !safeString(item.name, 110)) continue;
+      usable.set(id, { id, name: safeString(item.name, 110), sport: safeString(item.sport || '', 40),
+        category: safeString(item.category || 'Live TV', 55), country: safeString(item.country || '', 60),
+        logo: webUrl(item.logo) || null, access: source.access,
+        geoRestricted: source.geoRestricted === true, source });
+    }
+    return usable;
+  }
+  app.get('/api/sports/channels', (req, res) => {
+    const channels = [...availableChannels().values()].map(({source, ...channel}) => channel);
+    res.json({ channels, updatedAt: new Date().toISOString() });
+  });
+  app.get('/api/sports/channels/:channelId/stream', (req, res) => {
+    const channel = availableChannels().get(req.params.channelId);
+    if (!channel) return res.status(404).json({ error: 'Channel unavailable or offline' });
+    res.json({ stream: channel.source });
+  });
   app.get('/api/sports/events', async (req, res, next) => {
     try {
       const { streamsById, ...feed } = await loadFeed();

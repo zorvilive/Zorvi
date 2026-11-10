@@ -310,3 +310,85 @@ body{background:linear-gradient(180deg,#0a0718,#070710 72%)}
 .rails{grid-template-columns:minmax(0,1fr);min-width:0;width:100%}
 .rail,.rail-head,.rail-track{min-width:0;max-width:100%}
 @media(max-width:680px){.rail{width:100%}.rail-head{gap:8px}.rail-arrows{flex-shrink:0}}
+
+
+/* ==========================================================
+   ZORVI HOLIDAY COLLECTIONS / USER SELECTABLE BROWSING VIEWS
+   Keeps Cinematic exactly as the default, adds two layouts.
+   ========================================================== */
+.view-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:5px 1px 8px}
+.view-tools-note{color:#988eaf;font-size:9px;font-weight:750;letter-spacing:.14em}
+.view-tools-note>span{color:#cca5f3;margin-right:6px}
+.view-tools-link{color:#dfcaef;font-size:11px;font-weight:750;text-decoration:none;border:1px solid rgba(203,165,251,.25);border-radius:30px;padding:9px 12px;background:rgba(40,26,67,.48)}
+.view-tools-link:hover{background:rgba(120,66,167,.28);border-color:#e2b5ff}
+.view-layout-name{display:inline-block;margin-left:6px;color:#eeb3ef}
+.season-feature[hidden]{display:none!important}
+.season-feature{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:255px;
+  padding:34px 48px;margin:14px 0 22px;isolation:isolate;border-radius:24px;overflow:hidden;
+  border:1px solid rgba(242,201,159,.34);
+  background:linear-gradient(108deg,#1a1128 4%,#24172d 54%,#35223a 100%);
+  box-shadow:0 18px 44px #0905137a,inset 0 1px #f7dcb61b}
+.season-feature:before{content:'';position:absolute;inset:0;z-index:-1;opacity:.7;
+  background:radial-gradient(ellipse at 17% 20%,#d28ce239,transparent 45%),radial-gradient(ellipse at 100% 85%,#c290704f,transparent 56%),
+  radial-gradient(circle at 30% 43%,#f8d6f99a 1px,transparent 1.7px),radial-gradient(circle at 68% 30%,#fff6db99 1px,transparent 1.7px);background-size:auto,auto,65px 87px,97px 81px}
+.season-feature-glow{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent 75%,#0b061a63)}
+.season-feature-content{z-index:2;max-width:560px}.season-kicker{font-size:10px;letter-spacing:.22em;font-weight:800;color:#f4d7af}
+.season-kicker-star{font-size:17px;vertical-align:middle;color:#ebc68d}.season-kicker-year{color:#bf9ee2;font-size:9px;padding-left:8px}
+.season-feature h3{font-family:'Outfit',sans-serif;color:#fff8ff;font-size:clamp(34px,4.8vw,63px);letter-spacing:-.055em;font-weight:800;line-height:1.02;margin:15px 0 11px}
+.season-feature h3 em{font-style:normal;background:linear-gradient(105deg,#f2cf9b 12%,#f7bfde 75%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.season-feature p{font-size:13px;line-height:1.6;max-width:470px;color:#ead9e9;margin:0 0 22px}
+.season-explore{background:rgba(248,222,183,.12);color:#ffecd4;border:1px solid #f2d5b277;border-radius:35px;padding:11px 19px;font-size:12px;font-weight:800;cursor:pointer;transition:background .2s,transform .2s}
+.season-explore:hover{background:#9d6c6488;transform:translateY(-2px)}
+.season-explore span{margin-left:10px;font-size:16px}.season-posters{display:flex;gap:0;align-items:center;padding:12px 30px 6px 0;min-width:360px;flex-shrink:0}
+.season-poster{position:relative;width:129px;height:189px;border:2px solid #ffdcba7c;border-radius:13px;overflow:hidden;background:#26162e;box-shadow:0 16px 38px #08030cbb;cursor:pointer;transition:transform .3s}
+.season-poster img{height:100%;width:100%;object-fit:cover;display:block}
+.season-poster:nth-child(1){transform:rotate(-11deg) translate(22px,5px);z-index:1}
+.season-poster:nth-child(2){transform:translateY(-12px) scale(1.06);z-index:3}
+.season-poster:nth-child(3){transform:rotate(10deg) translate(-22px,5px);z-index:2}
+.season-poster:nth-child(1):hover{transform:rotate(-6deg) translate(22px,-3px)}
+.season-poster:nth-child(2):hover{transform:translateY(-20px) scale(1.07)}
+.season-poster:nth-child(3):hover{transform:rotate(6deg) translate(-22px,-3px)}
+.season-snowflake{position:absolute;pointer-events:none;color:#f3ddbfa6;font-size:24px}.season-snowflake.s1{top:17px;left:57%}.season-snowflake.s2{bottom:24px;left:43%;font-size:16px}.season-snowflake.s3{top:40px;right:5%;font-size:17px}
+.rail-seasonal .rail-title{color:#f5d9af}.rail-seasonal .rail-title:before{content:'✦';margin-right:10px;font-size:13px}
+.rail-seasonal .poster-card{border-color:#c8a67f64}
+/* SHOWCASE: large lead artwork and six secondary cards in a curated editorial grid */
+html[data-zorvi-layout='showcase'] .rail{margin:32px 0 45px}
+html[data-zorvi-layout='showcase'] .rail-track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(138px,auto));gap:13px;overflow:visible;padding:3px 1px 4px;scroll-snap-type:none}
+html[data-zorvi-layout='showcase'] .rail-arrows{display:none}
+html[data-zorvi-layout='showcase'] .rail-track .poster-card{width:100%;height:100%;min-width:0;min-height:0;flex:none;border-radius:13px;overflow:hidden;display:flex;flex-direction:column}
+html[data-zorvi-layout='showcase'] .rail-track .poster-image{flex:1;min-height:80px}
+html[data-zorvi-layout='showcase'] .rail-track .poster-image img{width:100%;height:100%;aspect-ratio:unset;object-fit:cover}
+html[data-zorvi-layout='showcase'] .rail-track .poster-caption{min-height:54px;flex-shrink:0}
+html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child{grid-column:span 2;grid-row:span 2;position:relative;border-color:#e4b5ff81;box-shadow:0 10px 35px #0a061e70}
+html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child .poster-image{height:100%}
+html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child .poster-caption{position:absolute;inset:auto 0 0;z-index:2;padding:55px 18px 20px;background:linear-gradient(0deg,#10071cf7,#10071c77 57%,transparent);min-height:0}
+html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child .poster-name{font-size:20px;max-width:none}
+html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child .poster-sub{font-size:12px}
+/* GALLERY: portrait collector's poster wall with clear metadata and airy gutters */
+html[data-zorvi-layout='gallery'] .rail{margin:31px 0 43px}
+html[data-zorvi-layout='gallery'] .rail-track{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:15px;overflow:visible;padding:2px 1px 4px;scroll-snap-type:none}
+html[data-zorvi-layout='gallery'] .rail-arrows{display:none}
+html[data-zorvi-layout='gallery'] .rail-track .poster-card{min-width:0;width:100%;max-width:none;height:100%;border-radius:17px;flex:none}
+html[data-zorvi-layout='gallery'] .rail-track .poster-image{display:block;width:100%;aspect-ratio:2/3;overflow:hidden}
+html[data-zorvi-layout='gallery'] .rail-track .poster-image img{width:100%;height:100%;object-fit:cover;aspect-ratio:unset}
+html[data-zorvi-layout='gallery'] .rail-track .poster-caption{min-height:65px;padding:10px}
+html[data-zorvi-layout='gallery'] .rail-track .poster-name{max-width:100%;font-size:12px}
+html[data-zorvi-layout='gallery'] .rail-track .poster-rating{font-size:10px}
+@media(max-width:1150px){.season-feature{padding:28px 30px}.season-posters{min-width:290px}.season-poster{width:107px;height:161px}
+ html[data-zorvi-layout='showcase'] .rail-track{grid-template-columns:repeat(4,minmax(0,1fr))}
+ html[data-zorvi-layout='gallery'] .rail-track{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:800px){.season-feature{padding:23px 27px;min-height:225px}.season-posters{min-width:200px;padding-right:5px}.season-poster{width:83px;height:128px}
+ .season-feature h3{font-size:38px}.season-feature p{font-size:12px}
+ html[data-zorvi-layout='showcase'] .rail-track{grid-template-columns:repeat(3,minmax(0,1fr))}
+ html[data-zorvi-layout='gallery'] .rail-track{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.view-tools-note{display:none}.view-tools{justify-content:flex-end}
+ .season-feature{padding:24px 21px;min-height:345px;align-items:flex-start;flex-direction:column;gap:7px}
+ .season-feature-content{max-width:100%}.season-feature h3{font-size:37px;margin:9px 0}.season-feature p{max-width:90%;margin-bottom:16px}
+ .season-kicker{font-size:9px}.season-posters{position:absolute;right:-17px;bottom:2px;min-width:0;padding:0;opacity:.72;transform:scale(.79);transform-origin:bottom right}
+ .season-feature-content{z-index:3}.season-explore{position:relative;z-index:5}
+ html[data-zorvi-layout='showcase'] .rail-track{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
+ html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child{grid-column:span 2;grid-row:span 1;min-height:238px}
+ html[data-zorvi-layout='showcase'] .rail-track .poster-card:first-child .poster-name{font-size:16px}
+ html[data-zorvi-layout='gallery'] .rail-track{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ html[data-zorvi-layout='gallery'] .rail-track .poster-caption{min-height:58px}}
+@media(prefers-reduced-motion:reduce){.season-poster,.season-explore{transition:none!important}}

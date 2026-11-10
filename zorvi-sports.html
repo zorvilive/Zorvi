@@ -261,7 +261,10 @@
         const iframe=el('iframe');iframe.title=event.title+' video';iframe.src=source.url;
         iframe.referrerPolicy='strict-origin-when-cross-origin';
         iframe.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';
-        iframe.sandbox='allow-scripts allow-same-origin allow-presentation';
+        // This supplied player rejects sandboxed embedding. Scope the exception to its exact channel and URL.
+        const suppliedEmbed=event.kind==='configured-channel'&&event.id===configuredChannel.id&&
+          source.url===configuredChannel.sources[0].url;
+        if(!suppliedEmbed)iframe.sandbox='allow-scripts allow-same-origin allow-presentation';
         iframe.allowFullscreen=true;iframe.onerror=()=>fail('This embedded source could not load.');
         playerNode().append(iframe);
           showMessage('Use the embedded player’s Play button to start.');

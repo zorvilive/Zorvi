@@ -310,8 +310,3 @@ body{background:linear-gradient(180deg,#0a0718,#070710 72%)}
 .rails{grid-template-columns:minmax(0,1fr);min-width:0;width:100%}
 .rail,.rail-head,.rail-track{min-width:0;max-width:100%}
 @media(max-width:680px){.rail{width:100%}.rail-head{gap:8px}.rail-arrows{flex-shrink:0}}
-
-/* Zorvi profile navigation extension */
-.z-profile-link{display:inline-flex;align-items:center;justify-content:center;color:#f3e9ff;font-size:12px;font-weight:700;text-decoration:none;padding:9px 12px;border:1px solid rgba(205,166,252,.27);border-radius:30px;background:rgba(111,70,160,.22)}
-.z-profile-link:hover,.z-profile-link:focus-visible{border-color:#e0bafa;background:rgba(111,70,160,.4);outline-offset:3px}
-@media(max-width:680px){.z-profile-link{padding:7px 9px;font-size:11px}}

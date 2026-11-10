@@ -226,14 +226,28 @@ module.exports = function installSportsRoutes(app) {
     }
     return usable;
   }
-  app.get('/api/sports/channels', (req, res) => {
-    const channels = [...availableChannels().values()].map(({source, ...channel}) => channel);
-    res.json({ channels, updatedAt: new Date().toISOString() });
+  // Cached public worldwide channel metadata + existing local authorized mappings.
+  // Stream URL is delivered only from per-channel endpoint, never from the catalog.
+  const world = require('./zorvi-world-channels');
+  app.get('/api/sports/channels', async (req,res) => {
+    try {
+      const page=Number(req.query.page)||1,limit=Math.min(60,Math.max(1,Number(req.query.limit)||36));
+      const q=safeString(req.query.q,75).toLowerCase(),category=safeString(req.query.category,25).toLowerCase(),country=safeString(req.query.country,8).toUpperCase(),sport=safeString(req.query.sport,40).toLowerCase();
+      const remote=await world.queryWorld({page,limit,q,category,country,sport});
+      const local=[...availableChannels().values()].filter(c=> (!q||[c.name,c.country,c.category,c.sport].join(' ').toLowerCase().includes(q))&&(!country||c.country.toUpperCase()===country)&&(!category||category==='all'||c.category.toLowerCase()===category)&&(!sport||c.sport.toLowerCase()===sport));
+      // Local entries appear first, then remote catalog. Distinct ids prevent duplicates.
+      // For accurate server pagination, local channels are appended on page one only.
+      const localPublic=page===1?local.map(({source,...c})=>c):[];
+      return res.json({...remote,channels:[...localPublic,...remote.channels],total:remote.total+local.length,hasMore:remote.hasMore,
+        localCount:local.length});
+    }catch(err){console.error('Channel catalog:',err.message);res.status(503).json({channels:[],total:0,error:'Channel feed unavailable',hasMore:false});}
   });
-  app.get('/api/sports/channels/:channelId/stream', (req, res) => {
-    const channel = availableChannels().get(req.params.channelId);
-    if (!channel) return res.status(404).json({ error: 'Channel unavailable or offline' });
-    res.json({ stream: channel.source });
+  app.get('/api/sports/channels/:channelId/stream', async (req,res) => {
+    const local=availableChannels().get(req.params.channelId);
+    if(local)return res.json({stream:local.source});
+    if(!/^world-[a-f0-9]{18}$/.test(req.params.channelId))return res.status(404).json({error:'Channel unavailable'});
+    try{const stream=await world.getWorldStream(req.params.channelId);if(!stream)return res.status(404).json({error:'Channel unavailable'});res.json({stream});}
+    catch(e){res.status(503).json({error:'Channel feed unavailable'});}
   });
   app.get('/api/sports/events', async (req, res, next) => {
     try {

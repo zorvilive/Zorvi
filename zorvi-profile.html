@@ -1,6 +1,169 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090714"><title>Zorvi · Profile</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/zorvi-profile.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090714"><title>Zorvi · Profile</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%20y1%3D%221%22%20y2%3D%220%22%3E%3Cstop%20stop-color%3D%22%23a775f5%22%2F%3E%3Cstop%20offset%3D%220.6%22%20stop-color%3D%22%23c49aff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23efb5ff%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2217%22%20fill%3D%22%23130a27%22%2F%3E%3Cpath%20d%3D%22M32%206C36%2023%2041%2028%2058%2032C41%2036%2036%2041%2032%2058C28%2041%2023%2036%206%2032C23%2028%2028%2023%2032%206Z%22%20fill%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet"><style>:root{color-scheme:dark;font-family:'DM Sans',Arial,sans-serif;--ink:#f8f4ff;--muted:#b8a9cc;--line:rgba(205,171,255,.2);--violet:#c39afa}*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);background:#070611}a{color:inherit;text-decoration:none}button,input{font:inherit}.nebula{position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse 60% 45% at 80% 3%,rgba(109,44,168,.34),transparent),radial-gradient(ellipse 43% 38% at 4% 70%,rgba(51,36,133,.28),transparent),linear-gradient(#0c0a1b,#070610)}.nebula:before{content:'';position:absolute;inset:0;opacity:.17;background-image:radial-gradient(#d8c1ff 0.6px,transparent .6px);background-size:53px 51px}.glass{background:rgba(29,21,48,.48);border:1px solid var(--line);box-shadow:0 18px 60px rgba(3,2,16,.28),inset 0 1px rgba(255,255,255,.06);backdrop-filter:blur(23px)}.z-header{max-width:1450px;margin:auto;display:flex;align-items:center;gap:48px;padding:28px 28px 18px}.logo{font-family:'Outfit',sans-serif;font-size:23px;letter-spacing:.22em;font-weight:800;white-space:nowrap}.logo span{color:var(--violet);margin-left:6px}.z-header nav{display:flex;align-items:center;gap:25px}.z-header a:hover,.z-header a:focus-visible{color:#edcfff}.z-header nav a{font-size:13px;color:#cdbedf}.header-tag{margin-left:auto;color:#9b89ac;letter-spacing:.2em;font-size:10px}.layout{max-width:1450px;margin:18px auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;padding:0 28px 50px}.sidebar{border-radius:26px;padding:25px 13px;align-self:start;position:sticky;top:18px}.sidebar-heading,.eyebrow{font-size:11px;letter-spacing:.22em;color:#d6a9fb;font-weight:700}.sidebar-heading{margin:0 14px 20px}.profile-nav{display:flex;flex-direction:column;gap:6px}.profile-nav a,.logout{display:flex;align-items:center;min-height:43px;padding:10px 13px;border:1px solid transparent;border-radius:13px;color:#c3b4d8;font-size:13px;background:none;text-align:left;cursor:pointer}.profile-nav a:hover,.profile-nav a.active{background:rgba(170,99,231,.2);color:#fff;border-color:rgba(214,168,255,.32)}.logout{width:100%;margin-top:26px;border-top:1px solid rgba(214,168,255,.2);border-radius:0;padding-top:20px}.main{min-width:0}.profile-hero{border-radius:27px;padding:35px;display:flex;gap:24px;align-items:center;position:relative;overflow:hidden}.profile-hero:after{content:'';position:absolute;pointer-events:none;width:350px;height:300px;right:-120px;top:-140px;background:radial-gradient(circle,rgba(176,98,251,.23),transparent 68%)}.avatar{width:91px;height:91px;flex-shrink:0;border-radius:25px;display:grid;place-items:center;font-size:35px;font-weight:800;background:linear-gradient(145deg,#8f53d1,#39266d);border:1px solid rgba(247,210,255,.4);box-shadow:0 8px 42px rgba(118,51,193,.35)}h1,h2,h3{font-family:'Outfit',sans-serif;margin:.3em 0}h1{font-size:clamp(28px,3vw,42px)}.muted{color:var(--muted);line-height:1.6}.small{font-size:12px}.profile-settings-link{margin-left:auto;z-index:1}.btn{display:inline-flex;align-items:center;justify-content:center;background:#ad75f0;color:#130c1b;border-radius:13px;border:1px solid #ddadff;padding:12px 17px;font-weight:700;cursor:pointer}.btn.ghost{background:rgba(166,102,237,.13);color:white}.btn:hover,.btn:focus-visible{box-shadow:0 0 0 3px rgba(188,133,253,.25)}.route-heading{margin:34px 0 18px}.route-heading h2{font-size:27px}.route-heading p{margin:4px 0}.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.stat{padding:22px;border-radius:18px}.stat b{font-size:27px;font-family:'Outfit',sans-serif}.stat span{display:block;color:#bdacd5;font-size:12px;margin-top:7px}.section{margin:29px 0}.section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.section-title h3{font-size:20px}.section-title a{font-size:13px;color:#d8b5fb}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}.media-card{min-width:0;padding:13px;border-radius:19px;display:flex;flex-direction:column;gap:10px;transition:transform .2s,border-color .2s}.media-card:hover{transform:translateY(-3px);border-color:rgba(220,167,255,.45)}.media-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#201433}.media-card h3{font-size:15px;line-height:1.3;margin:0}.media-card p{font-size:12px;margin:0}.progress-track{height:4px;background:#4a355d;overflow:hidden;border-radius:99px;margin-top:5px}.progress-value{height:100%;background:linear-gradient(90deg,#9772f8,#d89dff)}.media-card .action{margin-top:auto;font-size:12px;color:#e4c7ff}.empty,.loading,.error{padding:30px;border:1px dashed rgba(202,163,248,.27);border-radius:20px;color:#c4b8d3}.error{color:#ffbbce}.settings-form{max-width:550px;padding:25px;border-radius:23px;display:grid;gap:12px}.settings-form label{color:#dfd2ec;font-size:14px}.settings-form input[type=text]{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#131020;color:white}.settings-form .check{display:flex;align-items:center;gap:11px}.settings-form .check input{width:17px;height:17px}.form-message,.auth-status{min-height:22px;color:#d6abfc}.footnote{color:#9f91b1;font-size:11px;line-height:1.5;margin:35px 0}.auth-wrap{width:min(450px,calc(100% - 34px));margin:10vh auto;padding:30px;border-radius:25px}.auth-wrap label{display:block;font-size:13px;margin-top:15px;margin-bottom:7px}.auth-wrap input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:rgba(10,7,28,.7);color:white}.auth-wrap .btn{margin-top:22px;width:100%}.auth-wrap .muted a{color:#dbb8ff;text-decoration:underline}@media(max-width:950px){.layout{grid-template-columns:1fr}.sidebar{position:static;padding:12px}.sidebar-heading{display:none}.profile-nav{flex-direction:row;overflow:auto;scrollbar-width:thin}.profile-nav a{white-space:nowrap}.logout{margin:4px 0 0;width:auto;border:0}.header-tag{display:none}}@media(max-width:650px){.z-header{gap:12px;flex-wrap:wrap;padding:17px}.z-header nav{width:100%;order:3;gap:15px;overflow:auto}.layout{padding:0 12px}.profile-hero{padding:19px;gap:12px;flex-wrap:wrap}.avatar{height:64px;width:64px;border-radius:17px;font-size:26px}.profile-settings-link{margin:0}.stat-grid{grid-template-columns:1fr 1fr}.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-card{padding:8px}.media-card h3{font-size:13px}.media-card img{aspect-ratio:3/4}.auth-wrap{margin:30px auto}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+
+.profile-nav a[href="/admin"]{color:#dcf4f0;background:linear-gradient(100deg,#9675d628,#60c2b222);border-color:#91d8d535;font-weight:750}.profile-nav a[href="/admin"]:hover{background:linear-gradient(100deg,#9675d643,#60c2b234)}
+</style></head>
 <body><div class="nebula" aria-hidden="true"></div><header class="z-header"><a href="/" class="logo" aria-label="Zorvi homepage">ZORVI<span>✦</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">TV Series</a><a href="/my-list">My List</a></nav><span class="header-tag">YOUR UNIVERSE</span></header>
 <div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a></nav><button id="logout" class="logout">Sign out</button></aside>
 <main id="main" class="main"><section class="profile-hero glass"><div class="avatar" aria-hidden="true">Z</div><div><p class="eyebrow">WELCOME TO YOUR SPACE</p><h1 id="profileName">Your Profile</h1><p class="muted" id="profileEmail">Loading your account…</p><p class="muted small" id="joined"></p></div><a class="btn ghost profile-settings-link" href="/profile/settings">Settings</a></section>
 <section id="routeContent" aria-live="polite"><div class="loading">Loading your Zorvi profile…</div></section><p class="footnote">Your watch history is private to your account. Progress is saved only when a player reports real playback time.</p></main></div>
-<script src="/assets/zorvi-profile.js" defer></script><script src="/assets/zorvi-activity.js" defer></script><script src="/assets/zorvi-admin-link.js" defer></script></body></html>
+<script>'use strict';
+/* Dedicated Zorvi account page. Renders one route at a time, never mixes users. */
+(() => {
+  const $ = id => document.getElementById(id);
+  const route = location.pathname.replace(/\/$/,'') || '/profile';
+  let profile, history = [], settings, list = [];
+  const api = async (url, options={}) => {
+    const response = await fetch(url,{credentials:'same-origin',cache:'no-store',...options,
+      headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});
+    const payload=await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+    return payload;
+  };
+  const elt = (tag, css='', text) => {
+    const element = document.createElement(tag); if (css) element.className=css;
+    if (text !== undefined) element.textContent=String(text); return element;
+  };
+  const area = $('routeContent');
+  const label = {
+    '/profile':['Your viewing universe','Your saved stories and real viewing activity.'],
+    '/profile/continue':['Continue Watching','Pick up where you actually left off.'],
+    '/profile/history':['Watch History','Your viewing activity, most recent first.'],
+    '/profile/movies':['Movies Watched','Films you have completed.'],
+    '/profile/series':['TV Shows Watched','Individual episodes you have completed.'],
+    '/profile/settings':['Account Settings','Make your Zorvi experience yours.']
+  };
+  const movieHref = row => row.media_type === 'tv'
+    ? `/series/${row.media_id}?season=${row.season_number}&episode=${row.episode_number}&resume=1`
+    : `/movie/${row.media_id}?resume=1`;
+  function header(title,description) {
+    const head=elt('header','route-heading'); head.append(elt('h2','',title),elt('p','muted',description)); return head;
+  }
+  function empty(message){return elt('div','empty',message)}
+  function card(row, kind='progress') {
+    const box=elt('a','media-card glass'); box.href=kind==='saved'
+      ? (/^tv-\d+$/.test(row.id)?`/series/${row.id.slice(3)}`:`/movie/${row.id.slice(6)}`)
+      : movieHref(row);
+    const image=elt('img'); image.loading='lazy'; image.alt='';
+    let poster='';
+    if(kind==='saved'){
+      const match=typeof row.image==='string' && /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w500|w780|w1280)\/[A-Za-z0-9_.-]+$/.test(row.image);
+      poster=match?row.image:'';
+    } else if (/^\/[A-Za-z0-9_.-]+$/.test(row.poster_path || '')) {
+      poster=`https://image.tmdb.org/t/p/w500${row.poster_path}`;
+    }
+    if (poster) image.src=poster;
+    else {image.style.display='none';box.style.minHeight='135px';}
+    box.append(image,elt('h3','',row.title||'Untitled'));
+    if(kind==='saved'){box.append(elt('p','muted',row.type||''));}
+    else {
+      const episode=row.media_type==='tv' ? `S${row.season_number} · E${row.episode_number}${row.episode_title?' · '+row.episode_title:''}` : 'Movie';
+      box.append(elt('p','muted',episode));
+      const percentage=row.duration_seconds>0?Math.min(100,Math.max(0,row.position_seconds/row.duration_seconds*100)):0;
+      const track=elt('div','progress-track');const fill=elt('div','progress-value');fill.style.width=`${percentage}%`;track.append(fill);box.append(track);
+      box.append(elt('p','muted',row.completed?'Completed':`${Math.floor(row.position_seconds/60)} min of ${Math.ceil(row.duration_seconds/60)} min`));
+      box.append(elt('span','action',row.completed?'Watch again':'Open to resume when supported'));
+    }
+    return box;
+  }
+  function section(title,rows,emptyText,link='',kind='progress'){
+    const wrap=elt('section','section');const top=elt('div','section-title');top.append(elt('h3','',title));
+    if(link){const a=elt('a','', 'View all');a.href=link;top.append(a);}wrap.append(top);
+    if (!rows.length) {wrap.append(empty(emptyText));return wrap;}
+    const grid=elt('div','media-grid');rows.forEach(row=>grid.append(card(row,kind)));wrap.append(grid);return wrap;
+  }
+  function stats(){
+    const movies=history.filter(x=>x.media_type==='movie'&&x.completed).length;
+    const episodes=history.filter(x=>x.media_type==='tv'&&x.completed).length;
+    const minutes=history.reduce((total,x)=>total+(Number(x.position_seconds)||0),0)/60;
+    const grid=elt('div','stat-grid');
+    [[movies,'Movies completed'],[episodes,'Episodes completed'],[Math.floor(minutes),'Minutes of recorded progress']].forEach(([value,label])=>{
+      const tile=elt('div','stat glass');tile.append(elt('b','',value),elt('span','',label));grid.append(tile);
+    });return grid;
+  }
+  const unfinished=()=>history.filter(x=>!x.completed&&x.position_seconds>=5&&x.duration_seconds>0);
+  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No videos with measurable playback progress yet.','/profile/continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
+  function filteredView(){
+    const items=route.endsWith('/continue')?unfinished():route.endsWith('/movies')?history.filter(x=>x.media_type==='movie'&&x.completed):route.endsWith('/series')?history.filter(x=>x.media_type==='tv'&&x.completed):history;
+    area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.'));
+  }
+  function settingsView(){
+    area.append(header(...label[route]));const form=elt('form','settings-form glass');
+    const labelName=elt('label','','Display name');labelName.htmlFor='displayName';const name=elt('input');name.type='text';name.id='displayName';name.maxLength=40;name.value=settings.display_name||'';form.append(labelName,name);
+    const toggles=[['autoplay_next','Automatically play the next episode'],['reduced_motion','Reduce animations']];const elements={};
+    for(const [key,title] of toggles){const label=elt('label','check');const check=elt('input');check.type='checkbox';check.checked=Boolean(settings[key]);label.append(check,elt('span','',title));form.append(label);elements[key]=check;}
+    const submit=elt('button','btn','Save settings');submit.type='submit';const status=elt('p','form-message');status.setAttribute('role','status');form.append(submit,status);
+    form.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;status.textContent='Saving…';try{const result=await api('/api/profile/settings',{method:'PUT',body:JSON.stringify({display_name:name.value,autoplay_next:elements.autoplay_next.checked,reduced_motion:elements.reduced_motion.checked})});status.textContent='Settings saved';settings=result.settings;document.documentElement.classList.toggle('reduce-motion',Boolean(settings.reduced_motion)); $('profileName').textContent=settings.display_name||profile.email.split('@')[0];}catch(e){status.textContent=e.message;}finally{submit.disabled=false;}});
+    area.append(form);
+    const security=elt('a','btn ghost','Change account password');
+    security.href='/profile/security';
+    security.style.display='inline-block';
+    security.style.marginTop='18px';
+    area.append(security);
+  }
+  async function boot(){
+    const nav=document.querySelector(`[data-route="${CSS.escape(route)}"]`);if(nav){nav.classList.add('active');nav.setAttribute('aria-current','page');}
+    try{
+      const session=await api('/api/auth/me');
+      if(!session.user){location.replace('/login?return='+encodeURIComponent(location.pathname));return;}
+      const responses=await Promise.all([api('/api/profile'),api('/api/progress'),api('/api/watchlist'),api('/api/profile/settings')]);
+      profile=responses[0].profile;history=responses[1].results||[];list=responses[2].results||[];settings=responses[3].settings||{};
+      document.documentElement.classList.toggle('reduce-motion',Boolean(settings.reduced_motion));
+      $('profileName').textContent=settings.display_name||profile.email.split('@')[0];
+      $('profileEmail').textContent=profile.email;
+      $('joined').textContent=profile.created_at ? 'Member since '+new Date(profile.created_at).toLocaleDateString() : '';
+      area.replaceChildren();
+      if(route==='/profile/settings')settingsView();else if(route==='/profile')overview();else filteredView();
+    }catch(error){area.replaceChildren(elt('div','error',`Could not load profile: ${error.message}`));}
+  }
+  $('logout').addEventListener('click',async()=>{try{await api('/api/auth/logout',{method:'POST'});location.assign('/login');}catch(e){area.prepend(elt('div','error',`Sign out failed: ${e.message}`));}});
+  boot();
+})();
+
+'use strict';
+/* Sign-in-only activity ping. No tracking of guests, IPs or hidden tabs. */
+(() => {
+  let loggedIn = false;
+  let lastSent = 0;
+  async function ping() {
+    if (!loggedIn || document.visibilityState !== 'visible' || Date.now() - lastSent < 55000) return;
+    lastSent = Date.now();
+    try {
+      const response = await fetch('/api/activity/ping', {method:'POST',credentials:'same-origin',cache:'no-store'});
+      if (response.status === 401) loggedIn = false;
+    } catch (_) { /* Offline: best effort. */ }
+  }
+  async function boot() {
+    try {
+      const response = await fetch('/api/auth/me', {credentials:'same-origin',cache:'no-store'});
+      if (!response.ok) return;
+      loggedIn = Boolean((await response.json()).user);
+      await ping();
+    } catch (_) { /* Guests or offline visitors don't count. */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void ping(); });
+  setInterval(() => { void ping(); }, 60000);
+  void boot();
+})();
+
+'use strict';
+/* Add admin link only when the current session passes the server's full authorization. */
+(() => {
+  async function run() {
+    const nav = document.getElementById('profileNavigation');
+    if (!nav) return;
+    try {
+      const response = await fetch('/api/admin/nav', {credentials:'same-origin',cache:'no-store'});
+      if (!response.ok || response.status===204 || !(await response.json()).admin) return;
+      if (nav.querySelector('a[href="/admin"]')) return;
+      const link = document.createElement('a');
+      link.href = '/admin';
+      link.textContent = '✧ Admin Dashboard';
+      link.setAttribute('aria-label','Open the Zorvi administration dashboard');
+      nav.append(link);
+    } catch (_) { /* No link when disconnected. */ }
+  }
+  void run();
+})();
+</script></body></html>

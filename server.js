@@ -1,573 +1,392 @@
-
 'use strict';
+/*
+ * Zorvi Render backend with persistent PostgreSQL accounts, watchlists and
+ * per-user viewing history. The existing SQLite backend remains available
+ * locally through server-local.js. This is a testing build, not a security audit.
+ *
+ * Required on Render: DATABASE_URL, TMDB_API_KEY.
+ * Optional: PUBLIC_ORIGIN, ALLOW_REGISTRATION=1, PORT.
+ */
+require('dotenv').config({ path: require('node:path').join(__dirname, '.env') });
 
-// Zorvi Backend v2
-// Local accounts, sessions, watchlists and TMDB.
-// Development use only. Do not expose publicly yet.
-
-const express = require('express');
-const dotenv = require('dotenv');
-const path = require('node:path');
-const fs = require('node:fs');
-const crypto = require('node:crypto');
-const { promisify } = require('node:util');
-const { DatabaseSync } = require('node:sqlite');
-
-dotenv.config({ path: path.join(__dirname, '.env') });
-
-const app = express();
-const HOST = '127.0.0.1';
-const PORT = Number(process.env.PORT) || 3000;
-const TMDB_KEY = process.env.TMDB_API_KEY?.trim();
-const ORIGIN = `http://${HOST}:${PORT}`;
-const COOKIE = 'zorvi_sid';
-const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
-const scrypt = promisify(crypto.scrypt);
-
-app.disable('x-powered-by');
-app.use(express.json({ limit: '8kb' }));
-
-app.use((req, res, next) => {
-  res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Referrer-Policy', 'no-referrer');
-  res.set('Cache-Control', 'no-store');
-
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-    const origin = req.get('origin');
-    const fetchSite = req.get('sec-fetch-site');
-
-    if (
-      (origin && origin !== ORIGIN) ||
-      (fetchSite && !['same-origin', 'none'].includes(fetchSite))
-    ) {
-      return res.status(403).json({ error: 'Forbidden origin' });
-    }
+if (!process.env.DATABASE_URL) {
+  // Never silently start ephemeral SQLite with real users on Render.
+  if (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') {
+    throw new Error('DATABASE_URL is required for public Zorvi. Connect persistent PostgreSQL first.');
   }
+  require('./server-local');
+} else {
+  const express = require('express');
+  const { Pool } = require('pg');
+  const path = require('node:path');
+  const crypto = require('node:crypto');
+  const { promisify } = require('node:util');
+  const scrypt = promisify(crypto.scrypt);
+  const app = express();
+  const production = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+  const host = production ? '0.0.0.0' : '127.0.0.1';
+  const port = Number(process.env.PORT) || (production ? 10000 : 3000);
+  const publicOrigin = (process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`).replace(/\/$/, '');
+  const apiKey = process.env.TMDB_API_KEY?.trim();
+  const cookieName = 'zorvi_sid';
+  const sessionAge = 7 * 24 * 60 * 60 * 1000;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
+  pool.on('error', err => console.error('PostgreSQL idle connection error:', err.message));
+  app.disable('x-powered-by');
+  if (production) app.set('trust proxy', 1); // Render reverse proxy.
+  app.use(express.json({ limit: '12kb' }));
 
-  next();
-});
-
-// Database is deliberately outside the public asset routes.
-const DATA_DIR = path.join(__dirname, 'private-data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-
-const db = new DatabaseSync(
-  path.join(DATA_DIR, 'zorvi.sqlite'),
-  { timeout: 5000 }
-);
-
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
-
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    salt TEXT NOT NULL,
-    created_at INTEGER NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-  );
-
-  CREATE TABLE IF NOT EXISTS watchlist (
-    user_id INTEGER NOT NULL,
-    item_id TEXT NOT NULL,
-    data TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    PRIMARY KEY (user_id, item_id),
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-  );
-`);
-
-db.prepare('DELETE FROM sessions WHERE expires_at <= ?')
-  .run(Date.now());
-
-// Passwords: scrypt with a unique 128-bit salt.
-// Memory-hard parameters aligned with OWASP guidance.
-const HASH_OPTIONS = {
-  N: 131072,
-  r: 8,
-  p: 1,
-  maxmem: 256 * 1024 * 1024
-};
-
-async function hashPassword(password, salt) {
-  const output = await scrypt(
-    password,
-    Buffer.from(salt, 'hex'),
-    64,
-    HASH_OPTIONS
-  );
-  return output.toString('hex');
-}
-
-const DUMMY_SALT = '3f02a941e85b712f695b88f0c19668d2';
-
-function digest(token) {
-  return crypto.createHash('sha256')
-    .update(token)
-    .digest('hex');
-}
-
-function getToken(req) {
-  const match = /(?:^|;\s*)zorvi_sid=([a-f0-9]{64})(?:;|$)/
-    .exec(req.headers.cookie || '');
-
-  return match?.[1] || null;
-}
-
-function getUser(req) {
-  const token = getToken(req);
-  if (!token) return null;
-
-  return db.prepare(`
-    SELECT users.id, users.email
-    FROM sessions
-    JOIN users ON users.id = sessions.user_id
-    WHERE sessions.token_hash = ?
-      AND sessions.expires_at > ?
-  `).get(digest(token), Date.now()) || null;
-}
-
-function requireUser(req, res, next) {
-  const user = getUser(req);
-
-  if (!user) {
-    return res.status(401).json({
-      error: 'Please sign in'
-    });
-  }
-
-  req.user = user;
-  next();
-}
-
-function createSession(req, res, userId) {
-  const previous = getToken(req);
-
-  if (previous) {
-    db.prepare('DELETE FROM sessions WHERE token_hash = ?')
-      .run(digest(previous));
-  }
-
-  const token = crypto.randomBytes(32).toString('hex');
-
-  db.prepare(`
-    INSERT INTO sessions (token_hash, user_id, expires_at)
-    VALUES (?, ?, ?)
-  `).run(digest(token), userId, Date.now() + SESSION_MS);
-
-  res.cookie(COOKIE, token, {
-    httpOnly: true,
-    secure: false, // Local HTTP only. HTTPS required for public release.
-    sameSite: 'strict',
-    path: '/',
-    maxAge: SESSION_MS
-  });
-}
-
-const attempts = new Map();
-
-function authLimit(req, res, next) {
-  const now = Date.now();
-
-  // A small local-development safeguard, not production rate limiting.
-  if (attempts.size > 1000) attempts.clear();
-
-  const key = `${req.path}:${req.socket.remoteAddress}`;
-  let entry = attempts.get(key);
-
-  if (!entry || entry.reset <= now) {
-    entry = { count: 0, reset: now + 15 * 60 * 1000 };
-  }
-
-  entry.count += 1;
-  attempts.set(key, entry);
-
-  if (entry.count > 8) {
-    return res.status(429).json({
-      error: 'Too many attempts. Try again later.'
-    });
-  }
-
-  next();
-}
-
-function validCredentials(email, password) {
-  return (
-    typeof email === 'string' &&
-    email.length <= 254 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-    typeof password === 'string' &&
-    password.length >= 12 &&
-    password.length <= 128
-  );
-}
-
-// Registration
-app.post('/api/auth/register', authLimit, async (req, res, next) => {
-  try {
-    const { email, password } = req.body || {};
-
-    if (!validCredentials(email, password)) {
-      return res.status(400).json({
-        error: 'Use a valid email and a password of 12-128 characters.'
-      });
-    }
-
-    const normalized = email.trim().toLowerCase();
-
-    if (db.prepare('SELECT id FROM users WHERE email = ?')
-      .get(normalized)) {
-      return res.status(409).json({
-        error: 'Account already exists.'
-      });
-    }
-
-    const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = await hashPassword(password, salt);
-
-    const result = db.prepare(`
-      INSERT INTO users (email, password_hash, salt, created_at)
-      VALUES (?, ?, ?, ?)
-    `).run(normalized, passwordHash, salt, Date.now());
-
-    createSession(req, res, Number(result.lastInsertRowid));
-
-    res.status(201).json({
-      user: {
-        id: Number(result.lastInsertRowid),
-        email: normalized
+  // HTTPS and same-origin cookie protection for state-changing browser requests.
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Content-Security-Policy', "frame-ancestors 'none'");
+    res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      const origin = req.get('origin');
+      const fetchSite = req.get('sec-fetch-site');
+      if ((origin && origin !== publicOrigin) ||
+          (fetchSite && !['same-origin', 'none'].includes(fetchSite))) {
+        return res.status(403).json({ error: 'Forbidden origin' });
       }
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Login
-app.post('/api/auth/login', authLimit, async (req, res, next) => {
-  try {
-    const { email, password } = req.body || {};
-
-    if (
-      typeof email !== 'string' ||
-      typeof password !== 'string' ||
-      email.length > 254 ||
-      password.length > 128
-    ) {
-      return res.status(400).json({
-        error: 'Invalid credentials'
-      });
     }
-
-    const user = db.prepare(
-      'SELECT * FROM users WHERE email = ?'
-    ).get(email.trim().toLowerCase());
-
-    const computed = await hashPassword(
-      password,
-      user?.salt || DUMMY_SALT
-    );
-
-    const actual = Buffer.from(computed, 'hex');
-    const expected = Buffer.from(
-      user?.password_hash || '00'.repeat(64),
-      'hex'
-    );
-
-    if (
-      !user ||
-      !crypto.timingSafeEqual(actual, expected)
-    ) {
-      return res.status(401).json({
-        error: 'Invalid email or password'
-      });
-    }
-
-    createSession(req, res, user.id);
-
-    res.json({
-      user: { id: user.id, email: user.email }
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Current session
-app.get('/api/auth/me', (req, res) => {
-  res.json({ user: getUser(req) });
-});
-
-// Logout
-app.post('/api/auth/logout', (req, res) => {
-  const token = getToken(req);
-
-  if (token) {
-    db.prepare('DELETE FROM sessions WHERE token_hash = ?')
-      .run(digest(token));
-  }
-
-  res.clearCookie(COOKIE, { path: '/' });
-  res.json({ success: true });
-});
-
-// TMDB access
-async function tmdb(endpoint, parameters = {}) {
-  if (!TMDB_KEY) throw new Error('TMDB key missing');
-
-  const url = new URL(
-    `https://api.themoviedb.org/3${endpoint}`
-  );
-
-  url.searchParams.set('api_key', TMDB_KEY);
-  url.searchParams.set('language', 'en-US');
-
-  for (const [name, value] of Object.entries(parameters)) {
-    url.searchParams.set(name, String(value));
-  }
-
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(12000)
+    next();
   });
 
-  if (!response.ok) {
-    throw new Error(`TMDB HTTP ${response.status}`);
+  // Best-effort per-process rate limiting; use external WAF for public scale.
+  const limits = new Map();
+  function limit(prefix, allowed, windowMs) {
+    return (req, res, next) => {
+      const now = Date.now();
+      if (limits.size > 4000) limits.clear();
+      const key = `${prefix}:${req.ip}`;
+      let entry = limits.get(key);
+      if (!entry || entry.expires < now) entry = { count: 0, expires: now + windowMs };
+      entry.count++;
+      limits.set(key, entry);
+      if (entry.count > allowed) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+      next();
+    };
+  }
+  app.use('/api', limit('api', 180, 60000));
+  const authLimit = limit('auth', 8, 15 * 60000);
+
+  async function query(sql, values = []) { return pool.query(sql, values); }
+  async function initDatabase() {
+    await query(`CREATE TABLE IF NOT EXISTS users (
+      id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    )`);
+    await query(`CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at BIGINT NOT NULL
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at)`);
+    await query(`CREATE TABLE IF NOT EXISTS watchlist (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL,
+      data JSONB NOT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (user_id, item_id)
+    )`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_profile_settings (
+      user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      display_name TEXT NOT NULL DEFAULT '',
+      autoplay_next INTEGER NOT NULL DEFAULT 0,
+      reduced_motion INTEGER NOT NULL DEFAULT 0
+    )`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_progress (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+      media_id BIGINT NOT NULL,
+      season_number INTEGER NOT NULL DEFAULT 0,
+      episode_number INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL,
+      episode_title TEXT NOT NULL DEFAULT '',
+      poster_path TEXT NOT NULL DEFAULT '',
+      position_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+      duration_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+      completed INTEGER NOT NULL DEFAULT 0,
+      source_id TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      last_watched_at BIGINT NOT NULL,
+      PRIMARY KEY(user_id, media_type, media_id, season_number, episode_number)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_progress_recent ON zorvi_watch_progress(user_id, last_watched_at DESC)`);
+    await query(`DELETE FROM sessions WHERE expires_at <= $1`, [Date.now()]);
   }
 
-  return response.json();
-}
-
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'online',
-    application: 'Zorvi',
-    database: 'connected',
-    tmdbConfigured: Boolean(TMDB_KEY)
-  });
-});
-
-const catalogs = {
-  trending: ['/trending/all/week', {}],
-  movies: ['/movie/popular', {}],
-  series: ['/tv/popular', {}],
-  anime: ['/discover/tv', {
-    with_genres: '16',
-    with_original_language: 'ja',
-    sort_by: 'popularity.desc'
-  }]
-};
-
-for (const [name, [endpoint, params]]
-  of Object.entries(catalogs)) {
-
-  app.get(`/api/${name}`, async (req, res) => {
+  // scrypt with a unique salt and constant-time comparisons. Serialize expensive
+  // hash operations on small free Render instances to avoid memory exhaustion.
+  const scryptOptions = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
+  let passwordHashQueue = Promise.resolve();
+  function passwordHash(password, salt) {
+    const work = passwordHashQueue.then(async () => {
+      const buffer = await scrypt(password, Buffer.from(salt, 'hex'), 64, scryptOptions);
+      return buffer.toString('hex');
+    });
+    passwordHashQueue = work.catch(() => {});
+    return work;
+  }
+  const dummySalt = '3f02a941e85b712f695b88f0c19668d2';
+  const digest = token => crypto.createHash('sha256').update(token).digest('hex');
+  function getToken(req) {
+    return /(?:^|;\s*)zorvi_sid=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1] || null;
+  }
+  async function userFromRequest(req) {
+    const token = getToken(req);
+    if (!token) return null;
+    const result = await query(`SELECT u.id, u.email FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.token_hash=$1 AND s.expires_at>$2`, [digest(token), Date.now()]);
+    return result.rows[0] ? { id: Number(result.rows[0].id), email: result.rows[0].email } : null;
+  }
+  async function requireUser(req, res, next) {
     try {
-      res.json(await tmdb(endpoint, params));
+      req.user = await userFromRequest(req);
+      if (!req.user) return res.status(401).json({ error: 'Please sign in' });
+      next();
+    } catch (err) { next(err); }
+  }
+  async function createSession(req, res, userId) {
+    const oldToken = getToken(req);
+    if (oldToken) await query('DELETE FROM sessions WHERE token_hash=$1', [digest(oldToken)]);
+    const token = crypto.randomBytes(32).toString('hex');
+    await query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES ($1,$2,$3)',
+      [digest(token), userId, Date.now() + sessionAge]);
+    res.cookie(cookieName, token, {
+      httpOnly: true, secure: production, sameSite: 'strict', path: '/', maxAge: sessionAge
+    });
+  }
+  function credentialsValid(email, password) {
+    return typeof email === 'string' && email.trim().length <= 254 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+      typeof password === 'string' && password.length >= 12 && password.length <= 128;
+  }
+  function asyncHandler(fn) { return (req, res, next) => Promise.resolve(fn(req, res)).catch(next); }
+
+  app.get('/api/auth/me', asyncHandler(async (req, res) => {
+    res.json({ user: await userFromRequest(req) });
+  }));
+  app.post('/api/auth/register', authLimit, asyncHandler(async (req, res) => {
+    if (production && process.env.ALLOW_REGISTRATION !== '1') {
+      return res.status(503).json({ error: 'Registration is temporarily unavailable' });
+    }
+    const { email, password } = req.body || {};
+    if (!credentialsValid(email, password)) {
+      return res.status(400).json({ error: 'Enter a valid email and password of 12–128 characters' });
+    }
+    const normalized = email.trim().toLowerCase();
+    const existing = await query('SELECT id FROM users WHERE email=$1', [normalized]);
+    if (existing.rowCount) return res.status(409).json({ error: 'Account already exists' });
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = await passwordHash(password, salt);
+    let row;
+    try {
+      const inserted = await query(`INSERT INTO users(email,password_hash,salt,created_at)
+        VALUES($1,$2,$3,$4) RETURNING id`, [normalized, hash, salt, Date.now()]);
+      row = inserted.rows[0];
     } catch (error) {
-      console.error(name, error.message);
-      res.status(502).json({
-        error: 'Unable to load catalog'
-      });
+      if (error.code === '23505') return res.status(409).json({ error: 'Account already exists' });
+      throw error;
     }
-  });
-}
+    await createSession(req, res, row.id);
+    res.status(201).json({ user: { id: Number(row.id), email: normalized } });
+  }));
+  app.post('/api/auth/login', authLimit, asyncHandler(async (req, res) => {
+    const { email, password } = req.body || {};
+    if (typeof email !== 'string' || email.length > 254 || typeof password !== 'string' || password.length > 128) {
+      return res.status(400).json({ error: 'Invalid credentials' });
+    }
+    const result = await query('SELECT * FROM users WHERE email=$1', [email.trim().toLowerCase()]);
+    const user = result.rows[0];
+    const computed = Buffer.from(await passwordHash(password, user?.salt || dummySalt), 'hex');
+    const expected = Buffer.from(user?.password_hash || '00'.repeat(64), 'hex');
+    if (!user || !crypto.timingSafeEqual(computed, expected)) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    await createSession(req, res, user.id);
+    res.json({ user: { id: Number(user.id), email: user.email } });
+  }));
+  app.post('/api/auth/logout', asyncHandler(async (req, res) => {
+    const token = getToken(req);
+    if (token) await query('DELETE FROM sessions WHERE token_hash=$1', [digest(token)]);
+    res.clearCookie(cookieName, { path: '/', httpOnly: true, secure: production, sameSite: 'strict' });
+    res.json({ success: true });
+  }));
 
-app.get('/api/search', async (req, res) => {
-  const query = String(req.query.q || '').trim();
-
-  if (!query || query.length > 100) {
-    return res.status(400).json({
-      error: 'Enter a search between 1 and 100 characters'
-    });
+  async function tmdb(endpoint, params = {}) {
+    if (!apiKey) throw new Error('TMDB_API_KEY missing');
+    const url = new URL(`https://api.themoviedb.org/3${endpoint}`);
+    url.searchParams.set('api_key', apiKey);
+    url.searchParams.set('language', 'en-US');
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error(`TMDB status ${response.status}`);
+    return response.json();
   }
-
-  try {
-    res.json(await tmdb('/search/multi', {
-      query,
-      include_adult: 'false'
-    }));
-  } catch (error) {
-    console.error('Search:', error.message);
-    res.status(502).json({
-      error: 'Search unavailable'
-    });
-  }
-});
-
-// Build a safe watchlist record from authoritative TMDB data.
-function normalizeMedia(media, id, data) {
-  const title = data.title || data.name;
-  const date = data.release_date || data.first_air_date || '';
-  const genres = Array.isArray(data.genres) ? data.genres : [];
-
-  const isAnime = media === 'tv' &&
-    data.original_language === 'ja' &&
-    genres.some(g => g.id === 16);
-
-  return {
-    id: `${media}-${id}`,
-    title: String(title || 'Untitled').slice(0, 250),
-    type: isAnime ? 'Anime' : media === 'movie' ? 'Movie' : 'Series',
-    genres: genres.map(g => g.name).join(', ').slice(0, 250),
-    year: /^\d{4}/.test(date) ? date.slice(0, 4) : 'TBA',
-    duration: media === 'movie' ? 'Movie' : 'TV Series',
-    rating: Number(data.vote_average || 0).toFixed(1) + '/10',
-    description: String(data.overview || 'No description').slice(0, 3000),
-    badge: 'MY LIST',
-    image: data.poster_path
-      ? `https://image.tmdb.org/t/p/w500${data.poster_path}`
-      : '',
-    backdrop: data.backdrop_path
-      ? `https://image.tmdb.org/t/p/w1280${data.backdrop_path}`
-      : ''
+  app.get('/api/health', asyncHandler(async (req, res) => {
+    await query('SELECT 1');
+    res.json({ status: 'online', application: 'Zorvi', database: 'connected', tmdbConfigured: Boolean(apiKey) });
+  }));
+  const catalogs = {
+    trending: ['/trending/all/week', {}],
+    movies: ['/movie/popular', {}],
+    series: ['/tv/popular', {}],
+    anime: ['/discover/tv', { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc' }]
   };
-}
+  for (const [name, [endpoint, params]] of Object.entries(catalogs)) {
+    app.get(`/api/${name}`, asyncHandler(async (req, res) => res.json(await tmdb(endpoint, params))));
+  }
+  app.get('/api/search', asyncHandler(async (req, res) => {
+    const search = String(req.query.q || '').trim();
+    if (!search || search.length > 100) return res.status(400).json({ error: 'Enter 1–100 characters' });
+    res.json(await tmdb('/search/multi', { query: search, include_adult: 'false' }));
+  }));
+  // Existing movie/series/episode metadata routes are API-compatible with PostgreSQL mode.
+  require('./zorvi-media-routes')(app, tmdb);
 
-// Read the logged-in user's watchlist.
-app.get('/api/watchlist', requireUser, (req, res) => {
-  const rows = db.prepare(`
-    SELECT data FROM watchlist
-    WHERE user_id = ?
-    ORDER BY created_at DESC
-  `).all(req.user.id);
-
-  res.json({
-    results: rows.map(row => JSON.parse(row.data))
-  });
-});
-
-// Save one title to the account.
-app.post('/api/watchlist', requireUser, async (req, res, next) => {
-  try {
-    const itemId = req.body?.id;
-
-    if (
-      typeof itemId !== 'string' ||
-      !/^(movie|tv)-[1-9]\d{0,9}$/.test(itemId)
-    ) {
-      return res.status(400).json({
-        error: 'Invalid movie or TV identifier'
-      });
+  function mediaRecord(type, id, data) {
+    const title = data.title || data.name || 'Untitled';
+    const genres = Array.isArray(data.genres) ? data.genres : [];
+    const date = data.release_date || data.first_air_date || '';
+    const anime = type === 'tv' && data.original_language === 'ja' && genres.some(g => g.id === 16);
+    return {
+      id: `${type}-${id}`, title: String(title).slice(0, 250), type: anime ? 'Anime' : type === 'tv' ? 'Series' : 'Movie',
+      genres: genres.map(g => g.name).join(', ').slice(0, 250), year: /^\d{4}/.test(date) ? date.slice(0, 4) : 'TBA',
+      duration: type === 'movie' ? 'Movie' : 'TV Series', rating: Number(data.vote_average || 0).toFixed(1) + '/10',
+      description: String(data.overview || 'No description').slice(0, 3000), badge: 'MY LIST',
+      image: /^\/[\w.-]+$/.test(data.poster_path || '') ? `https://image.tmdb.org/t/p/w500${data.poster_path}` : '',
+      backdrop: /^\/[\w.-]+$/.test(data.backdrop_path || '') ? `https://image.tmdb.org/t/p/w1280${data.backdrop_path}` : ''
+    };
+  }
+  app.get('/api/watchlist', requireUser, asyncHandler(async (req, res) => {
+    const result = await query('SELECT data FROM watchlist WHERE user_id=$1 ORDER BY created_at DESC', [req.user.id]);
+    res.json({ results: result.rows.map(row => row.data) });
+  }));
+  app.post('/api/watchlist', requireUser, asyncHandler(async (req, res) => {
+    const id = req.body?.id;
+    if (typeof id !== 'string' || !/^(movie|tv)-[1-9]\d{0,9}$/.test(id)) {
+      return res.status(400).json({ error: 'Invalid movie or TV ID' });
     }
-
-    const [media, identifier] = itemId.split('-');
-    const id = Number(identifier);
-
-    if (!Number.isSafeInteger(id)) {
-      return res.status(400).json({
-        error: 'Invalid identifier'
-      });
-    }
-
-    const count = db.prepare(
-      'SELECT COUNT(*) AS total FROM watchlist WHERE user_id = ?'
-    ).get(req.user.id).total;
-
-    const existing = db.prepare(`
-      SELECT item_id FROM watchlist
-      WHERE user_id = ? AND item_id = ?
-    `).get(req.user.id, itemId);
-
-    if (count >= 200 && !existing) {
-      return res.status(400).json({
-        error: 'Watchlist limit reached (200)'
-      });
-    }
-
-    const details = await tmdb(`/${media}/${id}`);
-    const item = normalizeMedia(media, id, details);
-
-    db.prepare(`
-      INSERT INTO watchlist (user_id, item_id, data, created_at)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(user_id, item_id)
-      DO UPDATE SET data = excluded.data
-    `).run(
-      req.user.id,
-      itemId,
-      JSON.stringify(item),
-      Date.now()
-    );
-
+    const [kind, number] = id.split('-');
+    const count = await query('SELECT COUNT(*)::int AS total FROM watchlist WHERE user_id=$1', [req.user.id]);
+    const exists = await query('SELECT 1 FROM watchlist WHERE user_id=$1 AND item_id=$2', [req.user.id, id]);
+    if (count.rows[0].total >= 200 && !exists.rowCount) return res.status(400).json({ error: 'Watchlist limit reached' });
+    const data = await tmdb(`/${kind}/${number}`);
+    const item = mediaRecord(kind, number, data);
+    await query(`INSERT INTO watchlist(user_id,item_id,data,created_at) VALUES($1,$2,$3,$4)
+      ON CONFLICT(user_id,item_id) DO UPDATE SET data=EXCLUDED.data`, [req.user.id, id, JSON.stringify(item), Date.now()]);
     res.json({ success: true, item });
-  } catch (error) {
-    next(error);
+  }));
+  app.delete('/api/watchlist/:id', requireUser, asyncHandler(async (req, res) => {
+    if (!/^(movie|tv)-[1-9]\d{0,9}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+    await query('DELETE FROM watchlist WHERE user_id=$1 AND item_id=$2', [req.user.id, req.params.id]);
+    res.json({ success: true });
+  }));
+
+  app.get('/api/profile', requireUser, asyncHandler(async (req, res) => {
+    const result = await query(`SELECT u.id,u.email,u.created_at,p.display_name
+      FROM users u LEFT JOIN zorvi_profile_settings p ON p.user_id=u.id WHERE u.id=$1`, [req.user.id]);
+    const row = result.rows[0];
+    res.json({ profile: row ? { ...row, id: Number(row.id), created_at: Number(row.created_at) } : null });
+  }));
+  app.get('/api/profile/settings', requireUser, asyncHandler(async (req, res) => {
+    const result = await query(`SELECT display_name,autoplay_next,reduced_motion
+      FROM zorvi_profile_settings WHERE user_id=$1`, [req.user.id]);
+    res.json({ settings: result.rows[0] || { display_name: '', autoplay_next: 0, reduced_motion: 0 } });
+  }));
+  app.put('/api/profile/settings', requireUser, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    if (typeof body.display_name !== 'string' || body.display_name.trim().length > 40 ||
+        ![0, 1, false, true].includes(body.autoplay_next) || ![0, 1, false, true].includes(body.reduced_motion)) {
+      return res.status(400).json({ error: 'Invalid profile settings' });
+    }
+    const record = [req.user.id, body.display_name.trim(), Number(body.autoplay_next), Number(body.reduced_motion)];
+    await query(`INSERT INTO zorvi_profile_settings(user_id,display_name,autoplay_next,reduced_motion)
+      VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET display_name=EXCLUDED.display_name,
+      autoplay_next=EXCLUDED.autoplay_next,reduced_motion=EXCLUDED.reduced_motion`, record);
+    res.json({ success: true, settings: { display_name: record[1], autoplay_next: record[2], reduced_motion: record[3] } });
+  }));
+  function readProgress(row) {
+    return {
+      ...row, user_id: undefined, media_id: Number(row.media_id),
+      created_at: Number(row.created_at), last_watched_at: Number(row.last_watched_at),
+      position_seconds: Number(row.position_seconds), duration_seconds: Number(row.duration_seconds)
+    };
   }
-});
+  app.get('/api/progress', requireUser, asyncHandler(async (req, res) => {
+    const result = await query(`SELECT media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
+      position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at
+      FROM zorvi_watch_progress WHERE user_id=$1 ORDER BY last_watched_at DESC LIMIT 500`, [req.user.id]);
+    res.json({ results: result.rows.map(readProgress) });
+  }));
+  const validNumber = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
+  const safeText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+  app.put('/api/progress', requireUser, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    if (!['movie', 'tv'].includes(body.media_type) || !Number.isSafeInteger(body.media_id) ||
+        body.media_id < 1 || body.media_id > 9999999999) {
+      return res.status(400).json({ error: 'Invalid media type or ID' });
+    }
+    const season = body.media_type === 'movie' ? 0 : body.season_number;
+    const episode = body.media_type === 'movie' ? 0 : body.episode_number;
+    if (!Number.isInteger(season) || season < 0 || season > 999 || !Number.isInteger(episode) ||
+        episode < 0 || episode > 9999 || (body.media_type === 'tv' && (season < 1 || episode < 1)) ||
+        !validNumber(body.position_seconds, 0, 86400) || !validNumber(body.duration_seconds, 1, 86400) ||
+        body.position_seconds > body.duration_seconds + 2 ||
+        (body.title !== undefined && typeof body.title !== 'string') ||
+        (body.episode_title !== undefined && typeof body.episode_title !== 'string') ||
+        (body.poster_path !== undefined && (typeof body.poster_path !== 'string' ||
+           (body.poster_path !== '' && !/^\/[a-zA-Z0-9_.-]{1,200}$/.test(body.poster_path))))) {
+      return res.status(400).json({ error: 'Invalid progress data' });
+    }
+    const now = Date.now();
+    const completed = body.completed === true || body.position_seconds / body.duration_seconds >= 0.93 ? 1 : 0;
+    const record = [req.user.id, body.media_type, body.media_id, season, episode,
+      safeText(body.title, 250) || 'Untitled', safeText(body.episode_title, 250), safeText(body.poster_path, 200),
+      Math.round(body.position_seconds * 10) / 10, Math.round(body.duration_seconds * 10) / 10, completed,
+      safeText(body.source_id, 64).replace(/[^a-zA-Z0-9._-]/g, ''), now, now];
+    await query(`INSERT INTO zorvi_watch_progress
+      (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
+       position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
+      DO UPDATE SET title=EXCLUDED.title,episode_title=EXCLUDED.episode_title,poster_path=EXCLUDED.poster_path,
+        position_seconds=EXCLUDED.position_seconds,duration_seconds=EXCLUDED.duration_seconds,
+        completed=EXCLUDED.completed,source_id=EXCLUDED.source_id,last_watched_at=EXCLUDED.last_watched_at`, record);
+    res.json({ success: true, completed: Boolean(completed) });
+  }));
 
-// Remove a saved title.
-app.delete('/api/watchlist/:id', requireUser, (req, res) => {
-  const itemId = req.params.id;
-
-  if (!/^(movie|tv)-[1-9]\d{0,9}$/.test(itemId)) {
-    return res.status(400).json({
-      error: 'Invalid identifier'
-    });
-  }
-
-  db.prepare(`
-    DELETE FROM watchlist
-    WHERE user_id = ? AND item_id = ?
-  `).run(req.user.id, itemId);
-
-  res.json({ success: true });
-});
-
-// Only explicitly approved frontend files can be served.
-// This prevents the browser accessing .env or the SQLite DB.
-app.get('/', (req, res) =>
-  res.sendFile(path.join(__dirname, 'index.html'))
-);
-
-app.get('/styles.css', (req, res) =>
-  res.sendFile(path.join(__dirname, 'styles.css'))
-);
-
-app.get('/app.js', (req, res) =>
-  res.sendFile(path.join(__dirname, 'app.js'))
-);
-
-app.use('/assets', express.static(
-  path.join(__dirname, 'assets'),
-  { dotfiles: 'deny', index: false }
-));
-
-// Zorvi Cinematic: additional read-only TMDB detail and episode routes
-require('./zorvi-media-routes')(app, tmdb);
-
-
-// Zorvi profile, progress, and dedicated frontend routes.
-require('./zorvi-profile-routes')(app, { db, requireUser });
-app.get(['/movies','/series','/anime','/discover','/my-list','/trending',
-  '/movie/:id','/series/:id','/watch/:kind/:id'], (req,res) =>
-  res.sendFile(path.join(__dirname, 'index.html')));
-
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-app.use((error, req, res, next) => {
-  console.error('Zorvi error:', error.message);
-  res.status(error.status || 500).json({
-    error: 'The request could not be completed'
+  const page = name => path.join(__dirname, name);
+  app.get('/', (req, res) => res.sendFile(page('index.html')));
+  app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
+  app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
+  app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
+  app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
+  app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
+  app.get(['/profile','/profile/continue','/profile/history','/profile/movies',
+    '/profile/series','/profile/settings'], (req, res) => res.sendFile(page('zorvi-profile.html')));
+  app.get(['/movies','/series','/anime','/discover','/my-list','/trending',
+    '/movie/:id','/series/:id','/watch/:kind/:id'], (req, res) => res.sendFile(page('index.html')));
+  app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use((err, req, res, next) => {
+    console.error('Zorvi request error:', err.message);
+    res.status(500).json({ error: 'Request could not be completed' });
   });
-});
 
-app.listen(PORT, HOST, () => {
-  console.log('------------------------------');
-  console.log('ZORVI BACKEND V2 ONLINE');
-  console.log(`Website: ${ORIGIN}`);
-  console.log('Database: SQLite');
-  console.log('Accounts: Enabled');
-  console.log('Watchlists: Enabled');
-  console.log('Local development only');
-  console.log('------------------------------');
-});
+  (async () => {
+    if (production && !publicOrigin.startsWith('https://')) {
+      throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
+    }
+    await initDatabase();
+    app.listen(port, host, () => {
+      console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
+    });
+  })().catch(err => { console.error('Zorvi could not start:', err.message); process.exitCode = 1; pool.end().catch(() => {}); });
+}

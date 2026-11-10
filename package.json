@@ -1,0 +1,17 @@
+{
+  "name": "zorvi",
+  "version": "1.0.0",
+  "description": "Zorvi is the **working** brand name. This is a self-contained, responsive website prototype: no database, no paid services, no third-party libraries required for runtime, and no video hosting.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  }
+}

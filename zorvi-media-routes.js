@@ -83,6 +83,90 @@ app.get('/api/collections', async (req, res) => {
   } catch (err) { error(res,err); }
 });
 
+
+// Full-catalog discovery for Movies / TV / Anime. Filters are applied by TMDB BEFORE
+// pagination; never filter the 20-item /popular result client-side.
+const browseCache = new Map();
+const BROWSE_TTL_MS = 10 * 60 * 1000;
+const BROWSE_MAX_CACHE = 180;
+const browseGenres = {
+  movies: new Set([12,14,16,18,27,28,35,36,53,80,878,9648,10749,10751]),
+  series: new Set([16,18,35,37,80,99,9648,10751,10759,10762,10763,10764,10765,10766,10767,10768]),
+  anime: new Set([16,18,35,9648,10759,10765,10768])
+};
+function cachedBrowse(key, factory) {
+  const now = Date.now();
+  const hit = browseCache.get(key);
+  if (hit && hit.until > now) return hit.promise;
+  const promise = Promise.resolve().then(factory).catch(err => {
+    browseCache.delete(key); throw err;
+  });
+  browseCache.set(key, {until:now + BROWSE_TTL_MS, promise});
+  if (browseCache.size > BROWSE_MAX_CACHE) browseCache.delete(browseCache.keys().next().value);
+  return promise;
+}
+function gcdBrowse(a,b) { while(b) [a,b] = [b,a%b]; return a; }
+function randomStep(pages) {
+  for (const value of [37,41,43,31,29,17,13,7,3,1]) if (gcdBrowse(value,pages) === 1) return value;
+  return 1;
+}
+app.get('/api/browse/:kind', async (req,res) => {
+  const kind = req.params.kind;
+  if (!Object.hasOwn(browseGenres, kind)) return res.status(404).json({error:'Unknown catalog'});
+  const page = Number(req.query.page ?? 1);
+  const genre = req.query.genre === undefined || req.query.genre === '' ? 0 : Number(req.query.genre);
+  const year = req.query.year === undefined || req.query.year === '' ? 0 : Number(req.query.year);
+  const sort = String(req.query.sort || 'popular');
+  const seed = req.query.seed === undefined ? 0 : Number(req.query.seed);
+  const yearLimit = new Date().getUTCFullYear() + 1;
+  if (!Number.isSafeInteger(page) || page < 1 || page > 500 ||
+      !Number.isSafeInteger(genre) || (genre && !browseGenres[kind].has(genre)) ||
+      !Number.isSafeInteger(year) || (year && (year < 1900 || year > yearLimit)) ||
+      !['popular','rating','new','az','surprise'].includes(sort) ||
+      !Number.isSafeInteger(seed) || seed < 0 || seed > 999999) {
+    return res.status(400).json({error:'Invalid catalog filters'});
+  }
+  const isMovie = kind === 'movies';
+  const media = isMovie ? 'movie' : 'tv';
+  const endpoint = `/discover/${media}`;
+  const order = sort === 'rating' ? 'vote_average.desc'
+    : sort === 'new' ? (isMovie ? 'primary_release_date.desc' : 'first_air_date.desc')
+    : sort === 'az' ? (isMovie ? 'title.asc' : 'name.asc') : 'popularity.desc';
+  const params = { include_adult:'false', sort_by: order };
+  if (genre || kind === 'anime') {
+    params.with_genres = kind === 'anime' ? [16, genre].filter((v,i,a)=>v && a.indexOf(v)===i).join(',') : String(genre);
+  }
+  if (kind === 'anime') params.with_original_language='ja';
+  if (year) params[isMovie?'primary_release_year':'first_air_date_year'] = String(year);
+  if (sort === 'rating') params['vote_count.gte'] = isMovie ? 100 : 60;
+  if (sort === 'new') params[isMovie?'primary_release_date.lte':'first_air_date.lte'] = new Date().toISOString().slice(0,10);
+  const key = JSON.stringify({kind,page,genre,year,sort,seed:sort==='surprise'?seed:0});
+  try {
+    const payload = await cachedBrowse(key, async () => {
+      let actualPage = page, result;
+      if (sort === 'surprise') {
+        // A stable, seed-based permutation of TMDB pages. No duplicate pages
+        // until the user has visited every available page for these filters.
+        const first = await cachedBrowse(JSON.stringify({endpoint,params,first:true}), () => tmdb(endpoint,{...params,page:1}));
+        const pool = Math.min(500,Math.max(0,Number(first.total_pages)||0));
+        if (!pool || page>pool) return {page,total_pages:pool,total_results:Number(first.total_results)||0,results:[]};
+        actualPage = ((seed % pool) + (page-1)*randomStep(pool)) % pool + 1;
+        result = actualPage===1 ? first : await tmdb(endpoint,{...params,page:actualPage});
+      } else {
+        result = await tmdb(endpoint,{...params,page});
+      }
+      const available = Math.min(500,Math.max(0,Number(result.total_pages)||0));
+      const items = (Array.isArray(result.results)?result.results:[])
+        .filter(item => item && Number.isSafeInteger(item.id) && item.id>0 && item.adult!==true
+          && (item.title||item.name) && typeof item.poster_path==='string' && /^\/[a-zA-Z0-9_.-]+$/.test(item.poster_path))
+        .map(item => ({...item, media_type:media}));
+      return {page,total_pages:available,total_results:Math.max(0,Number(result.total_results)||0),results:items};
+    });
+    res.set('Cache-Control','public, max-age=60');
+    res.json(payload);
+  } catch (err) { error(res,err); }
+});
+
   function error(res, reason) {
     console.error('Zorvi media API:', reason?.message||reason);
     res.status(502).json({error:'Unable to load additional media information'});

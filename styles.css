@@ -392,3 +392,30 @@ html[data-zorvi-layout='gallery'] .rail-track .poster-rating{font-size:10px}
  html[data-zorvi-layout='gallery'] .rail-track{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  html[data-zorvi-layout='gallery'] .rail-track .poster-caption{min-height:58px}}
 @media(prefers-reduced-motion:reduce){.season-poster,.season-explore{transition:none!important}}
+
+
+/* ZORVI v5 · Infinite-depth movie, series and anime catalogs */
+.catalog-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 17px;padding:0 2px;color:#d8c2e9;font-size:12px;font-weight:600;letter-spacing:.02em}
+.catalog-page-label{color:#aa93c6;font-size:11px;font-weight:500}
+.catalog-grid{align-items:start;gap:20px 17px}
+.catalog-grid .poster-card{min-width:0;overflow:hidden;background:linear-gradient(155deg,rgba(35,22,64,.84),rgba(17,11,37,.96));border-color:rgba(207,155,251,.24);box-shadow:0 8px 27px rgba(4,1,12,.16)}
+.catalog-grid .poster-card:hover,.catalog-grid .poster-card:focus-visible{border-color:rgba(228,159,255,.86);box-shadow:0 8px 30px rgba(138,68,194,.26),0 0 0 1px rgba(231,176,255,.18)}
+.catalog-grid .poster-image{background:linear-gradient(135deg,#342049,#160d2d)}
+.catalog-grid .poster-name{font-size:12px;max-width:min(140px,100%)}
+.catalog-grid .poster-sub{margin-top:4px}
+.catalog-pagination[hidden]{display:none!important}
+.catalog-pagination{display:flex;flex-direction:column;align-items:center;gap:12px;margin:28px auto 60px;text-align:center;max-width:520px;padding:28px 22px;border-top:1px solid rgba(216,161,250,.14)}
+.catalog-more-caption{margin:0;color:#d7c0ed;font:500 clamp(21px,2.7vw,27px)/1.2 'Cormorant Garamond',serif}
+.catalog-more-btn{min-width:230px;justify-content:center;border-radius:999px;box-shadow:0 10px 34px rgba(171,91,243,.18);padding:14px 24px}
+.catalog-more-btn:disabled{opacity:.7;cursor:wait}
+.catalog-more-status{margin:0;color:#ac98c2;font-size:11px}
+.catalog-spinner{display:inline-block;vertical-align:middle;width:18px;height:18px;border:2px solid rgba(223,189,255,.3);border-top-color:#f0c3ff;border-radius:50%;animation:zorvi-spinner .8s linear infinite}
+@keyframes zorvi-spinner{to{transform:rotate(360deg)}}
+.browse-loading{display:flex;align-items:center;justify-content:center;gap:12px;flex-direction:column;min-height:300px;grid-column:1/-1;color:#ede0f9;border:1px solid rgba(207,165,251,.2);background:linear-gradient(130deg,rgba(38,19,63,.64),rgba(14,9,33,.68));border-radius:24px}
+.browse-loading strong{font:600 19px 'Outfit',sans-serif}.browse-loading>span:last-child{font-size:12px;color:#bda4d3}
+.catalog-grid .empty-state{grid-column:1/-1;border:1px solid rgba(214,171,248,.2);background:rgba(31,18,48,.5);padding:35px}
+@media(max-width:680px){.catalog-grid{gap:13px}.catalog-meta{gap:5px}.catalog-page-label{width:100%}.catalog-more-btn{width:100%}.catalog-pagination{padding-left:5px;padding-right:5px}}
+@media(prefers-reduced-motion:reduce){.catalog-spinner{animation:none}}
+
+/* Zorvi Social: subtle link + watch together action; preserve established cinematic theme. */
+.header-actions .z-friends-link{color:#ddc7f2;font-weight:700;font-size:12px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid rgba(209,169,245,.24);border-radius:999px;background:rgba(60,31,91,.24);transition:background .2s,border-color .2s}.header-actions .z-friends-link:hover,.header-actions .z-friends-link:focus-visible{background:rgba(151,93,208,.28);border-color:rgba(214,170,245,.55);color:#fff}#watchTogether{border-color:rgba(190,146,247,.42);background:linear-gradient(105deg,rgba(97,53,151,.28),rgba(141,65,144,.2));white-space:nowrap}#watchTogether:hover{border-color:#d9b0fa;box-shadow:0 0 24px rgba(128,65,198,.2)}@media(max-width:650px){.header-actions .z-friends-link{font-size:11px;padding:7px 9px}#watchTogether{white-space:normal}}

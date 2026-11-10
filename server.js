@@ -399,6 +399,8 @@ if (!process.env.DATABASE_URL) {
 
   // Server-enforced administration and signed-in activity endpoints.
   const admin = require('./zorvi-admin-routes')({ app, query, requireUser, userFromRequest, asyncHandler });
+  // Friends, private invitations and persistent watch parties. Database IDs are session-derived.
+  const social = require('./zorvi-social-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
@@ -406,6 +408,16 @@ if (!process.env.DATABASE_URL) {
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
+  app.get('/zorvi-tab-icon.svg', (req,res)=>res.sendFile(page('zorvi-tab-icon.svg')));
+  app.get('/friends', asyncHandler(async (req,res)=>{
+    if(!await userFromRequest(req))return res.redirect(302,'/login?return=%2Ffriends');
+    res.set('Cache-Control','private, no-store');res.sendFile(page('zorvi-friends.html'));
+  }));
+  app.get('/party/:id',asyncHandler(async (req,res)=>{
+    if(!/^[a-f0-9]{32}$/.test(req.params.id))return res.status(404).end();
+    if(!await userFromRequest(req))return res.redirect(302,'/login?return='+encodeURIComponent(req.path));
+    res.set('Cache-Control','private, no-store');res.sendFile(page('zorvi-party.html'));
+  }));
   app.get('/profile/security', asyncHandler(async (req, res) => {
     if (!await userFromRequest(req)) return res.redirect(302,'/login?return=%2Fprofile%2Fsecurity');
     res.set('Cache-Control', 'private, no-store');
@@ -428,6 +440,7 @@ if (!process.env.DATABASE_URL) {
     }
     await initDatabase();
     await admin.initialize();
+    await social.init();
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
     });

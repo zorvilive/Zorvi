@@ -54,6 +54,7 @@
       <button class="round-btn" id="openSearch" aria-label="Search titles" title="Search (/) "><svg><use href="#i-search"/></svg></button>
       <button class="round-btn notifications" id="notifications" aria-label="Notifications"><svg><use href="#i-bell"/></svg><span class="notice-dot"></span></button>
       <button class="avatar-btn" id="openAccount" aria-label="Your account"><span>Z</span></button>
+      <a class="z-friends-link" href="/friends" aria-label="Open Zorvi friends and watch parties">Friends</a>
       <a class="z-profile-link" href="/profile" aria-label="Open your Zorvi profile">Profile</a>
     </div>
     <button class="mobile-menu-toggle glass" id="openMobileMenu" aria-label="Open navigation" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
@@ -94,6 +95,7 @@
         <p class="hero-description" id="heroDescription">Find the stories you never knew you needed. Discover a universe of film, television and animation.</p>
         <div class="hero-actions">
           <button class="btn btn-primary" id="detailWatch"><svg><use href="#i-play"/></svg> Watch Now</button>
+          <button class="btn btn-glass" id="watchTogether" type="button" title="Host a private watch party">✦ Watch Together</button>
           <button class="btn btn-glass" id="heroSave"><svg><use href="#i-plus"/></svg><span>Add to My List</span></button>
           <button class="btn btn-glass" id="heroExplore"><svg><use href="#i-info"/></svg> More Info</button>
         </div>
@@ -130,10 +132,15 @@
       <div class="filter-bar glass" id="filters">
         <label>Genre <select id="genreFilter"><option value="">All genres</option><option value="28">Action</option><option value="12">Adventure</option><option value="16">Animation</option><option value="35">Comedy</option><option value="18">Drama</option><option value="14">Fantasy</option><option value="27">Horror</option><option value="9648">Mystery</option><option value="878">Sci-Fi</option><option value="53">Thriller</option></select></label>
         <label>Year <select id="yearFilter"><option value="">Any year</option></select></label>
-        <label>Sort by <select id="sortFilter"><option value="popular">Most popular</option><option value="rating">Highest rated</option><option value="new">Recently released</option><option value="az">Alphabetical</option></select></label>
+        <label>Sort by <select id="sortFilter"><option value="popular">Most popular</option><option value="rating">Highest rated</option><option value="new">Recently released</option><option value="az">Alphabetical</option><option value="surprise">Surprise me ✦</option></select></label>
       </div>
-      <div class="catalog-grid" id="catalogGrid"></div>
-      <div class="catalog-pagination"><button class="btn btn-glass" id="loadMore" hidden>Load more <svg><use href="#i-arrow"/></svg></button></div>
+      <div class="catalog-meta"><span id="catalogCount" aria-live="polite">Discover thousands of titles</span><span class="catalog-page-label" id="catalogPageLabel" aria-live="polite"></span></div>
+      <div class="catalog-grid" id="catalogGrid" aria-live="polite" aria-busy="false"></div>
+      <div class="catalog-pagination" id="catalogPagination" hidden>
+        <p class="catalog-more-caption" id="catalogMoreCaption">There's more out there.</p>
+        <button type="button" class="btn btn-primary catalog-more-btn" id="loadMore">Explore more titles <svg><use href="#i-arrow"/></svg></button>
+        <p class="catalog-more-status" id="catalogMoreStatus" role="status" aria-live="polite"></p>
+      </div>
     </section>
     <footer class="footer">ZORVI <span>✦</span> <span class="muted">Movie and TV metadata from TMDB. Not endorsed or certified by TMDB. Video availability depends on authorized sources.</span></footer>
   </main>

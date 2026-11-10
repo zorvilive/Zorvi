@@ -1,0 +1,264 @@
+'use strict';
+/* Zorvi Friends + Watch Parties. Uses existing PostgreSQL sessions and authenticated user IDs.
+   No credentials or client-supplied user_id are trusted. No video is redistributed by this module.
+   Sync works only for video elements connected to a media source the operator is authorized to serve.
+*/
+const crypto = require('node:crypto');
+module.exports = function socialRoutes({app, query, requireUser, asyncHandler, tmdb}) {
+  const fail = (res, status, msg) => res.status(status).json({error:msg});
+  const uid = req => Number(req.user.id);
+  const validId = x => Number.isSafeInteger(Number(x)) && Number(x)>0 && Number(x)<1e10;
+  const user = async id => (await query('SELECT u.id, su.username FROM users u LEFT JOIN zorvi_social_users su ON su.user_id=u.id WHERE u.id=$1',[id])).rows[0] || null;
+  const validName = name => typeof name==='string' && /^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(name);
+  const roomId = id => typeof id==='string' && /^[a-f0-9]{32}$/.test(id);
+  const since = () => Date.now();
+  const mediaKey = row => row.media_type === 'movie' ? `movie-${row.media_id}` : `tv-${row.media_id}-s${row.season_number}-e${row.episode_number}`;
+  let sourceMap = {};
+  try { sourceMap = JSON.parse(process.env.ZORVI_PARTY_MEDIA_JSON || '{}'); } catch (_) { console.error('Invalid ZORVI_PARTY_MEDIA_JSON configuration'); }
+  if (!sourceMap || Array.isArray(sourceMap) || typeof sourceMap !== 'object') sourceMap = {};
+  const videoSource = row => {
+    const raw = sourceMap[mediaKey(row)];
+    // Only operator-configured, same-origin files from /assets/videos/. Never proxy arbitrary URLs.
+    return typeof raw === 'string' && /^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(raw) && !raw.includes('..') ? raw : null;
+  };
+  const safeRoom = row => ({id:row.id, host_id:Number(row.host_id),host_username:row.host_username||'Host',
+    media_type:row.media_type,media_id:Number(row.media_id),season_number:row.season_number,
+    episode_number:row.episode_number,title:row.title,poster_path:row.poster_path,
+    is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
+    state_version:Number(row.state_version),expires_at:Number(row.expires_at),source_url:videoSource(row)});
+  const validUsername = () => 'Choose a username starting with a letter (3–20 letters, numbers or underscores).';
+
+  async function init() {
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_social_users (
+      user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      username TEXT NOT NULL CHECK(length(username) BETWEEN 3 AND 20),
+      username_lower TEXT NOT NULL UNIQUE,
+      created_at BIGINT NOT NULL
+    )`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_friendships (
+      user_a BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_b BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      requested_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK(status IN ('pending','accepted')),
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY(user_a,user_b), CHECK(user_a < user_b)
+    )`);
+    await query('CREATE INDEX IF NOT EXISTS zorvi_friendships_b ON zorvi_friendships(user_b,status)');
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_parties (
+      id TEXT PRIMARY KEY,
+      host_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+      media_id BIGINT NOT NULL,
+      season_number INTEGER NOT NULL DEFAULT 0,
+      episode_number INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL,
+      poster_path TEXT NOT NULL DEFAULT '',
+      is_playing BOOLEAN NOT NULL DEFAULT FALSE,
+      position_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+      state_at BIGINT NOT NULL,
+      state_version BIGINT NOT NULL DEFAULT 0,
+      host_seen_at BIGINT NOT NULL,
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      ended_at BIGINT
+    )`);
+    await query('CREATE INDEX IF NOT EXISTS zorvi_party_hosts ON zorvi_watch_parties(host_id,created_at DESC)');
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_party_invites (
+      party_id TEXT NOT NULL REFERENCES zorvi_watch_parties(id) ON DELETE CASCADE,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      invited_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK(status IN ('pending','joined','declined','left')),
+      created_at BIGINT NOT NULL,
+      last_seen_at BIGINT NOT NULL DEFAULT 0,
+      PRIMARY KEY(party_id,user_id)
+    )`);
+    await query('CREATE INDEX IF NOT EXISTS zorvi_party_inbox ON zorvi_party_invites(user_id,status,created_at DESC)');
+  }
+  const friendRows = async me => (await query(`SELECT f.user_a,f.user_b,f.requested_by,f.status,f.created_at,
+      su.username, u.id AS friend_id FROM zorvi_friendships f
+      JOIN users u ON u.id=CASE WHEN f.user_a=$1 THEN f.user_b ELSE f.user_a END
+      LEFT JOIN zorvi_social_users su ON su.user_id=u.id
+      WHERE f.user_a=$1 OR f.user_b=$1 ORDER BY f.updated_at DESC LIMIT 250`,[me])).rows;
+  function publicFriends(rows, me) {
+    return rows.map(r=>({id:Number(r.friend_id),username:r.username||'Unnamed user',status:r.status,
+      direction:r.status==='accepted'?'friend':Number(r.requested_by)===me?'outgoing':'incoming',created_at:Number(r.created_at)}));
+  }
+  app.get('/api/social/overview', requireUser, asyncHandler(async (req,res)=> {
+    const me=uid(req), myself=await user(me), people=publicFriends(await friendRows(me),me);
+    const partyInvites=(await query(`SELECT i.party_id,i.status,p.title,p.media_type,p.media_id,p.expires_at,
+       su.username AS host_username FROM zorvi_party_invites i
+       JOIN zorvi_watch_parties p ON p.id=i.party_id
+       LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id
+       WHERE i.user_id=$1 AND i.status='pending' AND p.ended_at IS NULL AND p.expires_at>$2
+       ORDER BY i.created_at DESC LIMIT 30`,[me,since()])).rows.map(r=>({id:r.party_id,title:r.title,host:r.host_username||'Friend',media_type:r.media_type,expires_at:Number(r.expires_at)}));
+    res.json({username:myself?.username||null,friends:people,party_invites:partyInvites});
+  }));
+  app.put('/api/social/username', requireUser, asyncHandler(async (req,res)=> {
+    const name=req.body?.username,me=uid(req);
+    if(!validName(name))return fail(res,400,validUsername());
+    const earlier=await query('SELECT username_lower FROM zorvi_social_users WHERE user_id=$1',[me]);
+    if(earlier.rowCount && earlier.rows[0].username_lower !== name.toLowerCase()) return fail(res,409,'Your username is already set. Contact support to change it.');
+    try {await query(`INSERT INTO zorvi_social_users(user_id,username,username_lower,created_at)
+      VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO NOTHING`,[me,name,name.toLowerCase(),since()]);}
+    catch(e){if(e.code==='23505')return fail(res,409,'That username is already taken.');throw e;}
+    res.json({success:true,username:(await user(me))?.username});
+  }));
+  app.post('/api/social/friend-requests',requireUser,asyncHandler(async(req,res)=>{
+    const targetName=String(req.body?.username||'').trim();
+    if(!validName(targetName))return fail(res,400,validUsername());
+    const me=uid(req), own=await user(me);
+    if(!own?.username)return fail(res,400,'Choose your username before adding friends.');
+    const found=await query('SELECT user_id FROM zorvi_social_users WHERE username_lower=$1',[targetName.toLowerCase()]);
+    if(!found.rowCount)return fail(res,404,'No account has that username.');
+    const other=Number(found.rows[0].user_id);
+    if(me===other)return fail(res,400,'You cannot add yourself.');
+    const all=await friendRows(me);
+    if(all.length>=200)return fail(res,409,'Friend and request limit reached.');
+    const lo=Math.min(me,other),hi=Math.max(me,other),existing=all.find(x=>Number(x.user_a)===lo&&Number(x.user_b)===hi);
+    if(existing)return fail(res,409,existing.status==='accepted'?'You are already friends.':'A friend request already exists.');
+    await query(`INSERT INTO zorvi_friendships(user_a,user_b,requested_by,status,created_at,updated_at)
+      VALUES($1,$2,$3,'pending',$4,$4) ON CONFLICT DO NOTHING`,[lo,hi,me,since()]);
+    res.status(201).json({success:true});
+  }));
+  app.post('/api/social/friend-requests/:id/respond',requireUser,asyncHandler(async(req,res)=>{
+    const other=Number(req.params.id),me=uid(req),accept=req.body?.accept;
+    if(!validId(other)||other===me||typeof accept!=='boolean')return fail(res,400,'Invalid request.');
+    const lo=Math.min(me,other),hi=Math.max(me,other);
+    const q=accept?`UPDATE zorvi_friendships SET status='accepted',updated_at=$4
+      WHERE user_a=$1 AND user_b=$2 AND requested_by<>$3 AND status='pending'`:
+      `DELETE FROM zorvi_friendships WHERE user_a=$1 AND user_b=$2 AND requested_by<>$3 AND status='pending'`;
+    const args=accept?[lo,hi,me,since()]:[lo,hi,me];
+    const changed=await query(q,args);
+    if(!changed.rowCount)return fail(res,404,'Friend request not found.');
+    res.json({success:true});
+  }));
+  app.delete('/api/social/friends/:id', requireUser,asyncHandler(async(req,res)=>{
+    const other=Number(req.params.id),me=uid(req);
+    if(!validId(other)||other===me)return fail(res,400,'Invalid account.');
+    const removed=await query('DELETE FROM zorvi_friendships WHERE user_a=$1 AND user_b=$2 AND status=$3',
+      [Math.min(me,other),Math.max(me,other),'accepted']);
+    if(!removed.rowCount)return fail(res,404,'Friendship not found.');
+    res.json({success:true});
+  }));
+  async function isFriend(a,b) {
+    const out=await query(`SELECT 1 FROM zorvi_friendships WHERE user_a=$1 AND user_b=$2 AND status='accepted'`,
+      [Math.min(a,b),Math.max(a,b)]); return Boolean(out.rowCount);
+  }
+  async function partyFor(id){return (await query(`SELECT p.*,su.username AS host_username FROM zorvi_watch_parties p
+    LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id WHERE p.id=$1`,[id])).rows[0]||null;}
+  async function authorizedParty(req,res,requireJoined=true){
+    if(!roomId(req.params.id)) {fail(res,404,'Party not found.');return null;}
+    const party=await partyFor(req.params.id);
+    if(!party||party.ended_at||Number(party.expires_at)<=since()){fail(res,404,'Party ended or expired.');return null;}
+    const me=uid(req);
+    if(Number(party.host_id)===me)return party;
+    const invitation=await query('SELECT status FROM zorvi_party_invites WHERE party_id=$1 AND user_id=$2',[party.id,me]);
+    if(!invitation.rowCount || (requireJoined&&invitation.rows[0].status!=='joined') || ['declined','left'].includes(invitation.rows[0].status)){
+      fail(res,403,'You are not a member of this watch party.');return null;
+    }
+    return party;
+  }
+  app.post('/api/party',requireUser,asyncHandler(async(req,res)=>{
+    const me=uid(req), type=req.body?.media_type, id=Number(req.body?.media_id),season=Number(req.body?.season_number||0),episode=Number(req.body?.episode_number||0);
+    if(!['movie','tv'].includes(type)||!validId(id)||!Number.isInteger(season)||!Number.isInteger(episode)||
+      (type==='movie'&&(season!==0||episode!==0))||(type==='tv'&&(season<1||episode<1||season>99||episode>999)))return fail(res,400,'Choose a valid movie or episode.');
+    const meRow=await user(me);if(!meRow?.username)return fail(res,400,'Choose a username on Friends before hosting.');
+    const count=await query('SELECT COUNT(*)::int AS total FROM zorvi_watch_parties WHERE host_id=$1 AND ended_at IS NULL AND expires_at>$2',[me,since()]);
+    if(Number(count.rows[0].total)>=3)return fail(res,429,'You already have three active parties. End one first.');
+    const metadata=await tmdb(`/${type}/${id}`);
+    const title=String(metadata.title||metadata.name||'Untitled').slice(0,200);
+    const poster=typeof metadata.poster_path==='string'&&/^\/[\w.-]+$/.test(metadata.poster_path)?metadata.poster_path:'';
+    const token=crypto.randomBytes(16).toString('hex'),now=since();
+    await query(`INSERT INTO zorvi_watch_parties
+      (id,host_id,media_type,media_id,season_number,episode_number,title,poster_path,
+       is_playing,position_seconds,state_at,state_version,host_seen_at,created_at,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,FALSE,0,$9,0,$9,$9,$10)`,
+      [token,me,type,id,season,episode,title,poster,now,now+6*3600000]);
+    res.status(201).json({success:true,id:token,url:`/party/${token}`});
+  }));
+  app.get('/api/party/invites',requireUser,asyncHandler(async(req,res)=>{
+    const me=uid(req),rows=await query(`SELECT i.party_id,i.status,p.title,p.expires_at,su.username AS host
+      FROM zorvi_party_invites i JOIN zorvi_watch_parties p ON p.id=i.party_id
+      LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id
+      WHERE i.user_id=$1 AND i.status='pending' AND p.ended_at IS NULL AND p.expires_at>$2
+      ORDER BY i.created_at DESC LIMIT 30`,[me,since()]);
+    res.json({results:rows.rows.map(r=>({id:r.party_id,title:r.title,host:r.host||'Host'}))});
+  }));
+  app.get('/api/party/mine',requireUser,asyncHandler(async(req,res)=>{
+    const me=uid(req),now=since();
+    const result=await query(`SELECT p.id,p.title,p.media_type,p.media_id,p.host_id,p.expires_at,
+       su.username AS host_username,COALESCE(i.status,'host') AS status
+       FROM zorvi_watch_parties p
+       LEFT JOIN zorvi_party_invites i ON i.party_id=p.id AND i.user_id=$1
+       LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id
+       WHERE (p.host_id=$1 OR i.status='joined') AND p.ended_at IS NULL AND p.expires_at>$2
+       ORDER BY p.created_at DESC LIMIT 20`,[me,now]);
+    res.json({results:result.rows.map(r=>({id:r.id,title:r.title,host:r.host_username||'Host',
+      is_host:Number(r.host_id)===me,expires_at:Number(r.expires_at)}))});
+  }));
+  app.post('/api/party/:id/decline',requireUser,asyncHandler(async(req,res)=>{
+    if(!roomId(req.params.id))return fail(res,404,'Invitation not found.');
+    const result=await query(`UPDATE zorvi_party_invites SET status='declined'
+      WHERE party_id=$1 AND user_id=$2 AND status='pending'`,[req.params.id,uid(req)]);
+    if(!result.rowCount)return fail(res,404,'Invitation not found.');
+    res.json({success:true});
+  }));
+  app.post('/api/party/:id/invite',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    const me=uid(req),other=Number(req.body?.user_id);
+    if(me!==Number(p.host_id))return fail(res,403,'Only the host can invite.');
+    if(!validId(other)||other===me||!(await isFriend(me,other)))return fail(res,403,'Only accepted friends can be invited.');
+    const count=await query('SELECT COUNT(*)::int AS total FROM zorvi_party_invites WHERE party_id=$1 AND status IN ($2,$3)',[p.id,'pending','joined']);
+    if(Number(count.rows[0].total)>=7)return fail(res,409,'Watch party is full (8 people maximum).');
+    const r=await query(`INSERT INTO zorvi_party_invites(party_id,user_id,invited_by,status,created_at)
+      VALUES($1,$2,$3,'pending',$4) ON CONFLICT DO NOTHING`,[p.id,other,me,since()]);
+    if(!r.rowCount)return fail(res,409,'That friend has already been invited.');
+    res.status(201).json({success:true});
+  }));
+  app.post('/api/party/:id/join',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res,false);if(!p)return;
+    const me=uid(req);
+    if(me!==Number(p.host_id)){
+      if(!(await isFriend(me,Number(p.host_id))))return fail(res,403,'You must be friends with the host.');
+      const r=await query(`UPDATE zorvi_party_invites SET status='joined',last_seen_at=$3
+        WHERE party_id=$1 AND user_id=$2 AND status IN ('pending','joined')`,[p.id,me,since()]);
+      if(!r.rowCount)return fail(res,403,'Your invitation is no longer valid.');
+    }
+    res.json({success:true,party:safeRoom(p)});
+  }));
+  app.get('/api/party/:id',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    const members=await query(`SELECT i.user_id,i.status,i.last_seen_at,su.username FROM zorvi_party_invites i
+      LEFT JOIN zorvi_social_users su ON su.user_id=i.user_id WHERE i.party_id=$1 ORDER BY i.created_at ASC`,[p.id]);
+    const list=[{id:Number(p.host_id),username:p.host_username||'Host',role:'host',online:Number(p.host_seen_at)>since()-30000}];
+    for(const row of members.rows)list.push({id:Number(row.user_id),username:row.username||'Friend',role:row.status,online:row.status==='joined'&&Number(row.last_seen_at)>since()-30000});
+    res.json({party:safeRoom(p),members:list,viewer:{id:uid(req),host:uid(req)===Number(p.host_id)},server_now:since()});
+  }));
+  app.post('/api/party/:id/presence',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET host_seen_at=$2 WHERE id=$1',[p.id,since()]);
+    else await query('UPDATE zorvi_party_invites SET last_seen_at=$3 WHERE party_id=$1 AND user_id=$2',[p.id,uid(req),since()]);
+    res.json({success:true});
+  }));
+  app.post('/api/party/:id/state',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host controls playback.');
+    const kind=req.body?.action,position=req.body?.position_seconds;
+    if(!['play','pause','seek','sync'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
+      return fail(res,400,'Invalid playback state.');
+    // Only a native player reports this position. No external-iframe state is accepted.
+    const playing=kind==='play'?true:kind==='pause'?false:Boolean(p.is_playing);
+    const now=since();
+    await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
+      state_version=state_version+1,host_seen_at=$4 WHERE id=$1`,[p.id,playing,Math.round(position*10)/10,now]);
+    res.json({success:true});
+  }));
+  app.post('/api/party/:id/leave',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET ended_at=$2 WHERE id=$1',[p.id,since()]);
+    else await query(`UPDATE zorvi_party_invites SET status='left' WHERE party_id=$1 AND user_id=$2`,[p.id,uid(req)]);
+    res.json({success:true});
+  }));
+  return {init};
+};

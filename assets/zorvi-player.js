@@ -1,274 +1,521 @@
 'use strict';
-/* Zorvi Cinema Mode. Replaces the old oversized sidebar player.
-   Keeps the existing documented adapters, but does not certify their rights,
-   availability or ability to report progress. Only owner-authorized sources
-   added to SOURCES_BY_TITLE are auto-selected.
+/*
+  ZORVI PLAYER V3.1 (NO SANDBOX) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
+  Works with the existing Zorvi app.js, index.html, server.js and SQLite database.
+  Uses published iframe URL formats, not scraping, downloading or stream extraction.
+  Site operators must verify distribution rights before public deployment.
+  A documented embed URL does NOT guarantee the video is present, playable or licensed.
 */
 (() => {
+  // Public documentation provides these URL formats. They are NOT verified
+  // title availability or distribution licenses. The iframe is created only
+  // when the viewer selects a provider.
   const PROVIDERS = [
-    {id:'vidlink',name:'VidLink',host:'vidlink.pro',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/movie/${id}`:`/tv/${id}/${s}/${e}`},
-    {id:'cinesrc',name:'CineSrc',host:'cinesrc.st',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}?s=${s}&e=${e}`},
-    {id:'vidsrc',name:'VidSrc.to',host:'vidsrc.to',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
-    {id:'vidfast',name:'VidFast',host:'vidfast.vc',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/movie/${id}?autoPlay=false`:`/tv/${id}/${s}/${e}?autoPlay=false`},
-    {id:'vixsrc',name:'VixSrc',host:'vixsrc.to',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/movie/${id}?autoplay=false`:`/tv/${id}/${s}/${e}?autoplay=false`},
-    {id:'nontongo',name:'NontonGo',host:'www.nontongo.win',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
-    {id:'vidnest',name:'VidNest',host:'vidnest.fun',group:'Other sources',path:(kind,id,s,e)=>kind==='movie'?`/movie/${id}`:`/tv/${id}/${s}/${e}`},
-    {id:'my-server',name:'Zorvi Media',group:'Your sources',local:true}
+    { id: 'vidlink', name: 'VidLink', group: 'Premium', host: 'vidlink.pro',
+      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
+    { id: 'cinesrc', name: 'CineSrc', group: 'Premium', host: 'cinesrc.st',
+      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}?s=${s}&e=${e}` },
+    { id: 'vidsrc', name: 'VidSrc.to', group: 'More Servers', host: 'vidsrc.to',
+      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
+    { id: 'vidfast', name: 'VidFast', group: 'More Servers', host: 'vidfast.vc',
+      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}?autoPlay=false` : `/tv/${id}/${s}/${e}?autoPlay=false` },
+    { id: 'vixsrc', name: 'VixSrc', group: 'More Servers', host: 'vixsrc.to',
+      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}?autoplay=false` : `/tv/${id}/${s}/${e}?autoplay=false` },
+    { id: 'nontongo', name: 'NontonGo', group: 'More Servers', host: 'www.nontongo.win',
+      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
+    { id: 'vidnest', name: 'VidNest', group: 'More Servers', host: 'vidnest.fun',
+      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
+    { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
-  // Fill ONLY with video files or streaming URLs you are authorized to distribute.
-  // movie key: movie-12345 | episode key: tv-60735-s1-e12
+  const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
+
+  // Optional precise markers, in seconds from the beginning of an episode/movie.
+  // Example: 'tv-1399-s1-e1': 91, 'movie-155': 75.
+  // Without a marker, Skip Intro uses a clearly labelled approximate 85-second jump.
+  const INTRO_END_MARKERS = Object.freeze({});
+  const DEFAULT_INTRO_SKIP_SECONDS = 85;
+  const EPISODES_UNTIL_CHECK = 3;
+  const NEXT_EPISODE_DELAY_SECONDS = 6;
+
+  // Your own authorized MP4, WebM or licensed player streams can be added here.
+  // Movie: 'movie-<TMDB_ID>'. Episode: 'tv-<TMDB_ID>-s<SEASON>-e<EPISODE>'.
   const SOURCES_BY_TITLE = {
-    // 'movie-12345': [{provider:'my-server',kind:'mp4',url:'/assets/videos/film.mp4'}]
+    // 'movie-12345': [{ provider: 'my-server',kind:'mp4',url:'/assets/videos/film.mp4' }]
+  };
+
+  // Only exact, documented public embed domains are allowed inside iframes.
+  const TRUSTED_IFRAME_HOSTS = new Set(
+    PROVIDERS.filter(p => p.host).map(p => p.host)
+  );
+
+  const DEMO = {
+    provider: 'demo', name: 'Test player', group: 'Beta / Testing',
+    kind: 'mp4',
+    url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    demo: true
   };
   const $ = id => document.getElementById(id);
-  const elt = (tag,cls,text) => { const x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x; };
-  const hosts = new Set(PROVIDERS.filter(p=>p.host).map(p=>p.host));
-  const baseURL = location.origin === 'null' ? 'https://zorvi.invalid' : location.origin;
-  const safeText=x=>String(x??'').trim();
-  const clampInt=(n,min,max,fallback)=>Number.isInteger(Number(n))?Math.min(max,Math.max(min,Number(n))):fallback;
-  let overlay=null,mediaId='',mediaTitle='',source=null,season=1,episode=1,cardId=null,priorFocus=null;
-  let ambient=true,menuOpen=false,playingKey='',lastSave=0;
+  const make = (tag, cls, content) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (content !== undefined) el.textContent = content;
+    return el;
+  };
+
+  let overlay = null;
+  let mediaId = null;
+  let mediaTitle = '';
+  let lastCardId = null;
+  let currentSource = null;
+  let previousFocus = null;
+  let hiddenDetail = false;
+  let season = 1;
+  let episode = 1;
+  let lastProgressTime = 0;
+  let completedEpisodes = 0;
+  let completedEpisodeKeys = new Set();
+  let nextEpisodeTimer = null;
+  let nextEpisodeCountdown = null;
+  let currentActiveVideo = null;
+  let skipButton = null;
 
   const css = `
-  .zpv-overlay{position:fixed;inset:0;z-index:2147483000;overflow:auto;color:#f6f2ff;font-family:Outfit,'DM Sans',system-ui,sans-serif;background:#070612;isolation:isolate}
-  .zpv-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;background-color:#0a0715;background-position:center 22%;background-size:cover;transform:scale(1.035);filter:blur(3px);opacity:.76;transition:opacity .35s ease,filter .35s ease}
-  .zpv-overlay:before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(5,4,15,.35) 0%,rgba(5,4,15,.89) 62%,#060611 100%),linear-gradient(90deg,rgba(16,8,35,.64),transparent 55%,rgba(13,7,31,.55))}
-  .zpv-overlay:after{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.35;background:radial-gradient(ellipse at 20% 3%,rgba(179,99,255,.28),transparent 43%),radial-gradient(ellipse at 85% 75%,rgba(58,160,211,.16),transparent 45%)}
-  .zpv-overlay.zpv-no-ambient .zpv-ambient{opacity:0}
-  .zpv-shell{position:relative;z-index:2;width:min(100% - 40px,1330px);margin:0 auto;padding:26px 0 76px}
-  .zpv-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}
-  .zpv-brand{font-weight:800;letter-spacing:.26em;font-size:19px;color:#f5e9ff;text-shadow:0 0 24px rgba(202,140,255,.55)}
-  .zpv-brand span{color:#df91ff}
-  .zpv-utilities{display:flex;align-items:center;gap:10px}
-  .zpv-btn,.zpv-source,.zpv-episode button,.zpv-episode input{font:inherit}
-  .zpv-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 15px;border:1px solid rgba(220,184,255,.28);border-radius:14px;background:rgba(27,19,45,.56);color:#f6f0ff;backdrop-filter:blur(14px);font-size:13px;font-weight:650;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
-  .zpv-btn:hover{border-color:#d9a6ff;background:rgba(109,61,160,.35)}.zpv-btn:active{transform:scale(.98)}
-  .zpv-btn:focus-visible,.zpv-source:focus-visible,.zpv-episode input:focus-visible{outline:2px solid #f2baff;outline-offset:3px}
-  .zpv-btn.primary{border-color:rgba(228,175,255,.7);background:linear-gradient(120deg,rgba(129,89,228,.88),rgba(218,99,195,.8));box-shadow:0 5px 26px rgba(171,102,235,.23)}
-  .zpv-heading{display:grid;gap:9px;margin-bottom:18px}
-  .zpv-kicker{font-size:11px;letter-spacing:.29em;color:#d8b0fe;font-weight:750;text-transform:uppercase}
-  .zpv-title{margin:0;font-size:clamp(28px,3.3vw,48px);font-weight:750;letter-spacing:-.035em;line-height:1.06;overflow-wrap:anywhere}
-  .zpv-episode-caption{font-size:13px;color:#cfc3e0}
-  .zpv-theater{margin:0 auto;width:min(100%,1180px);position:relative}
-  .zpv-frame{overflow:hidden;border-radius:19px;border:1px solid rgba(220,180,255,.32);background:#080711;box-shadow:0 30px 100px rgba(0,0,0,.6),0 0 65px rgba(123,57,180,.11)}
-  .zpv-screen{width:100%;aspect-ratio:16 / 9;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(70,39,105,.3),rgba(5,4,12,.98) 67%);position:relative}
-  .zpv-screen video,.zpv-screen iframe{width:100%;height:100%;border:0;background:#000;display:block}
-  .zpv-empty{display:grid;justify-items:center;gap:15px;text-align:center;max-width:480px;padding:30px 18px;color:#c4b6d5}
-  .zpv-empty-mark{width:74px;height:74px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 34% 27%,rgba(255,193,255,.5),rgba(153,92,214,.18) 70%);border:1px solid rgba(215,160,255,.57);box-shadow:0 0 45px rgba(191,93,242,.21);color:#fff;font-size:28px}
-  .zpv-empty strong{font-size:clamp(18px,2vw,25px);color:#f9f2ff}.zpv-empty p{margin:0;line-height:1.6;font-size:13px}
-  .zpv-screen .zpv-cta{padding:12px 24px;border-radius:100px;background:linear-gradient(115deg,#8967ee,#db72bf);box-shadow:0 8px 32px rgba(189,103,222,.22);color:#fff;border:1px solid #d9b2ff;font:inherit;cursor:pointer}
-  .zpv-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 17px;border-top:1px solid rgba(220,180,255,.18);background:rgba(16,12,30,.86)}
-  .zpv-left,.zpv-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .zpv-state{font-size:12px;color:#c7b8d8;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .zpv-dot{width:7px;height:7px;display:inline-block;border-radius:50%;margin-right:8px;background:#a789cf;box-shadow:0 0 9px rgba(170,132,240,.5)}
-  .zpv-menu-anchor{position:relative}
-  .zpv-source-menu{position:absolute;bottom:calc(100% + 12px);left:0;width:min(330px,calc(100vw - 48px));max-height:min(390px,62vh);overflow:auto;z-index:4;border:1px solid rgba(226,186,255,.37);border-radius:17px;padding:13px;background:rgba(16,11,32,.98);box-shadow:0 25px 70px rgba(0,0,0,.65);backdrop-filter:blur(28px)}
-  .zpv-source-menu[hidden]{display:none}
-  .zpv-source-heading{font-size:10px;text-transform:uppercase;letter-spacing:.2em;font-weight:800;color:#d5b3f4;margin:11px 6px 9px}
-  .zpv-source{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;margin:5px 0;border-radius:10px;border:1px solid transparent;background:rgba(64,45,86,.42);color:#f1e8fa;cursor:pointer;font-size:13px;text-align:left}
-  .zpv-source:hover,.zpv-source[aria-pressed=true]{border-color:rgba(218,151,254,.7);background:rgba(117,76,160,.33)}
-  .zpv-source small{font-size:10px;color:#af9abe}.zpv-source:disabled{opacity:.5;cursor:not-allowed}
-  .zpv-source-note{margin:9px 5px 2px;color:#ac99b8;line-height:1.45;font-size:10px}
-  .zpv-episode{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid rgba(205,160,255,.16);padding:15px 0 0;margin-top:14px}
-  .zpv-episode label{display:flex;align-items:center;gap:7px;color:#d4c2e8;font-size:12px}
-  .zpv-episode input{width:64px;min-height:38px;border:1px solid rgba(228,181,255,.25);border-radius:10px;background:rgba(30,20,50,.75);color:#fff;padding:7px 9px}
-  .zpv-bottom{display:flex;justify-content:space-between;align-items:start;gap:16px;flex-wrap:wrap;margin-top:22px;color:#bdb0d4}
-  .zpv-bottom small{font-size:11px;line-height:1.6;max-width:760px}
-  .zpv-bottom .zpv-tag{padding:8px 11px;border-radius:20px;background:rgba(85,52,120,.25);border:1px solid rgba(205,154,248,.16);font-size:11px}
-  @media(max-width:660px){.zpv-shell{width:min(100% - 22px,1330px);padding:16px 0 38px}.zpv-header{margin-bottom:23px}.zpv-brand{font-size:14px}.zpv-heading{margin-bottom:12px}.zpv-controls{padding:11px}.zpv-btn{font-size:12px;min-height:38px;padding:8px 11px}.zpv-frame{border-radius:11px}.zpv-title{font-size:29px}.zpv-state{max-width:160px}.zpv-episode{gap:7px}.zpv-episode label{font-size:11px}}
-  @media(prefers-reduced-motion:reduce){.zpv-overlay *{transition:none!important;animation:none!important}}
+    .zpv-overlay{position:fixed;inset:0;z-index:2147483000;overflow:auto;background:rgba(4,3,11,.95);backdrop-filter:blur(15px);color:#f6f2ff;font-family:inherit}
+    .zpv-shell{max-width:1230px;margin:0 auto;padding:24px 18px 40px}
+    .zpv-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+    .zpv-brand{font-size:12px;letter-spacing:.18em;color:#c59bff;font-weight:800}
+    .zpv-title{font-size:clamp(19px,3vw,31px);font-weight:800;line-height:1.12;margin:5px 0}
+    .zpv-close,.zpv-btn{background:#241831;border:1px solid #735291;color:#f6f0ff;border-radius:10px;padding:10px 13px;font:inherit;font-size:13px;cursor:pointer}
+    .zpv-close:hover,.zpv-close:focus-visible,.zpv-btn:hover,.zpv-btn:focus-visible{border-color:#dabaff;outline:2px solid #c6a1fa;outline-offset:2px}
+    .zpv-grid{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:16px;align-items:start}
+    .zpv-stage,.zpv-panel{min-width:0;background:#110b20;border:1px solid #493360;border-radius:16px;overflow:hidden}
+    .zpv-screen{aspect-ratio:16/9;background:radial-gradient(ellipse at 48% 40%,#292047,#070610 74%);display:grid;place-items:center}
+    .zpv-screen video,.zpv-screen iframe{display:block;width:100%;height:100%;border:0;background:#000}
+    .zpv-prompt{text-align:center;max-width:420px;padding:20px;color:#b9abca;line-height:1.6;font-size:14px}
+    .zpv-prompt strong{display:block;color:#f8f3ff;font-size:20px;margin-bottom:9px}
+    .zpv-bottom{padding:14px 16px;border-top:1px solid #392945}
+    .zpv-status{font-size:13px;color:#cec0dc;line-height:1.5}
+    .zpv-actions{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
+    .zpv-panel{padding:16px}
+    .zpv-panel h2{font-size:18px;margin:2px 0 6px}.zpv-subtitle{font-size:12px;color:#a99abb;line-height:1.5;margin:0 0 16px}
+    .zpv-episode{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:14px}
+    .zpv-episode label{font-size:12px;color:#bfa9d7}.zpv-episode input{box-sizing:border-box;width:100%;margin-top:5px;background:#1e152a;border:1px solid #684d80;border-radius:8px;color:white;padding:9px;font:inherit}
+    .zpv-episode-controls{grid-column:1/-1;display:flex;gap:8px}.zpv-episode-controls button{flex:1}
+    .zpv-group{border-top:1px solid #392944;padding:12px 0 5px}.zpv-group h3{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#d2b4fc;margin:2px 0 10px}
+    .zpv-source{display:block;text-align:left;width:100%;padding:11px 12px;margin:7px 0;border:1px solid #57416a;border-radius:10px;background:#20182e;color:#f9f4ff;font:inherit;font-size:13px;cursor:pointer}
+    .zpv-source small{display:block;color:#b09fbf;margin-top:4px;font-size:11px;line-height:1.35}
+    .zpv-source[aria-pressed="true"]{border-color:#cb9cff;background:#3a2853;box-shadow:inset 0 0 0 1px #b78beb}
+    .zpv-source:disabled{opacity:.54;cursor:not-allowed}
+    .zpv-source:not(:disabled):hover,.zpv-source:not(:disabled):focus-visible{border-color:#d3b3ff;outline:2px solid #c6a1fa;outline-offset:2px}
+    .zpv-note{font-size:11px;line-height:1.5;color:#a28dac;margin-top:11px}
+    .zpv-skip{background:rgba(84,41,139,.94);border-color:#b280fa;font-weight:750}
+    .zpv-binge{position:absolute;inset:0;z-index:4;background:rgba(8,5,22,.95);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+    .zpv-screen{position:relative}
+    .zpv-binge-inner{max-width:470px;color:#f8f4ff}.zpv-binge-inner h3{font-size:clamp(23px,4vw,35px);margin:0 0 14px}.zpv-binge-inner p{color:#bdaccd;line-height:1.5}
+    .zpv-binge-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}
+    .zpv-binge-primary{background:#762be6;border-color:#a17bf7}
+    .zpv-btn[hidden]{display:none!important}
+    @media(max-width:860px){.zpv-grid{grid-template-columns:1fr}.zpv-shell{padding:14px 12px 30px}.zpv-panel{padding:13px}}
   `;
-  const stylesheet=elt('style');stylesheet.textContent=css;document.head.append(stylesheet);
+  const style = make('style');
+  style.textContent = css;
+  document.head.append(style);
 
-  function latestMediaId(){
-    try{if(typeof currentDetail==='string'&&/^(movie|tv)-[1-9]\d*$/.test(currentDetail))return currentDetail;}catch(_){}
-    return cardId;
+  function key() {
+    if (!mediaId) return '';
+    return mediaId.startsWith('tv-') ? `${mediaId}-s${season}-e${episode}` : mediaId;
   }
-  function latestTitle(){
-    try{if(typeof featured!=='undefined'&&featured?.title)return String(featured.title);}catch(_){}
-    return $('detailTitle')?.textContent?.trim()||'Selected title';
-  }
-  function getBackdrop(){
-    const raw=$('heroBackdrop')?.currentSrc||$('heroBackdrop')?.src||'';
-    try{const u=new URL(raw,baseURL);if(u.origin===baseURL||u.hostname==='image.tmdb.org')return u.href;}catch(_){}
-    return '';
-  }
-  function key(){return mediaId.startsWith('tv-')?`${mediaId}-s${season}-e${episode}`:mediaId;}
-  function isSeries(){return mediaId.startsWith('tv-');}
-  function sources(){
-    const parsed=/^(movie|tv)-([1-9]\d*)$/.exec(mediaId);
-    if(!parsed)return [];
-    const kind=parsed[1],id=Number(parsed[2]);if(!Number.isSafeInteger(id))return [];
-    const configured=Array.isArray(SOURCES_BY_TITLE[key()])?SOURCES_BY_TITLE[key()]:[];
-    const verified=configured.filter(s=>s&&s.provider==='my-server'&&allowedURL(s));
-    const documented=PROVIDERS.filter(p=>p.host).map(p=>({provider:p.id,name:p.name,kind:'iframe',url:`https://${p.host}${p.path(kind,id,season,episode)}`,unverified:true})).filter(allowedURL);
-    return [...verified,...documented];
-  }
-  function allowedURL(s){
-    if(!s||typeof s.url!=='string'||!['mp4','webm','iframe'].includes(s.kind))return false;
-    try{const u=new URL(s.url,baseURL);if(u.username||u.password)return false;
-      if(s.kind==='iframe')return u.protocol==='https:'&&hosts.has(u.hostname);
-      return (u.origin===baseURL&&u.pathname.startsWith('/assets/'))||(u.protocol==='https:'&&!s.unverified);
-    }catch(_){return false;}
-  }
-  function saveBeforeLeaving(){
-    const video=overlay?.querySelector('.zpv-screen video');
-    if(video&&!video.paused){video.pause();}
-    // Existing zorvi-progress.js listens to pause and pagehide; it uses
-    // fetch(...,keepalive:true) and records only actual direct-video timing.
-  }
-  function profile(){
-    saveBeforeLeaving();
-    fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'})
-      .then(r=>r.ok?r.json():{user:null}).then(data=>location.assign(data.user?'/profile':'/login'))
-      .catch(()=>location.assign('/login'));
-  }
-  function getScreen(){return overlay?.querySelector('.zpv-screen');}
-  function status(text){const item=overlay?.querySelector('.zpv-state');if(item)item.textContent=text;}
-  function stopMedia(){
-    const stage=getScreen();if(!stage)return;
-    const video=stage.querySelector('video');if(video){video.pause();video.removeAttribute('src');video.load();}
-    const frame=stage.querySelector('iframe');if(frame)frame.src='about:blank';
-  }
-  function empty(message){
-    if(!overlay)return;const stage=getScreen();stopMedia();stage.replaceChildren();
-    const content=elt('div','zpv-empty');
-    content.append(elt('span','zpv-empty-mark','▶'),elt('strong','', 'Ready when you are'),elt('p','',message));
-    const btn=elt('button','zpv-cta','Change Source');btn.type='button';btn.addEventListener('click',()=>toggleMenu(true));content.append(btn);stage.append(content);
-  }
-  function closeMenu(){menuOpen=false;const m=overlay?.querySelector('.zpv-source-menu');if(m)m.hidden=true;const b=overlay?.querySelector('#zpv-change');if(b)b.setAttribute('aria-expanded','false');}
-  function toggleMenu(force){
-    const m=overlay?.querySelector('.zpv-source-menu');if(!m)return;
-    menuOpen=typeof force==='boolean'?force:!menuOpen;m.hidden=!menuOpen;overlay.querySelector('#zpv-change')?.setAttribute('aria-expanded',String(menuOpen));
-    if(menuOpen)m.querySelector('.zpv-source:not(:disabled)')?.focus();
-  }
-  function renderMenu(){
-    const menu=overlay?.querySelector('.zpv-source-menu');if(!menu)return;menu.replaceChildren();
-    const choices=sources();
-    if(choices.some(s=>!s.unverified)){
-      menu.append(elt('div','zpv-source-heading','Your configured sources'));
-      for(const s of choices.filter(s=>!s.unverified))addOption(s,menu);
-    }
-    if(choices.some(s=>s.unverified)){
-      menu.append(elt('div','zpv-source-heading','Other sources'));
-      for(const s of choices.filter(s=>s.unverified))addOption(s,menu);
-      menu.append(elt('p','zpv-source-note','External embeds are unverified. Loading an iframe does not prove a movie plays or that a provider has distribution rights.'));
-    }
-    if(!choices.length)menu.append(elt('p','zpv-source-note','No sources available for this title.'));
-  }
-  function addOption(s,menu){
-    const b=elt('button','zpv-source');b.type='button';b.dataset.provider=s.provider;
-    b.setAttribute('aria-pressed',String(source?.provider===s.provider));
-    b.append(elt('span','',s.name||PROVIDERS.find(p=>p.id===s.provider)?.name||s.provider),elt('small','',s.unverified?'External':'Configured'));
-    b.addEventListener('click',()=>play(s));menu.append(b);
-  }
-  function play(s){
-    if(!overlay||!allowedURL(s))return;
-    stopMedia();const stage=getScreen();stage.replaceChildren();source=s;playingKey=key();closeMenu();renderMenu();
-    const url=new URL(s.url,baseURL);
-    if(s.kind==='iframe'){
-      const frame=elt('iframe');frame.title=`External streaming provider: ${s.name||s.provider}`;frame.src=url.href;frame.referrerPolicy='no-referrer';frame.allow='autoplay; fullscreen; picture-in-picture';frame.allowFullscreen=true;
-      // Deliberately no broad sandbox override. Existing external providers
-      // have varied requirements; NEVER assume they are safe or licensed.
-      stage.append(frame);
-      frame.addEventListener('load',()=>status(`Embedded page loaded · ${s.name||s.provider} · playback unverified`),{once:true});
-      status(`Opening external source · ${s.name||s.provider}`);
-    }else{
-      const video=elt('video');video.controls=true;video.preload='metadata';video.playsInline=true;video.src=url.href;
-      if(Array.isArray(s.subtitles))for(const t of s.subtitles){if(!t||typeof t.url!=='string')continue;
-        try{const u=new URL(t.url,baseURL);if(u.origin!==baseURL||!u.pathname.startsWith('/assets/'))continue;
-          const track=elt('track');track.kind='subtitles';track.label=String(t.label||'Subtitles');track.srclang=String(t.lang||'en');track.src=u.href;video.append(track);
-        }catch(_){}
+  function getCurrentId() {
+    // app.js defines currentDetail at top level, and this script loads after it.
+    try {
+      if (typeof currentDetail !== 'undefined' && /^(movie|tv)-\d+$/.test(currentDetail)) {
+        return currentDetail;
       }
-      stage.append(video);
-      video.addEventListener('playing',()=>status('Playing · progress available for signed-in accounts'));
-      video.addEventListener('waiting',()=>status('Buffering…'));
-      video.addEventListener('ended',()=>status('Playback finished'));
-      video.addEventListener('error',()=>status('Playback failed. Try another authorized source.'));
-      status('Loading video…');
-      void video.play().catch(()=>status('Press Play to begin.'));
-    }
+    } catch (_) { /* fallback */ }
+    return lastCardId;
   }
-  function switchEpisode(s,e){
-    if(!isSeries()||!overlay)return;
-    season=clampInt(s,1,99,season);episode=clampInt(e,1,999,episode);
-    overlay.querySelector('[data-episode=season]').value=String(season);
-    overlay.querySelector('[data-episode=episode]').value=String(episode);
-    overlay.querySelector('.zpv-episode-caption').textContent=`Season ${season} · Episode ${episode}`;
-    source=null;stopMedia();renderMenu();empty('Select a source for this episode. Progress will be tracked only when its player reports real playback time.');
-    status('Episode changed · waiting for source');
-    const preferred=sources().find(s=>!s.unverified);if(preferred)play(preferred);
-    if(location.pathname.startsWith('/watch/tv/')){
-      const url=new URL(location.href);url.searchParams.set('season',String(season));url.searchParams.set('episode',String(episode));history.replaceState(history.state,'',url);
+  function urlFor(source) {
+    if (!source || !['mp4','webm','iframe'].includes(source.kind)) return null;
+    if (typeof source.url !== 'string') return null;
+    let url;
+    try { url = new URL(source.url, location.origin); } catch (_) { return null; }
+    if (url.username || url.password) return null;
+    if (source.kind === 'iframe') {
+      return url.protocol === 'https:' && TRUSTED_IFRAME_HOSTS.has(url.hostname) ? url : null;
     }
-  }
-  function close(){
-    if(!overlay)return;saveBeforeLeaving();stopMedia();overlay.remove();overlay=null;source=null;closeMenu();
-    document.body.classList.remove('zpv-open');
-    if(location.pathname.startsWith('/watch/')){
-      const match=/^\/watch\/(movie|tv)\/(\d+)/.exec(location.pathname);
-      if(match)history.replaceState(null,'',`/${match[1]==='tv'?'series':'movie'}/${match[2]}`);
+    if (url.origin === location.origin) {
+      return url.pathname.startsWith('/assets/') ? url : null;
     }
-    priorFocus?.isConnected&&priorFocus.focus();
+    return url.protocol === 'https:' ? url : null;
   }
-  function btn(text,cssClass,click){const b=elt('button',`zpv-btn ${cssClass||''}`,text);b.type='button';if(typeof click==='function')b.addEventListener('click',click);return b;}
-  function open(){
-    if(overlay)return;
-    mediaId=latestMediaId();if(!/^(movie|tv)-[1-9]\d+$/.test(mediaId))return;
-    mediaTitle=latestTitle();
-    try{if(isSeries()&&typeof currentSeason!=='undefined')season=clampInt(currentSeason,1,99,1);else season=1;
-      if(isSeries()&&typeof currentEpisode!=='undefined')episode=clampInt(currentEpisode,1,999,1);else episode=1;
-    }catch(_){season=1;episode=1;}
-    priorFocus=document.activeElement;ambient=true;menuOpen=false;source=null;
-    overlay=elt('div','zpv-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',`Watch ${mediaTitle}`);
-    const bg=elt('div','zpv-ambient');const image=getBackdrop();if(image)bg.style.backgroundImage=`url(${JSON.stringify(image)})`;overlay.append(bg);
-    const shell=elt('div','zpv-shell');const header=elt('header','zpv-header');
-    const brand=elt('div','zpv-brand');brand.innerHTML='ZORVI<span>✦</span>';
-    const right=elt('div','zpv-utilities');right.append(btn('← Back','',close),btn('◯ Profile','',profile));header.append(brand,right);
-    const heading=elt('div','zpv-heading');heading.append(elt('div','zpv-kicker','ZORVI · CINEMA MODE'));
-    const title=elt('h1','zpv-title',mediaTitle);heading.append(title);
-    const epCaption=elt('div','zpv-episode-caption',isSeries()?`Season ${season} · Episode ${episode}`:'');heading.append(epCaption);
-    const theater=elt('main','zpv-theater');const frame=elt('section','zpv-frame');const stage=elt('div','zpv-screen');
-    const toolbar=elt('div','zpv-controls');const left=elt('div','zpv-left');
-    const state=elt('div','zpv-state','Waiting for source');state.prepend(elt('i','zpv-dot'));
-    left.append(state);const rightToolbar=elt('div','zpv-right');
-    const sourceAnchor=elt('div','zpv-menu-anchor');const sourceBtn=btn('⇄ Change Source','',()=>toggleMenu());sourceBtn.id='zpv-change';sourceBtn.setAttribute('aria-haspopup','true');sourceBtn.setAttribute('aria-expanded','false');
-    const menu=elt('div','zpv-source-menu');menu.hidden=true;menu.id='zpv-source-menu';sourceBtn.setAttribute('aria-controls',menu.id);
-    sourceAnchor.append(sourceBtn,menu);
-    rightToolbar.append(sourceAnchor,btn('↻ Retry','',()=>source?play(source):toggleMenu(true)),btn('▣ Fullscreen','',()=>{const element=stage.querySelector('video,iframe')||frame;if(typeof element.requestFullscreen==='function')void element.requestFullscreen().catch(()=>{});}),btn('✧ Ambient','',()=>{ambient=!ambient;overlay?.classList.toggle('zpv-no-ambient',!ambient);}));
-    toolbar.append(left,rightToolbar);frame.append(stage,toolbar);theater.append(frame);
-    if(isSeries()){
-      const controls=elt('div','zpv-episode');
-      for(const [name,label,value] of [['season','Season',season],['episode','Episode',episode]]){
-        const wrap=elt('label','',label);const input=elt('input');input.type='number';input.min='1';input.max=name==='season'?'99':'999';input.value=String(value);input.dataset.episode=name;input.setAttribute('aria-label',label);
-        input.addEventListener('change',()=>switchEpisode(controls.querySelector('[data-episode=season]').value,controls.querySelector('[data-episode=episode]').value));wrap.append(input);controls.append(wrap);
+  function configuredForCurrent() {
+    const media = /^(movie|tv)-([1-9]\d*)$/.exec(mediaId || '');
+    if (!media) return [];
+    const kind = media[1], id = Number(media[2]);
+    if (!Number.isSafeInteger(id)) return [];
+    const result = [];
+    const manual = SOURCES_BY_TITLE[key()] || [];
+    for (const source of manual) {
+      const provider = PROVIDERS.find(p => p.id === source.provider);
+      if (provider && urlFor(source)) result.push(source);
+    }
+    for (const provider of PROVIDERS) {
+      if (!provider.host) continue;
+      const url = `https://${provider.host}${provider.path(kind,id,season,episode)}`;
+      const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
+      if (urlFor(source)) result.push(source);
+    }
+    return result;
+  }
+  function status(message) {
+    if (overlay) overlay.querySelector('.zpv-status').textContent = message;
+  }
+  function prompt(headline, message) {
+    if (!overlay) return;
+    const screen = overlay.querySelector('.zpv-screen');
+    screen.replaceChildren();
+    const promptBox = make('div', 'zpv-prompt');
+    promptBox.append(make('strong', '', headline), make('span', '', message));
+    screen.append(promptBox);
+  }
+  function stopMedia() {
+    if (nextEpisodeTimer) { clearTimeout(nextEpisodeTimer); nextEpisodeTimer = null; }
+    if (nextEpisodeCountdown) { clearInterval(nextEpisodeCountdown); nextEpisodeCountdown = null; }
+    currentActiveVideo = null;
+    skipButton?.remove(); skipButton = null;
+    if (!overlay) return;
+    const video = overlay.querySelector('video');
+    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+    const iframe = overlay.querySelector('iframe');
+    if (iframe) iframe.src = 'about:blank';
+  }
+  function progressKey(source) { return `zorvi-progress-v2:${key()}:${source.provider}`; }
+  function persistProgress(video, source) {
+    if (source.demo || !Number.isFinite(video.currentTime)) return;
+    try { localStorage.setItem(progressKey(source), String(Math.floor(video.currentTime))); } catch (_) {}
+  }
+  function introEndForCurrent() {
+    const marker = Number(INTRO_END_MARKERS[key()]);
+    return Number.isFinite(marker) && marker > 0 ? marker : null;
+  }
+  function installSkipIntro(video) {
+    const row = overlay?.querySelector('.zpv-actions');
+    if (!row || !video) return;
+    const precise = introEndForCurrent();
+    const button = make('button', 'zpv-btn zpv-skip', precise !== null ? 'Skip Intro' : 'Skip Intro · ~85s');
+    button.type = 'button';
+    button.title = precise !== null ? 'Jump to the configured end of the intro' : 'No exact intro markers are available. Skip approximately 85 seconds.';
+    button.addEventListener('click', () => {
+      if (!Number.isFinite(video.duration) || !video.duration) {
+        status('Video timeline not ready yet. Try Skip Intro after playback starts.');return;
       }
-      controls.append(btn('← Previous','',()=>episode>1?switchEpisode(season,episode-1):null),btn('Next Episode →','',()=>switchEpisode(season,episode+1)));
-      theater.append(controls);
-    }
-    const bottom=elt('div','zpv-bottom');bottom.append(elt('small','','Use Change Source if playback is unavailable. Third-party embeds may not expose play status, seeking, or timestamps. Zorvi never invents watch progress.'));
-    bottom.append(elt('span','zpv-tag','Powered by your existing Zorvi catalog'));theater.append(bottom);
-    shell.append(header,heading,theater);overlay.append(shell);document.body.append(overlay);document.body.classList.add('zpv-open');
-    renderMenu();empty('Choose a configured source to start watching. External providers may require separate verification.');
-    // Autoselect sources the Zorvi operator explicitly configured.
-    const preferred=sources().find(s=>!s.unverified);if(preferred)play(preferred);
-    overlay.querySelector('.zpv-utilities button')?.focus();
+      const target = precise !== null ? Math.max(video.currentTime,precise) : video.currentTime + DEFAULT_INTRO_SKIP_SECONDS;
+      video.currentTime = Math.min(Math.max(0,video.duration - 5),target);
+      if (precise !== null) button.hidden = true;
+      status(precise !== null ? 'Skipped the configured intro.' : 'Skipped approximately 85 seconds. This episode has no verified intro timestamps.');
+    });
+    row.append(button); skipButton = button;
+    if (precise !== null) video.addEventListener('timeupdate', () => { button.hidden = video.currentTime >= precise - 2; });
+    video.addEventListener('loadedmetadata', () => {button.disabled = false;});
   }
-  document.addEventListener('click',event=>{
-    const card=event.target.closest?.('.poster-card');if(card?.dataset?.id)cardId=card.dataset.id;
-    const watch=event.target.closest?.('#detailWatch');if(!watch)return;
-    event.preventDefault();event.stopImmediatePropagation();open();
-  },true);
-  document.addEventListener('keydown',event=>{
-    if(!overlay)return;
-    if(event.key==='Escape'||event.key==='BrowserBack'||event.key==='GoBack'){
-      event.preventDefault();event.stopImmediatePropagation();if(menuOpen)closeMenu();else close();return;
+  function bingeOverlay(heading, description, buttons) {
+    if (!overlay) return;
+    const screen = overlay.querySelector('.zpv-screen');
+    screen.querySelector('.zpv-binge')?.remove();
+    const sheet = make('div', 'zpv-binge');
+    const inner = make('div', 'zpv-binge-inner');
+    inner.append(make('h3', '', heading), make('p', '', description));
+    const actions = make('div', 'zpv-binge-actions');
+    for (const item of buttons) {
+      const button = make('button', 'zpv-btn'+(item.primary?' zpv-binge-primary':''), item.label);
+      button.type='button';
+      button.addEventListener('click', () => {sheet.remove();item.action();});
+      actions.append(button);
     }
-    if(event.key==='Tab'){
-      const controls=[...overlay.querySelectorAll('button:not([disabled]),input:not([disabled]),video[controls]')].filter(x=>x.offsetParent!==null);
-      if(!controls.length)return;
-      if(event.shiftKey&&document.activeElement===controls[0]){event.preventDefault();controls.at(-1).focus();}
-      if(!event.shiftKey&&document.activeElement===controls.at(-1)){event.preventDefault();controls[0].focus();}
+    inner.append(actions);sheet.append(inner);screen.append(sheet);
+  }
+  async function getNextEpisode() {
+    // Check the season episode count so a completed finale can roll over to next season.
+    const id = /^tv-(\d+)$/.exec(mediaId || '')?.[1];
+    if (id) {
+      try {
+        const response = await fetch('/api/media/tv/'+id+'/season/'+season, {credentials:'same-origin'});
+        if (response.ok) {
+          const data = await response.json();
+          const episodes = Array.isArray(data.episodes) ? data.episodes : Array.isArray(data.season?.episodes) ? data.season.episodes : null;
+          const max = episodes?.reduce((n,ep) => Math.max(n,Number(ep.episode_number||ep.episodeNumber||0)),0);
+          if (max && episode >= max) return {season: season+1,episode:1};
+        }
+      } catch (_) { /* metadata isn't required to use Next Episode */ }
     }
-  },true);
+    return {season,episode:episode+1};
+  }
+  async function continueToNext(previousProvider) {
+    if (!overlay || !mediaId?.startsWith('tv-')) return;
+    const next = await getNextEpisode();
+    if (!overlay) return;
+    switchEpisode(next.season,next.episode);
+    // The same server may offer the next episode, but it is not guaranteed.
+    const source = configuredForCurrent().find(item => item.provider===previousProvider);
+    if (source) {play(source);status('Next episode selected. Waiting for playback from the selected server.');}
+    else status('Next episode selected. Choose a compatible source.');
+  }
+  function onEpisodeCompleted(source) {
+    if (!overlay || !mediaId?.startsWith('tv-') || !source || source.demo) return;
+    const finishedKey = key();
+    if (completedEpisodeKeys.has(finishedKey)) return;
+    completedEpisodeKeys.add(finishedKey);
+    completedEpisodes++;
+    const provider = source.provider;
+    if (completedEpisodes >= EPISODES_UNTIL_CHECK) {
+      completedEpisodes = 0;
+      bingeOverlay('Are you still watching?', 'You have finished three episodes. Continue the series or stop autoplay.', [
+        {label:'Stop watching',action:()=>status('Autoplay paused. Choose Next Episode whenever you are ready.')},
+        {label:'Continue watching',primary:true,action:()=>continueToNext(provider)}
+      ]);
+      return;
+    }
+    let seconds = NEXT_EPISODE_DELAY_SECONDS;
+    bingeOverlay('Up next', `The next episode starts automatically in ${seconds} seconds.`, [
+      {label:'Cancel autoplay',action:()=>{if(nextEpisodeTimer)clearTimeout(nextEpisodeTimer);if(nextEpisodeCountdown)clearInterval(nextEpisodeCountdown);nextEpisodeTimer=null;nextEpisodeCountdown=null;status('Autoplay cancelled.');}},
+      {label:'Play next now',primary:true,action:()=>{if(nextEpisodeTimer)clearTimeout(nextEpisodeTimer);if(nextEpisodeCountdown)clearInterval(nextEpisodeCountdown);nextEpisodeTimer=null;nextEpisodeCountdown=null;continueToNext(provider);}}
+    ]);
+    const message = overlay.querySelector('.zpv-binge p');
+    nextEpisodeCountdown = setInterval(()=>{
+      seconds--;
+      if (message?.isConnected) message.textContent = `The next episode starts automatically in ${seconds} seconds.`;
+      else {clearInterval(nextEpisodeCountdown);nextEpisodeCountdown=null;}
+    },1000);
+    nextEpisodeTimer = setTimeout(()=>{
+      clearInterval(nextEpisodeCountdown);nextEpisodeCountdown=null;nextEpisodeTimer=null;
+      overlay?.querySelector('.zpv-binge')?.remove();
+      continueToNext(provider);
+    },NEXT_EPISODE_DELAY_SECONDS*1000);
+  }
+  function play(source) {
+    if (!overlay) return;
+    const url = urlFor(source);
+    if (!url) { status('Source rejected: invalid URL or unapproved embedded player.'); return; }
+    stopMedia();
+    currentSource = source;
+    renderServers();
+    const screen = overlay.querySelector('.zpv-screen');
+    screen.replaceChildren();
+    if (source.kind === 'iframe') {
+      status('This iframe does not expose seeking or precise episode completion unless its provider sends supported player events.');
+      const frame = make('iframe');
+      frame.title = `External provider player — ${source.name || source.provider}`;
+      frame.src = url.href;
+      // NOTE: iframe sandbox is intentionally omitted for compatibility with
+      // external players that reject sandboxed embeds. An unsandboxed iframe
+      // can open popups and navigate visitors; keep this for local testing
+      // only until each provider's security and distribution rights are vetted.
+      frame.allow = 'autoplay; fullscreen; picture-in-picture';
+      frame.referrerPolicy = 'no-referrer';
+      frame.allowFullscreen = true;
+      screen.append(frame);
+      frame.addEventListener('load', () => status('Embedded page loaded. This does not confirm the selected video is available or playing.'));
+      status('Loading the external player. A documented embed is not a verified playable stream.');
+      return;
+    }
+    const video = make('video');
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.src = url.href;
+    if (Array.isArray(source.subtitles)) {
+      for (const trackSpec of source.subtitles) {
+        if (!trackSpec || typeof trackSpec.url !== 'string') continue;
+        let trackURL;
+        try { trackURL = new URL(trackSpec.url, location.origin); } catch (_) { continue; }
+        if (trackURL.origin !== location.origin || !trackURL.pathname.startsWith('/assets/')) continue;
+        const track = make('track');
+        track.kind = 'subtitles'; track.label = String(trackSpec.label || 'Subtitles');
+        track.srclang = String(trackSpec.lang || 'en'); track.src = trackURL.href;
+        video.append(track);
+      }
+    }
+    video.addEventListener('loadedmetadata', () => {
+      if (source.demo) return;
+      try {
+        const previous = Number(localStorage.getItem(progressKey(source)));
+        if (Number.isFinite(previous) && previous > 5 && previous < video.duration - 10) video.currentTime = previous;
+      } catch (_) {}
+    }, { once: true });
+    video.addEventListener('timeupdate', () => {
+      if (Date.now() - lastProgressTime < 10000) return;
+      lastProgressTime = Date.now();
+      persistProgress(video, source);
+    });
+    video.addEventListener('pause', () => persistProgress(video, source));
+    video.addEventListener('ended', () => {
+      if (!source.demo) try { localStorage.removeItem(progressKey(source)); } catch (_) {}
+      if (mediaId?.startsWith('tv-')) onEpisodeCompleted(source);
+      else status('Playback ended.');
+    });
+    video.addEventListener('waiting', () => status('Buffering… You can retry or switch to another configured source.'));
+    video.addEventListener('playing', () => status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'));
+    video.addEventListener('error', () => status('Playback failed. Check the URL, format, availability, cross-origin permissions or try another configured source.'));
+    screen.append(video);
+    currentActiveVideo = video;
+    if (!source.demo) installSkipIntro(video);
+    video.play().catch(() => { /* user can press play manually */ });
+    status(source.demo ? 'This is a CC0 demo video, NOT the selected title.' : 'Loading configured media source…');
+    video.focus();
+  }
+  function renderServers() {
+    if (!overlay) return;
+    const host = overlay.querySelector('.zpv-groups');
+    host.replaceChildren();
+    const sources = configuredForCurrent();
+    for (const group of GROUPS) {
+      const section = make('section', 'zpv-group');
+      section.append(make('h3', '', group));
+      const providers = PROVIDERS.filter(p => p.group === group);
+      for (const provider of providers) {
+        const source = sources.find(s => s.provider === provider.id);
+        const btn = make('button', 'zpv-source', provider.name);
+        btn.type = 'button';
+        btn.disabled = !source;
+        btn.setAttribute('aria-pressed', String(Boolean(source && currentSource === source)));
+        btn.append(make('small', '', source ? (source.documented ? 'Documented embed · actual playback unverified' : `${source.kind.toUpperCase()} · configured media`) : 'No source configured'));
+        if (source) btn.addEventListener('click', () => play(source));
+        section.append(btn);
+      }
+      if (group === 'Beta / Testing') {
+        const demoButton = make('button', 'zpv-source', 'Demo player · Sample video');
+        demoButton.type = 'button';
+        demoButton.setAttribute('aria-pressed', String(currentSource === DEMO));
+        demoButton.append(make('small', '', 'CC0 sample · Never the selected movie or episode'));
+        demoButton.addEventListener('click', () => play(DEMO));
+        section.append(demoButton);
+      }
+      host.append(section);
+    }
+  }
+  function switchEpisode(nextSeason, nextEpisode) {
+    season = Math.max(1, Math.min(999, Number(nextSeason) || 1));
+    episode = Math.max(1, Math.min(999, Number(nextEpisode) || 1));
+    stopMedia(); currentSource = null;
+    overlay.querySelector('[data-episode=season]').value = String(season);
+    overlay.querySelector('[data-episode=episode]').value = String(episode);
+    renderServers();
+    prompt(`Season ${season} · Episode ${episode}`, 'Choose a provider to request this episode. Check availability inside the player.');
+    status(`Episode selected: S${season} E${episode}. Choose a provider to load the embed.`);
+  }
+  function close() {
+    if (!overlay) return;
+    stopMedia();
+    overlay.remove(); overlay = null; currentSource = null;
+    const detail = $('detailOverlay');
+    if (hiddenDetail && detail) detail.hidden = false;
+    else document.body.classList.remove('modal-open');
+    if (previousFocus?.isConnected) previousFocus.focus();
+  }
+  function open() {
+    if (overlay) return;
+    mediaId = getCurrentId();
+    if (!mediaId) { window.alert('Open the movie or show details before clicking Watch.'); return; }
+    mediaTitle = $('detailTitle')?.textContent?.trim() || 'Selected title';
+    season = 1; episode = 1; currentSource = null; lastProgressTime = 0;
+    completedEpisodeKeys.clear(); completedEpisodes = 0;
+    previousFocus = document.activeElement;
+    hiddenDetail = Boolean($('detailOverlay') && !$('detailOverlay').hidden);
+    if ($('detailOverlay')) $('detailOverlay').hidden = true;
+    document.body.classList.add('modal-open');
+    overlay = make('div', 'zpv-overlay');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', `Zorvi player for ${mediaTitle}`);
+    const shell = make('div', 'zpv-shell');
+    const head = make('div', 'zpv-head');
+    const title = make('div');
+    title.append(make('div', 'zpv-brand', 'ZORVI · PLAYER'), make('div', 'zpv-title', mediaTitle));
+    const closeButton = make('button', 'zpv-close', '✕ Close');
+    closeButton.type = 'button';
+    closeButton.addEventListener('click', close);
+    head.append(title, closeButton);
+    const grid = make('div', 'zpv-grid');
+    const stage = make('section', 'zpv-stage');
+    stage.append(make('div', 'zpv-screen'));
+    const bottom = make('div', 'zpv-bottom');
+    bottom.append(make('div', 'zpv-status', 'Select a source to start playback.'));
+    const actions = make('div', 'zpv-actions');
+    const retry = make('button', 'zpv-btn', 'Retry source');
+    retry.type = 'button';
+    retry.addEventListener('click', () => { if (currentSource) play(currentSource); });
+    actions.append(retry);
+    bottom.append(actions); stage.append(bottom);
+    const panel = make('aside', 'zpv-panel');
+    panel.append(make('h2', '', 'Streaming servers'));
+    panel.append(make('p', 'zpv-subtitle', 'Select a provider to load its published embed player. Listing is not a guarantee of availability, safety or licensing.'));
+    if (mediaId.startsWith('tv-')) {
+      const controls = make('div', 'zpv-episode');
+      for (const [labelText, prop] of [['Season', 'season'], ['Episode', 'episode']]) {
+        const label = make('label', '', labelText);
+        const field = make('input');
+        field.type = 'number'; field.min = '1'; field.max = '999'; field.step = '1'; field.value = '1';
+        field.dataset.episode = prop;
+        field.setAttribute('aria-label', labelText);
+        field.addEventListener('change', () => switchEpisode(
+          controls.querySelector('[data-episode=season]').value,
+          controls.querySelector('[data-episode=episode]').value
+        ));
+        label.append(field); controls.append(label);
+      }
+      const epActions = make('div', 'zpv-episode-controls');
+      const previous = make('button', 'zpv-btn', '← Previous');
+      const next = make('button', 'zpv-btn', 'Next Episode →');
+      previous.addEventListener('click', () => switchEpisode(season, episode - 1));
+      next.addEventListener('click', () => switchEpisode(season, episode + 1));
+      epActions.append(previous, next); controls.append(epActions); panel.append(controls);
+    }
+    panel.append(make('div', 'zpv-groups'));
+    panel.append(make('p', 'zpv-note', 'Direct video supports Skip Intro, next-episode autoplay and a viewing check every three completed episodes. External iframes only support these controls when their provider exposes a working player API. A manual Next Episode button is always available for shows.'));
+    grid.append(stage, panel); shell.append(head, grid); overlay.append(shell);
+    document.body.append(overlay);
+    prompt('Choose a streaming server', 'Each provider opens its own embedded player. If it fails, choose another. Zorvi cannot confirm which titles are available.');
+    renderServers();
+    closeButton.focus();
+  }
+
+  // Optional status updates, only if the currently loaded iframe sends them.
+  window.addEventListener('message', event => {
+    const iframe = overlay?.querySelector('.zpv-screen iframe');
+    if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
+    const expectedOrigin = new URL(currentSource.url).origin;
+    if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
+    if (currentSource.provider === 'cinesrc') {
+      if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
+      if (event.data.type === 'cinesrc:error') status('CineSrc reported an error. Select another server.');
+      if (event.data.type === 'cinesrc:ended') onEpisodeCompleted(currentSource);
+    }
+    if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
+      if (event.data.data?.event === 'play') status('VixSrc reports playback started.');
+      if (event.data.data?.event === 'ended') onEpisodeCompleted(currentSource);
+    }
+  });
+
+  // Capture the Watch click before the existing app.js placeholder toast.
+  document.addEventListener('click', event => {
+    const card = event.target.closest?.('.poster-card');
+    if (card?.dataset?.id) lastCardId = card.dataset.id;
+    if (!event.target.closest?.('#detailWatch')) return;
+    event.preventDefault(); event.stopImmediatePropagation(); open();
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (!overlay) return;
+    if (event.key === 'Escape' || event.key === 'BrowserBack' || event.key === 'GoBack') {
+      event.preventDefault(); event.stopImmediatePropagation(); close(); return;
+    }
+    if (event.key === 'Tab') {
+      const focusables = [...overlay.querySelectorAll('button:not([disabled]),input:not([disabled]),video[controls]')];
+      if (!focusables.length) return;
+      if (event.shiftKey && document.activeElement === focusables[0]) {
+        event.preventDefault(); focusables.at(-1).focus();
+      } else if (!event.shiftKey && document.activeElement === focusables.at(-1)) {
+        event.preventDefault(); focusables[0].focus();
+      }
+    }
+  }, true);
 })();

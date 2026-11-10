@@ -45,17 +45,18 @@
     <a href="/sports?sport=Baseball" data-sport="Baseball">Baseball</a>
     <a href="/sports?view=ppv" data-view="ppv">PPV ✦</a>
     <a href="/sports?view=tv" data-view="tv">Live TV</a>
+    <a href="/sports?view=uk" data-view="uk">UK TV</a>
   </nav>
   <div class="headright"><a class="switch-movies" href="/movies" aria-label="Switch to Zorvi Movies"><span class="switch-glyph">↔</span> Movies</a><a class="round" href="/profile" title="Profile" aria-label="Profile">Z</a></div>
 </div></header>
 <section class="hero"><div class="wrap" style="width:100%"><div class="herocontent"><div class="eyebrow"><span class="livedot"></span> ZORVI SPORTS · LIVE EVENTS</div><h1>Every moment.<br><em>Every game.</em></h1><p class="lead">Your front-row guide to live matches, upcoming fixtures and major PPV events. Pick a sport in the top bar or return to the movie universe anytime.</p><div class="heroactions"><button class="btn primary" id="jumpLive">● Explore live events</button><button class="btn" id="jumpPPV">✦ Pay-per-view events</button></div><div class="status"><span class="livedot"></span><span id="updateState">Connecting to sports feed…</span></div></div></div></section>
 <div class="wrap"><div class="stats" aria-label="Event overview"><div class="stat"><div><span>Live right now</span><strong id="countLive">—</strong></div><div class="statmark">◉</div></div><div class="stat"><div><span>Coming up</span><strong id="countSoon">—</strong></div><div class="statmark">◷</div></div><div class="stat"><div><span>PPV listings</span><strong id="countPPV">—</strong></div><div class="statmark">✦</div></div></div></div>
 <main class="wrap body"><div class="controls"><div class="filter-summary"><span class="filter-eyebrow">BROWSE EVENTS</span><strong id="filterTitle">All sports</strong><span id="filterCount"></span></div><label class="search" aria-label="Search matches">⌕ <input id="searchEvent" type="search" autocomplete="off" placeholder="Find a match or team…"></label></div>
-<section class="section hidden" id="tvSection"><div class="heading"><div><h2>✦ Live TV</h2><p>Available channels, including those limited to certain countries. Offline streams are hidden.</p></div></div><div class="channelFilters"><label>Category <select id="tvCategory"><option value="all">All channels</option><option value="sports">Sports</option><option value="news">News</option><option value="entertainment">Entertainment</option><option value="movies">Movies</option><option value="music">Music</option><option value="kids">Kids</option><option value="documentary">Documentary</option></select></label><label>Country <select id="tvCountry"><option value="">Worldwide</option></select></label></div><div id="tvList" class="list"></div><p class="catalogMessage" id="tvStatus" role="status"></p><button id="tvMore" class="btn more hidden" type="button">Load more channels</button></section>
+<section class="section hidden" id="tvSection"><div class="heading"><div><h2 id="tvHeading">✦ Live TV</h2><p id="tvDescription">Available channels, including those limited to certain countries. Offline streams are hidden.</p></div></div><div class="channelFilters"><label>Category <select id="tvCategory"><option value="all">All channels</option><option value="sports">Sports</option><option value="news">News</option><option value="entertainment">Entertainment</option><option value="movies">Movies</option><option value="music">Music</option><option value="kids">Kids</option><option value="documentary">Documentary</option></select></label><label id="tvCountryLabel">Country <select id="tvCountry"><option value="">Worldwide</option></select></label></div><div id="ukFeatured" class="hidden"><div class="heading"><div><h2>✦ UK international live</h2><p>Broadcaster-published public streams. Availability depends on whether the broadcaster permits embedding.</p></div></div><div id="ukFeaturedList" class="list"></div></div><div id="tvList" class="list"></div><p class="catalogMessage" id="tvStatus" role="status"></p><button id="tvMore" class="btn more hidden" type="button">Load more channels</button></section>
 <section class="section" id="sportChannelsSection"><div class="heading"><div><h2>✦ Sports TV</h2><p>Browse live sports channels from around the world. Availability varies by region.</p></div></div><div id="sportChannelsList" class="list"></div><p class="catalogMessage" id="sportsStatus" role="status"></p><button id="sportMore" class="btn more hidden" type="button">Load more sports channels</button></section><section class="section" id="liveSection"><div class="heading"><div><h2><span class="livedot"></span> Live right now</h2><p>Real-time statuses from the event feed, not estimated kick-off times</p></div><span class="mini" id="liveMeta"></span></div><div id="liveList" class="list"><p class="loader">Checking the live scoreboards…</p></div></section>
 <section class="section" id="ppvSection"><div class="heading"><div><h2>✦ Featured PPV events</h2><p>Special events and pay-per-view listings</p></div></div><div id="ppvList" class="list"></div></section>
 <section class="section" id="upcomingSection"><div class="heading"><div><h2>Upcoming fixtures</h2><p>What's next across major leagues and competitions</p></div></div><div id="upcomingList" class="list"></div></section>
-<div class="disclaimer">Zorvi Sports presents external schedules and event information. Configured streams may be restricted in your country, and a channel being listed does not guarantee it plays on every device. Offline and dead sources are excluded when their status is known. Streams requiring a login or subscription are hidden entirely. Event times appear in your local time zone.</div></main>
+<div class="disclaimer">UK channels listed from third-party directories are not automatically confirmed to hold worldwide distribution rights. Zorvi Sports presents external schedules and event information. Configured streams may be restricted in your country, and a channel being listed does not guarantee it plays on every device. Offline and dead sources are excluded when their status is known. Streams requiring a login or subscription are hidden entirely. Event times appear in your local time zone.</div></main>
 <footer class="foot"><div class="wrap">ZORVI ✦ &nbsp; · &nbsp; Sports & PPV &nbsp; · &nbsp; Your universe, now in motion.</div></footer>
 <div class="overlay hidden" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle"><div class="modal"><div class="modalhead"><h2 id="viewerTitle">Event</h2><button class="close" id="closeViewer" type="button">✕ Close</button></div><div class="player" id="player"><div class="playempty">Select an event to see its viewing options.</div></div><div class="modalbody" id="playerInfo"></div></div></div>
 <script>
@@ -66,13 +67,13 @@
   $('jumpLive').addEventListener('click',()=>liveSection.scrollIntoView({behavior:'smooth',block:'start'}));
   $('jumpPPV').addEventListener('click',()=>ppvSection.scrollIntoView({behavior:'smooth',block:'start'}));
   const allowedSports=new Set(['All','Football','American Football','Boxing','MMA','Basketball','Motorsport','Hockey','Baseball']);
-  function stateFromLocation(){const params=new URLSearchParams(location.search);const requested=params.get('sport')||'All';return {sport:allowedSports.has(requested)?requested:'All',view:['ppv','tv'].includes(params.get('view'))?params.get('view'):'all'}}
+  function stateFromLocation(){const params=new URLSearchParams(location.search);const requested=params.get('sport')||'All';return {sport:allowedSports.has(requested)?requested:'All',view:['ppv','tv','uk'].includes(params.get('view'))?params.get('view'):'all'}}
   const initial=stateFromLocation();
   const state={events:[],channels:[],sportChannels:[],tvTotal:0,sportTotal:0,tvHasMore:false,sportHasMore:false,tvPage:0,sportPage:0,tvCategory:'all',tvCountry:'',countries:[],sportsError:null,tvError:null,sport:initial.sport,view:initial.view,term:'',updatedAt:null,source:''};
   function updateNav(){for(const a of $('sportsTopNav').querySelectorAll('a')){const selected=a.dataset.view?state.view===a.dataset.view:state.view==='all'&&a.dataset.sport===state.sport;a.classList.toggle('active',selected);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
-    const title=state.view==='tv'?'Live TV':state.view==='ppv'?'Pay-per-view':state.sport==='All'?'All sports':state.sport; $('filterTitle').textContent=title;
+    const title=state.view==='uk'?'UK TV':state.view==='tv'?'Live TV':state.view==='ppv'?'Pay-per-view':state.sport==='All'?'All sports':state.sport; $('filterTitle').textContent=title;
   }
-  function changeCategory(sport,view='all',updateUrl=true){state.sport=sport;state.view=view;updateNav();render();fetchChannels(true);if(updateUrl){const url=new URL(location.href);url.searchParams.delete('sport');url.searchParams.delete('view');if(view==='ppv'||view==='tv')url.searchParams.set('view',view);else if(sport!=='All')url.searchParams.set('sport',sport);history.pushState({sport,view},'',url.pathname+url.search)}}
+  function changeCategory(sport,view='all',updateUrl=true){state.sport=sport;state.view=view;updateNav();render();fetchChannels(true);if(updateUrl){const url=new URL(location.href);url.searchParams.delete('sport');url.searchParams.delete('view');if(['ppv','tv','uk'].includes(view))url.searchParams.set('view',view);else if(sport!=='All')url.searchParams.set('sport',sport);history.pushState({sport,view},'',url.pathname+url.search)}}
   $('sportsTopNav').addEventListener('click',event=>{const a=event.target.closest('a');if(!a||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;if(a.dataset.sport){event.preventDefault();changeCategory(a.dataset.sport)}else if(a.dataset.view){event.preventDefault();changeCategory('All',a.dataset.view)}});
   window.addEventListener('popstate',()=>{const next=stateFromLocation();changeCategory(next.sport,next.view,false)});
   updateNav();
@@ -85,6 +86,28 @@
   function fixtureCard(e){const card=el('article','tile');const header=el('div','tilehead');const tag=el('span','tag '+(e.status==='live'?'live':e.status==='finished'?'finished':'soon'),(e.status==='live'?'● LIVE':e.status==='finished'?'FINAL':'◷ UPCOMING'));header.append(tag,el('span','mini',e.league||e.sport));card.append(header);
     if(e.home?.name&&e.away?.name){const fix=el('div','fixture');fix.append(team(e.home.name,e.home.logo,e.home.short));const vs=el('div','versus');vs.append(el('b','',e.status==='live'||e.status==='finished'?(e.home.score||'–')+' : '+(e.away.score||'–'):'VS'),el('span','',e.status==='live'?(e.statusText||'IN PLAY'):e.status==='finished'?'FINAL':startTime(e)));fix.append(vs,team(e.away.name,e.away.logo,e.away.short));card.append(fix)}else{card.append(el('div','eventtitle',e.title),el('div','eventmeta',startTime(e)+(e.venue?' · '+e.venue:'')))}
     const footer=el('div','tilefooter');const info=el('span','mini',e.status==='live'?(e.statusText||'Live coverage'):startTime(e));if(e.geoRestricted)info.append(' · ',el('span','geo-pill','REGION-LIMITED'));footer.append(info);const btn=el('button',e.video?'watch':'detail',e.video?'▶ Watch':'Event details');btn.type='button';btn.addEventListener('click',()=>openViewer(e));footer.append(btn);card.append(footer);return card}
+  // A broadcaster-posted video is distinct from an unverified IPTV relayer.
+  // Do not label it confirmed LIVE merely because the title says 'Live'.
+  const ukOfficial=[{
+    id:'uk-official-gbnews',name:'GB News',category:'News',country:'GB',
+    note:'Official public YouTube video · current live status is not guaranteed',
+    videoId:'I8E6eDmhegY'
+  }];
+  function renderUKFeatured(){
+    const target=$('ukFeaturedList');target.replaceChildren();
+    for(const channel of ukOfficial){
+      const card=el('article','tile');
+      const logo=el('div','tvlogo','✦');
+      const name=el('div','tvname',channel.name);
+      const meta=el('div','tvmeta',channel.note);
+      const footer=el('div','tilefooter');footer.append(el('span','tag','OFFICIAL PUBLIC VIDEO'));
+      const btn=el('button','watch','▶ Watch');btn.type='button';
+      btn.addEventListener('click',()=>openViewer({id:channel.id,kind:'uk-official',title:channel.name,league:'UK News',video:true,
+        sources:[{type:'iframe',access:'direct',url:'https://www.youtube-nocookie.com/embed/'+channel.videoId+'?playsinline=1&rel=0'}]}));
+      footer.append(btn);card.append(logo,name,meta,footer);target.append(card);
+    }
+  }
+  renderUKFeatured();
   function tvCard(c){const card=el('article','tile');const logo=el('div','tvlogo');if(validImage(c.logo)){const img=el('img');img.src=c.logo;img.alt='';img.loading='lazy';img.onerror=()=>img.replaceWith(document.createTextNode('✦'));logo.append(img)}else logo.textContent='✦';card.append(logo,el('div','tvname',c.name),el('div','tvmeta',[c.category,c.sport,c.country].filter(Boolean).join(' · ')));const footer=el('div','tilefooter');footer.append(c.geoRestricted?el('span','geo-pill','REGION-LIMITED'):el('span','tag','LISTED'));const btn=el('button','watch','▶ Watch Channel');btn.type='button';btn.onclick=()=>openViewer({id:c.id,kind:'channel',title:c.name,league:c.category,video:true,access:c.access,geoRestricted:c.geoRestricted,logo:c.logo});footer.append(btn);card.append(footer);return card}
   function renderTV(){const target=$('tvList');target.replaceChildren();if(!state.channels.length){target.append(empty('No channels found',state.tvError||'Try another category or country. Channels requiring a login are not listed.'));return}state.channels.forEach(c=>target.append(tvCard(c)));}
   function renderSportTV(){const target=$('sportChannelsList');target.replaceChildren();if(!state.sportChannels.length){target.append(empty('No sports channels found',state.sportsError||'Try All Sports, or browse the Live TV tab for more.'));return}state.sportChannels.forEach(c=>target.append(tvCard(c)));}
@@ -92,7 +115,12 @@
   function renderSection(id,items,emptyTitle,emptyText){const target=$(id);target.replaceChildren();if(!items.length){target.append(empty(emptyTitle,emptyText));return}for(const e of items.slice(0,72))target.append(fixtureCard(e))}
   function render(){const all=state.events,matching=all.filter(e=>(state.sport==='All'||e.sport===state.sport||(state.sport==='Football'&&e.sport==='Soccer'))&&searchable(e).includes(state.term));const live=matching.filter(e=>e.status==='live'),upcoming=matching.filter(e=>e.status==='scheduled'&&!e.ppv),ppv=matching.filter(e=>e.ppv);
     $('countLive').textContent=all.filter(e=>e.status==='live').length;$('countSoon').textContent=all.filter(e=>e.status==='scheduled').length;$('countPPV').textContent=all.filter(e=>e.ppv).length;
-    $('filterCount').textContent=state.view==='tv'?state.tvTotal+' channels':matching.length+' events';$('tvSection').classList.toggle('hidden',state.view!=='tv');$('sportChannelsSection').classList.toggle('hidden',state.view!=='all');$('liveSection').classList.toggle('hidden',state.view!=='all');$('upcomingSection').classList.toggle('hidden',state.view!=='all');$('ppvSection').classList.toggle('hidden',state.view==='tv');renderTV();renderSportTV();$('tvMore').classList.toggle('hidden',!state.tvHasMore);$('sportMore').classList.toggle('hidden',!state.sportHasMore);$('tvStatus').textContent=state.tvError|| (state.tvTotal?('Showing '+state.channels.length+' of '+state.tvTotal+' channels'):'No channels currently match');$('sportsStatus').textContent=state.sportsError|| (state.sportTotal?('Showing '+state.sportChannels.length+' of '+state.sportTotal+' sports channels'):'No sports channels currently match');
+    $('filterCount').textContent=['tv','uk'].includes(state.view)?state.tvTotal+' channels':matching.length+' events';
+    $('tvHeading').textContent=state.view==='uk'?'✦ UK Live TV':'✦ Live TV';
+    $('tvDescription').textContent=state.view==='uk'?'UK channel directory. Some broadcasts have territorial limits; confirmed international options appear first.':'Available channels, including those limited to certain countries. Offline streams are hidden.';
+    $('tvCountryLabel').classList.toggle('hidden',state.view==='uk');
+    $('ukFeatured').classList.toggle('hidden',state.view!=='uk');
+    $('tvSection').classList.toggle('hidden',!['tv','uk'].includes(state.view));$('sportChannelsSection').classList.toggle('hidden',state.view!=='all');$('liveSection').classList.toggle('hidden',state.view!=='all');$('upcomingSection').classList.toggle('hidden',state.view!=='all');$('ppvSection').classList.toggle('hidden',['tv','uk'].includes(state.view));renderTV();renderSportTV();$('tvMore').classList.toggle('hidden',!state.tvHasMore);$('sportMore').classList.toggle('hidden',!state.sportHasMore);$('tvStatus').textContent=state.tvError|| (state.tvTotal?('Showing '+state.channels.length+' of '+state.tvTotal+' channels'):'No channels currently match');$('sportsStatus').textContent=state.sportsError|| (state.sportTotal?('Showing '+state.sportChannels.length+' of '+state.sportTotal+' sports channels'):'No sports channels currently match');
     $('liveMeta').textContent=live.length?'Live fixtures: '+live.length:'';
     renderSection('liveList',live,'No live matches at the moment','Check upcoming fixtures below. Live status is updated from the event feed.');
     renderSection('ppvList',ppv,'No PPV events listed yet','Upcoming PPV cards appear when verified event listings are configured. Regular league fixtures are listed below.');
@@ -102,12 +130,12 @@
 
   let catalogSequence=0, searchDelay;
   async function fetchChannels(reset=true){
-    const seq=++catalogSequence;const view=state.view==='tv'?'tv':'sports';
+    const seq=++catalogSequence;const view=['tv','uk'].includes(state.view)?'tv':'sports';
     const currentPage=view==='tv'?state.tvPage:state.sportPage;
     const page=reset?1:currentPage+1;
     const params=new URLSearchParams({page:String(page),limit:'36'});
     if(state.term)params.set('q',state.term);
-    if(view==='tv'){if(state.tvCategory!=='all')params.set('category',state.tvCategory);if(state.tvCountry)params.set('country',state.tvCountry);}
+    if(view==='tv'){if(state.tvCategory!=='all')params.set('category',state.tvCategory);if(state.view==='uk')params.set('country','GB');else if(state.tvCountry)params.set('country',state.tvCountry);}
     else {params.set('category','sports');if(state.sport!=='All')params.set('sport',state.sport);}
     const more=view==='tv'?$('tvMore'):$('sportMore');more.disabled=true;
     try{
@@ -178,7 +206,7 @@
     let index=0,lastFailure='';
     const active=()=>token===playbackGeneration&&!$('viewer').classList.contains('hidden');
     const info=$('playerInfo');
-    const meta=el('div','',event.kind==='channel'?(event.league||'Live TV')+' · Live TV':
+    const meta=el('div','',['channel','uk-official'].includes(event.kind)?(event.league||'Live TV')+' · Live TV':
       (event.league||'Sports')+' · '+startTime(event)+(event.broadcast?' · Coverage: '+event.broadcast:''));
     const notice=el('div','player-notice','Connecting…');
     info.replaceChildren(meta,notice);
@@ -275,6 +303,9 @@
     }
     playerNode().append(el('div','playempty','Looking for playable sources…'));
     try{
+      if(event.kind==='uk-official'&&Array.isArray(event.sources)){
+        playCandidates(event,event.sources,token);return;
+      }
       const route=event.kind==='channel'?'/api/sports/channels/'+encodeURIComponent(event.id)+'/stream':
         '/api/sports/stream/'+encodeURIComponent(event.id);
       const r=await fetch(route,{credentials:'same-origin',headers:{Accept:'application/json'}});

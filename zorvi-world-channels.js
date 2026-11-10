@@ -47,7 +47,9 @@ async function loadWorld(){
     const [channels,streams,logos]=await Promise.all([fetchList('channels.json'),fetchList('streams.json'),fetchList('logos.json').catch(()=>[])]);
     const metadata=new Map(channels.filter(c=>c&&typeof c.id==='string'&&!c.is_nsfw&&!c.closed).map(c=>[c.id,c]));
     const logoMap=new Map();for(const l of logos){if(!metadata.has(l.channel)||!safeUrl(l.url))continue;if(!logoMap.has(l.channel)||l.in_use)logoMap.set(l.channel,l.url)}
-    const best=new Map();
+    // Keep up to four independently listed sources for a channel. The old
+    // importer discarded all but one, so a single dead endpoint broke playback.
+    const alternatives=new Map();
     for(const s of streams){if(!s||!metadata.has(s.channel)||blocked(s))continue;
       const url=safeUrl(s.url);if(!url)continue;const type=streamKind(url);if(!type)continue;
       const c=metadata.get(s.channel),name=txt(c.name||s.title,110);if(!name)continue;
@@ -56,9 +58,16 @@ async function loadWorld(){
       const key=c.id;
       const candidate={id:'world-'+crypto.createHash('sha256').update(key).digest('hex').slice(0,18),name,country:txt(c.country,8).toUpperCase(),category,sport:inferSport(name),logo:safeUrl(logoMap.get(key))?.href||null,geoRestricted:Array.isArray(s.labels)&&s.labels.some(x=>/geo.blocked/i.test(x)),access:'direct',stream:{type,url:url.href,label:'Watch channel',access:'direct',geoRestricted:false},_rank:rank(s)};
       candidate.stream.geoRestricted=candidate.geoRestricted;
-      if(!best.has(key)||candidate._rank>best.get(key)._rank)best.set(key,candidate);
+      if(!alternatives.has(key))alternatives.set(key,[]);
+      const options=alternatives.get(key);
+      if(!options.some(x=>x.stream.url===candidate.stream.url))options.push(candidate);
     }
-    const result=[...best.values()].sort((a,b)=>a.name.localeCompare(b.name));
+    const result=[...alternatives.values()].map(options=>{
+      options.sort((a,b)=>b._rank-a._rank);
+      const main=options[0];
+      main._sources=options.slice(0,4).map(candidate=>candidate.stream);
+      return main;
+    }).sort((a,b)=>a.name.localeCompare(b.name));
     for(const c of result)delete c._rank;
     snapshot={expires:Date.now()+TTL,updatedAt:new Date().toISOString(),channels:result,byId:new Map(result.map(c=>[c.id,c])),error:null};
   }catch(error){console.warn('Zorvi worldwide channels:',error.message);snapshot={...snapshot,expires:Date.now()+BACKOFF,error:error.message};}
@@ -71,7 +80,8 @@ async function queryWorld(params={}){
  const filtered=data.channels.filter(c=>(!q||[c.name,c.country,c.category,c.sport].join(' ').toLowerCase().includes(q))&&(!category||category==='all'||c.category.toLowerCase()===category)&&(!country||c.country===country)&&(!sport||c.sport.toLowerCase()===sport));
  const limit=Math.min(60,Math.max(1,parseInt(params.limit)||36)),page=Math.min(10000,Math.max(1,parseInt(params.page)||1));
  const countries=[...new Set(data.channels.map(c=>c.country).filter(Boolean))].sort();
- return {channels:filtered.slice((page-1)*limit,page*limit).map(({stream,...c})=>c),total:filtered.length,hasMore:page*limit<filtered.length,page,limit,countries,updatedAt:data.updatedAt,error:data.error,sourceOk:!!data.updatedAt};
+ return {channels:filtered.slice((page-1)*limit,page*limit).map(({stream,_sources,...c})=>c),total:filtered.length,hasMore:page*limit<filtered.length,page,limit,countries,updatedAt:data.updatedAt,error:data.error,sourceOk:!!data.updatedAt};
 }
 async function getWorldStream(id){const data=await loadWorld();return data.byId.get(id)?.stream||null;}
-module.exports={queryWorld,getWorldStream,_test:{inferSport,streamKind,blocked}};
+async function getWorldSources(id){const data=await loadWorld();return data.byId.get(id)?._sources||[];}
+module.exports={queryWorld,getWorldStream,getWorldSources,_test:{inferSport,streamKind,blocked}};

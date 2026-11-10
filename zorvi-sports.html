@@ -85,7 +85,7 @@
   function fixtureCard(e){const card=el('article','tile');const header=el('div','tilehead');const tag=el('span','tag '+(e.status==='live'?'live':e.status==='finished'?'finished':'soon'),(e.status==='live'?'● LIVE':e.status==='finished'?'FINAL':'◷ UPCOMING'));header.append(tag,el('span','mini',e.league||e.sport));card.append(header);
     if(e.home?.name&&e.away?.name){const fix=el('div','fixture');fix.append(team(e.home.name,e.home.logo,e.home.short));const vs=el('div','versus');vs.append(el('b','',e.status==='live'||e.status==='finished'?(e.home.score||'–')+' : '+(e.away.score||'–'):'VS'),el('span','',e.status==='live'?(e.statusText||'IN PLAY'):e.status==='finished'?'FINAL':startTime(e)));fix.append(vs,team(e.away.name,e.away.logo,e.away.short));card.append(fix)}else{card.append(el('div','eventtitle',e.title),el('div','eventmeta',startTime(e)+(e.venue?' · '+e.venue:'')))}
     const footer=el('div','tilefooter');const info=el('span','mini',e.status==='live'?(e.statusText||'Live coverage'):startTime(e));if(e.geoRestricted)info.append(' · ',el('span','geo-pill','REGION-LIMITED'));footer.append(info);const btn=el('button',e.video?'watch':'detail',e.video?'▶ Watch':'Event details');btn.type='button';btn.addEventListener('click',()=>openViewer(e));footer.append(btn);card.append(footer);return card}
-  function tvCard(c){const card=el('article','tile');const logo=el('div','tvlogo');if(validImage(c.logo)){const img=el('img');img.src=c.logo;img.alt='';img.loading='lazy';img.onerror=()=>img.replaceWith(document.createTextNode('✦'));logo.append(img)}else logo.textContent='✦';card.append(logo,el('div','tvname',c.name),el('div','tvmeta',[c.category,c.sport,c.country].filter(Boolean).join(' · ')));const footer=el('div','tilefooter');footer.append(c.geoRestricted?el('span','geo-pill','REGION-LIMITED'):el('span','tag','AVAILABLE'));const btn=el('button','watch','▶ Watch Channel');btn.type='button';btn.onclick=()=>openViewer({id:c.id,kind:'channel',title:c.name,league:c.category,video:true,access:c.access,geoRestricted:c.geoRestricted,logo:c.logo});footer.append(btn);card.append(footer);return card}
+  function tvCard(c){const card=el('article','tile');const logo=el('div','tvlogo');if(validImage(c.logo)){const img=el('img');img.src=c.logo;img.alt='';img.loading='lazy';img.onerror=()=>img.replaceWith(document.createTextNode('✦'));logo.append(img)}else logo.textContent='✦';card.append(logo,el('div','tvname',c.name),el('div','tvmeta',[c.category,c.sport,c.country].filter(Boolean).join(' · ')));const footer=el('div','tilefooter');footer.append(c.geoRestricted?el('span','geo-pill','REGION-LIMITED'):el('span','tag','LISTED'));const btn=el('button','watch','▶ Watch Channel');btn.type='button';btn.onclick=()=>openViewer({id:c.id,kind:'channel',title:c.name,league:c.category,video:true,access:c.access,geoRestricted:c.geoRestricted,logo:c.logo});footer.append(btn);card.append(footer);return card}
   function renderTV(){const target=$('tvList');target.replaceChildren();if(!state.channels.length){target.append(empty('No channels found',state.tvError||'Try another category or country. Channels requiring a login are not listed.'));return}state.channels.forEach(c=>target.append(tvCard(c)));}
   function renderSportTV(){const target=$('sportChannelsList');target.replaceChildren();if(!state.sportChannels.length){target.append(empty('No sports channels found',state.sportsError||'Try All Sports, or browse the Live TV tab for more.'));return}state.sportChannels.forEach(c=>target.append(tvCard(c)));}
   const searchable=e=>(e.title+' '+e.sport+' '+e.league+' '+(e.home?.name||'')+' '+(e.away?.name||'')).toLowerCase();
@@ -127,36 +127,168 @@
   $('tvMore').addEventListener('click',()=>fetchChannels(false));
   $('sportMore').addEventListener('click',()=>fetchChannels(false));
   $('searchEvent').addEventListener('input',e=>{state.term=e.target.value.toLowerCase().trim().slice(0,75);render();clearTimeout(searchDelay);searchDelay=setTimeout(()=>fetchChannels(true),350)});
-  let hls=null;
-  function clearPlayer(){if(hls){try{hls.destroy()}catch{}hls=null}const node=$('player');for(const v of node.querySelectorAll('video'))v.pause();node.replaceChildren()}
-  function exitViewer(){clearPlayer();$('viewer').classList.add('hidden');document.body.style.overflow=''}
-  $('closeViewer').addEventListener('click',exitViewer);$('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))exitViewer()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').classList.contains('hidden'))exitViewer()});
+  let hls=null, playbackGeneration=0, loadTimer=null;
+  const playerNode=()=>$('player');
+  function clearPlayer(){
+    if(loadTimer){clearTimeout(loadTimer);loadTimer=null}
+    if(hls){try{hls.destroy()}catch{}hls=null}
+    const node=playerNode();
+    for(const v of node.querySelectorAll('video')){try{v.pause();v.removeAttribute('src');v.load()}catch{}}
+    node.replaceChildren();
+  }
+  function exitViewer(){playbackGeneration++;clearPlayer();$('viewer').classList.add('hidden');document.body.style.overflow=''}
+  $('closeViewer').addEventListener('click',exitViewer);
+  $('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))exitViewer()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').classList.contains('hidden'))exitViewer()});
+  // A backup CDN avoids misdiagnosing a blocked script host as a broken TV channel.
   let hlsLoading=null;
   function ensureHls(){
     if(window.Hls)return Promise.resolve();
     if(hlsLoading)return hlsLoading;
-    hlsLoading=new Promise((resolve,reject)=>{
-      const tag=document.createElement('script');let complete=false;
-      const timeout=setTimeout(()=>finish(false),7000);
-      function finish(ok){if(complete)return;complete=true;clearTimeout(timeout);if(ok&&window.Hls)resolve();else reject(new Error('HLS player library unavailable'))}
-      tag.src='https://cdn.jsdelivr.net/npm/hls.js@1.7.3/dist/hls.min.js';tag.async=true;
-      tag.onload=()=>finish(true);tag.onerror=()=>finish(false);document.head.append(tag);
-    }).catch(err=>{hlsLoading=null;throw err});
+    const urls=[
+      'https://cdn.jsdelivr.net/npm/hls.js@1.7.3/dist/hls.min.js',
+      'https://unpkg.com/hls.js@1.7.3/dist/hls.min.js'
+    ];
+    async function loadOne(src){
+      return new Promise((resolve,reject)=>{
+        const script=document.createElement('script');let finished=false;
+        const stop=setTimeout(()=>finish(false),7000);
+        function finish(ok){if(finished)return;finished=true;clearTimeout(stop);
+          if(!ok){script.remove();reject(new Error('HLS player download failed'))}
+          else if(window.Hls)resolve();else reject(new Error('HLS player was not initialized'));
+        }
+        script.src=src;script.async=true;script.onload=()=>finish(true);script.onerror=()=>finish(false);
+        document.head.append(script);
+      });
+    }
+    hlsLoading=(async()=>{for(const src of urls){try{await loadOne(src);return}catch{}}throw Error('HLS player library unavailable')})()
+      .catch(err=>{hlsLoading=null;throw err});
     return hlsLoading;
   }
-  async function openViewer(e){$('viewerTitle').textContent=e.title;$('viewer').classList.remove('hidden');document.body.style.overflow='hidden';clearPlayer();$('playerInfo').textContent=e.kind==='channel'?e.league+' · Live TV':e.league+' · '+startTime(e)+(e.broadcast?' · Coverage: '+e.broadcast:'');
-    if(!e.video){const box=el('div','playempty');box.append(el('strong','', 'No Zorvi stream is configured for this event.'),el('p','', 'The event details are available, but this listing does not include a video broadcast.'));if(validImage(e.detailsUrl)){const a=el('a','btn','Event information');a.href=e.detailsUrl;a.target='_blank';a.rel='noopener noreferrer';a.style.marginTop='20px';box.append(a)}$('player').append(box);return}
-    $('player').append(el('div','playempty','Connecting to the event player…'));
-    try{const r=await fetch(e.kind==='channel'?'/api/sports/channels/'+encodeURIComponent(e.id)+'/stream':'/api/sports/stream/'+encodeURIComponent(e.id),{credentials:'same-origin'});if(!r.ok)throw new Error('Stream unavailable');const j=await r.json();if(!j.stream)throw new Error('Missing stream');clearPlayer();const src=j.stream;
-      if(src.geoRestricted)$('player').append(el('div','player-notice','This stream is listed for viewers in supported regions. If it will not play in your country, Zorvi cannot bypass the provider restriction.'));
-      if(src.type==='provider'||src.access!=='direct')throw new Error('Login-required stream unavailable');
-      if(src.type==='iframe'){const f=el('iframe');f.title=e.title+' video';f.src=src.url;f.referrerPolicy='strict-origin-when-cross-origin';f.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';f.sandbox='allow-scripts allow-same-origin allow-presentation';f.allowFullscreen=true;$('player').append(f);return}
-      const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.poster=validImage(e.image)?e.image:'';video.addEventListener('error',()=>{$('playerInfo').textContent='Playback unavailable. The stream may be offline, blocked in your region, or unsupported by this browser.'});$('player').append(video);
-      if(src.type==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){
-        await ensureHls();
-        if(window.Hls&&window.Hls.isSupported()){hls=new window.Hls();hls.loadSource(src.url);hls.attachMedia(video);hls.on(window.Hls.Events.ERROR,(_,d)=>{if(d.fatal)$('playerInfo').textContent='Playback unavailable. Check your region or the channel source.'})}else throw new Error('HLS playback is unavailable on this device');
-      }else video.src=src.url;
-    }catch(err){clearPlayer();$('player').append(el('div','playempty','Stream unavailable. It may be offline, unavailable in your country or unsupported by your browser.'))}}
+  function videoErrorReason(video){
+    const code=video?.error?.code;
+    if(code===2)return 'The channel server did not deliver video data.';
+    if(code===3)return 'This stream uses a video or audio format the browser cannot decode.';
+    if(code===4)return 'The browser cannot play this source or the source rejected playback.';
+    return 'The source stopped or did not respond.';
+  }
+  function playCandidates(event,rawSources,token){
+    const sources=rawSources.filter(s=>s&&s.access==='direct'&&['hls','mp4','webm','iframe'].includes(s.type)&&
+      typeof s.url==='string'&&s.url.startsWith('https://')).slice(0,5);
+    let index=0,lastFailure='';
+    const active=()=>token===playbackGeneration&&!$('viewer').classList.contains('hidden');
+    const info=$('playerInfo');
+    const meta=el('div','',event.kind==='channel'?(event.league||'Live TV')+' · Live TV':
+      (event.league||'Sports')+' · '+startTime(event)+(event.broadcast?' · Coverage: '+event.broadcast:''));
+    const notice=el('div','player-notice','Connecting…');
+    info.replaceChildren(meta,notice);
+    if(event.geoRestricted)info.append(el('div','player-notice','Availability depends on your region. This listing is not hidden globally.'));
+    function showMessage(message){notice.textContent=message}
+    function lastSourceFailed(reason){
+      if(!active())return;
+      lastFailure=reason;
+      if(index<sources.length){showMessage('Trying another available source…');trySource();return}
+      clearPlayer();
+      const box=el('div','playempty');
+      box.append(el('strong','','Playback could not start.'),el('p','',reason+' All '+sources.length+' listed source'+(sources.length===1?' has':'s have')+' been tried.'));
+      const retry=el('button','btn','↻ Retry streams');retry.type='button';retry.onclick=()=>{index=0;trySource()};
+      box.append(retry);playerNode().append(box);
+      showMessage('No current source played in this browser. The channel may be offline, inaccessible from this region or missing browser-compatible CORS/video headers.');
+    }
+    function trySource(){
+      if(!active())return;
+      if(index>=sources.length){lastSourceFailed(lastFailure||'No playable source was returned.');return}
+      clearPlayer();
+      const sourceIndex=index++,source=sources[sourceIndex];
+      let settled=false,recoveryTried=false;
+      const fail=(reason)=>{if(settled||!active())return;settled=true;lastSourceFailed(reason)};
+      showMessage('Connecting to source '+(sourceIndex+1)+' of '+sources.length+'…');
+      if(sources.length>1){
+        const next=el('button','btn','Try next source');next.type='button';
+        next.onclick=()=>{if(!active()||settled)return;settled=true;lastSourceFailed('You selected another source.')};
+        info.querySelector('.source-next')?.remove();
+        next.classList.add('source-next');info.append(next);
+      }else info.querySelector('.source-next')?.remove();
+      if(source.type==='iframe'){
+        const iframe=el('iframe');iframe.title=event.title+' video';iframe.src=source.url;
+        iframe.referrerPolicy='strict-origin-when-cross-origin';
+        iframe.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';
+        iframe.sandbox='allow-scripts allow-same-origin allow-presentation';
+        iframe.allowFullscreen=true;iframe.onerror=()=>fail('This embedded source could not load.');
+        playerNode().append(iframe);
+        showMessage('Embedded player loaded. Use Try next source if the player remains blank.');
+        return;
+      }
+      const video=el('video');video.controls=true;video.playsInline=true;video.preload='auto';
+      if(validImage(event.image))video.poster=event.image;
+      video.addEventListener('playing',()=>{if(settled||!active())return;clearTimeout(loadTimer);loadTimer=null;showMessage('Playing · source '+(sourceIndex+1)+' of '+sources.length)});
+      video.addEventListener('loadedmetadata',()=>{if(settled||!active())return;clearTimeout(loadTimer);loadTimer=null;
+        showMessage('Source ready · press Play if playback did not start automatically.');});
+      video.addEventListener('error',()=>fail(videoErrorReason(video)));
+      playerNode().append(video);
+      loadTimer=setTimeout(()=>fail('The source did not return playable media in time.'),18000);
+      async function start(){
+        try{
+          if(source.type==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){
+            await ensureHls();
+            if(!active()||settled)return;
+            if(!window.Hls||!window.Hls.isSupported())throw Error('This browser does not support HLS playback.');
+            const instance=new window.Hls({enableWorker:true,lowLatencyMode:true});hls=instance;
+            instance.on(window.Hls.Events.ERROR,(_,d)=>{
+              if(!d.fatal||settled||!active())return;
+              if(d.type===window.Hls.ErrorTypes.MEDIA_ERROR&&!recoveryTried){
+                recoveryTried=true;showMessage('Recovering the video decoder…');
+                try{instance.recoverMediaError();return}catch{}
+              }
+              // hls.js has already exhausted its built-in retry policies for fatal network errors.
+              fail(d.type===window.Hls.ErrorTypes.NETWORK_ERROR?
+                'The streaming server failed to deliver the HLS playlist or segments.':
+                'The browser could not decode this HLS stream.');
+            });
+            instance.on(window.Hls.Events.MANIFEST_PARSED,()=>{
+              if(!active()||settled)return;
+              video.play().catch(()=>showMessage('Source ready · press Play to begin.'));
+            });
+            instance.attachMedia(video);
+            instance.loadSource(source.url);
+          }else{
+            video.src=source.url;
+            video.load();
+            video.play().catch(()=>{if(active()&&!settled)showMessage('Press Play to start this stream.');});
+          }
+        }catch(error){fail(error.message||'This source could not initialize.');}
+      }
+      start();
+    }
+    if(!sources.length){showMessage('No compatible public video source was returned.');
+      playerNode().replaceChildren(el('div','playempty','No playable stream is configured for this channel.'));return;}
+    trySource();
+  }
+  async function openViewer(event){
+    const token=++playbackGeneration;
+    $('viewerTitle').textContent=event.title;
+    $('viewer').classList.remove('hidden');document.body.style.overflow='hidden';
+    clearPlayer();$('playerInfo').replaceChildren();
+    if(!event.video){
+      playerNode().append(el('div','playempty','There is no configured video stream for this event.'));
+      return;
+    }
+    playerNode().append(el('div','playempty','Looking for playable sources…'));
+    try{
+      const route=event.kind==='channel'?'/api/sports/channels/'+encodeURIComponent(event.id)+'/stream':
+        '/api/sports/stream/'+encodeURIComponent(event.id);
+      const r=await fetch(route,{credentials:'same-origin',headers:{Accept:'application/json'}});
+      if(token!==playbackGeneration)return;
+      if(!r.ok)throw Error('Zorvi could not retrieve stream details (HTTP '+r.status+').');
+      const result=await r.json();
+      if(token!==playbackGeneration)return;
+      playCandidates(event,Array.isArray(result.sources)&&result.sources.length?result.sources:
+        result.stream?[result.stream]:[],token);
+    }catch(error){
+      if(token!==playbackGeneration)return;
+      clearPlayer();playerNode().append(el('div','playempty','Stream lookup failed. '+error.message));
+    }
+  }
   fetchFeed();fetchChannels(true);const timer=setInterval(()=>{if(document.visibilityState==='visible'){fetchFeed();fetchChannels(true)}},120000);window.addEventListener('pagehide',()=>clearInterval(timer));
 })();
 </script>

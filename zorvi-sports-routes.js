@@ -244,9 +244,9 @@ module.exports = function installSportsRoutes(app) {
   });
   app.get('/api/sports/channels/:channelId/stream', async (req,res) => {
     const local=availableChannels().get(req.params.channelId);
-    if(local)return res.json({stream:local.source});
+    if(local)return res.json({stream:local.source,sources:[local.source]});
     if(!/^world-[a-f0-9]{18}$/.test(req.params.channelId))return res.status(404).json({error:'Channel unavailable'});
-    try{const stream=await world.getWorldStream(req.params.channelId);if(!stream)return res.status(404).json({error:'Channel unavailable'});res.json({stream});}
+    try{const sources=await world.getWorldSources(req.params.channelId);if(!sources.length)return res.status(404).json({error:'Channel unavailable'});res.json({stream:sources[0],sources});}
     catch(e){res.status(503).json({error:'Channel feed unavailable'});}
   });
   app.get('/api/sports/events', async (req, res, next) => {
@@ -260,7 +260,7 @@ module.exports = function installSportsRoutes(app) {
       const feed = await loadFeed();
       const source = feed.streamsById.get(req.params.eventId);
       if (!source) return res.status(404).json({ error: 'No authorized video source is configured for this event' });
-      res.json({ stream: source });
+      res.json({ stream: source, sources: [source] });
     } catch (err) { next(err); }
   });
 };

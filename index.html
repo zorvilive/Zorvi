@@ -110,7 +110,19 @@
 
     <section class="discover-content" id="discoverView" aria-label="Discover titles">
       <div class="section-intro"><div><p class="kicker">EXPLORE YOUR UNIVERSE</p><h2>Something worth <em>watching.</em></h2></div><div class="quick-genres" aria-label="Quick genre filters"><button data-genre="878">Sci-Fi</button><button data-genre="28">Action</button><button data-genre="9648">Mystery</button><button data-genre="16">Animation</button></div></div>
-      <div id="rails" class="rails"><div class="load-skeleton glass">Loading the Zorvi universe…</div></div>
+      <div class="season-feature" id="seasonFeature" hidden>
+  <div class="season-feature-glow" aria-hidden="true"></div>
+  <div class="season-feature-content">
+    <div class="season-kicker"><span class="season-kicker-star">✦</span> THE HOLIDAY EDITION <span class="season-kicker-year" id="seasonYear"></span></div>
+    <h3>Wrapped in <em>wonder.</em></h3>
+    <p>Gather the people you love. The season's best stories are waiting under the stars.</p>
+    <button class="season-explore" type="button" id="seasonExplore">Discover the Christmas collection <span aria-hidden="true">↗</span></button>
+  </div>
+  <div class="season-posters" id="seasonPosters" aria-label="Christmas movie highlights"></div>
+  <span class="season-snowflake s1" aria-hidden="true">✦</span><span class="season-snowflake s2" aria-hidden="true">✧</span><span class="season-snowflake s3" aria-hidden="true">✧</span>
+</div>
+<div class="view-tools"><span class="view-tools-note"><span aria-hidden="true">✦</span> CURATED FOR YOUR NEXT MOVIE NIGHT</span><a href="/profile/settings" class="view-tools-link" aria-label="Customize Zorvi layout in profile settings">Customize layout <span class="view-layout-name" id="layoutCurrent">Cinematic</span> ↗</a></div>
+<div id="rails" class="rails"><div class="load-skeleton glass">Loading the Zorvi universe…</div></div>
     </section>
 
     <section class="catalog-view" id="catalogView" hidden>

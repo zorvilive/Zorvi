@@ -1,0 +1,189 @@
+'use strict';
+/**
+ * Zorvi Sports: sports information, permitted PPV event listings and licensed video map.
+ * No user accounts, Watch Party logic or third-party stream scraping.
+ * The ESPN scoreboard endpoint is public but UNDOCUMENTED; fall back to TheSportsDB.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+
+const LEAGUES = [
+  { key: 'nba', path: 'basketball/nba', sport: 'Basketball', label: 'NBA' },
+  { key: 'wnba', path: 'basketball/wnba', sport: 'Basketball', label: 'WNBA' },
+  { key: 'nfl', path: 'football/nfl', sport: 'American Football', label: 'NFL' },
+  { key: 'mlb', path: 'baseball/mlb', sport: 'Baseball', label: 'MLB' },
+  { key: 'nhl', path: 'hockey/nhl', sport: 'Hockey', label: 'NHL' },
+  { key: 'premier-league', path: 'soccer/eng.1', sport: 'Football', label: 'Premier League' },
+  { key: 'champions-league', path: 'soccer/uefa.champions', sport: 'Football', label: 'Champions League' },
+  { key: 'la-liga', path: 'soccer/esp.1', sport: 'Football', label: 'La Liga' },
+  { key: 'mls', path: 'soccer/usa.1', sport: 'Football', label: 'MLS' },
+  { key: 'ufc', path: 'mma/ufc', sport: 'MMA', label: 'UFC' },
+  { key: 'f1', path: 'racing/f1', sport: 'Motorsport', label: 'Formula 1' },
+];
+const SPORT_SET = new Set([...LEAGUES.map(l => l.sport), 'Boxing', 'Other']);
+const STATUS_SET = new Set(['live', 'scheduled', 'finished']);
+const MAX_EVENTS = 180;
+const FEED_TTL = 2 * 60 * 1000;
+const safeString = (s, max = 200) => typeof s === 'string' ? s.trim().slice(0, max) : '';
+const isoDate = value => {
+  if (typeof value !== 'string') return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+};
+function webUrl(raw, allowedHosts) {
+  if (typeof raw !== 'string' || raw.length > 2048) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (allowedHosts && !allowedHosts.some(host => url.hostname === host || url.hostname.endsWith('.' + host))) return null;
+    if (url.hostname === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) return null;
+    return url.href;
+  } catch { return null; }
+}
+function toDay(d) {
+  return d.toISOString().slice(0, 10).replaceAll('-', '');
+}
+async function getJSON(url, timeoutMs = 6800) {
+  const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'Zorvi-Sports/1.0 (event-discovery)' }, signal: AbortSignal.timeout(timeoutMs) });
+  if (!r.ok) throw new Error('Event provider status ' + r.status);
+  return r.json();
+}
+function normalizeEspn(e, league) {
+  const id = safeString(String(e.id || ''), 32);
+  const start = isoDate(e.date);
+  if (!/^\d+$/.test(id) || !start) return null;
+  const competition = e.competitions?.[0] || {};
+  const sides = Array.isArray(competition.competitors) ? competition.competitors : [];
+  const home = sides.find(s => s.homeAway === 'home') || sides[0] || {};
+  const away = sides.find(s => s.homeAway === 'away') || sides[1] || {};
+  const state = e.status?.type?.state;
+  const status = state === 'in' ? 'live' : state === 'post' ? 'finished' : 'scheduled';
+  const team = side => ({ name: safeString(side.team?.displayName || side.team?.name || '', 90), short: safeString(side.team?.abbreviation || '', 8), logo: webUrl(side.team?.logo || side.team?.logos?.[0]?.href) || null, score: typeof side.score === 'string' || typeof side.score === 'number' ? String(side.score) : '' });
+  return {
+    id: 'espn:' + league.key + ':' + id, title: safeString(e.name || e.shortName || 'Upcoming event'),
+    sport: league.sport, league: league.label, start, status,
+    statusText: safeString(e.status?.type?.shortDetail || e.status?.type?.detail || '', 70),
+    home: team(home), away: team(away),
+    venue: safeString(competition.venue?.fullName || '', 100),
+    image: webUrl(e.competitions?.[0]?.competitors?.[0]?.team?.logo) || null,
+    detailsUrl: webUrl(e.links?.find(x => x.isExternal === false)?.href || e.links?.[0]?.href, ['espn.com']) || null,
+    ppv: false, broadcast: safeString(competition.broadcasts?.map(b => (b.names || []).join(', ')).filter(Boolean).join(', '), 110),
+    video: false
+  };
+}
+function normaliseSportsDB(e) {
+  const id = String(e.idEvent || ''); const start = isoDate((e.strTimestamp || `${e.dateEvent || ''}T${e.strTime || '00:00:00'}Z`).replace(/Z+$/, 'Z'));
+  if (!/^\d+$/.test(id) || !start) return null;
+  const statusRaw = safeString(e.strStatus || '', 40).toLowerCase();
+  const status = /live|in progress|half time|quarter/.test(statusRaw) ? 'live' : /final|finished|ft|aet/.test(statusRaw) ? 'finished' : 'scheduled';
+  return {
+    id: 'tsdb:' + id, title: safeString(e.strEvent || 'Sports event'), sport: safeString(e.strSport || 'Other', 45),
+    league: safeString(e.strLeague || 'Sports', 65), start, status, statusText: statusRaw,
+    home: { name: safeString(e.strHomeTeam || '', 90), short: '', logo: webUrl(e.strHomeTeamBadge) || null, score: e.intHomeScore == null ? '' : String(e.intHomeScore) },
+    away: { name: safeString(e.strAwayTeam || '', 90), short: '', logo: webUrl(e.strAwayTeamBadge) || null, score: e.intAwayScore == null ? '' : String(e.intAwayScore) },
+    venue: safeString(e.strVenue || '', 100), image: webUrl(e.strThumb || e.strBanner || '') || null, detailsUrl: null,
+    ppv: false, broadcast: '', video: false
+  };
+}
+function loadConfig() {
+  const filename = path.resolve(__dirname, 'zorvi-sports-streams.json');
+  try {
+    const file = JSON.parse(fs.readFileSync(filename, 'utf8'));
+    return { streams: Array.isArray(file.streams) ? file.streams.slice(0, 100) : [], events: Array.isArray(file.events) ? file.events.slice(0, 100) : [] };
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Sports config invalid:', error.message);
+    return { streams: [], events: [] };
+  }
+}
+function licensedSource(candidate) {
+  const type = safeString(candidate?.type, 12).toLowerCase();
+  if (!['mp4', 'webm', 'hls', 'iframe'].includes(type)) return null;
+  const iframeDomains = safeString(process.env.SPORTS_ALLOWED_EMBED_HOSTS || '', 1000).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  if (type === 'iframe' && !iframeDomains.length) return null;
+  const url = webUrl(candidate.url, type === 'iframe' ? iframeDomains : null);
+  if (!url) return null;
+  return { type, url, label: safeString(candidate.label || 'Watch stream', 65) };
+}
+function customEvent(x) {
+  if (!x || typeof x !== 'object') return null;
+  if (!/^zorvi:[a-zA-Z0-9_-]{2,48}$/.test(x.id || '')) return null;
+  const start = isoDate(x.start);
+  if (!start || !safeString(x.title, 140)) return null;
+  const status = STATUS_SET.has(x.status) ? x.status : 'scheduled';
+  const sport = SPORT_SET.has(x.sport) ? x.sport : 'Other';
+  return {
+    id: x.id, title: safeString(x.title, 140), sport, league: safeString(x.league || 'Special event', 80),
+    start, status, statusText: safeString(x.statusText || '', 75),
+    home: { name: safeString(x.home || '', 90), short: '', score: '', logo: null },
+    away: { name: safeString(x.away || '', 90), short: '', score: '', logo: null },
+    venue: safeString(x.venue || '', 90), image: webUrl(x.poster) || null,
+    detailsUrl: webUrl(x.detailsUrl) || null, ppv: x.ppv === true,
+    broadcast: safeString(x.broadcast || '', 80), video: false
+  };
+}
+module.exports = function installSportsRoutes(app) {
+  let cache = { until: 0, data: null, job: null };
+  async function loadFeed() {
+    if (cache.data && cache.until > Date.now()) return cache.data;
+    if (cache.job) return cache.job;
+    cache.job = (async () => {
+      const now = new Date();
+      const later = new Date(now.getTime() + 4 * 86400e3);
+      const dates = toDay(now) + '-' + toDay(later);
+      const providerResults = await Promise.allSettled(LEAGUES.map(async league => {
+        const api = `https://site.api.espn.com/apis/site/v2/sports/${league.path}/scoreboard?dates=${dates}&limit=60`;
+        const json = await getJSON(api);
+        return (json.events || []).slice(0, 90).map(e => normalizeEspn(e, league)).filter(Boolean);
+      }));
+      const events = providerResults.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+      const failures = providerResults.filter(r => r.status === 'rejected').length;
+      let source = 'Public sports scoreboards (unofficial integration)';
+      if (events.length === 0) {
+        try {
+          const today = new Date().toISOString().slice(0, 10);
+          const js = await getJSON('https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=' + today);
+          events.push(...(js.events || []).map(normaliseSportsDB).filter(Boolean));
+          source = 'TheSportsDB (free schedule; limited results)';
+        } catch (err) { console.warn('Sports schedule fallback unavailable:', err.message); }
+      }
+      const config = loadConfig();
+      for (const custom of config.events) {
+        const e = customEvent(custom);
+        if (e) events.push(e);
+      }
+      const sourceIds = new Set();
+      const unique = events.filter(e => {
+        if (sourceIds.has(e.id)) return false;
+        sourceIds.add(e.id);
+        return true;
+      }).sort((a,b) => a.start.localeCompare(b.start)).slice(0, MAX_EVENTS);
+      const streamsById = new Map();
+      for (const stream of config.streams) {
+        const id = safeString(stream.id, 90);
+        if (!id || !sourceIds.has(id)) continue;
+        const validated = licensedSource(stream);
+        if (validated) streamsById.set(id, validated);
+      }
+      const output = { events: unique.map(e => ({ ...e, video: streamsById.has(e.id) })), source, partial: failures > 0,
+        updatedAt: new Date().toISOString() };
+      cache.data = { ...output, streamsById };
+      cache.until = Date.now() + (events.length ? FEED_TTL : 45000);
+      return cache.data;
+    })().finally(() => { cache.job = null; });
+    return cache.job;
+  }
+  app.get('/api/sports/events', async (req, res, next) => {
+    try {
+      const { streamsById, ...feed } = await loadFeed();
+      res.json(feed);
+    } catch (err) { next(err); }
+  });
+  app.get('/api/sports/stream/:eventId', async (req, res, next) => {
+    try {
+      const feed = await loadFeed();
+      const source = feed.streamsById.get(req.params.eventId);
+      if (!source) return res.status(404).json({ error: 'No authorized video source is configured for this event' });
+      res.json({ stream: source });
+    } catch (err) { next(err); }
+  });
+};

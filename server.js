@@ -399,6 +399,9 @@ if (!process.env.DATABASE_URL) {
 
   // Server-enforced administration and signed-in activity endpoints.
   const admin = require('./zorvi-admin-routes')({ app, query, requireUser, userFromRequest, asyncHandler });
+  // Live sports: read-only event discovery and configured, permitted stream sources.
+  require('./zorvi-sports-routes')(app);
+
   // Friends, private invitations and persistent watch parties. Database IDs are session-derived.
   const social = require('./zorvi-social-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
@@ -409,6 +412,7 @@ if (!process.env.DATABASE_URL) {
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
   app.get('/zorvi-tab-icon.svg', (req,res)=>res.sendFile(page('zorvi-tab-icon.svg')));
+  app.get(['/sports','/sports/'], (req,res)=>res.sendFile(page('zorvi-sports.html')));
   app.get('/friends', asyncHandler(async (req,res)=>{
     if(!await userFromRequest(req))return res.redirect(302,'/login?return=%2Ffriends');
     res.set('Cache-Control','private, no-store');res.sendFile(page('zorvi-friends.html'));

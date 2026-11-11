@@ -1,9 +1,12 @@
-# Z24 Zorvi TV layout
+# Z26 Zorvi Fire TV
 
-Apply this update to the Z23 Zorvi project. Extract the ZIP. Copy `server.js` and `zorvi-tv.html` to the repository root, then copy both files under `assets/` into the repository's existing `assets/` directory. If your current server has changes beyond Z23, merge the home and TV routes from the included server into your current file. Push the update and let Render deploy it.
+1. Extract the ZIP to Downloads. Copy the contents of its `GitHub` folder into your Zorvi repository root, keeping the files in `assets` inside the repository's `assets` directory. Commit those four files and wait for Render to deploy.
+2. Reconnect your Fire TV with ADB if needed. For a ZIP extracted to `Downloads\Z26-Zorvi-Fire-TV`, run:
 
-Open `https://zorvi.onrender.com/` from a Fire TV browser. Zorvi opens `/tv` automatically when the browser identifies itself as Fire TV. The regular homepage opens on desktop, phone, and tablet. `https://zorvi.onrender.com/tv` opens TV mode directly, including from a Fire TV app wrapper.
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r "$env:USERPROFILE\Downloads\Z26-Zorvi-Fire-TV\Zorvi-TV-1.2.apk"
+```
 
-Use the remote's directions to move the focus outline. Press Select to open a title or control. Back closes the player or search and returns to browsing. Use **Player controls** to move focus into a provider's player. Continue Watching uses the same signed-in Zorvi account and reopens the saved season and episode. Provider-specific controls and playback should be checked on the target Fire TV device.
+3. When ADB reports `Success`, reopen Zorvi TV.
 
-For an Android Fire TV wrapper, load the HTTPS `/tv` URL. The wrapper can call `window.zorviTvBack?.()` on a native Back event. A true result means TV mode handled the event. A false result lets the wrapper handle navigation or exit normally.
+The TV player uses the remote's arrows and Select for playback navigation. It also responds to the Fire TV remote's Play/Pause, Rewind, and Fast Forward buttons. The timeline responds to Left and Right in 10-second steps. Use More to retry playback or choose another episode. The TV player uses CineSrc's documented controls for embedded playback and supports configured direct video. Source availability depends on the selected title.

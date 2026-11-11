@@ -1,0 +1,724 @@
+'use strict';
+
+// Shared inputs used by the existing cinema player and progress script.
+let currentDetail = null;
+let currentSeason = 1;
+let currentEpisode = 1;
+
+(() => {
+  const embedOrigin = 'https://cinesrc.st';
+  window.zorviTvPlayback = {
+    supports(source) {
+      return source.kind !== 'iframe' ||
+        (source.provider === 'cinesrc' && new URL(source.url).origin === embedOrigin);
+    },
+    embedUrl(url) {
+      if (url.origin !== embedOrigin) return url.href;
+      for (const [key, value] of Object.entries({ controls: 'false', autonext: 'false',
+        autoplay: 'true', continueprompt: 'false' })) {
+        url.searchParams.set(key, value);
+      }
+      return url.href;
+    }
+  };
+  const $ = id => document.getElementById(id);
+  const shelves = $('tvShelves');
+  const watch = $('detailWatch');
+  const searchForm = $('tvSearch');
+  const searchToggle = $('tvSearchToggle');
+  const searchInput = $('tvQuery');
+  const keyboard = $('tvKeyboard');
+  const background = $('heroBackdrop');
+  const tvShell = document.querySelector('.tv-shell');
+  const catalog = { trending: [], movies: [], series: [] };
+  const byTitle = new Map();
+  let recent = [];
+  let resumeStatus = 'Loading…';
+  let selected = null;
+  let view = 'home';
+  let searchResults = [];
+  let searchStatus = '';
+  let searchRequest;
+  let progressRevision = 0;
+  let catalogLoading = true;
+  let overlay;
+  let activeMedia;
+  let embed;
+  let transport;
+  let hideControlsTimer;
+  let browseFocus;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function api(path, signal) {
+    return fetch(path, { cache: 'no-store', credentials: 'same-origin', signal }).then(response => {
+      if (!response.ok) {
+        const error = new Error('Zorvi could not load this list.');
+        error.status = response.status;
+        throw error;
+      }
+      return response.json();
+    });
+  }
+
+  function image(path, size) {
+    return typeof path === 'string' && /^\/[A-Za-z0-9_.-]+$/.test(path)
+      ? 'https://image.tmdb.org/t/p/' + size + path : '';
+  }
+
+  function catalogTitle(raw, hint) {
+    const type = raw?.media_type || hint;
+    const name = type === 'movie' ? raw?.title : raw?.name;
+    if (!['movie', 'tv'].includes(type) || !Number.isSafeInteger(raw?.id) || raw.id < 1 || raw.adult === true ||
+        typeof name !== 'string' || !name.trim()) return null;
+    return {
+      type, id: raw.id, name, synopsis: typeof raw.overview === 'string' ? raw.overview : '',
+      poster: raw.poster_path, backdrop: raw.backdrop_path, year: (raw.release_date || raw.first_air_date || '').slice(0, 4)
+    };
+  }
+
+  function titleKey(item) { return item.type + '-' + item.id; }
+  function positive(number) { return Number.isInteger(number) && number > 0; }
+  function subtitle(item) {
+    return [item.type === 'movie' ? 'Movie' : item.season ? `S${item.season} · E${item.episode}` : 'Series', item.year]
+      .filter(Boolean).join(' · ');
+  }
+
+  function showTitle(item) {
+    if (selected === item) return;
+    selected = item;
+    $('detailTitle').textContent = item?.name || 'Zorvi TV';
+    const known = item && byTitle.get(titleKey(item));
+    const synopsis = item?.synopsis || known?.synopsis || '';
+    $('tvDescription').textContent = synopsis;
+    $('tvDescription').hidden = !synopsis;
+    $('tvMeta').textContent = item ? subtitle(item) : '';
+    $('tvMeta').hidden = !item;
+    watch.hidden = !item;
+    watch.textContent = item?.resume ? '▶ Resume' : '▶ Play';
+    if (item) {
+      const backdrop = image(item.backdrop || known?.backdrop, 'w1280');
+      background.hidden = !backdrop;
+      if (backdrop) background.src = backdrop;
+      else background.removeAttribute('src');
+      const poster = image(item.poster, 'w500');
+      if (poster) $('heroPoster').src = poster;
+      else $('heroPoster').removeAttribute('src');
+    } else {
+      background.hidden = true;
+      background.removeAttribute('src');
+    }
+  }
+  background.addEventListener('error', () => { background.hidden = true; });
+
+  function openTitle(item) {
+    showTitle(item);
+    currentDetail = titleKey(item);
+    currentSeason = item.season || 1;
+    currentEpisode = item.episode || 1;
+    watch.click();
+  }
+  // Capture runs before the existing player's capture listener.
+  document.addEventListener('click', event => {
+    if (!selected || !event.target.closest?.('#detailWatch')) return;
+    currentDetail = titleKey(selected);
+    currentSeason = selected.season || 1;
+    currentEpisode = selected.episode || 1;
+  }, true);
+
+  function makeCard(item) {
+    const button = element('button', 'tv-card');
+    button.type = 'button';
+    button.dataset.titleKey = titleKey(item);
+    button.setAttribute('aria-label', `${item.resume ? 'Resume' : 'Play'} ${item.name}${item.season ? ', season ' + item.season + ' episode ' + item.episode : ''}`);
+    const artwork = element('div', 'tv-card-art');
+    const source = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w500') || image(item.poster, 'w342');
+    if (source) {
+      const thumbnail = element('img');
+      thumbnail.src = source;
+      thumbnail.alt = '';
+      thumbnail.loading = 'lazy';
+      thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
+      artwork.append(thumbnail);
+    }
+    if (item.resume && item.progress > 0) {
+      const progress = element('div', 'tv-card-progress');
+      const bar = element('i');
+      bar.style.width = Math.min(100, item.progress * 100) + '%';
+      progress.append(bar);
+      artwork.append(progress);
+    }
+    button.append(artwork, element('strong', '', item.name), element('span', '', subtitle(item)));
+    button.addEventListener('focus', () => showTitle(item));
+    button.addEventListener('click', () => openTitle(item));
+    return button;
+  }
+
+  function shelf(title, items, status) {
+    const section = element('section', 'tv-shelf');
+    section.append(element('h2', '', title));
+    if (!items.length) {
+      const message = element('p', 'tv-status', status);
+      message.setAttribute('role', 'status');
+      section.append(message);
+    } else {
+      const row = element('div', 'tv-row');
+      row.append(...items.slice(0, 20).map(makeCard));
+      section.append(row);
+    }
+    return section;
+  }
+
+  function updateResume() {
+    if (view !== 'home') return;
+    const previous = $('tvResume');
+    const focused = previous?.contains(document.activeElement) ? document.activeElement.dataset.titleKey : null;
+    const section = shelf('Continue Watching', recent, resumeStatus);
+    section.id = 'tvResume';
+    if (resumeStatus === 'Sign in to continue watching.' && !recent.length) {
+      const link = element('a', '', 'Sign in');
+      link.href = '/login?return=%2Ftv';
+      section.querySelector('p').replaceChildren(link, ' to continue watching.');
+    }
+    if (previous) previous.replaceWith(section);
+    else shelves.prepend(section);
+    if (focused) {
+      const replacement = [...section.querySelectorAll('button')].find(button => button.dataset.titleKey === focused);
+      (replacement || document.querySelector('[data-tv-view=home]'))?.focus({ preventScroll: true });
+    }
+  }
+
+  function renderView() {
+    const status = catalogLoading ? 'Loading titles…' : 'No titles are available right now.';
+    for (const button of document.querySelectorAll('[data-tv-view]')) {
+      if (button.dataset.tvView === view) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    if (view === 'search') {
+      shelves.replaceChildren(shelf('Search results', searchResults, searchStatus));
+      return;
+    }
+    if (view !== 'home') {
+      const movies = view === 'movies';
+      shelves.replaceChildren(shelf(movies ? 'Movies' : 'Series', catalog[view], status));
+      return;
+    }
+    shelves.replaceChildren(
+      shelf('Trending', catalog.trending, status),
+      shelf('Movies', catalog.movies, status),
+      shelf('Series', catalog.series, status)
+    );
+    updateResume();
+  }
+
+  function setView(next) {
+    searchRequest?.abort();
+    view = next;
+    const searching = next === 'search';
+    document.body.classList.toggle('tv-searching', searching);
+    searchForm.hidden = !searching;
+    $('tvHero').hidden = searching;
+    searchToggle.setAttribute('aria-expanded', String(searching));
+    if (searching) {
+      searchStatus ||= 'Enter a title to search.';
+    } else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
+    else showTitle(catalog.trending[0] || catalog.movies[0] || catalog.series[0] || recent[0]);
+    renderView();
+    window.scrollTo(0, 0);
+    if (searching) keyboard.firstElementChild.focus();
+  }
+
+  async function refreshProgress() {
+    const version = ++progressRevision;
+    try {
+      const data = await api('/api/progress');
+      if (version !== progressRevision) return;
+      const seen = new Set();
+      recent = [];
+      for (const row of Array.isArray(data.results) ? data.results : []) {
+        const type = row?.media_type;
+        const id = Number(row?.media_id);
+        if (!['movie', 'tv'].includes(type) || !Number.isSafeInteger(id) || id < 1 || row.completed ||
+            (type === 'tv' && (!positive(row.season_number) || !positive(row.episode_number))) ||
+            (row.duration_seconds > 0 && row.position_seconds < 5)) continue;
+        const item = { type, id, name: row.title || 'Untitled', poster: row.poster_path,
+          season: row.season_number, episode: row.episode_number, resume: true,
+          progress: row.duration_seconds > 0 ? row.position_seconds / row.duration_seconds : 0 };
+        const key = titleKey(item);
+        if (seen.has(key)) continue;
+        recent.push(item);
+        seen.add(key);
+      }
+      resumeStatus = 'Movies and episodes you start appear here.';
+    } catch (error) {
+      if (version !== progressRevision) return;
+      if (error.status === 401) {
+        recent = [];
+        resumeStatus = 'Sign in to continue watching.';
+      } else resumeStatus = 'Could not load your watch list.';
+    }
+    if (!selected && recent.length) showTitle(recent[0]);
+    updateResume();
+  }
+
+  async function loadCatalog() {
+    await Promise.all(Object.keys(catalog).map(async name => {
+      try {
+        const data = await api('/api/' + name);
+        const hint = name === 'movies' ? 'movie' : name === 'series' ? 'tv' : '';
+        catalog[name] = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row, hint)).filter(Boolean);
+        for (const item of catalog[name]) byTitle.set(titleKey(item), item);
+      } catch {}
+    }));
+    catalogLoading = false;
+    if (!selected) showTitle(catalog[view]?.[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
+    if (view !== 'search') renderView();
+  }
+
+  function editSearch(value) {
+    searchInput.value = value.slice(0, searchInput.maxLength);
+    searchInput.dispatchEvent(new Event('input'));
+  }
+  for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') {
+    const key = element('button', '', letter);
+    key.type = 'button';
+    key.addEventListener('click', () => editSearch(searchInput.value + letter));
+    keyboard.append(key);
+  }
+  $('tvSpace').addEventListener('click', () => editSearch(searchInput.value + ' '));
+  $('tvDelete').addEventListener('click', () => editSearch(searchInput.value.slice(0, -1)));
+  $('tvClear').addEventListener('click', () => editSearch(''));
+  searchInput.addEventListener('input', () => {
+    searchRequest?.abort();
+    searchResults = [];
+    searchStatus = 'Enter a title to search.';
+    if (view === 'search') renderView();
+  });
+  searchForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const query = searchInput.value.trim();
+    if (!query) {
+      keyboard.firstElementChild.focus();
+      return;
+    }
+    searchRequest?.abort();
+    const request = new AbortController();
+    searchRequest = request;
+    searchResults = [];
+    searchStatus = 'Searching…';
+    renderView();
+    try {
+      const data = await api('/api/search?' + new URLSearchParams({ q: query }), request.signal);
+      if (request.signal.aborted) return;
+      searchResults = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row)).filter(Boolean);
+      searchStatus = 'No matching movies or series.';
+    } catch {
+      if (request.signal.aborted) return;
+      const words = query.toLowerCase().split(/\s+/);
+      searchResults = [...byTitle.values()].filter(item => words.every(word => item.name.toLowerCase().includes(word)));
+      searchStatus = 'Search is unavailable right now. Try again.';
+    }
+    renderView();
+    const first = shelves.querySelector('button');
+    if (first && searchForm.contains(document.activeElement)) first.focus();
+  });
+  for (const button of document.querySelectorAll('[data-tv-view]')) {
+    button.addEventListener('click', () => setView(button.dataset.tvView));
+  }
+
+  function closeView() {
+    if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); return true; }
+    if (overlay) {
+      const menu = overlay.querySelector('#zpv-source-menu');
+      if (menu && !menu.hidden) {
+        const change = overlay.querySelector('#zpv-change');
+        change.click();
+        change.focus();
+        return true;
+      }
+      if (overlay.classList.contains('tv-options-open')) {
+        setOptions(false);
+        $('tvOptions')?.focus({ preventScroll: true });
+        return true;
+      }
+      overlay.querySelector('.zpv-utilities button')?.click();
+      return true;
+    }
+    if (!searchForm.hidden) {
+      setView('home');
+      searchToggle.focus();
+      return true;
+    }
+    if (view !== 'home') {
+      setView('home');
+      document.querySelector('[data-tv-view=home]').focus();
+      return true;
+    }
+    return false;
+  }
+  window.zorviTvBack = closeView;
+
+  function showControls() {
+    if (!overlay) return;
+    clearTimeout(hideControlsTimer);
+    overlay.classList.remove('tv-controls-hidden');
+    if (isPlaying()) {
+      hideControlsTimer = setTimeout(() => {
+        if (overlay && !overlay.classList.contains('tv-options-open') && !overlay.querySelector('.zpv-binge')) {
+          overlay.classList.add('tv-controls-hidden');
+        }
+      }, 5200);
+    }
+  }
+
+  function setOptions(open) {
+    overlay.classList.toggle('tv-options-open', open);
+    $('tvOptions')?.setAttribute('aria-expanded', String(open));
+    showControls();
+    if (open) overlay.querySelector('#zpv-change')?.focus();
+  }
+
+  async function nextEpisode(button) {
+    const player = overlay;
+    const id = currentDetail?.match(/^tv-(\d+)$/)?.[1];
+    const seasonField = player.querySelector('[data-episode=season]');
+    const episodeField = player.querySelector('[data-episode=episode]');
+    const season = Number(seasonField.value);
+    const episode = Number(episodeField.value);
+    const status = player.querySelector('.tv-transport-status');
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const path = '/api/media/tv/' + id;
+      const episodeNumbers = data => (data.episodes || data.season?.episodes || [])
+        .map(item => Number(item.episode_number ?? item.episodeNumber)).filter(positive).sort((a, b) => a - b);
+      const seasonData = await api(path + '/season/' + season);
+      let nextSeason = season;
+      let nextNumber = episodeNumbers(seasonData).find(number => number > episode);
+      if (!nextNumber) {
+        const details = await api(path);
+        nextSeason = (details.seasons || []).filter(item => item.season_number > season && item.episode_count > 0)
+          .map(item => item.season_number).sort((a, b) => a - b)[0];
+        if (nextSeason) nextNumber = episodeNumbers(await api(path + '/season/' + nextSeason))[0];
+      }
+      if (overlay !== player || !button.isConnected || Number(seasonField.value) !== season || Number(episodeField.value) !== episode) return;
+      if (!nextNumber) {
+        status.textContent = 'You’re on the latest episode.';
+        return;
+      }
+      seasonField.value = String(nextSeason);
+      episodeField.value = String(nextNumber);
+      episodeField.dispatchEvent(new Event('change'));
+    } catch {
+      if (button.isConnected) status.textContent = 'Couldn’t load the next episode. Try again.';
+    } finally {
+      button.removeAttribute('aria-busy');
+    }
+  }
+
+  function isPlaying() {
+    return embed ? embed.playing : activeMedia?.tagName === 'VIDEO' && !activeMedia.paused && !activeMedia.ended;
+  }
+
+  function sendEmbed(command, args = []) {
+    activeMedia.contentWindow?.postMessage({ type: 'cinesrc:command', command, args }, embedOrigin);
+  }
+
+  function seekTo(time) {
+    if (!Number.isFinite(time) || !activeMedia?.isConnected) return;
+    if (embed) {
+      if (!embed.ready || !embed.duration) return;
+      embed.time = Math.max(0, Math.min(embed.duration, time));
+      sendEmbed('seek', [embed.time]);
+    } else if (activeMedia.seekable.length) {
+      const ranges = activeMedia.seekable;
+      activeMedia.currentTime = Math.max(ranges.start(0), Math.min(ranges.end(ranges.length - 1), time));
+    }
+    renderTimeline();
+  }
+
+  function mediaAction(action) {
+    if (!activeMedia?.isConnected || !['play', 'pause', 'toggle', 'rewind', 'forward'].includes(action)) return false;
+    showControls();
+    if (action === 'rewind' || action === 'forward') {
+      seekTo((embed?.time ?? activeMedia.currentTime) + (action === 'rewind' ? -10 : 10));
+      return true;
+    }
+    if (action === 'toggle') action = isPlaying() ? 'pause' : 'play';
+    if (embed) {
+      embed.pending = embed.ready ? null : action;
+      if (embed.ready) sendEmbed(action);
+      if (action === 'play') {
+        transport.status.textContent = 'Starting playback…';
+        clearTimeout(embed.timeout);
+        const current = embed;
+        embed.timeout = setTimeout(() => {
+          if (embed === current && !embed.playing) transport.status.textContent = 'Video is taking too long. Open More to retry.';
+        }, 15000);
+      }
+    } else if (action === 'play') {
+      activeMedia.play().catch(() => {});
+    } else {
+      activeMedia.pause();
+    }
+    return true;
+  }
+  window.zorviTvMedia = mediaAction;
+
+  function timeLabel(value) {
+    const seconds = Math.floor(Math.max(0, value));
+    const minutes = Math.floor(seconds / 60);
+    return (minutes >= 60 ? Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0') : minutes) +
+      ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  function renderTimeline() {
+    if (!transport) return;
+    const time = (embed?.time ?? activeMedia.currentTime) || 0;
+    const duration = (embed?.duration ?? activeMedia.duration) || 0;
+    const seekable = Number.isFinite(duration) && duration > 0 && (!embed || embed.ready);
+    transport.timeline.disabled = !seekable;
+    transport.timeline.max = seekable ? duration : 1;
+    transport.timeline.value = seekable ? time : 0;
+    transport.timeline.style.setProperty('--tv-fill', (seekable ? Math.min(100, 100 * time / duration) : 0) + '%');
+    transport.timeline.setAttribute('aria-valuetext', timeLabel(time));
+    const label = timeLabel(time) + ' / ' + (seekable ? timeLabel(duration) : '–:––');
+    if (transport.clock.textContent !== label) transport.clock.textContent = label;
+  }
+
+  function syncPlayState() {
+    const label = isPlaying() ? 'Pause' : 'Play';
+    transport.primary.setAttribute('aria-label', label);
+    transport.primary.textContent = label === 'Play' ? '▶' : 'Ⅱ';
+    showControls();
+  }
+
+  window.addEventListener('message', event => {
+    if (!embed || !activeMedia?.isConnected || event.origin !== embedOrigin ||
+        event.source !== activeMedia.contentWindow || !event.data || typeof event.data !== 'object') return;
+    const { type, currentTime, duration } = event.data;
+    if (type === 'cinesrc:ready') {
+      embed.ready = true;
+      if (embed.pending) {
+        sendEmbed(embed.pending);
+        embed.pending = null;
+      }
+    } else if (type === 'cinesrc:play' || type === 'cinesrc:pause' || type === 'cinesrc:ended') {
+      embed.ready = true;
+      embed.playing = type === 'cinesrc:play';
+      clearTimeout(embed.timeout);
+      transport.status.textContent = '';
+      syncPlayState();
+    } else if (type === 'cinesrc:error') {
+      embed.playing = false;
+      clearTimeout(embed.timeout);
+      transport.status.textContent = 'Video couldn’t start. Open More to retry.';
+      syncPlayState();
+    } else if (!['cinesrc:timeupdate', 'cinesrc:loadedmetadata', 'cinesrc:seeked'].includes(type)) return;
+    if (Number.isFinite(currentTime) && currentTime >= 0) embed.time = currentTime;
+    if (Number.isFinite(duration) && duration > 0) {
+      embed.duration = duration;
+      if (embed.ready && transport.status.textContent === 'Loading video…') transport.status.textContent = '';
+    }
+    renderTimeline();
+  });
+
+  function updatePlayer() {
+    const next = document.querySelector('.zpv-overlay');
+    if (next === overlay && !next) return;
+    if (!next && overlay) {
+      tvShell.removeAttribute('inert');
+      if (browseFocus?.isConnected) browseFocus.focus({ preventScroll: true });
+      if (history.state?.zorviTvPlayer) history.back();
+      void refreshProgress();
+    } else if (next && !overlay && !history.state?.zorviTvPlayer) {
+      tvShell.setAttribute('inert', '');
+      history.pushState({ zorviTvPlayer: true }, '');
+    }
+    overlay = next;
+    if (!overlay) {
+      activeMedia = null;
+      clearTimeout(embed?.timeout);
+      embed = null;
+      transport = null;
+      clearTimeout(hideControlsTimer);
+      return;
+    }
+    const home = overlay.querySelector('.zpv-brand');
+    if (home && home.getAttribute('href') !== '/tv') home.href = '/tv';
+    const media = overlay.querySelector('.zpv-screen iframe, .zpv-screen video');
+    if (media === activeMedia) return;
+    activeMedia = media;
+    clearTimeout(embed?.timeout);
+    embed = null;
+    transport = null;
+    overlay.querySelector('.tv-player-transport')?.remove();
+    if (!media) return;
+    const panel = element('div', 'tv-player-transport');
+    const center = element('div', 'tv-transport-center');
+    const footer = element('div', 'tv-transport-footer');
+    const row = element('div', 'tv-timeline-row');
+    const timeline = element('input', 'tv-timeline');
+    timeline.type = 'range';
+    timeline.min = 0;
+    timeline.step = 'any';
+    timeline.setAttribute('aria-label', 'Playback position');
+    timeline.addEventListener('input', () => seekTo(Number(timeline.value)));
+    const clock = element('span', 'tv-timeline-clock');
+    const status = element('p', 'tv-transport-status');
+    status.setAttribute('role', 'status');
+    row.append(timeline, clock);
+
+    function control(parent, label, action, symbol = label) {
+      const button = element('button', 'zpv-btn', symbol);
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', action);
+      parent.append(button);
+      return button;
+    }
+    control(center, 'Rewind 10 seconds', () => mediaAction('rewind'), '↶ 10');
+    const primary = control(center, 'Play', () => mediaAction('toggle'), '▶');
+    primary.id = 'tvPlayerControls';
+    primary.classList.add('tv-player-primary');
+    control(center, 'Forward 10 seconds', () => mediaAction('forward'), '10 ↷');
+    control(footer, 'Back', closeView);
+    transport = { primary, status, timeline, clock };
+    if (media.tagName === 'VIDEO') {
+      media.controls = false;
+      const skip = overlay.querySelector('.zpv-skip');
+      if (skip) footer.append(skip);
+      for (const event of ['play', 'pause', 'ended']) {
+        media.addEventListener(event, () => { if (activeMedia === media) syncPlayState(); });
+      }
+      for (const event of ['loadedmetadata', 'durationchange', 'timeupdate']) {
+        media.addEventListener(event, () => { if (activeMedia === media) renderTimeline(); });
+      }
+    } else {
+      media.tabIndex = -1;
+      embed = { time: 0, duration: 0, playing: false, ready: false, pending: null };
+      status.textContent = 'Loading video…';
+      const current = embed;
+      embed.timeout = setTimeout(() => {
+        if (embed === current && !embed.playing) status.textContent = 'Press Play, or open More to retry.';
+      }, 15000);
+      if (overlay.querySelector('[data-episode=episode]')) {
+        control(footer, 'Skip Intro (approximately 85 seconds)', () => seekTo(embed.time + 85), 'Skip Intro (~85s)');
+      }
+    }
+    if (overlay.querySelector('[data-episode=episode]')) {
+      const next = control(footer, 'Next Episode', () => {
+        if (!next.hasAttribute('aria-busy')) void nextEpisode(next);
+      });
+      next.id = 'tvNextEpisode';
+    }
+    const options = control(footer, 'More', () => {
+      const open = !overlay.classList.contains('tv-options-open');
+      setOptions(open);
+      if (!open) options.focus({ preventScroll: true });
+    });
+    options.id = 'tvOptions';
+    options.setAttribute('aria-expanded', String(overlay.classList.contains('tv-options-open')));
+    panel.append(center, row, footer, status);
+    overlay.append(panel);
+    renderTimeline();
+    syncPlayState();
+    if (!overlay.contains(document.activeElement) ||
+        document.activeElement === media || document.activeElement === overlay.querySelector('.zpv-utilities button')) {
+      primary.focus({ preventScroll: true });
+    }
+  }
+  tvShell.addEventListener('focusin', event => { browseFocus = event.target; });
+  new MutationObserver(updatePlayer).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('popstate', () => {
+    if (overlay && !history.state?.zorviTvPlayer) closeView();
+  });
+
+  function directionTarget(key) {
+    const focused = document.activeElement;
+    const menu = overlay?.querySelector('#zpv-source-menu');
+    const scope = menu && !menu.hidden ? menu : overlay || document.querySelector('.tv-shell');
+    const options = [...scope.querySelectorAll('button:not(:disabled),a[href],input:not([type=hidden]):not(:disabled)')]
+      .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
+        (!document.fullscreenElement || document.fullscreenElement.contains(node)));
+    if (!options.includes(focused)) return options[0];
+    const current = focused.getBoundingClientRect();
+    const x = current.left + current.width / 2;
+    const y = current.top + current.height / 2;
+    const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+    const direction = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
+    const row = focused.closest('.tv-row, .zpv-picker-list');
+    if (view !== 'search' && row?.classList.contains('tv-row') && horizontal) {
+      return direction === 1 ? focused.nextElementSibling : focused.previousElementSibling;
+    }
+    let best;
+    let distance = Infinity;
+    for (const node of options) {
+      if (node === focused) continue;
+      const rect = node.getBoundingClientRect();
+      const dx = rect.left + rect.width / 2 - x;
+      const dy = rect.top + rect.height / 2 - y;
+      const primary = (horizontal ? dx : dy) * direction;
+      const cross = Math.abs(horizontal ? dy : dx);
+      if (primary < 6) continue;
+      const score = primary + cross * 2.6;
+      if (score < distance) { best = node; distance = score; }
+    }
+    return best;
+  }
+
+  document.addEventListener('keydown', event => {
+    const key = event.key;
+    const editing = event.target.matches?.('input,textarea,[contenteditable=true]');
+    if (['Escape', 'BrowserBack', 'GoBack'].includes(key) || (key === 'Backspace' && !editing)) {
+      if (closeView()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      return;
+    }
+    const action = { MediaPlayPause: 'toggle', MediaPlay: 'play', MediaPause: 'pause',
+      MediaRewind: 'rewind', MediaFastForward: 'forward' }[key];
+    if (action && mediaAction(action)) {
+      event.preventDefault();
+      return;
+    }
+    if (overlay && (key === 'Enter' || key.startsWith('Arrow'))) {
+      const hidden = overlay.classList.contains('tv-controls-hidden');
+      showControls();
+      if (hidden) {
+        if (key === 'Enter') mediaAction('toggle');
+        else $('tvPlayerControls')?.focus({ preventScroll: true });
+        event.preventDefault();
+        return;
+      }
+    }
+    if (event.altKey || event.ctrlKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
+    if (editing && ['ArrowLeft', 'ArrowRight'].includes(key)) return;
+    if (event.target === transport?.timeline && ['ArrowLeft', 'ArrowRight'].includes(key)) {
+      event.preventDefault();
+      mediaAction(key === 'ArrowLeft' ? 'rewind' : 'forward');
+      return;
+    }
+    if (event.target.matches?.('video')) return;
+    const next = directionTarget(key);
+    event.preventDefault();
+    if (next) {
+      next.focus({ preventScroll: true });
+      if (!next.closest('.tv-header')) next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, true);
+
+  renderView();
+  document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
+  void loadCatalog();
+  void refreshProgress();
+  api('/api/auth/me').then(data => {
+    if (data.user) {
+      const account = $('tvAccount');
+      account.href = '/profile';
+      account.textContent = 'Profile';
+    }
+  }).catch(() => {});
+})();

@@ -56,7 +56,10 @@ let currentEpisode = 1;
   const keyboard = $('tvKeyboard');
   const background = $('heroBackdrop');
   const tvShell = document.querySelector('.tv-shell');
-  const catalog = { trending: [], movies: [], series: [], regional: [], languageTitles: [] };
+  // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
+  // player must not add browser-history entries there. Silk and other browsers keep them.
+  const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
+  const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [] };
   let catalogRevision = 0;
   const preferencesKey = 'zorvi:tv:preferences-v1';
   const recentKey = 'zorvi:tv:recent-v1';
@@ -413,6 +416,16 @@ let currentEpisode = 1;
 
   function closeView() {
     if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); return true; }
+    if (!modal.hidden) {
+      // Back cancels Language & Region (unsaved). On first run a choice is required, so keep it open.
+      if (preferences) {
+        modal.hidden = true;
+        $('tvLanguageSettings').focus({ preventScroll: true });
+      } else if (!modal.contains(document.activeElement)) {
+        languageSelect.focus({ preventScroll: true });
+      }
+      return true;
+    }
     if (overlay) {
       if (embed && !embed.commandable && document.activeElement === activeMedia) {
         showControls();
@@ -447,6 +460,34 @@ let currentEpisode = 1;
     return false;
   }
   window.zorviTvBack = closeView;
+
+  // Called by the Fire TV app after Back, fullscreen exit, resume or relaunch: make sure a
+  // visible control owns focus so the remote never lands on <body> or a removed element.
+  window.zorviTvRestoreFocus = () => {
+    if (overlay && !overlay.isConnected) updatePlayer();
+    const active = document.activeElement;
+    const usable = active && active !== document.body && active.isConnected &&
+      active.getClientRects().length && !active.closest('[hidden],[inert]');
+    if (usable && !(overlay && active === activeMedia && embed?.commandable)) return true;
+    if (!modal.hidden) { languageSelect.focus({ preventScroll: true }); return true; }
+    if (overlay) {
+      showControls();
+      (transport?.primary || overlay.querySelector('button'))?.focus({ preventScroll: true });
+      return true;
+    }
+    restoreBrowsingFocus();
+    return true;
+  };
+
+  // CineSrc is driven through postMessage, so its iframe must never keep remote focus: arrow
+  // keys sent into a cross-origin frame never reach these handlers. (Alternate providers are
+  // focused on purpose with the "Player" button; Back brings focus out of them.)
+  window.addEventListener('blur', () => setTimeout(() => {
+    if (overlay?.isConnected && embed?.commandable && activeMedia && document.activeElement === activeMedia) {
+      showControls();
+      transport?.primary.focus({ preventScroll: true });
+    }
+  }, 0));
 
   function showControls() {
     if (!overlay) return;
@@ -498,6 +539,9 @@ let currentEpisode = 1;
       seasonField.value = String(nextSeason);
       episodeField.value = String(nextNumber);
       episodeField.dispatchEvent(new Event('change'));
+      // Switching episode rebuilds the player; keep remote focus on a visible player control.
+      requestAnimationFrame(() => window.zorviTvRestoreFocus());
+      setTimeout(() => window.zorviTvRestoreFocus(), 1500);
     } catch {
       if (button.isConnected) status.textContent = 'Couldn’t load the next episode. Try again.';
     } finally {
@@ -625,6 +669,8 @@ let currentEpisode = 1;
   // MutationObserver or history callback is delayed by Amazon WebView.
   function restoreBrowsingFocus() {
     tvShell.removeAttribute('inert');
+    // Un-hide the browse shell before focusing it (hidden elements cannot take focus).
+    document.documentElement.classList.remove('tv-playing');
     clearTimeout(hideControlsTimer);
     const target = browseFocus?.isConnected && !browseFocus.closest('[hidden]')
       ? browseFocus : document.querySelector('[data-tv-view="home"]');
@@ -642,7 +688,13 @@ let currentEpisode = 1;
   function updatePlayer() {
     const next = document.querySelector('.zpv-overlay');
     if (next === overlay && !next) return;
-    if (!next && overlay) {
+    const closing = !next && overlay;
+    const opening = next && !overlay;
+    // Update the player state FIRST. Previously a ReferenceError in the close branch
+    // (refreshProgress no longer exists) left `overlay` pointing at the removed player, and the
+    // key handler then swallowed every Enter/arrow press: the catalogue looked frozen.
+    overlay = next;
+    if (closing) {
       restoreBrowsingFocus();
       // Clear the modal marker without triggering another navigation event.
       // history.back() can cause a second Back press or stale overlay state
@@ -652,12 +704,14 @@ let currentEpisode = 1;
         delete state.zorviTvPlayer;
         history.replaceState(state, '', location.href);
       }
-      void refreshProgress();
-    } else if (next && !overlay && !history.state?.zorviTvPlayer) {
+      // Continue Watching was already updated when playback started (rememberTitle). Do not
+      // re-render it here: that would replace the card the player is about to re-focus.
+    } else if (opening) {
       tvShell.setAttribute('inert', '');
-      history.pushState({ zorviTvPlayer: true }, '');
+      // Fire TV video is drawn underneath the page; see .tv-playing in zorvi-tv.css.
+      document.documentElement.classList.add('tv-playing');
+      if (!inZorviApp && !history.state?.zorviTvPlayer) history.pushState({ zorviTvPlayer: true }, '');
     }
-    overlay = next;
     if (!overlay) {
       activeMedia = null;
       clearTimeout(embed?.timeout);
@@ -820,18 +874,26 @@ let currentEpisode = 1;
         document.querySelector('.tv-search:not([hidden]) input');
     }
     if (!overlay && !focused.closest('.tv-header') && key === 'ArrowLeft') {
+      // Left moves through the content first. Only the first card of a row (or a control
+      // with nothing to its left) hands focus to the side menu, landing on the active tab.
+      const row = focused.closest('.tv-row');
+      if (row && view !== 'search') {
+        const previous = focused.previousElementSibling;
+        if (previous && options.includes(previous)) return previous;
+      } else {
+        const inside = nearest(focused, key, options.filter(node => !node.closest('.tv-header')));
+        if (inside) return inside;
+      }
+      const rail = options.filter(node => node.closest('.tv-header'));
       const r = focused.getBoundingClientRect();
-      const candidates = options.filter(node => node.closest('.tv-header'));
-      return candidates.sort((a,b) =>
-        Math.abs(a.getBoundingClientRect().top - r.top) - Math.abs(b.getBoundingClientRect().top - r.top))[0] || null;
+      return rail.find(node => node.getAttribute('aria-current') === 'page') ||
+        rail.sort((a, b) => Math.abs(a.getBoundingClientRect().top - r.top) -
+          Math.abs(b.getBoundingClientRect().top - r.top))[0] || null;
     }
     if (transport && !overlay.classList.contains('tv-options-open')) {
       const target = transportDirection(focused, key, options);
       if (target !== undefined) return target;
     }
-    const current = focused.getBoundingClientRect();
-    const x = current.left + current.width / 2;
-    const y = current.top + current.height / 2;
     const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
     const direction = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
     const row = focused.closest('.tv-row, .zpv-picker-list');
@@ -839,6 +901,16 @@ let currentEpisode = 1;
       const sibling = direction === 1 ? focused.nextElementSibling : focused.previousElementSibling;
       if (sibling && options.includes(sibling)) return sibling;
     }
+    return nearest(focused, key, options);
+  }
+
+  // Closest control in the pressed direction, preferring ones in line with the focused control.
+  function nearest(focused, key, options) {
+    const current = focused.getBoundingClientRect();
+    const x = current.left + current.width / 2;
+    const y = current.top + current.height / 2;
+    const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+    const direction = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
     let best;
     let distance = Infinity;
     for (const node of options) {
@@ -857,13 +929,15 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     const key = event.key;
-    if (!document.querySelector('.zpv-overlay') && tvShell.hasAttribute('inert')) {
+    // Self-heal if the player element disappeared without a close notification.
+    if ((overlay && !overlay.isConnected) ||
+        (!document.querySelector('.zpv-overlay') && (tvShell.hasAttribute('inert') ||
+          document.documentElement.classList.contains('tv-playing')))) {
+      updatePlayer();
       restoreBrowsingFocus();
-      overlay = null;
     }
     const editing = event.target.matches?.('input,textarea,[contenteditable=true]');
     if (['Escape', 'BrowserBack', 'GoBack'].includes(key) || (key === 'Backspace' && !editing)) {
-      if (!modal.hidden) { event.preventDefault(); return; }
       if (closeView()) { event.preventDefault(); event.stopImmediatePropagation(); }
       return;
     }
@@ -888,6 +962,12 @@ let currentEpisode = 1;
       if (hidden) {
         if (key === 'Enter' && !mediaAction('toggle')) transport?.primary.focus({ preventScroll: true });
         else $('tvPlayerControls')?.focus({ preventScroll: true });
+        event.preventDefault();
+        return;
+      }
+      if (!overlay.contains(document.activeElement)) {
+        // Focus escaped the player (e.g. a control was re-rendered): bring it back first.
+        transport?.primary.focus({ preventScroll: true });
         event.preventDefault();
         return;
       }

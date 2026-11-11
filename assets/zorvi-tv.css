@@ -331,3 +331,23 @@ html.zorvi-tv :is(.tv-shell,.zpv-overlay) a:focus {
   outline: 3px solid #d5a2ff !important;
   outline-offset: 4px;
 }
+
+/* Fire TV video layer (Zorvi TV app 1.4+).
+   Amazon WebView draws <video> on a hardware surface UNDERNEATH the page and only shows it
+   through transparent pixels, so while a player is open nothing below the video may paint:
+   the browse shell is hidden and every player layer is transparent. Uncovered areas show the
+   surface's black background, so the player looks the same as before in Silk and browsers. */
+html.zorvi-tv.tv-playing,
+html.zorvi-tv.tv-playing body,
+html.zorvi-tv.tv-playing .zpv-overlay,
+html.zorvi-tv.tv-playing .zpv-shell,
+html.zorvi-tv.tv-playing .zpv-theater,
+html.zorvi-tv.tv-playing .zpv-frame,
+html.zorvi-tv.tv-playing .zpv-screen,
+html.zorvi-tv.tv-playing .zpv-screen:fullscreen,
+html.zorvi-tv.tv-playing .zpv-screen iframe,
+html.zorvi-tv.tv-playing .zpv-screen video {
+  background: transparent !important;
+}
+html.zorvi-tv.tv-playing ::backdrop { background: transparent !important; }
+html.zorvi-tv.tv-playing .tv-shell { visibility: hidden; }

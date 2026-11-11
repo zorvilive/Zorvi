@@ -1,34 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="zorvi-tv">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0913">
+  <meta name="theme-color" content="#101015">
   <title>Zorvi TV</title>
   <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/zorvi-tv.css">
-  <script src="/assets/zorvi-tv.js" defer></script>
+  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=25">
+  <script src="/assets/zorvi-tv.js?v=25" defer></script>
   <script src="/assets/zorvi-player.js" defer></script>
   <script src="/assets/zorvi-progress.js" defer></script>
 </head>
 <body>
   <div class="tv-shell">
-    <img class="tv-backdrop" id="heroBackdrop" alt="" fetchpriority="high" hidden>
-    <header class="tv-header">
+    <aside class="tv-header">
       <a class="tv-brand" href="/tv" aria-label="Zorvi TV home">ZORVI<span aria-hidden="true">✦</span></a>
       <nav class="tv-nav" aria-label="TV navigation">
-        <button type="button" data-tv-view="home" aria-current="page">Home</button>
-        <button type="button" data-tv-view="movies">Movies</button>
-        <button type="button" data-tv-view="series">Series</button>
-        <button type="button" id="tvSearchToggle" aria-controls="tvSearch" aria-expanded="false">Search</button>
+        <button type="button" id="tvSearchToggle" data-tv-view="search" aria-controls="tvSearch" aria-expanded="false"><span aria-hidden="true">⌕</span> Search</button>
+        <button type="button" data-tv-view="home" aria-current="page"><span aria-hidden="true">⌂</span> Home</button>
+        <button type="button" data-tv-view="movies"><span aria-hidden="true">▣</span> Movies</button>
+        <button type="button" data-tv-view="series"><span aria-hidden="true">▤</span> Series</button>
       </nav>
       <a class="tv-account" id="tvAccount" href="/login?return=%2Ftv">Sign in</a>
-    </header>
-    <main>
-      <section class="tv-hero" aria-labelledby="detailTitle">
+    </aside>
+    <main class="tv-content">
+      <section class="tv-hero" id="tvHero" aria-labelledby="detailTitle">
+        <img class="tv-backdrop" id="heroBackdrop" alt="" fetchpriority="high" hidden>
         <div class="tv-hero-copy">
           <p class="tv-meta" id="tvMeta" hidden></p>
           <h1 id="detailTitle">Zorvi TV</h1>
@@ -38,10 +38,15 @@
         </div>
       </section>
       <form class="tv-search" id="tvSearch" role="search" hidden>
-        <label for="tvQuery">Find a movie or series</label>
-        <div>
-          <input id="tvQuery" type="search" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Search titles">
-          <button type="submit">Search</button>
+        <h1>Search</h1>
+        <label class="tv-sr-only" for="tvQuery">Movie or series title</label>
+        <input id="tvQuery" type="text" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Movie or series title">
+        <div id="tvKeyboard" class="tv-keyboard" aria-label="On-screen keyboard"></div>
+        <div class="tv-search-actions">
+          <button type="button" id="tvSpace">Space</button>
+          <button type="button" id="tvDelete">Delete</button>
+          <button type="button" id="tvClear">Clear</button>
+          <button type="submit" class="tv-play">Search</button>
         </div>
       </form>
       <div class="tv-shelves" id="tvShelves" aria-label="Browse titles">

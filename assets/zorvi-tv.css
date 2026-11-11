@@ -175,12 +175,13 @@ body :is(button, a, input):focus, body .zpv-screen iframe:focus {
 html.zorvi-tv .zpv-overlay { overflow: hidden; background: #000; }
 html.zorvi-tv .zpv-overlay::before, html.zorvi-tv .zpv-overlay::after,
 .zorvi-tv .zpv-ambient, .zorvi-tv .zpv-header,
-.zorvi-tv .zpv-kicker, .zorvi-tv .zpv-actions > button:not(:first-of-type) { display: none; }
+.zorvi-tv .zpv-kicker, .zorvi-tv .zpv-actions > button:not(:first-of-type):not(.tv-quality-option) { display: none; }
 html.zorvi-tv .zpv-shell, html.zorvi-tv .zpv-theater { width: 100%; height: 100%; padding: 0; margin: 0; }
 html.zorvi-tv .zpv-frame { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
 html.zorvi-tv .zpv-screen { height: 100%; aspect-ratio: auto; background: #000; }
 html.zorvi-tv .zpv-screen video { object-fit: contain; min-height: 0; min-width: 0; }
 html.zorvi-tv .zpv-screen iframe { pointer-events: none; }
+html.zorvi-tv .tv-external-controls .zpv-screen iframe { pointer-events: auto; }
 html.zorvi-tv .zpv-heading {
   position: absolute;
   z-index: 4;
@@ -276,6 +277,13 @@ html.zorvi-tv .tv-transport-center .tv-player-primary {
   background: #fff;
   font-size: 1.8rem;
 }
+html.zorvi-tv .tv-external-controls .tv-transport-center .tv-player-primary {
+  width: auto;
+  aspect-ratio: auto;
+  padding: .65em 1em;
+  border-radius: 8px;
+  font-size: 1rem;
+}
 #tvNextEpisode { margin-left: auto; }
 #tvOptions:last-child { margin-left: auto; }
 #tvNextEpisode + #tvOptions { margin-left: 0; }
@@ -293,3 +301,15 @@ html.zorvi-tv .zpv-binge { position: fixed; z-index: 6; }
   .tv-hero-copy { width: min(95%, 440px); }
   .tv-searching .tv-content { grid-template-columns: 1fr; }
 }
+
+/* Z28: Fire TV first-launch setup, focus and D-pad friendly form. */
+.tv-locale-modal{position:fixed;inset:0;z-index:2147483645;display:grid;place-items:center;padding:4vh 5vw;background:rgba(5,4,12,.97);overflow:auto}
+.tv-locale-panel{width:min(740px,92vw);display:grid;gap:12px;padding:clamp(28px,4vw,55px);border-radius:20px;background:#1c1826;border:1px solid #644b83;box-shadow:0 22px 70px #000b}
+.tv-locale-kicker{color:#d4a7ff;letter-spacing:.16em;font-size:.75em;font-weight:800;margin:0}
+.tv-locale-panel h2{font:800 clamp(28px,3.4vw,54px)/1.13 Outfit,sans-serif;margin:0}
+.tv-locale-panel p{font-size:.83em;color:#c8bbd3;margin:0 0 5px}
+.tv-locale-panel label{font-weight:700;font-size:.82em;margin-top:6px}
+.tv-locale-panel select{width:100%;min-height:54px;padding:12px 16px;border:2px solid #5b4772;border-radius:10px;color:white;background:#2c243b;font:inherit}
+.tv-locale-panel .tv-locale-note{font-size:.72em;margin-top:10px}
+.tv-locale-panel button{justify-self:start;margin-top:8px;min-height:54px}
+.tv-locale-panel :focus-visible,.tv-account:focus-visible{outline:4px solid #e5b8ff;outline-offset:4px}

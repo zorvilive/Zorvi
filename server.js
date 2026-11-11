@@ -397,6 +397,8 @@ if (!process.env.DATABASE_URL) {
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
+  // Fire TV startup routes: serve the dedicated remote-friendly interface.
+  app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema'], (req, res) => res.sendFile(page('zorvi-tv.html')));
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));

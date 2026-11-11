@@ -83,6 +83,63 @@
   let nextEpisodeCountdown = null;
   let currentActiveVideo = null;
   let skipButton = null;
+  let autoSourceTimer = null;
+  let autoSourceActive = false;
+  let triedSources = new Set();
+  const AUTO_SOURCE_TIMEOUT_MS = 22000;
+  function cancelSourceTimer() {
+    if (autoSourceTimer) clearTimeout(autoSourceTimer);
+    autoSourceTimer = null;
+  }
+  function markSourceStarted(source) {
+    cancelSourceTimer();
+    autoSourceActive = false;
+    if (tvPlayback && source && !source.demo) tvPlayback.recordSource?.(source.provider, true);
+  }
+  function nextSource(reason) {
+    cancelSourceTimer();
+    if (!tvPlayback || !overlay || !currentSource) return;
+    tvPlayback.recordSource?.(currentSource.provider, false);
+    const available = configuredForCurrent().filter(item => !triedSources.has(item.provider));
+    const next = available[0];
+    if (!next) {
+      autoSourceActive = false;
+      status('Unable to verify playback with available sources. Open Change Source to select manually or try the test clip.');
+      return;
+    }
+    status(`${reason} Trying ${next.name || next.provider}…`);
+    play(next, true);
+  }
+  function scheduleSourceCheck(source, media) {
+    if (!tvPlayback || !autoSourceActive || source.demo) return;
+    cancelSourceTimer();
+    autoSourceTimer = setTimeout(() => {
+      if (currentSource !== source || !overlay || !media.isConnected) return;
+      if (media.tagName === 'VIDEO' && !media.paused && media.currentTime > 1) {
+        markSourceStarted(source);
+        return;
+      }
+      if (media.tagName === 'IFRAME' && media.dataset.zorviPlayback === 'active') {
+        markSourceStarted(source);
+        return;
+      }
+      nextSource('Playback could not be confirmed.');
+    }, AUTO_SOURCE_TIMEOUT_MS);
+  }
+  function selectPreferredAudio(video) {
+    const wanted = window.zorviTvPreferences?.()?.audio;
+    if (!wanted) return;
+    const tracks = video.audioTracks;
+    if (!tracks || !tracks.length) return;
+    for (let i = 0; i < tracks.length; i++) {
+      const match = String(tracks[i].language || '').split('-')[0].toLowerCase() === wanted;
+      if (match) {
+        for (let j = 0; j < tracks.length; j++) tracks[j].enabled = j === i;
+        return;
+      }
+    }
+  }
+
 
   const css = `
   .zpv-overlay{position:fixed;inset:0;z-index:2147483000;overflow:auto;color:#f6f2ff;font-family:Outfit,'DM Sans',system-ui,sans-serif;background:#070612;isolation:isolate}
@@ -206,7 +263,7 @@
       const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
       if (urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
-    return result;
+    return tvPlayback?.rank ? result.sort((a, b) => tvPlayback.rank(a) - tvPlayback.rank(b)) : result;
   }
   function status(message) {
     if (overlay) overlay.querySelector('.zpv-status').textContent = message;
@@ -224,6 +281,7 @@
     if (nextEpisodeCountdown) { clearInterval(nextEpisodeCountdown); nextEpisodeCountdown = null; }
   }
   function stopMedia() {
+    cancelSourceTimer();
     clearNextEpisodeTimers();
     currentActiveVideo = null;
     skipButton?.remove(); skipButton = null;
@@ -337,11 +395,16 @@
       continueToNext(provider);
     },NEXT_EPISODE_DELAY_SECONDS*1000);
   }
-  function play(source) {
+  function play(source, automatic = false) {
     if (!overlay) return;
     const url = urlFor(source);
     if (!url) { status('Source rejected: invalid URL or unapproved embedded player.'); return; }
     stopMedia();
+    if (!automatic) {
+      triedSources = new Set();
+      autoSourceActive = false;
+    } else autoSourceActive = true;
+    triedSources.add(source.provider);
     currentSource = source;
     toggleSourceMenu(false);
     renderServers();
@@ -368,6 +431,7 @@
         }
       }, { once: true });
       status(`Opening ${name}…`);
+      scheduleSourceCheck(source, frame);
       return;
     }
     const video = make('video');
@@ -388,6 +452,7 @@
       }
     }
     video.addEventListener('loadedmetadata', () => {
+      selectPreferredAudio(video);
       if (source.demo) return;
       try {
         const previous = Number(localStorage.getItem(progressKey(source)));
@@ -406,14 +471,18 @@
       else status('Playback ended.');
     });
     video.addEventListener('waiting', () => status('Buffering… You can retry or switch to another configured source.'));
-    video.addEventListener('playing', () => status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'));
-    video.addEventListener('error', () => status('Playback failed. Check the URL, format, availability, cross-origin permissions or try another configured source.'));
+    video.addEventListener('playing', () => { markSourceStarted(source); status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'); });
+    video.addEventListener('error', () => {
+      if (autoSourceActive) nextSource('Video failed.');
+      else status('Playback failed. Check the URL, format, availability or try another configured source.');
+    });
     screen.append(video);
     currentActiveVideo = video;
     if (!source.demo) installSkipIntro(video);
     video.play().catch(() => { /* user can press play manually */ });
     status(source.demo ? 'This is a CC0 demo video, NOT the selected title.' : 'Loading configured media source…');
     video.focus();
+    scheduleSourceCheck(source, video);
   }
   function toggleSourceMenu(force) {
     const menu = overlay?.querySelector('#zpv-source-menu');
@@ -451,7 +520,8 @@
     const sources = configuredForCurrent();
     const source = sources.find(item => item.provider === preferredProvider) || sources[0];
     if (source) {
-      play(source);
+      if (tvPlayback) { triedSources = new Set(); autoSourceActive = true; }
+      play(source, Boolean(tvPlayback));
       return;
     }
     renderServers();
@@ -575,6 +645,7 @@
     const sameEpisode = newSeason === season && newEpisode === episode;
     if (sameEpisode && currentSource) return;
     stopMedia();
+    triedSources = new Set();
     currentSource = null;
     season = newSeason;
     episode = newEpisode;
@@ -649,6 +720,7 @@
     season = series && typeof currentSeason !== 'undefined' ? episodeNumber(currentSeason) : 1;
     episode = series && typeof currentEpisode !== 'undefined' ? episodeNumber(currentEpisode) : 1;
     currentSource = null;
+    triedSources = new Set();
     lastProgressTime = 0;
     completedEpisodeKeys.clear();
     completedEpisodes = 0;
@@ -682,7 +754,8 @@
     brand.append(make('span', '', '✦'));
     const utilities = make('div', 'zpv-utilities');
     const back = button('← Back', close);
-    utilities.append(back, button('◯ Profile', openProfile));
+    utilities.append(back);
+    if (!tvPlayback) utilities.append(button('◯ Profile', openProfile));
     header.append(brand, utilities);
 
     const heading = make('div', 'zpv-heading');
@@ -752,17 +825,24 @@
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
     const playbackEvent = currentSource.provider === 'cinesrc' ? event.data.type
       : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
-    if (['cinesrc:play', 'play', 'playing'].includes(playbackEvent)) iframe.dataset.zorviPlayback = 'active';
+    if (['cinesrc:play', 'play', 'playing'].includes(playbackEvent)) {
+      iframe.dataset.zorviPlayback = 'active';
+      markSourceStarted(currentSource);
+    }
     if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
     }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
-      if (event.data.type === 'cinesrc:error') status('CineSrc reported an error. Select another server.');
+      if (event.data.type === 'cinesrc:error') {
+        if (autoSourceActive) nextSource('CineSrc reported an error.');
+        else status('CineSrc reported an error. Select another server.');
+      }
       if (event.data.type === 'cinesrc:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');
+      if (event.data.data?.event === 'error' && autoSourceActive) nextSource('VixSrc reported an error.');
       if (event.data.data?.event === 'ended') onEpisodeCompleted(currentSource);
     }
   });

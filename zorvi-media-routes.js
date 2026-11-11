@@ -175,7 +175,9 @@ app.get('/api/browse/:kind', async (req,res) => {
     const {type,id} = req.params;
     if (!['tv','movie'].includes(type) || !validId(id)) return res.status(400).json({error:'Invalid media identifier'});
     try {
-      const result = await tmdb(`/${type}/${id}`, {append_to_response:'credits,videos,similar',include_image_language:'en,null'});
+      // content_ratings / release_dates supply the age rating (e.g. TV-14) shown on Zorvi TV.
+      const ratings = type === 'tv' ? 'content_ratings' : 'release_dates';
+      const result = await tmdb(`/${type}/${id}`, {append_to_response:`credits,videos,similar,${ratings}`,include_image_language:'en,null'});
       res.json(result);
     } catch (err) {error(res,err)}
   });

@@ -56,6 +56,16 @@ let currentEpisode = 1;
   const keyboard = $('tvKeyboard');
   const background = $('heroBackdrop');
   const tvShell = document.querySelector('.tv-shell');
+  const listToggle = $('tvMyListToggle');
+  const myListKey = 'zorvi:tv:my-list-v1';
+  const genreNames = { 28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime',
+    99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy', 36: 'History', 27: 'Horror',
+    10402: 'Music', 9648: 'Mystery', 10749: 'Romance', 878: 'Sci-Fi', 10770: 'TV Movie', 53: 'Thriller',
+    10752: 'War', 37: 'Western', 10759: 'Action & Adventure', 10762: 'Kids', 10763: 'News',
+    10764: 'Reality', 10765: 'Sci-Fi & Fantasy', 10766: 'Soap', 10767: 'Talk', 10768: 'War & Politics' };
+  let myList = [];
+  let pendingResume = null;
+  let activeShelf = null;
   // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
   // player must not add browser-history entries there. Silk and other browsers keep them.
   const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
@@ -119,31 +129,139 @@ let currentEpisode = 1;
         typeof name !== 'string' || !name.trim()) return null;
     return {
       type, id: raw.id, name, synopsis: typeof raw.overview === 'string' ? raw.overview : '',
-      poster: raw.poster_path, backdrop: raw.backdrop_path, year: (raw.release_date || raw.first_air_date || '').slice(0, 4)
+      poster: raw.poster_path, backdrop: raw.backdrop_path, year: (raw.release_date || raw.first_air_date || '').slice(0, 4),
+      rating: typeof raw.vote_average === 'number' && raw.vote_average > 0 ? Math.min(10, raw.vote_average) : 0,
+      genres: Array.isArray(raw.genre_ids) ? raw.genre_ids.filter(Number.isInteger).slice(0, 3) : []
     };
   }
 
   function titleKey(item) { return item.type + '-' + item.id; }
   function positive(number) { return Number.isInteger(number) && number > 0; }
   function subtitle(item) {
-    return [item.type === 'movie' ? 'Movie' : item.season ? `S${item.season} · E${item.episode}` : 'Series', item.year]
-      .filter(Boolean).join(' · ');
+    return [item.type === 'movie' ? 'Movie' : 'Series', item.year].filter(Boolean).join(' · ');
+  }
+  function icon(id) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + id);
+    svg.append(use);
+    return svg;
+  }
+  function validEntry(item) {
+    return item && ['tv', 'movie'].includes(item.type) && Number.isSafeInteger(item.id) && typeof item.name === 'string';
+  }
+  function recentEntry(item) {
+    return item ? recent.find(other => titleKey(other) === titleKey(item)) : undefined;
+  }
+  function saveRecent() {
+    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch {}
+  }
+  function timeLeft(entry) {
+    const minutes = Math.max(1, Math.round((entry.duration - entry.time) / 60));
+    return minutes < 60 ? minutes + ' min left' : Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm left';
+  }
+  function runtimeLabel(minutes) {
+    return minutes < 60 ? minutes + 'm' : Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
   }
 
+  // Certification, seasons and runtime come from the details route; fetched once per title.
+  const details = new Map();
+  function titleDetails(item) {
+    const key = titleKey(item);
+    if (!details.has(key)) {
+      details.set(key, api(`/api/media/${item.type}/${item.id}`).then(data => {
+        const region = preferences?.region || 'US';
+        let certification = '';
+        if (item.type === 'tv') {
+          const list = Array.isArray(data.content_ratings?.results) ? data.content_ratings.results : [];
+          certification = (list.find(row => row.iso_3166_1 === region && row.rating) ||
+            list.find(row => row.iso_3166_1 === 'US' && row.rating) || list.find(row => row.rating))?.rating || '';
+        } else {
+          const list = Array.isArray(data.release_dates?.results) ? data.release_dates.results : [];
+          const pick = code => list.find(row => row.iso_3166_1 === code)?.release_dates?.find(date => date.certification)?.certification;
+          certification = pick(region) || pick('US') || pick('GB') || '';
+        }
+        return {
+          certification: typeof certification === 'string' ? certification.slice(0, 10) : '',
+          seasons: Number.isInteger(data.number_of_seasons) ? data.number_of_seasons : 0,
+          runtime: Number.isInteger(data.runtime) && data.runtime > 0 ? data.runtime : 0,
+          rating: typeof data.vote_average === 'number' && data.vote_average > 0 ? Math.min(10, data.vote_average) : 0,
+          genres: Array.isArray(data.genres) ? data.genres.map(genre => genreNames[genre?.id] || genre?.name)
+            .filter(name => typeof name === 'string').slice(0, 3) : []
+        };
+      }).catch(() => { details.delete(key); return null; }));
+    }
+    return details.get(key);
+  }
+
+  function renderFacts(item, extra) {
+    const known = byTitle.get(titleKey(item)) || {};
+    const parts = [];
+    const rating = extra?.rating || item.rating || known.rating || 0;
+    if (rating > 0) {
+      const chip = element('span', 'tv-rating');
+      chip.append(icon('i-star'), document.createTextNode(rating.toFixed(1)));
+      parts.push(chip);
+    }
+    const year = item.year || known.year;
+    if (year) parts.push(element('span', '', year));
+    if (extra?.certification) parts.push(element('span', '', extra.certification));
+    if (item.type === 'tv' && extra?.seasons) parts.push(element('span', '', extra.seasons + (extra.seasons === 1 ? ' Season' : ' Seasons')));
+    if (item.type === 'movie' && extra?.runtime) parts.push(element('span', '', runtimeLabel(extra.runtime)));
+    const facts = $('tvMeta');
+    facts.replaceChildren();
+    parts.forEach((part, index) => {
+      if (index) facts.append(element('i', 'tv-sep'));
+      facts.append(part);
+    });
+    facts.hidden = !parts.length;
+    const ids = item.genres?.length ? item.genres : known.genres || [];
+    const names = extra?.genres?.length ? extra.genres : ids.map(id => genreNames[id]).filter(Boolean);
+    $('tvGenres').replaceChildren(...names.slice(0, 3).map(name => element('span', 'tv-genre', name)));
+    $('tvGenres').hidden = !names.length;
+  }
+
+  function syncHeroActions() {
+    watch.hidden = listToggle.hidden = !selected;
+    if (!selected) return;
+    const entry = recentEntry(selected);
+    watch.querySelector('span').textContent = selected.resume || entry ? 'Resume Watching' : 'Play';
+    const listed = inMyList(selected);
+    listToggle.querySelector('use').setAttribute('href', listed ? '#i-check' : '#i-plus');
+    listToggle.setAttribute('aria-pressed', String(listed));
+  }
+
+  let detailTimer;
   function showTitle(item) {
-    if (selected === item) return;
+    if (selected === item) { syncHeroActions(); return; }
     selected = item;
-    $('detailTitle').textContent = item?.name || 'Zorvi TV';
+    const name = item?.name || 'Zorvi TV';
+    const title = $('detailTitle');
+    const words = name.trim().split(/\s+/);
+    title.replaceChildren();
+    if (words.length > 1) {
+      // Last word in the Zorvi gradient; short titles put it on its own line.
+      title.append(document.createTextNode(words.slice(0, -1).join(' ') + ' '));
+      const accent = element('span', 'tv-title-accent', words[words.length - 1]);
+      if (name.length > 14 && words.slice(0, -1).join(' ').length <= 16) accent.classList.add('tv-own-line');
+      title.append(accent);
+    } else title.append(document.createTextNode(name));
+    title.classList.toggle('tv-title-long', name.length > 24 || (name.length > 13 && words.length === 1));
+    title.classList.toggle('tv-title-xlong', name.length > 36);
+    $('tvKicker').textContent = !item ? 'Zorvi TV' : item.type === 'tv' ? 'Series on Zorvi' : 'Film on Zorvi';
     const known = item && byTitle.get(titleKey(item));
     const synopsis = item?.synopsis || known?.synopsis || '';
     $('tvDescription').textContent = synopsis;
     $('tvDescription').hidden = !synopsis;
-    $('tvMeta').textContent = item ? subtitle(item) : '';
-    $('tvMeta').hidden = !item;
-    watch.hidden = !item;
-    watch.textContent = item?.resume ? '▶ Resume' : '▶ Play';
+    clearTimeout(detailTimer);
     if (item) {
+      renderFacts(item, null);
+      detailTimer = setTimeout(() => titleDetails(item).then(extra => {
+        if (extra && selected === item) renderFacts(item, extra);
+      }), 300);
       const backdrop = image(item.backdrop || known?.backdrop, 'w1280');
+      background.classList.remove('tv-loaded');
       background.hidden = !backdrop;
       if (backdrop) background.src = backdrop;
       else background.removeAttribute('src');
@@ -151,36 +269,40 @@ let currentEpisode = 1;
       if (poster) $('heroPoster').src = poster;
       else $('heroPoster').removeAttribute('src');
     } else {
+      $('tvMeta').hidden = $('tvGenres').hidden = true;
       background.hidden = true;
       background.removeAttribute('src');
     }
+    syncHeroActions();
   }
+  background.addEventListener('load', () => background.classList.add('tv-loaded'));
   background.addEventListener('error', () => { background.hidden = true; });
 
   function openTitle(item) {
     showTitle(item);
-    rememberTitle(item);
-    currentDetail = titleKey(item);
-    currentSeason = item.season || 1;
-    currentEpisode = item.episode || 1;
     watch.click();
   }
-  // Capture runs before the existing player's capture listener.
+  // Capture runs before the existing player's capture listener: choose the episode and
+  // resume point from this device's Continue Watching entry.
   document.addEventListener('click', event => {
     if (!selected || !event.target.closest?.('#detailWatch')) return;
-    rememberTitle(selected);
+    const source = recentEntry(selected) || selected;
     currentDetail = titleKey(selected);
-    currentSeason = selected.season || 1;
-    currentEpisode = selected.episode || 1;
+    currentSeason = source.season || 1;
+    currentEpisode = source.episode || 1;
+    pendingResume = source.time > 30 && source.duration > 0 && source.time < source.duration - 60
+      ? { key: currentDetail, season: source.season || 0, episode: source.episode || 0, time: source.time } : null;
+    rememberTitle(selected);
   }, true);
 
   function makeCard(item) {
     const button = element('button', 'tv-card');
     button.type = 'button';
     button.dataset.titleKey = titleKey(item);
-    button.setAttribute('aria-label', `${item.resume ? 'Resume' : 'Play'} ${item.name}${item.season ? ', season ' + item.season + ' episode ' + item.episode : ''}`);
-    const artwork = element('div', 'tv-card-art');
-    const source = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w500') || image(item.poster, 'w342');
+    const episode = item.type === 'tv' && item.resume && item.season ? `S${item.season} · E${item.episode}` : '';
+    button.setAttribute('aria-label', `${item.resume ? 'Resume' : 'Play'} ${item.name}${episode ? ', season ' + item.season + ' episode ' + item.episode : ''}`);
+    const artwork = element('span', 'tv-card-art');
+    const source = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w780') || image(item.poster, 'w342');
     if (source) {
       const thumbnail = element('img');
       thumbnail.src = source;
@@ -189,19 +311,33 @@ let currentEpisode = 1;
       thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
       artwork.append(thumbnail);
     }
-    if (item.resume && item.progress > 0) {
-      const progress = element('div', 'tv-card-progress');
+    const info = element('span', 'tv-card-info');
+    const sub = element('span', 'tv-card-sub');
+    if (episode) {
+      sub.append(element('b', '', episode));
+      if (item.episodeName) sub.append(document.createTextNode(item.episodeName));
+    } else sub.textContent = subtitle(item);
+    info.append(element('strong', '', item.name), sub);
+    if (item.resume && item.progress > 0 && item.duration > 0) {
+      const progress = element('span', 'tv-card-progress');
+      const track = element('span', 'tv-card-bar');
       const bar = element('i');
-      bar.style.width = Math.min(100, item.progress * 100) + '%';
-      progress.append(bar);
-      artwork.append(progress);
+      bar.style.width = Math.max(2, Math.min(100, item.progress * 100)) + '%';
+      track.append(bar);
+      progress.append(track, element('em', '', timeLeft(item)));
+      info.append(progress);
     }
-    button.append(artwork, element('strong', '', item.name), element('span', '', subtitle(item)));
+    button.append(artwork, info);
     button.addEventListener('focus', () => showTitle(item));
     button.addEventListener('click', () => openTitle(item));
     return button;
   }
 
+  function updateArrows(row) {
+    const wrap = row.parentElement;
+    wrap?.classList.toggle('tv-can-left', row.scrollLeft > 4);
+    wrap?.classList.toggle('tv-can-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  }
   function shelf(title, items, status) {
     const section = element('section', 'tv-shelf');
     section.append(element('h2', '', title));
@@ -212,31 +348,103 @@ let currentEpisode = 1;
     } else {
       const row = element('div', 'tv-row');
       row.append(...items.slice(0, 20).map(makeCard));
-      section.append(row);
+      row.addEventListener('scroll', () => updateArrows(row), { passive: true });
+      const arrows = [['tv-prev', 'i-left', -1], ['tv-next', 'i-right', 1]].map(([name, glyph, step]) => {
+        const arrow = element('span', 'tv-row-arrow ' + name);
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.append(icon(glyph));
+        arrow.addEventListener('click', () => row.scrollBy({ left: step * row.clientWidth * 0.8 }));
+        return arrow;
+      });
+      section.append(arrows[0], row, arrows[1]);
+      requestAnimationFrame(() => updateArrows(row));
     }
     return section;
   }
 
+  // One shelf is shown at a time below the hero; the focused shelf slides into place.
+  function syncTrack() {
+    if (view === 'search' || !activeShelf?.isConnected || activeShelf.parentElement !== shelves) {
+      activeShelf = null;
+      shelves.style.transform = '';
+      return;
+    }
+    shelves.style.transform = activeShelf.offsetTop ? `translateY(${-activeShelf.offsetTop}px)` : '';
+  }
+  function reveal(node) {
+    if (!(node instanceof Element) || !shelves.contains(node)) return;
+    if (view === 'search') {
+      node.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    activeShelf = node.closest('.tv-shelf');
+    syncTrack();
+    const row = node.closest('.tv-row');
+    if (row && node.parentElement === row) {
+      // The focused card leads the row, as in the reference design.
+      row.scrollTo({ left: Math.max(0, node.offsetLeft - row.firstElementChild.offsetLeft) });
+    }
+  }
+  function entryCard(section) {
+    const row = section?.querySelector('.tv-row');
+    if (!row) return null;
+    const start = row.firstElementChild.offsetLeft + row.scrollLeft - 2;
+    return [...row.children].find(card => card.offsetLeft >= start) || row.firstElementChild;
+  }
+
   function rememberTitle(item) {
     if (!item) return;
-    const entry = { ...item, resume: true };
+    const existing = recentEntry(item);
+    const entry = { ...(existing || {}), ...item, resume: true };
+    for (const field of ['season', 'episode', 'episodeName', 'time', 'duration', 'progress']) {
+      if (existing && existing[field] !== undefined) entry[field] = existing[field];
+    }
     recent = [entry, ...recent.filter(other => titleKey(other) !== titleKey(item))].slice(0, 15);
-    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch {}
+    saveRecent();
     if (view === 'home') updateResume();
   }
   function updateResume() {
     if (view !== 'home') return;
     const previous = $('tvResume');
     const focused = previous?.contains(document.activeElement) ? document.activeElement.dataset.titleKey : null;
-    const section = shelf('Continue Watching on this device', recent, 'Watch a title and it will appear here.');
+    if (!recent.length) {
+      previous?.remove();
+      syncTrack();
+      return;
+    }
+    const section = shelf('Continue Watching', recent, '');
     section.id = 'tvResume';
     if (previous) previous.replaceWith(section);
     else shelves.prepend(section);
+    if (activeShelf === previous) activeShelf = section;
+    syncTrack();
     if (focused) {
-      const replacement = [...section.querySelectorAll('button')].find(button => button.dataset.titleKey === focused);
+      const replacement = [...section.querySelectorAll('.tv-card')].find(button => button.dataset.titleKey === focused);
       (replacement || document.querySelector('[data-tv-view=home]'))?.focus({ preventScroll: true });
     }
   }
+
+  function restoreMyList() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(myListKey) || '[]');
+      myList = Array.isArray(stored) ? stored.filter(validEntry).slice(0, 60) : [];
+    } catch { myList = []; }
+  }
+  function inMyList(item) {
+    return Boolean(item) && myList.some(other => titleKey(other) === titleKey(item));
+  }
+  listToggle.addEventListener('click', () => {
+    if (!selected) return;
+    const key = titleKey(selected);
+    if (inMyList(selected)) myList = myList.filter(other => titleKey(other) !== key);
+    else {
+      const { resume, time, duration, progress, season, episode, episodeName, ...clean } = selected;
+      myList = [clean, ...myList].slice(0, 60);
+    }
+    try { localStorage.setItem(myListKey, JSON.stringify(myList)); } catch {}
+    syncHeroActions();
+    if (view === 'mylist') renderView();
+  });
 
   function renderView() {
     const status = catalogLoading ? 'Loading titles…' : 'No titles are available right now.';
@@ -244,8 +452,14 @@ let currentEpisode = 1;
       if (button.dataset.tvView === view) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
+    activeShelf = null;
+    shelves.style.transform = '';
     if (view === 'search') {
       shelves.replaceChildren(shelf('Search results', searchResults, searchStatus));
+      return;
+    }
+    if (view === 'mylist') {
+      shelves.replaceChildren(shelf('My List', myList, 'Add titles with the My List button.'));
       return;
     }
     if (view !== 'home') {
@@ -273,8 +487,9 @@ let currentEpisode = 1;
     searchToggle.setAttribute('aria-expanded', String(searching));
     if (searching) {
       searchStatus ||= 'Enter a title to search.';
-    } else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
-    else showTitle(catalog.trending[0] || catalog.movies[0] || catalog.series[0] || recent[0]);
+    } else if (next === 'mylist') showTitle(myList[0] || selected);
+    else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
+    else showTitle(recent[0] || catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
     renderView();
     window.scrollTo(0, 0);
     if (searching) keyboard.firstElementChild.focus();
@@ -283,8 +498,7 @@ let currentEpisode = 1;
   function restoreRecent() {
     try {
       const stored = JSON.parse(localStorage.getItem(recentKey) || '[]');
-      recent = Array.isArray(stored) ? stored.filter(item => item && ['tv','movie'].includes(item.type) &&
-        Number.isSafeInteger(item.id) && typeof item.name === 'string').slice(0, 15) : [];
+      recent = Array.isArray(stored) ? stored.filter(validEntry).slice(0, 15) : [];
     } catch { recent = []; }
     updateResume();
   }
@@ -359,7 +573,10 @@ let currentEpisode = 1;
     }
     if (revision !== catalogRevision) return;
     catalogLoading = false;
-    showTitle(catalog[view]?.[0] || catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0] || recent[0]);
+    if (!tvShell.contains(document.activeElement) || !shelves.contains(document.activeElement)) {
+      showTitle(view === 'home' ? recent[0] || catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]
+        : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
+    }
     if (view !== 'search') renderView();
   }
 
@@ -570,6 +787,68 @@ let currentEpisode = 1;
     renderTimeline();
   }
 
+  // Continue Watching on this device: remember the episode, position and duration so the
+  // row can show progress and "Resume Watching" can return to the same point.
+  const seasonNames = new Map();
+  function lookupEpisodeName(entry, season, episode) {
+    const key = entry.id + ':' + season;
+    if (!seasonNames.has(key)) {
+      seasonNames.set(key, api(`/api/media/tv/${entry.id}/season/${season}`).then(data => {
+        const names = new Map();
+        for (const item of Array.isArray(data.episodes) ? data.episodes : []) {
+          if (positive(item?.episode_number) && typeof item.name === 'string') names.set(item.episode_number, item.name.slice(0, 80));
+        }
+        return names;
+      }).catch(() => { seasonNames.delete(key); return new Map(); }));
+    }
+    seasonNames.get(key).then(names => {
+      if (entry.season === season && entry.episode === episode && names.get(episode)) {
+        entry.episodeName = names.get(episode);
+        saveRecent();
+      }
+    });
+  }
+  let lastTracked = 0;
+  function playbackPosition() {
+    if (!overlay || !activeMedia?.isConnected || (embed && !embed.commandable)) return null;
+    const time = embed ? embed.time : activeMedia.currentTime;
+    const duration = embed ? embed.duration : activeMedia.duration;
+    if (!Number.isFinite(time) || !Number.isFinite(duration) || duration < 60) return null;
+    const season = Number(overlay.querySelector('[data-episode=season]')?.value) || 0;
+    const episode = Number(overlay.querySelector('[data-episode=episode]')?.value) || 0;
+    return { time, duration, season, episode };
+  }
+  function trackProgress() {
+    if (pendingResume || Date.now() - lastTracked < 4000) return;
+    const position = playbackPosition();
+    const entry = currentDetail && recent.find(item => titleKey(item) === currentDetail);
+    if (!position || !entry || position.time < 1) return;
+    lastTracked = Date.now();
+    if (entry.type === 'tv' && positive(position.season) && positive(position.episode)) {
+      if (entry.season !== position.season || entry.episode !== position.episode) {
+        entry.season = position.season;
+        entry.episode = position.episode;
+        entry.episodeName = '';
+      }
+      if (!entry.episodeName) lookupEpisodeName(entry, position.season, position.episode);
+    }
+    entry.time = Math.round(position.time);
+    entry.duration = Math.round(position.duration);
+    entry.progress = Math.min(1, position.time / position.duration);
+    saveRecent();
+  }
+  function applyResume() {
+    if (!pendingResume) return;
+    if (pendingResume.key !== currentDetail) { pendingResume = null; return; }
+    if (embed && (!embed.commandable || !embed.ready)) return;
+    const position = playbackPosition();
+    if (!position) return;
+    const resume = pendingResume;
+    pendingResume = null;
+    if (resume.season && (resume.season !== position.season || resume.episode !== position.episode)) return;
+    if (resume.time < position.duration - 60) seekTo(resume.time);
+  }
+
   function mediaAction(action) {
     if (!activeMedia?.isConnected || !['play', 'pause', 'toggle', 'rewind', 'forward'].includes(action)) return false;
     showControls();
@@ -663,6 +942,8 @@ let currentEpisode = 1;
       if (embed.ready && transport.status.textContent === 'Loading video…') transport.status.textContent = '';
     }
     renderTimeline();
+    applyResume();
+    trackProgress();
   });
 
   // Always release the browse shell when the player closes, even if the
@@ -672,8 +953,15 @@ let currentEpisode = 1;
     // Un-hide the browse shell before focusing it (hidden elements cannot take focus).
     document.documentElement.classList.remove('tv-playing');
     clearTimeout(hideControlsTimer);
-    const target = browseFocus?.isConnected && !browseFocus.closest('[hidden]')
-      ? browseFocus : document.querySelector('[data-tv-view="home"]');
+    let target = browseFocus?.isConnected && !browseFocus.closest('[hidden]') ? browseFocus : null;
+    const key = browseFocus?.dataset?.titleKey;
+    if (!target && key) {
+      // The row was re-rendered (e.g. Continue Watching progress): focus the same title again.
+      const shelfId = browseFocus.closest('.tv-shelf')?.id;
+      const scope = (shelfId && $(shelfId)) || shelves;
+      target = [...scope.querySelectorAll('.tv-card')].find(card => card.dataset.titleKey === key) || null;
+    }
+    target ||= document.querySelector('[data-tv-view="home"]');
     if (target && !document.querySelector('.zpv-overlay')) {
       target.focus({ preventScroll: true });
     }
@@ -695,7 +983,11 @@ let currentEpisode = 1;
     // key handler then swallowed every Enter/arrow press: the catalogue looked frozen.
     overlay = next;
     if (closing) {
+      pendingResume = null;
       restoreBrowsingFocus();
+      // Refresh Continue Watching progress after zorvi-player.js has re-focused the card it was
+      // opened from; updateResume() then moves focus to the refreshed card for the same title.
+      setTimeout(() => { if (!overlay) updateResume(); }, 0);
       // Clear the modal marker without triggering another navigation event.
       // history.back() can cause a second Back press or stale overlay state
       // in Amazon WebView, leaving the interface unresponsive.
@@ -704,8 +996,6 @@ let currentEpisode = 1;
         delete state.zorviTvPlayer;
         history.replaceState(state, '', location.href);
       }
-      // Continue Watching was already updated when playback started (rememberTitle). Do not
-      // re-render it here: that would replace the card the player is about to re-focus.
     } else if (opening) {
       tvShell.setAttribute('inert', '');
       // Fire TV video is drawn underneath the page; see .tv-playing in zorvi-tv.css.
@@ -778,7 +1068,12 @@ let currentEpisode = 1;
         media.addEventListener(event, () => { if (activeMedia === media) syncPlayState(); });
       }
       for (const event of ['loadedmetadata', 'durationchange', 'timeupdate']) {
-        media.addEventListener(event, () => { if (activeMedia === media) renderTimeline(); });
+        media.addEventListener(event, () => {
+          if (activeMedia !== media) return;
+          renderTimeline();
+          applyResume();
+          trackProgress();
+        });
       }
     } else {
       media.tabIndex = -1;
@@ -837,7 +1132,10 @@ let currentEpisode = 1;
       primary.focus({ preventScroll: true });
     }
   }
-  tvShell.addEventListener('focusin', event => { browseFocus = event.target; });
+  tvShell.addEventListener('focusin', event => {
+    browseFocus = event.target;
+    reveal(event.target);
+  });
   new MutationObserver(updatePlayer).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('popstate', () => {
     if (overlay && !history.state?.zorviTvPlayer) closeView();
@@ -858,6 +1156,46 @@ let currentEpisode = 1;
     return center ? timeline || more : onTimeline ? more : null;
   }
 
+  // Browse layout: top bar → hero buttons → one row at a time. Returns undefined to fall back
+  // to geometric navigation (search keyboard, hero buttons side by side).
+  function browseDirection(focused, key, options) {
+    const header = focused.closest('.tv-header');
+    const currentTab = () => document.querySelector('.tv-header [aria-current=page]') || options.find(node => node.closest('.tv-header'));
+    const heroButton = () => options.find(node => node.id === 'detailWatch') || options.find(node => node.closest('.tv-hero'));
+    const firstShelf = () => activeShelf?.isConnected && activeShelf.querySelector('.tv-card') ? activeShelf
+      : [...shelves.children].find(section => section.querySelector?.('.tv-card'));
+    if (header) {
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const items = options.filter(node => node.closest('.tv-header'));
+        return items[items.indexOf(focused) + (key === 'ArrowLeft' ? -1 : 1)] || null;
+      }
+      if (key === 'ArrowUp') return null;
+      if (view === 'search') return document.querySelector('#tvQuery') || keyboard.firstElementChild;
+      return heroButton() || entryCard(firstShelf()) || null;
+    }
+    if (view === 'search') return undefined;
+    if (focused.closest('.tv-hero')) {
+      if (key === 'ArrowUp') return currentTab();
+      if (key === 'ArrowDown') return entryCard(firstShelf()) || null;
+      if (key === 'ArrowLeft' && focused === heroButton()) return null;
+      return undefined;
+    }
+    const section = focused.closest('.tv-shelf');
+    if (!section || !focused.closest('.tv-row')) return undefined;
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const sibling = key === 'ArrowLeft' ? focused.previousElementSibling : focused.nextElementSibling;
+      if (sibling && options.includes(sibling)) return sibling;
+      // The first card of any row hands Left to the top menu's current tab.
+      return key === 'ArrowLeft' ? currentTab() : null;
+    }
+    let target = key === 'ArrowUp' ? section.previousElementSibling : section.nextElementSibling;
+    while (target && !target.querySelector?.('.tv-card')) {
+      target = key === 'ArrowUp' ? target.previousElementSibling : target.nextElementSibling;
+    }
+    if (target) return entryCard(target);
+    return key === 'ArrowUp' ? heroButton() || currentTab() : null;
+  }
+
   function directionTarget(key) {
     const focused = document.activeElement;
     const menu = overlay?.querySelector('#zpv-source-menu');
@@ -866,29 +1204,9 @@ let currentEpisode = 1;
       .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
         (!document.fullscreenElement || document.fullscreenElement.contains(node)));
     if (!options.includes(focused)) return options[0];
-    // From the navigation rail, Right should enter content rather than jump
-    // between unrelated controls in the rail. Left returns to the active tab.
-    if (!overlay && focused.closest('.tv-header') && key === 'ArrowRight') {
-      return document.querySelector('#detailWatch:not([hidden])') ||
-        document.querySelector('.tv-shelves .tv-card') ||
-        document.querySelector('.tv-search:not([hidden]) input');
-    }
-    if (!overlay && !focused.closest('.tv-header') && key === 'ArrowLeft') {
-      // Left moves through the content first. Only the first card of a row (or a control
-      // with nothing to its left) hands focus to the side menu, landing on the active tab.
-      const row = focused.closest('.tv-row');
-      if (row && view !== 'search') {
-        const previous = focused.previousElementSibling;
-        if (previous && options.includes(previous)) return previous;
-      } else {
-        const inside = nearest(focused, key, options.filter(node => !node.closest('.tv-header')));
-        if (inside) return inside;
-      }
-      const rail = options.filter(node => node.closest('.tv-header'));
-      const r = focused.getBoundingClientRect();
-      return rail.find(node => node.getAttribute('aria-current') === 'page') ||
-        rail.sort((a, b) => Math.abs(a.getBoundingClientRect().top - r.top) -
-          Math.abs(b.getBoundingClientRect().top - r.top))[0] || null;
+    if (!overlay) {
+      const target = browseDirection(focused, key, options);
+      if (target !== undefined) return target;
     }
     if (transport && !overlay.classList.contains('tv-options-open')) {
       const target = transportDirection(focused, key, options);
@@ -984,10 +1302,12 @@ let currentEpisode = 1;
     event.preventDefault();
     if (next) {
       next.focus({ preventScroll: true });
-      if (!next.closest('.tv-header')) next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // Browse rows are positioned by reveal() (focusin); player menus still scroll natively.
+      if (overlay) next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, true);
 
+  restoreMyList();
   restoreRecent();
   renderView();
   document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });

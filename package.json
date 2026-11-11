@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check server-local.js && node --check zorvi-media-routes.js"
+    "check": "node --check server.js && node --check zorvi-media-routes.js && node --check zorvi-social-routes.js && node --check assets/zorvi-auth.js && node --check assets/zorvi-activity.js",
+    "test:security": "node --test test/security.test.cjs"
   },
   "type": "commonjs",
   "engines": { "node": ">=22" },

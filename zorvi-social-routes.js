@@ -150,12 +150,12 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   async function authorizedParty(req,res,requireJoined=true){
     if(!roomId(req.params.id)) {fail(res,404,'Party not found.');return null;}
     const party=await partyFor(req.params.id);
-    if(!party||party.ended_at||Number(party.expires_at)<=since()){fail(res,404,'Party ended or expired.');return null;}
+    if(!party||party.ended_at||Number(party.expires_at)<=since()){fail(res,404,'Party not found.');return null;}
     const me=uid(req);
     if(Number(party.host_id)===me)return party;
     const invitation=await query('SELECT status FROM zorvi_party_invites WHERE party_id=$1 AND user_id=$2',[party.id,me]);
     if(!invitation.rowCount || (requireJoined&&invitation.rows[0].status!=='joined') || ['declined','left'].includes(invitation.rows[0].status)){
-      fail(res,403,'You are not a member of this watch party.');return null;
+      fail(res,404,'Party not found.');return null;
     }
     return party;
   }
@@ -229,11 +229,13 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   }));
   app.get('/api/party/:id',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
+    const isHost=uid(req)===Number(p.host_id);
     const members=await query(`SELECT i.user_id,i.status,i.last_seen_at,su.username FROM zorvi_party_invites i
-      LEFT JOIN zorvi_social_users su ON su.user_id=i.user_id WHERE i.party_id=$1 ORDER BY i.created_at ASC`,[p.id]);
+      LEFT JOIN zorvi_social_users su ON su.user_id=i.user_id
+      WHERE i.party_id=$1 AND ($2::boolean OR i.status='joined') ORDER BY i.created_at ASC`,[p.id,isHost]);
     const list=[{id:Number(p.host_id),username:p.host_username||'Host',role:'host',online:Number(p.host_seen_at)>since()-30000}];
     for(const row of members.rows)list.push({id:Number(row.user_id),username:row.username||'Friend',role:row.status,online:row.status==='joined'&&Number(row.last_seen_at)>since()-30000});
-    res.json({party:safeRoom(p),members:list,viewer:{id:uid(req),host:uid(req)===Number(p.host_id)},server_now:since()});
+    res.json({party:safeRoom(p),members:list,viewer:{id:uid(req),host:isHost},server_now:since()});
   }));
   app.post('/api/party/:id/presence',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
@@ -250,8 +252,11 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     // Only a native player reports this position. No external-iframe state is accepted.
     const playing=kind==='play'?true:kind==='pause'?false:Boolean(p.is_playing);
     const now=since();
-    await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
-      state_version=state_version+1,host_seen_at=$4 WHERE id=$1`,[p.id,playing,Math.round(position*10)/10,now]);
+    const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
+      state_version=state_version+1,host_seen_at=$4
+      WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4`,
+      [p.id,playing,Math.round(position*10)/10,now,uid(req)]);
+    if(!updated.rowCount)return fail(res,404,'Party not found.');
     res.json({success:true});
   }));
   app.post('/api/party/:id/leave',requireUser,asyncHandler(async(req,res)=>{

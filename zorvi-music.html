@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d0a18">
+  <title>Music | Zorvi</title>
+  <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/zorvi-music.css">
+  <script src="/assets/zorvi-music.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" aria-label="Zorvi home">ZORVI<span>✦</span></a>
+    <nav aria-label="Primary navigation">
+      <a href="/movies">Movies</a>
+      <a href="/series">Series</a>
+      <a href="/sports">Sports &amp; PPV</a>
+      <a href="/music" aria-current="page">Music</a>
+    </nav>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="musicTitle">
+      <div class="hero-copy">
+        <h1 id="musicTitle">Music<span>.</span></h1>
+        <p>Find a track and play it on Zorvi.</p>
+        <form id="musicSearch" role="search">
+          <label class="visually-hidden" for="musicQuery">Search music</label>
+          <input id="musicQuery" type="search" maxlength="100" placeholder="Search songs or artists" enterkeyhint="search">
+          <button class="primary" type="submit">Search</button>
+        </form>
+      </div>
+    </section>
+    <div class="layout">
+      <section class="catalog" aria-labelledby="catalogTitle">
+        <div class="catalog-bar">
+          <h2 id="catalogTitle">Discover</h2>
+          <div class="views" role="group" aria-label="Music library">
+            <button id="discover" type="button" aria-pressed="true">Discover</button>
+            <button id="saved" type="button" aria-pressed="false">Saved</button>
+          </div>
+        </div>
+        <p class="source-credit">Tracks from <a href="https://audius.co/" target="_blank" rel="noopener noreferrer">Audius</a> and <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></p>
+        <div id="genres" class="genres" role="group" aria-label="Genres"></div>
+        <p id="catalogStatus" class="status" role="status">Loading music…</p>
+        <div id="tracks" class="tracks"></div>
+      </section>
+      <section class="player" id="musicPlayer" aria-labelledby="playerHeading">
+        <h2 id="playerHeading">Player</h2>
+        <div id="playerFrame" class="frame"><p>Choose a track to play.</p></div>
+        <div id="adNotice" class="ad-notice" role="status" hidden>
+          <p>Ad blocker detected. If the player has trouble loading, allow ads for Zorvi and check again.</p>
+          <div class="player-actions">
+            <button id="checkAds" type="button">Check again</button>
+            <button id="dismissAds" type="button">Dismiss</button>
+          </div>
+        </div>
+        <div id="nowPlaying" class="now-playing" hidden>
+          <strong id="currentTitle"></strong>
+          <span id="currentArtist"></span>
+          <p id="playerStatus" class="status" role="status"></p>
+          <div class="player-actions">
+            <button id="previousTrack" type="button">← Previous</button>
+            <button id="nextTrack" type="button">Next →</button>
+            <a id="sourceLink" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div id="adProbe" class="ad-banner adsbox advertisement ad-probe" aria-hidden="true"></div>
+</body>
+</html>

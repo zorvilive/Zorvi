@@ -666,7 +666,15 @@
     const detail = $('detailOverlay');
     if (hiddenDetail && detail) detail.hidden = false;
     else document.body.classList.remove('modal-open');
-    if (previousFocus?.isConnected) previousFocus.focus();
+    // Restore the browsing interface immediately. Waiting only for the TV page's
+    // MutationObserver can leave the entire shell inert after a player closes.
+    document.querySelector('.tv-shell')?.removeAttribute('inert');
+    document.dispatchEvent(new CustomEvent('zorvi:player-closed'));
+    if (previousFocus?.isConnected && !previousFocus.closest('[hidden]')) {
+      previousFocus.focus({ preventScroll: true });
+    } else {
+      document.querySelector('[data-tv-view="home"]')?.focus({ preventScroll: true });
+    }
   }
 
   function button(label, action) {

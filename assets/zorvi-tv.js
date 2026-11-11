@@ -621,13 +621,37 @@ let currentEpisode = 1;
     renderTimeline();
   });
 
+  // Always release the browse shell when the player closes, even if the
+  // MutationObserver or history callback is delayed by Amazon WebView.
+  function restoreBrowsingFocus() {
+    tvShell.removeAttribute('inert');
+    clearTimeout(hideControlsTimer);
+    const target = browseFocus?.isConnected && !browseFocus.closest('[hidden]')
+      ? browseFocus : document.querySelector('[data-tv-view="home"]');
+    if (target && !document.querySelector('.zpv-overlay')) {
+      target.focus({ preventScroll: true });
+    }
+  }
+  document.addEventListener('zorvi:player-closed', () => {
+    restoreBrowsingFocus();
+    // Let the observer reconcile the removed overlay without relying on
+    // browser-history events to restore focus.
+    updatePlayer();
+  });
+
   function updatePlayer() {
     const next = document.querySelector('.zpv-overlay');
     if (next === overlay && !next) return;
     if (!next && overlay) {
-      tvShell.removeAttribute('inert');
-      if (browseFocus?.isConnected) browseFocus.focus({ preventScroll: true });
-      if (history.state?.zorviTvPlayer) history.back();
+      restoreBrowsingFocus();
+      // Clear the modal marker without triggering another navigation event.
+      // history.back() can cause a second Back press or stale overlay state
+      // in Amazon WebView, leaving the interface unresponsive.
+      if (history.state?.zorviTvPlayer) {
+        const state = { ...history.state };
+        delete state.zorviTvPlayer;
+        history.replaceState(state, '', location.href);
+      }
       void refreshProgress();
     } else if (next && !overlay && !history.state?.zorviTvPlayer) {
       tvShell.setAttribute('inert', '');
@@ -833,6 +857,10 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     const key = event.key;
+    if (!document.querySelector('.zpv-overlay') && tvShell.hasAttribute('inert')) {
+      restoreBrowsingFocus();
+      overlay = null;
+    }
     const editing = event.target.matches?.('input,textarea,[contenteditable=true]');
     if (['Escape', 'BrowserBack', 'GoBack'].includes(key) || (key === 'Backspace' && !editing)) {
       if (!modal.hidden) { event.preventDefault(); return; }

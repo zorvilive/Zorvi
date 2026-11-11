@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=27">
-  <script src="/assets/zorvi-tv.js?v=27" defer></script>
-  <script src="/assets/zorvi-player.js?v=27" defer></script>
+  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=28">
+  <script src="/assets/zorvi-tv.js?v=28" defer></script>
+  <script src="/assets/zorvi-player.js?v=28" defer></script>
   <script src="/assets/zorvi-progress.js" defer></script>
 </head>
 <body>
@@ -24,7 +24,7 @@
         <button type="button" data-tv-view="movies"><span aria-hidden="true">▣</span> Movies</button>
         <button type="button" data-tv-view="series"><span aria-hidden="true">▤</span> Series</button>
       </nav>
-      <a class="tv-account" id="tvAccount" href="/login?return=%2Ftv">Sign in</a>
+      <button class="tv-account" id="tvLanguageSettings" type="button">Language &amp; Region</button>
     </aside>
     <main class="tv-content">
       <section class="tv-hero" id="tvHero" aria-labelledby="detailTitle">
@@ -53,6 +53,21 @@
         <p class="tv-status" role="status">Loading Zorvi…</p>
       </div>
     </main>
+  </div>
+  <div id="tvLanguageDialog" class="tv-locale-modal" role="dialog" aria-modal="true" aria-labelledby="tvLocaleTitle" hidden>
+    <form id="tvPreferencesForm" class="tv-locale-panel">
+      <p class="tv-locale-kicker">ZORVI · FIRE TV</p>
+      <h2 id="tvLocaleTitle">Your language, your films</h2>
+      <p>Choose your interface language, preferred movie audio and viewing region. You can change these later.</p>
+      <label for="tvUiLanguage">Interface and film language</label>
+      <select id="tvUiLanguage" required></select>
+      <label for="tvAudioLanguage">Preferred audio language</label>
+      <select id="tvAudioLanguage" required></select>
+      <label for="tvRegion">Film recommendations for</label>
+      <select id="tvRegion" required></select>
+      <p class="tv-locale-note">Film audio depends on which audio tracks the streaming provider actually offers. This preference cannot create a missing dub.</p>
+      <button type="submit" class="tv-play">Save &amp; Continue</button>
+    </form>
   </div>
 </body>
 </html>

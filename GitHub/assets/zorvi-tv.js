@@ -7,29 +7,43 @@ let currentEpisode = 1;
 
 (() => {
   const embedOrigin = 'https://cinesrc.st';
-  const alternateOrigins = new Set(['https://vidlink.pro', 'https://vixsrc.to']);
+  const trustedOrigins = new Set([
+    'https://cinesrc.st', 'https://vidlink.pro', 'https://vixsrc.to',
+    'https://vidsrc.to', 'https://vidfast.vc', 'https://www.nontongo.win',
+    'https://vidnest.fun'
+  ]);
+  const defaultOrder = ['vidlink', 'cinesrc', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  const healthKey = 'zorvi:tv:source-health-v1';
   let movieQuality = '720';
+  function providerHealth() {
+    try { return JSON.parse(localStorage.getItem(healthKey) || '{}') || {}; }
+    catch { return {}; }
+  }
+  function recordSource(provider, playing) {
+    if (!defaultOrder.includes(provider)) return;
+    const health = providerHealth();
+    const previous = Number(health[provider]) || 0;
+    health[provider] = Math.max(-5, Math.min(5, previous + (playing ? 2 : -1)));
+    try { localStorage.setItem(healthKey, JSON.stringify(health)); } catch {}
+  }
   window.zorviTvPlayback = {
     supports(source) {
       if (source.kind !== 'iframe') return true;
-      const origin = new URL(source.url).origin;
-      return origin === embedOrigin || alternateOrigins.has(origin);
+      try { return trustedOrigins.has(new URL(source.url).origin); } catch { return false; }
     },
     rank(source) {
-      if (source.kind !== 'iframe') return 0;
-      return ['cinesrc', 'vidlink', 'vixsrc'].indexOf(source.provider) + 1;
+      if (source.kind !== 'iframe') return -100;
+      const position = defaultOrder.indexOf(source.provider);
+      const score = Number(providerHealth()[source.provider]) || 0;
+      return (position < 0 ? 50 : position) - score * 2;
     },
+    recordSource,
     embedUrl(url) {
-      if (alternateOrigins.has(url.origin)) {
-        url.searchParams.set('autoplay', 'true');
-        return url.href;
+      if (url.origin === embedOrigin) {
+        for (const [key, value] of Object.entries({ controls: 'false', autonext: 'false',
+          autoplay: 'true', continueprompt: 'false' })) url.searchParams.set(key, value);
+        if (url.pathname.startsWith('/embed/movie/')) url.searchParams.set('quality', movieQuality);
       }
-      if (url.origin !== embedOrigin) return url.href;
-      for (const [key, value] of Object.entries({ controls: 'false', autonext: 'false',
-        autoplay: 'true', continueprompt: 'false' })) {
-        url.searchParams.set(key, value);
-      }
-      if (url.pathname.startsWith('/embed/movie/')) url.searchParams.set('quality', movieQuality);
       return url.href;
     }
   };
@@ -42,7 +56,19 @@ let currentEpisode = 1;
   const keyboard = $('tvKeyboard');
   const background = $('heroBackdrop');
   const tvShell = document.querySelector('.tv-shell');
-  const catalog = { trending: [], movies: [], series: [] };
+  const catalog = { trending: [], movies: [], series: [], regional: [], languageTitles: [] };
+  let catalogRevision = 0;
+  const preferencesKey = 'zorvi:tv:preferences-v1';
+  const recentKey = 'zorvi:tv:recent-v1';
+  const modal = $('tvLanguageDialog');
+  const localeForm = $('tvPreferencesForm');
+  const languageSelect = $('tvUiLanguage');
+  const audioSelect = $('tvAudioLanguage');
+  const regionSelect = $('tvRegion');
+  const localeOptions = [['en','English'],['es','Español'],['fr','Français'],['de','Deutsch'],['it','Italiano'],['pt','Português'],['hi','हिन्दी'],['ja','日本語'],['ko','한국어'],['ar','العربية'],['tr','Türkçe'],['nl','Nederlands'],['pl','Polski']];
+  const regions = [['US','United States'],['GB','United Kingdom'],['ES','España'],['FR','France'],['DE','Deutschland'],['IT','Italia'],['BR','Brasil'],['IN','India'],['JP','日本'],['KR','대한민국'],['SA','السعودية'],['TR','Türkiye'],['NL','Nederland'],['PL','Polska'],['CA','Canada'],['AU','Australia']];
+  const primaryRegion = {en:'GB',es:'ES',fr:'FR',de:'DE',it:'IT',pt:'BR',hi:'IN',ja:'JP',ko:'KR',ar:'SA',tr:'TR',nl:'NL',pl:'PL'};
+  let preferences = null;
   const byTitle = new Map();
   let recent = [];
   let resumeStatus = 'Loading…';
@@ -130,6 +156,7 @@ let currentEpisode = 1;
 
   function openTitle(item) {
     showTitle(item);
+    rememberTitle(item);
     currentDetail = titleKey(item);
     currentSeason = item.season || 1;
     currentEpisode = item.episode || 1;
@@ -138,6 +165,7 @@ let currentEpisode = 1;
   // Capture runs before the existing player's capture listener.
   document.addEventListener('click', event => {
     if (!selected || !event.target.closest?.('#detailWatch')) return;
+    rememberTitle(selected);
     currentDetail = titleKey(selected);
     currentSeason = selected.season || 1;
     currentEpisode = selected.episode || 1;
@@ -186,17 +214,19 @@ let currentEpisode = 1;
     return section;
   }
 
+  function rememberTitle(item) {
+    if (!item) return;
+    const entry = { ...item, resume: true };
+    recent = [entry, ...recent.filter(other => titleKey(other) !== titleKey(item))].slice(0, 15);
+    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch {}
+    if (view === 'home') updateResume();
+  }
   function updateResume() {
     if (view !== 'home') return;
     const previous = $('tvResume');
     const focused = previous?.contains(document.activeElement) ? document.activeElement.dataset.titleKey : null;
-    const section = shelf('Continue Watching', recent, resumeStatus);
+    const section = shelf('Continue Watching on this device', recent, 'Watch a title and it will appear here.');
     section.id = 'tvResume';
-    if (resumeStatus === 'Sign in to continue watching.' && !recent.length) {
-      const link = element('a', '', 'Sign in');
-      link.href = '/login?return=%2Ftv';
-      section.querySelector('p').replaceChildren(link, ' to continue watching.');
-    }
     if (previous) previous.replaceWith(section);
     else shelves.prepend(section);
     if (focused) {
@@ -221,6 +251,8 @@ let currentEpisode = 1;
       return;
     }
     shelves.replaceChildren(
+      shelf('Popular for your region', catalog.regional, status),
+      shelf('In your chosen language', catalog.languageTitles, status),
       shelf('Trending', catalog.trending, status),
       shelf('Movies', catalog.movies, status),
       shelf('Series', catalog.series, status)
@@ -245,50 +277,86 @@ let currentEpisode = 1;
     if (searching) keyboard.firstElementChild.focus();
   }
 
-  async function refreshProgress() {
-    const version = ++progressRevision;
+  function restoreRecent() {
     try {
-      const data = await api('/api/progress');
-      if (version !== progressRevision) return;
-      const seen = new Set();
-      recent = [];
-      for (const row of Array.isArray(data.results) ? data.results : []) {
-        const type = row?.media_type;
-        const id = Number(row?.media_id);
-        if (!['movie', 'tv'].includes(type) || !Number.isSafeInteger(id) || id < 1 || row.completed ||
-            (type === 'tv' && (!positive(row.season_number) || !positive(row.episode_number))) ||
-            (row.duration_seconds > 0 && row.position_seconds < 5)) continue;
-        const item = { type, id, name: row.title || 'Untitled', poster: row.poster_path,
-          season: row.season_number, episode: row.episode_number, resume: true,
-          progress: row.duration_seconds > 0 ? row.position_seconds / row.duration_seconds : 0 };
-        const key = titleKey(item);
-        if (seen.has(key)) continue;
-        recent.push(item);
-        seen.add(key);
-      }
-      resumeStatus = 'Movies and episodes you start appear here.';
-    } catch (error) {
-      if (version !== progressRevision) return;
-      if (error.status === 401) {
-        recent = [];
-        resumeStatus = 'Sign in to continue watching.';
-      } else resumeStatus = 'Could not load your watch list.';
-    }
-    if (!selected && recent.length) showTitle(recent[0]);
+      const stored = JSON.parse(localStorage.getItem(recentKey) || '[]');
+      recent = Array.isArray(stored) ? stored.filter(item => item && ['tv','movie'].includes(item.type) &&
+        Number.isSafeInteger(item.id) && typeof item.name === 'string').slice(0, 15) : [];
+    } catch { recent = []; }
     updateResume();
   }
 
+  function optionsInto(select, options) {
+    select.replaceChildren();
+    for (const [code, name] of options) {
+      const option = new Option(name, code);
+      select.append(option);
+    }
+  }
+  function openLanguageSettings(initial = false) {
+    languageSelect.value = preferences?.language || 'en';
+    audioSelect.value = preferences?.audio || languageSelect.value;
+    regionSelect.value = preferences?.region || primaryRegion[languageSelect.value] || 'US';
+    modal.hidden = false;
+    modal.dataset.firstRun = String(initial);
+    languageSelect.focus({preventScroll:true});
+  }
+  function restorePreferences() {
+    try {
+      const value = JSON.parse(localStorage.getItem(preferencesKey) || 'null');
+      if (value && localeOptions.some(([code]) => code === value.language) &&
+          localeOptions.some(([code]) => code === value.audio) &&
+          regions.some(([code]) => code === value.region)) return value;
+    } catch {}
+    return null;
+  }
+  optionsInto(languageSelect, localeOptions);
+  optionsInto(audioSelect, localeOptions);
+  optionsInto(regionSelect, regions);
+  preferences = restorePreferences();
+  window.zorviTvPreferences = () => preferences;
+  if (preferences) document.documentElement.lang = preferences.language;
+  languageSelect.addEventListener('change', () => {
+    audioSelect.value = languageSelect.value;
+    regionSelect.value = primaryRegion[languageSelect.value] || 'US';
+  });
+  $('tvLanguageSettings').addEventListener('click', () => openLanguageSettings(false));
+  localeForm.addEventListener('submit', event => {
+    event.preventDefault();
+    preferences = { language: languageSelect.value, audio: audioSelect.value, region: regionSelect.value };
+    try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch {}
+    document.documentElement.lang = preferences.language;
+    modal.hidden = true;
+    $('tvLanguageSettings').focus({preventScroll:true});
+    void loadCatalog();
+  });
   async function loadCatalog() {
-    await Promise.all(Object.keys(catalog).map(async name => {
-      try {
-        const data = await api('/api/' + name);
-        const hint = name === 'movies' ? 'movie' : name === 'series' ? 'tv' : '';
-        catalog[name] = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row, hint)).filter(Boolean);
-        for (const item of catalog[name]) byTitle.set(titleKey(item), item);
-      } catch {}
-    }));
+    const revision = ++catalogRevision;
+    catalogLoading = true;
+    try {
+      const prefs = preferences || {language:'en',region:'GB',audio:'en'};
+      const params = new URLSearchParams({language:prefs.language,region:prefs.region});
+      const data = await api('/api/tv/catalog?' + params);
+      if (revision !== catalogRevision) return;
+      for (const [name, hint] of [['movies','movie'],['series','tv'],['trending',''],['regional','movie'],['languageTitles','movie']]) {
+        catalog[name] = (Array.isArray(data[name]) ? data[name] : []).map(row => catalogTitle(row,hint)).filter(Boolean);
+        for (const item of catalog[name]) byTitle.set(titleKey(item),item);
+      }
+    } catch {
+      // Older backend fallback. Regional shelves remain empty until its catalog route is deployed.
+      await Promise.all(['trending','movies','series'].map(async name => {
+        try {
+          const data = await api('/api/' + name);
+          if (revision !== catalogRevision) return;
+          const hint = name === 'movies' ? 'movie' : name === 'series' ? 'tv' : '';
+          catalog[name] = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row,hint)).filter(Boolean);
+          for (const item of catalog[name]) byTitle.set(titleKey(item),item);
+        } catch {}
+      }));
+    }
+    if (revision !== catalogRevision) return;
     catalogLoading = false;
-    if (!selected) showTitle(catalog[view]?.[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
+    showTitle(catalog[view]?.[0] || catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0] || recent[0]);
     if (view !== 'search') renderView();
   }
 
@@ -741,9 +809,11 @@ let currentEpisode = 1;
     const key = event.key;
     const editing = event.target.matches?.('input,textarea,[contenteditable=true]');
     if (['Escape', 'BrowserBack', 'GoBack'].includes(key) || (key === 'Backspace' && !editing)) {
+      if (!modal.hidden) { event.preventDefault(); return; }
       if (closeView()) { event.preventDefault(); event.stopImmediatePropagation(); }
       return;
     }
+    if (!modal.hidden) return;
     const action = { MediaPlayPause: 'toggle', MediaPlay: 'play', MediaPause: 'pause',
       MediaRewind: 'rewind', MediaFastForward: 'forward' }[key];
     if (action && mediaAction(action)) {
@@ -776,15 +846,9 @@ let currentEpisode = 1;
     }
   }, true);
 
+  restoreRecent();
   renderView();
   document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
-  void loadCatalog();
-  void refreshProgress();
-  api('/api/auth/me').then(data => {
-    if (data.user) {
-      const account = $('tvAccount');
-      account.href = '/profile';
-      account.textContent = 'Profile';
-    }
-  }).catch(() => {});
+  if (preferences) void loadCatalog();
+  else openLanguageSettings(true);
 })();

@@ -1,11 +1,9 @@
-# Z23 Zorvi announcements and cinema navigation
+# Z24 Zorvi TV layout
 
-Apply this update to the Z22 Zorvi project. Extract the ZIP and copy `server.js`, `index.html`, and `zorvi-admin-routes.js` into the repository root. Copy the seven files under `assets/` into the repository's existing `assets/` directory. If you have made newer changes to any of those files, merge the changes into the current version before pushing. Render creates the announcement table on startup using Zorvi's existing PostgreSQL connection.
+Apply this update to the Z23 Zorvi project. Extract the ZIP. Copy `server.js` and `zorvi-tv.html` to the repository root, then copy both files under `assets/` into the repository's existing `assets/` directory. If your current server has changes beyond Z23, merge the home and TV routes from the included server into your current file. Push the update and let Render deploy it.
 
-In `/admin`, open **Global announcement** on the overview. Enter up to 360 characters and select **Publish**, **Update**, or **Take down**. Open pages check for changes about every ten seconds while visible. The message stays in the database until an admin changes or removes it.
+Open `https://zorvi.onrender.com/` from a Fire TV browser. Zorvi opens `/tv` automatically when the browser identifies itself as Fire TV. The regular homepage opens on desktop, phone, and tablet. `https://zorvi.onrender.com/tv` opens TV mode directly, including from a Fire TV app wrapper.
 
-The banner hides while media is playing in that tab. For embedded players that do not report playback state to Zorvi, it hides while the player is open.
+Use the remote's directions to move the focus outline. Press Select to open a title or control. Back closes the player or search and returns to browsing. Use **Player controls** to move focus into a provider's player. Continue Watching uses the same signed-in Zorvi account and reopens the saved season and episode. Provider-specific controls and playback should be checked on the target Fire TV device.
 
-In Cinema Mode, the **ZORVI** logo opens Home. For series, **Seasons** opens the season list. Choose a season to see its episodes, then press **Seasons** again to return to the season list.
-
-**Continue Watching** is in the navigation and at the top of Home's discovery section. Signed-in viewers can reopen their exact saved episode. Native playback can resume at its measured time. External embeds record the title or episode opened.
+For an Android Fire TV wrapper, load the HTTPS `/tv` URL. The wrapper can call `window.zorviTvBack?.()` on a native Back event. A true result means TV mode handled the event. A false result lets the wrapper handle navigation or exit normally.

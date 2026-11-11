@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0913">
+  <title>Zorvi TV</title>
+  <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/zorvi-tv.css">
+  <script src="/assets/zorvi-tv.js" defer></script>
+  <script src="/assets/zorvi-player.js" defer></script>
+  <script src="/assets/zorvi-progress.js" defer></script>
+</head>
+<body>
+  <div class="tv-shell">
+    <img class="tv-backdrop" id="heroBackdrop" alt="" fetchpriority="high" hidden>
+    <header class="tv-header">
+      <a class="tv-brand" href="/tv" aria-label="Zorvi TV home">ZORVI<span aria-hidden="true">✦</span></a>
+      <nav class="tv-nav" aria-label="TV navigation">
+        <button type="button" data-tv-view="home" aria-current="page">Home</button>
+        <button type="button" data-tv-view="movies">Movies</button>
+        <button type="button" data-tv-view="series">Series</button>
+        <button type="button" id="tvSearchToggle" aria-controls="tvSearch" aria-expanded="false">Search</button>
+      </nav>
+      <a class="tv-account" id="tvAccount" href="/login?return=%2Ftv">Sign in</a>
+    </header>
+    <main>
+      <section class="tv-hero" aria-labelledby="detailTitle">
+        <div class="tv-hero-copy">
+          <p class="tv-meta" id="tvMeta" hidden></p>
+          <h1 id="detailTitle">Zorvi TV</h1>
+          <p class="tv-description" id="tvDescription" hidden></p>
+          <button class="tv-play" id="detailWatch" type="button" hidden>▶ Play</button>
+          <img id="heroPoster" alt="" hidden>
+        </div>
+      </section>
+      <form class="tv-search" id="tvSearch" role="search" hidden>
+        <label for="tvQuery">Find a movie or series</label>
+        <div>
+          <input id="tvQuery" type="search" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Search titles">
+          <button type="submit">Search</button>
+        </div>
+      </form>
+      <div class="tv-shelves" id="tvShelves" aria-label="Browse titles">
+        <p class="tv-status" role="status">Loading Zorvi…</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

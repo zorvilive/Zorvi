@@ -484,7 +484,17 @@ if (!process.env.DATABASE_URL) {
   // Friends, private invitations and persistent watch parties. Database IDs are session-derived.
   const social = require('./zorvi-social-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
-  app.get(['/', '/index.html'], renderPage('index.html'));
+  app.get('/', asyncHandler((req, res) => {
+    res.vary('User-Agent');
+    const fireTV = /\b(?:AFT[A-Z0-9]+|Fire[ -]?TV)\b/i.test(req.get('User-Agent') || '');
+    if (fireTV && req.query.layout !== 'web') {
+      res.set('Cache-Control', 'private, no-store');
+      return res.redirect(302, '/tv');
+    }
+    return sendPage(res, 'index.html');
+  }));
+  app.get('/index.html', renderPage('index.html'));
+  app.get(['/tv', '/tv/'], renderPage('zorvi-tv.html'));
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));

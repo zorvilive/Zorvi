@@ -1,0 +1,184 @@
+'use strict';
+
+(() => {
+  const maxLength = 360;
+  const mediaSelector = 'video, audio, .zpv-screen iframe, #viewer #player iframe, #playerFrame iframe';
+  const embeddedSelector = '.zpv-screen iframe, #viewer #player iframe, #playerFrame iframe';
+  const banner = document.createElement('aside');
+  banner.id = 'zorvi-announcement';
+  banner.setAttribute('aria-live', 'polite');
+  banner.setAttribute('aria-atomic', 'true');
+  banner.hidden = true;
+  const title = document.createElement('strong');
+  title.textContent = 'Announcement';
+  const text = document.createElement('p');
+  banner.append(title, text);
+  document.body.append(banner);
+
+  let message = '';
+  let revision = 0;
+  let refreshing = false;
+  let visibilityFrame = 0;
+
+  function mediaIsActive() {
+    if (document.fullscreenElement || document.pictureInPictureElement) return true;
+    const native = [...document.querySelectorAll('video, audio')].some(media =>
+      !media.paused && !media.ended && !media.error);
+    return native || [...document.querySelectorAll(embeddedSelector)].some(frame =>
+      frame.dataset.zorviPlayback !== 'idle' && frame.src && frame.src !== 'about:blank');
+  }
+
+  function syncVisibility() {
+    banner.hidden = !message || mediaIsActive();
+  }
+
+  function scheduleVisibility() {
+    if (visibilityFrame) return;
+    visibilityFrame = requestAnimationFrame(() => {
+      visibilityFrame = 0;
+      syncVisibility();
+    });
+  }
+
+  function showMessage(value) {
+    message = typeof value === 'string' ? value : '';
+    if (text.textContent !== message) text.textContent = message;
+    syncVisibility();
+  }
+
+  const admin = buildAdminControls();
+  async function refresh() {
+    if (refreshing || document.hidden) return;
+    const requestedRevision = revision;
+    refreshing = true;
+    try {
+      const response = await fetch('/api/announcement', {
+        cache: 'no-store', signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw new Error('Announcement unavailable');
+      const result = await response.json();
+      if (requestedRevision !== revision) return;
+      showMessage(result.message);
+      admin?.load(message);
+    } catch {
+      admin?.offline();
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  function buildAdminControls() {
+    if (!/^\/admin\/?$/i.test(location.pathname)) return null;
+    const overview = document.getElementById('overviewPage');
+    if (!overview) return null;
+    const panel = document.createElement('section');
+    panel.className = 'panel zorvi-announcement-editor';
+    const heading = document.createElement('h2');
+    heading.textContent = 'Global announcement';
+    const form = document.createElement('form');
+    const label = document.createElement('label');
+    label.htmlFor = 'zorvi-announcement-message';
+    label.textContent = 'Message';
+    const field = document.createElement('textarea');
+    field.id = label.htmlFor;
+    field.maxLength = maxLength;
+    field.rows = 3;
+    field.required = true;
+    field.disabled = true;
+    const buttons = document.createElement('div');
+    buttons.className = 'zorvi-announcement-actions';
+    const publish = document.createElement('button');
+    publish.type = 'submit';
+    publish.textContent = 'Publish';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Take down';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Loading announcement…';
+    buttons.append(publish, remove);
+    form.append(label, field, buttons, status);
+    panel.append(heading, form);
+    overview.prepend(panel);
+
+    let loaded = false;
+    let live = '';
+    let busy = false;
+    function controls() {
+      field.disabled = busy || !loaded;
+      publish.disabled = field.disabled || !field.value.trim() || field.value.trim() === live;
+      publish.textContent = live ? 'Update' : 'Publish';
+      remove.disabled = busy || !loaded || !live;
+    }
+
+    async function save(method) {
+      if (busy || !loaded) return;
+      busy = true;
+      revision++;
+      controls();
+      try {
+        const response = await fetch('/api/admin/announcement', {
+          method, credentials: 'same-origin', signal: AbortSignal.timeout(10000),
+          ...(method === 'PUT' && {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: field.value })
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Announcement could not be saved.');
+        revision++;
+        live = data.message;
+        field.value = live;
+        showMessage(live);
+        status.textContent = live ? 'Announcement is live.' : 'Announcement taken down.';
+      } catch (error) {
+        status.textContent = error.message || 'Announcement could not be saved.';
+      } finally {
+        busy = false;
+        controls();
+      }
+    }
+
+    field.addEventListener('input', controls);
+    form.addEventListener('submit', event => { event.preventDefault(); void save('PUT'); });
+    remove.addEventListener('click', () => void save('DELETE'));
+    controls();
+    return {
+      load(value) {
+        if (busy) return;
+        if (!loaded || field.value === live) field.value = value;
+        if (!loaded || live !== value) status.textContent = value ? 'Announcement is live.' : 'No announcement is live.';
+        loaded = true;
+        live = value;
+        controls();
+      },
+      offline() {
+        if (!loaded) status.textContent = 'Could not load the announcement. Retrying shortly.';
+      }
+    };
+  }
+
+  for (const event of ['play', 'playing', 'pause', 'ended', 'emptied', 'error', 'enterpictureinpicture', 'leavepictureinpicture']) {
+    document.addEventListener(event, e => {
+      if (e.target instanceof HTMLMediaElement) scheduleVisibility();
+    }, true);
+  }
+  document.addEventListener('fullscreenchange', scheduleVisibility);
+  new MutationObserver(records => {
+    const relevant = records.some(record => record.type === 'attributes'
+      ? record.target.matches(mediaSelector)
+      : [...record.addedNodes, ...record.removedNodes].some(node =>
+        node instanceof Element && (node.matches(mediaSelector) || node.querySelector(mediaSelector))));
+    if (relevant) scheduleVisibility();
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'data-zorvi-playback'] });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      syncVisibility();
+      void refresh();
+    }
+  });
+  window.addEventListener('pageshow', () => { syncVisibility(); void refresh(); });
+  setInterval(refresh, 10000);
+  void refresh();
+})();

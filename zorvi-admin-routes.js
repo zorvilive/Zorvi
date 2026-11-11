@@ -8,7 +8,7 @@
  */
 const path = require('node:path');
 
-module.exports = function installZorviAdmin({ app, query, requireUser, userFromRequest, asyncHandler }) {
+module.exports = function installZorviAdmin({ app, query, requireUser, userFromRequest, asyncHandler, sendPage }) {
   if (!app || !query || !requireUser || !userFromRequest || !asyncHandler) {
     throw new Error('Zorvi admin requires the existing PostgreSQL app and session middleware');
   }
@@ -25,6 +25,10 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
   };
 
   async function initialize() {
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_announcement (
+      singleton BOOLEAN PRIMARY KEY CHECK (singleton),
+      message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 360)
+    )`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_user_activity (
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       last_seen_at BIGINT NOT NULL
@@ -57,12 +61,33 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     const user = await userFromRequest(req);
     if (!user) return res.redirect(302, '/login?return=%2Fadmin');
     if (!isAdmin(user)) return res.status(403).type('text/plain').send('Admin access denied');
-    res.sendFile(path.join(__dirname, 'zorvi-admin.html'));
+    if (sendPage) return sendPage(res, 'zorvi-admin.html');
+    return res.sendFile(path.join(__dirname, 'zorvi-admin.html'));
   }));
 
   app.get('/api/admin/me', noCache, requireUser, requireAdmin, (req, res) => {
     res.json({ admin: true });
   });
+
+  app.get('/api/announcement', noCache, asyncHandler(async (req, res) => {
+    const result = await query('SELECT message FROM zorvi_announcement WHERE singleton = TRUE');
+    res.json({ message: result.rows[0]?.message || '' });
+  }));
+
+  app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!message || message.length > 360 || message.includes('\u0000')) {
+      return res.status(400).json({ error: 'Enter an announcement of 1–360 characters.' });
+    }
+    await query(`INSERT INTO zorvi_announcement (singleton, message) VALUES (TRUE, $1)
+      ON CONFLICT (singleton) DO UPDATE SET message = EXCLUDED.message`, [message]);
+    res.json({ message });
+  }));
+
+  app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
+    await query('DELETE FROM zorvi_announcement WHERE singleton = TRUE');
+    res.json({ message: '' });
+  }));
 
   app.get('/api/admin/overview', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
     const now = Date.now();

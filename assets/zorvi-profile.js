@@ -25,8 +25,8 @@
     '/profile/settings':['Account Settings','Make your Zorvi experience yours.']
   };
   const movieHref = row => row.media_type === 'tv'
-    ? `/series/${row.media_id}?season=${row.season_number}&episode=${row.episode_number}&resume=1`
-    : `/movie/${row.media_id}?resume=1`;
+    ? `/watch/tv/${row.media_id}?season=${row.season_number}&episode=${row.episode_number}`
+    : `/watch/movie/${row.media_id}`;
   function header(title,description) {
     const head=elt('header','route-heading'); head.append(elt('h2','',title),elt('p','muted',description)); return head;
   }
@@ -50,10 +50,12 @@
     else {
       const episode=row.media_type==='tv' ? `S${row.season_number} · E${row.episode_number}${row.episode_title?' · '+row.episode_title:''}` : 'Movie';
       box.append(elt('p','muted',episode));
-      const percentage=row.duration_seconds>0?Math.min(100,Math.max(0,row.position_seconds/row.duration_seconds*100)):0;
-      const track=elt('div','progress-track');const fill=elt('div','progress-value');fill.style.width=`${percentage}%`;track.append(fill);box.append(track);
-      box.append(elt('p','muted',row.completed?'Completed':`${Math.floor(row.position_seconds/60)} min of ${Math.ceil(row.duration_seconds/60)} min`));
-      box.append(elt('span','action',row.completed?'Watch again':'Open to resume when supported'));
+      if(row.duration_seconds>0){
+        const percentage=Math.min(100,Math.max(0,row.position_seconds/row.duration_seconds*100));
+        const track=elt('div','progress-track');const fill=elt('div','progress-value');fill.style.width=`${percentage}%`;track.append(fill);box.append(track);
+        box.append(elt('p','muted',row.completed?'Completed':`${Math.floor(row.position_seconds/60)} min of ${Math.ceil(row.duration_seconds/60)} min`));
+      }
+      box.append(elt('span','action',row.completed?'Watch again':row.duration_seconds>0?'Resume':'Open player'));
     }
     return box;
   }
@@ -72,8 +74,8 @@
       const tile=elt('div','stat glass');tile.append(elt('b','',value),elt('span','',label));grid.append(tile);
     });return grid;
   }
-  const unfinished=()=>history.filter(x=>!x.completed&&x.position_seconds>=5&&x.duration_seconds>0);
-  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No videos with measurable playback progress yet.','/profile/continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
+  const unfinished=()=>history.filter(x=>!x.completed&&(x.duration_seconds===0||x.position_seconds>=5));
+  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'Movies and episodes you start will appear here.','/profile/continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
   function filteredView(){
     const items=route.endsWith('/continue')?unfinished():route.endsWith('/movies')?history.filter(x=>x.media_type==='movie'&&x.completed):route.endsWith('/series')?history.filter(x=>x.media_type==='tv'&&x.completed):history;
     area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.'));

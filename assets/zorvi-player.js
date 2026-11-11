@@ -64,6 +64,7 @@
   };
 
   let overlay = null;
+  let syncEpisodePicker = null;
   let mediaId = null;
   let mediaTitle = '';
   let lastCardId = null;
@@ -90,7 +91,8 @@
   .zpv-overlay.zpv-no-ambient .zpv-ambient{opacity:0}
   .zpv-shell{position:relative;z-index:2;width:min(100% - 40px,1330px);margin:0 auto;padding:26px 0 76px}
   .zpv-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}
-  .zpv-brand{font-weight:800;letter-spacing:.26em;font-size:19px;color:#f5e9ff;text-shadow:0 0 24px rgba(202,140,255,.55)}
+  .zpv-brand{font-weight:800;letter-spacing:.26em;font-size:19px;color:#f5e9ff;text-shadow:0 0 24px rgba(202,140,255,.55);text-decoration:none}
+  .zpv-brand:hover{text-decoration:underline;text-underline-offset:5px}
   .zpv-brand span{color:#df91ff}
   .zpv-utilities{display:flex;align-items:center;gap:10px}
   .zpv-btn,.zpv-source,.zpv-episode button,.zpv-episode input{font:inherit}
@@ -123,6 +125,14 @@
   .zpv-source small{font-size:10px;color:#af9abe}.zpv-source:disabled{opacity:.5;cursor:not-allowed}
   .zpv-source-note{margin:9px 5px 2px;color:#ac99b8;line-height:1.45;font-size:10px}
   .zpv-episode{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid rgba(205,160,255,.16);padding:15px 0 0;margin-top:14px}
+  .zpv-picker{flex:1 0 100%;max-width:640px;padding:12px;border:1px solid #9875bf60;border-radius:12px;background:#161024}
+  .zpv-picker[hidden]{display:none}
+  .zpv-picker h2{margin:0 0 8px;font-size:16px}
+  .zpv-picker-list{display:grid;gap:5px;max-height:min(46vh,390px);overflow:auto;overscroll-behavior:contain;padding:2px}
+  .zpv-picker-item{width:100%;text-align:left;display:flex;align-items:center;gap:10px}
+  .zpv-picker-item img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:5px}
+  .zpv-picker-item[aria-current=true]{border-color:#d299f5;background:#41275d}
+  .zpv-picker p{margin:5px 0;color:#d2bfdf}
   .zpv-episode label{display:flex;align-items:center;gap:7px;color:#d4c2e8;font-size:12px}
   .zpv-episode input{width:64px;min-height:38px;border:1px solid rgba(228,181,255,.25);border-radius:10px;background:rgba(30,20,50,.75);color:#fff;padding:7px 9px}
   .zpv-autoplay{display:inline-flex;align-items:center;gap:8px}
@@ -348,6 +358,7 @@
       frame.referrerPolicy = 'no-referrer';
       frame.allowFullscreen = true;
       screen.append(frame);
+      overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected && frame.src === url.href) status(`${name} selected. Use the player controls to start.`);
@@ -448,6 +459,112 @@
     return Math.max(1, Math.min(999, Math.trunc(Number(value)) || 1));
   }
 
+  function addEpisodePicker(controls) {
+    const id = mediaId.split('-')[1];
+    const seasonLists = new Map();
+    let allSeasons;
+    let mode = '';
+    let ticket = 0;
+    let browsingSeason = season;
+    const toggle = button('Seasons ▾', () => {
+      if (mode === 'seasons') {
+        mode = '';
+        ticket++;
+        panel.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+      } else {
+        void render('seasons');
+      }
+    });
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', 'zpv-season-picker');
+    const panel = make('section', 'zpv-picker');
+    panel.id = 'zpv-season-picker';
+    panel.hidden = true;
+    panel.setAttribute('aria-label', 'Season and episode picker');
+
+    async function metadata(path) {
+      const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('Episode information unavailable');
+      return response.json();
+    }
+
+    async function render(nextMode) {
+      mode = nextMode;
+      const request = ++ticket;
+      const selectedSeason = browsingSeason;
+      panel.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      const heading = make('h2', '', mode === 'seasons' ? 'All seasons' : `Season ${selectedSeason} episodes`);
+      const list = make('div', 'zpv-picker-list');
+      const loading = make('p', '', 'Loading…');
+      loading.setAttribute('role', 'status');
+      list.append(loading);
+      panel.replaceChildren(heading, list);
+      try {
+        if (nextMode === 'seasons' && !allSeasons) {
+          const detail = typeof currentDetails !== 'undefined' && currentDetail === mediaId && Array.isArray(currentDetails?.seasons)
+            ? currentDetails : await metadata(`/api/media/tv/${id}`);
+          allSeasons = (detail.seasons || []).filter(row => Number.isInteger(row.season_number) && row.season_number > 0)
+            .sort((a, b) => a.season_number - b.season_number);
+        }
+        if (nextMode === 'episodes' && !seasonLists.has(selectedSeason)) {
+          const detail = await metadata(`/api/media/tv/${id}/season/${selectedSeason}`);
+          seasonLists.set(selectedSeason, (detail.episodes || []).filter(row => Number.isInteger(row.episode_number) && row.episode_number > 0)
+            .sort((a, b) => a.episode_number - b.episode_number));
+        }
+        if (request !== ticket || !panel.isConnected) return;
+        const rows = nextMode === 'seasons' ? allSeasons : seasonLists.get(selectedSeason);
+        if (!rows.length) {
+          list.replaceChildren(make('p', '', 'No results available.'));
+          return;
+        }
+        list.replaceChildren(...rows.map(row => {
+          const isSeason = nextMode === 'seasons';
+          const number = isSeason ? row.season_number : row.episode_number;
+          const item = button('', () => {
+            if (isSeason) {
+              browsingSeason = number;
+              void render('episodes');
+            } else {
+              switchEpisode(selectedSeason, number);
+              toggle.focus();
+            }
+          });
+          item.classList.add('zpv-picker-item');
+          if (!isSeason && /^\/[A-Za-z0-9_.-]+$/.test(row.still_path || '')) {
+            const thumbnail = make('img');
+            thumbnail.src = 'https://image.tmdb.org/t/p/w300' + row.still_path;
+            thumbnail.alt = '';
+            thumbnail.loading = 'lazy';
+            thumbnail.onerror = () => thumbnail.remove();
+            item.append(thumbnail);
+          }
+          const label = isSeason ? `Season ${number}${row.episode_count ? ' · ' + row.episode_count + ' episodes' : ''}`
+            : `E${number} · ${row.name || 'Episode ' + number}`;
+          item.append(make('span', '', label));
+          if (isSeason ? number === season : selectedSeason === season && number === episode) item.setAttribute('aria-current', 'true');
+          return item;
+        }));
+        if (nextMode === 'episodes' && selectedSeason === season) {
+          const current = list.querySelector('[aria-current=true]');
+          if (current) list.scrollTop = current.offsetTop - list.offsetTop;
+        }
+      } catch {
+        if (request !== ticket || !panel.isConnected) return;
+        list.replaceChildren(make('p', '', 'Could not load this list.'), button('Retry', () => void render(nextMode)));
+      }
+    }
+
+    controls.append(toggle);
+    syncEpisodePicker = () => {
+      if (mode !== 'episodes') return;
+      browsingSeason = season;
+      void render('episodes');
+    };
+    return panel;
+  }
+
   function switchEpisode(nextSeason, nextEpisode, preferredProvider = currentSource?.provider) {
     const newSeason = episodeNumber(nextSeason);
     const newEpisode = episodeNumber(nextEpisode);
@@ -461,6 +578,7 @@
     overlay.querySelector('[data-episode=episode]').value = String(episode);
     overlay.querySelector('.zpv-episode-caption').textContent = `Season ${season} · Episode ${episode}`;
     loadPreferredServer(preferredProvider);
+    syncEpisodePicker?.();
   }
 
   function close() {
@@ -468,6 +586,7 @@
     stopMedia();
     overlay.remove();
     overlay = null;
+    syncEpisodePicker = null;
     currentSource = null;
     const detail = $('detailOverlay');
     if (hiddenDetail && detail) detail.hidden = false;
@@ -553,7 +672,9 @@
 
     const shell = make('div', 'zpv-shell');
     const header = make('header', 'zpv-header');
-    const brand = make('div', 'zpv-brand', 'ZORVI');
+    const brand = make('a', 'zpv-brand', 'ZORVI');
+    brand.href = '/';
+    brand.setAttribute('aria-label', 'Zorvi home');
     brand.append(make('span', '', '✦'));
     const utilities = make('div', 'zpv-utilities');
     const back = button('← Back', close);
@@ -590,26 +711,22 @@
 
     if (series) {
       const controls = make('div', 'zpv-episode');
-      for (const [property, labelText, value] of [['season', 'Season', season], ['episode', 'Episode', episode]]) {
-        const label = make('label', '', labelText);
+      for (const [property, value] of [['season', season], ['episode', episode]]) {
         const field = make('input');
-        field.type = 'number';
-        field.min = '1';
-        field.max = '999';
-        field.step = '1';
+        field.type = 'hidden';
         field.value = String(value);
         field.dataset.episode = property;
-        field.setAttribute('aria-label', labelText);
         field.addEventListener('change', () => switchEpisode(
           controls.querySelector('[data-episode=season]').value,
           controls.querySelector('[data-episode=episode]').value
         ));
-        label.append(field);
-        controls.append(label);
+        controls.append(field);
       }
+      const picker = addEpisodePicker(controls);
       controls.append(button('← Previous', () => switchEpisode(season, episode - 1)),
                       button('Next Episode →', () => switchEpisode(season, episode + 1)),
                       autoplayButton());
+      controls.append(picker);
       theater.append(controls);
     }
     shell.append(header, heading, theater);
@@ -629,6 +746,12 @@
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
+    const playbackEvent = currentSource.provider === 'cinesrc' ? event.data.type
+      : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
+    if (['cinesrc:play', 'play', 'playing'].includes(playbackEvent)) iframe.dataset.zorviPlayback = 'active';
+    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'pause', 'ended', 'error'].includes(playbackEvent)) {
+      iframe.dataset.zorviPlayback = 'idle';
+    }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
       if (event.data.type === 'cinesrc:error') status('CineSrc reported an error. Select another server.');
@@ -658,7 +781,7 @@
       return;
     }
     if (event.key === 'Tab') {
-      const focusables = [...overlay.querySelectorAll('button:not([disabled]),input:not([disabled]),video[controls]')].filter(control => control.getClientRects().length);
+      const focusables = [...overlay.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),video[controls]')].filter(control => control.getClientRects().length);
       if (!focusables.length) return;
       if (event.shiftKey && document.activeElement === focusables[0]) {
         event.preventDefault(); focusables.at(-1).focus();

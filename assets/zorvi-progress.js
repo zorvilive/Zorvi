@@ -1,13 +1,94 @@
 'use strict';
-/* Zorvi watch-progress observer. ONLY native <video> elements report real time.
-   Third-party iframes without an official time API are deliberately untracked. */
+/* Native video reports time. Embedded players report the title or episode opened. */
 (() => {
   const processed = new WeakSet();
   let signedIn = false;
-  fetch('/api/auth/me',{credentials:'same-origin'})
+  const sessionReady = fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'})
     .then(r=>r.ok?r.json():{})
     .then(data=>{signedIn=Boolean(data.user);})
     .catch(()=>{});
+  const continueItems = document.getElementById('zorvi-continue-items');
+  const continueStatus = document.getElementById('zorvi-continue-status');
+  const viewAll = document.getElementById('zorvi-continue-view-all');
+  let refreshVersion = 0;
+
+  function continueCard(row) {
+    const kind = row.media_type;
+    const id = Number(row.media_id);
+    if (!['movie', 'tv'].includes(kind) || !Number.isSafeInteger(id) || id < 1) return null;
+    const params = kind === 'tv' ? '?' + new URLSearchParams({ season: row.season_number, episode: row.episode_number }) : '';
+    const card = document.createElement('a');
+    card.className = 'zorvi-continue-card';
+    card.href = `/watch/${kind}/${id}${params}`;
+    if (/^\/[A-Za-z0-9_.-]+$/.test(row.poster_path || '')) {
+      const art = document.createElement('img');
+      art.src = 'https://image.tmdb.org/t/p/w342' + row.poster_path;
+      art.alt = '';
+      art.loading = 'lazy';
+      art.addEventListener('error', () => art.remove(), { once: true });
+      card.append(art);
+    }
+    const label = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = row.title || 'Untitled';
+    const detail = document.createElement('span');
+    const episode = kind === 'tv' ? `S${row.season_number} · E${row.episode_number}` : 'Movie';
+    detail.textContent = row.duration_seconds > 0 && row.position_seconds >= 5
+      ? `${episode} · ${Math.floor(row.position_seconds / 60)} min in` : episode;
+    label.append(name, detail);
+    if (row.duration_seconds > 0) {
+      const progress = document.createElement('progress');
+      progress.max = row.duration_seconds;
+      progress.value = row.position_seconds;
+      progress.setAttribute('aria-label', 'Playback progress');
+      label.append(progress);
+    }
+    card.append(label);
+    return card;
+  }
+
+  async function refreshContinue() {
+    if (!continueItems) return;
+    const version = ++refreshVersion;
+    try {
+      const response = await fetch('/api/progress', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (version !== refreshVersion) return;
+      if (response.status === 401) {
+        continueItems.replaceChildren();
+        viewAll.hidden = true;
+        const signIn = document.createElement('a');
+        signIn.href = '/login?return=%2F%23continue-watching';
+        signIn.textContent = 'Sign in';
+        continueStatus.replaceChildren(signIn, ' to see your Continue Watching list.');
+        continueStatus.hidden = false;
+        return;
+      }
+      if (!response.ok) throw new Error('Progress unavailable');
+      const data = await response.json();
+      if (version !== refreshVersion) return;
+      signedIn = true;
+      const seen = new Set();
+      const cards = [];
+      for (const row of data.results || []) {
+        const id = row.media_type + '-' + row.media_id;
+        if (row.completed || seen.has(id) || (row.duration_seconds > 0 && row.position_seconds < 5)) continue;
+        const card = continueCard(row);
+        if (!card) continue;
+        seen.add(id);
+        cards.push(card);
+        if (cards.length >= 8) break;
+      }
+      continueItems.replaceChildren(...cards);
+      viewAll.hidden = !cards.length;
+      continueStatus.hidden = Boolean(cards.length);
+      if (!cards.length) continueStatus.textContent = 'Movies and episodes you start will appear here.';
+    } catch {
+      if (version === refreshVersion && !continueItems.children.length) {
+        continueStatus.hidden = false;
+        continueStatus.textContent = 'Could not load your watch list. Refresh to retry.';
+      }
+    }
+  }
 
   function mediaIdentity(overlay){
     let mediaId='';
@@ -80,10 +161,36 @@
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finalSave();});
   }
   function scan(){
-    document.querySelectorAll('.zpv-overlay').forEach(overlay=>{
+    const open = document.querySelectorAll('.zpv-overlay');
+    open.forEach(overlay=>{
       overlay.querySelectorAll('video').forEach(video=>attach(video,overlay));
     });
+    if (wasOpen && !open.length) void refreshContinue();
+    wasOpen = Boolean(open.length);
   }
+  let wasOpen = false;
+  const lastOpened = new Map();
+  document.addEventListener('zorvi:embed-opened', async event => {
+    const overlay = event.target;
+    if (!overlay.matches?.('.zpv-overlay')) return;
+    const identity = mediaIdentity(overlay);
+    if (!identity) return;
+    await sessionReady;
+    if (!signedIn) return;
+    const key = [identity.media_type, identity.media_id, identity.season_number, identity.episode_number].join(':');
+    if (Date.now() - (lastOpened.get(key) || 0) < 15000) return;
+    lastOpened.set(key, Date.now());
+    try {
+      const response = await fetch('/api/progress/open', {
+        method:'POST',credentials:'same-origin',keepalive:true,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(identity)
+      });
+      if (response.ok) void refreshContinue();
+      else lastOpened.delete(key);
+    } catch { lastOpened.delete(key); }
+  });
   new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
   scan();
+  void refreshContinue();
+  window.addEventListener('pageshow', event => { if (event.persisted) void refreshContinue(); });
 })();

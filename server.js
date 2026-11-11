@@ -19,6 +19,7 @@ if (!process.env.DATABASE_URL) {
   const express = require('express');
   const { Pool } = require('pg');
   const path = require('node:path');
+  const { readFile } = require('node:fs/promises');
   const crypto = require('node:crypto');
   const { promisify } = require('node:util');
   const scrypt = promisify(crypto.scrypt);
@@ -405,28 +406,44 @@ if (!process.env.DATABASE_URL) {
   }));
   const validNumber = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
   const safeText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
-  app.put('/api/progress', requireUser, asyncHandler(async (req, res) => {
-    const body = req.body || {};
-    if (!['movie', 'tv'].includes(body.media_type) || !Number.isSafeInteger(body.media_id) ||
-        body.media_id < 1 || body.media_id > 9999999999) {
-      return res.status(400).json({ error: 'Invalid media type or ID' });
-    }
-    const season = body.media_type === 'movie' ? 0 : body.season_number;
-    const episode = body.media_type === 'movie' ? 0 : body.episode_number;
-    if (!Number.isInteger(season) || season < 0 || season > 999 || !Number.isInteger(episode) ||
-        episode < 0 || episode > 9999 || (body.media_type === 'tv' && (season < 1 || episode < 1)) ||
-        !validNumber(body.position_seconds, 0, 86400) || !validNumber(body.duration_seconds, 1, 86400) ||
-        body.position_seconds > body.duration_seconds + 2 ||
+  function progressIdentity(body) {
+    const type = body.media_type;
+    const id = body.media_id;
+    const season = type === 'movie' ? 0 : body.season_number;
+    const episode = type === 'movie' ? 0 : body.episode_number;
+    if (!['movie', 'tv'].includes(type) || !Number.isSafeInteger(id) || id < 1 || id > 9999999999 ||
+        !Number.isInteger(season) || season < 0 || season > 999 ||
+        !Number.isInteger(episode) || episode < 0 || episode > 9999 ||
+        (type === 'tv' && (season < 1 || episode < 1)) ||
         (body.title !== undefined && typeof body.title !== 'string') ||
         (body.episode_title !== undefined && typeof body.episode_title !== 'string') ||
         (body.poster_path !== undefined && (typeof body.poster_path !== 'string' ||
-           (body.poster_path !== '' && !/^\/[a-zA-Z0-9_.-]{1,200}$/.test(body.poster_path))))) {
+          (body.poster_path !== '' && !/^\/[a-zA-Z0-9_.-]{1,200}$/.test(body.poster_path))))) return null;
+    return [type, id, season, episode, safeText(body.title, 250) || 'Untitled',
+      safeText(body.episode_title, 250), safeText(body.poster_path, 200)];
+  }
+  app.post('/api/progress/open', requireUser, asyncHandler(async (req, res) => {
+    const identity = progressIdentity(req.body || {});
+    if (!identity) return res.status(400).json({ error: 'Invalid media details' });
+    await query(`INSERT INTO zorvi_watch_progress
+      (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,created_at,last_watched_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
+      ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
+      DO UPDATE SET last_watched_at=GREATEST(zorvi_watch_progress.last_watched_at,EXCLUDED.last_watched_at)`,
+      [req.user.id, ...identity, Date.now()]);
+    res.status(204).end();
+  }));
+  app.put('/api/progress', requireUser, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const identity = progressIdentity(body);
+    if (!identity ||
+        !validNumber(body.position_seconds, 0, 86400) || !validNumber(body.duration_seconds, 1, 86400) ||
+        body.position_seconds > body.duration_seconds + 2) {
       return res.status(400).json({ error: 'Invalid progress data' });
     }
     const now = Date.now();
     const completed = body.completed === true || body.position_seconds / body.duration_seconds >= 0.93 ? 1 : 0;
-    const record = [req.user.id, body.media_type, body.media_id, season, episode,
-      safeText(body.title, 250) || 'Untitled', safeText(body.episode_title, 250), safeText(body.poster_path, 200),
+    const record = [req.user.id, ...identity,
       Math.round(body.position_seconds * 10) / 10, Math.round(body.duration_seconds * 10) / 10, completed,
       safeText(body.source_id, 64).replace(/[^a-zA-Z0-9._-]/g, ''), now, now];
     await query(`INSERT INTO zorvi_watch_progress
@@ -451,8 +468,15 @@ if (!process.env.DATABASE_URL) {
     res.json({ success: true, completed: Boolean(completed) });
   }));
 
+  const page = name => path.join(__dirname, name);
+  const announcementAssets = '<link rel="stylesheet" href="/assets/zorvi-announcement.css"><script src="/assets/zorvi-announcement.js" defer></script>';
+  async function sendPage(res, name) {
+    const html = await readFile(page(name), 'utf8');
+    return res.type('html').send(html.replace(/<\/head\s*>/i, announcementAssets + '</head>'));
+  }
+  const renderPage = name => asyncHandler((req, res) => sendPage(res, name));
   // Server-enforced administration and signed-in activity endpoints.
-  const admin = require('./zorvi-admin-routes')({ app, query, requireUser, userFromRequest, asyncHandler });
+  const admin = require('./zorvi-admin-routes')({ app, query, requireUser, userFromRequest, asyncHandler, sendPage });
   // Live sports: read-only event discovery and configured, permitted stream sources.
   require('./zorvi-sports-routes')(app);
   require('./zorvi-music-routes')(app);
@@ -460,34 +484,32 @@ if (!process.env.DATABASE_URL) {
   // Friends, private invitations and persistent watch parties. Database IDs are session-derived.
   const social = require('./zorvi-social-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
-  const page = name => path.join(__dirname, name);
-  app.get('/', (req, res) => res.sendFile(page('index.html')));
-  app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
+  app.get(['/', '/index.html'], renderPage('index.html'));
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
   app.get('/zorvi-tab-icon.svg', (req,res)=>res.sendFile(page('zorvi-tab-icon.svg')));
-  app.get(['/sports','/sports/'], (req,res)=>res.sendFile(page('zorvi-sports.html')));
-  app.get(['/music','/music/'], (req,res)=>res.sendFile(page('zorvi-music.html')));
+  app.get(['/sports','/sports/'], renderPage('zorvi-sports.html'));
+  app.get(['/music','/music/'], renderPage('zorvi-music.html'));
   app.get('/friends', asyncHandler(async (req,res)=>{
     if(!await userFromRequest(req))return res.redirect(302,'/login?return=%2Ffriends');
-    res.set('Cache-Control','private, no-store');res.sendFile(page('zorvi-friends.html'));
+    res.set('Cache-Control','private, no-store');return sendPage(res, 'zorvi-friends.html');
   }));
   app.get('/party/:id',asyncHandler(async (req,res)=>{
     if(!/^[a-f0-9]{32}$/.test(req.params.id))return res.status(404).end();
     if(!await userFromRequest(req))return res.redirect(302,'/login?return='+encodeURIComponent(req.path));
-    res.set('Cache-Control','private, no-store');res.sendFile(page('zorvi-party.html'));
+    res.set('Cache-Control','private, no-store');return sendPage(res, 'zorvi-party.html');
   }));
   app.get('/profile/security', asyncHandler(async (req, res) => {
     if (!await userFromRequest(req)) return res.redirect(302,'/login?return=%2Fprofile%2Fsecurity');
     res.set('Cache-Control', 'private, no-store');
-    res.sendFile(page('zorvi-security.html'));
+    return sendPage(res, 'zorvi-security.html');
   }));
-  app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
+  app.get(['/login', '/register'], renderPage('zorvi-auth.html'));
   app.get(['/profile','/profile/continue','/profile/history','/profile/movies',
-    '/profile/series','/profile/settings'], (req, res) => res.sendFile(page('zorvi-profile.html')));
+    '/profile/series','/profile/settings'], renderPage('zorvi-profile.html'));
   app.get(['/movies','/series','/anime','/discover','/my-list','/trending',
-    '/movie/:id','/series/:id','/watch/:kind/:id'], (req, res) => res.sendFile(page('index.html')));
+    '/movie/:id','/series/:id','/watch/:kind/:id'], renderPage('index.html'));
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);

@@ -268,11 +268,19 @@
       if (version !== playerVersion || !frame.isConnected) return;
       youtubePlayer = new api.Player(frame, {
         events: {
+          onReady(event) {
+            if (version !== playerVersion) return;
+            const state = event.target.getPlayerState();
+            frame.dataset.zorviPlayback = state === api.PlayerState.PLAYING || state === api.PlayerState.BUFFERING ? 'active' : 'idle';
+          },
           onStateChange(event) {
-            if (version === playerVersion && event.data === api.PlayerState.ENDED) playTrack(activeIndex + 1);
+            if (version !== playerVersion) return;
+            frame.dataset.zorviPlayback = event.data === api.PlayerState.PLAYING || event.data === api.PlayerState.BUFFERING ? 'active' : 'idle';
+            if (event.data === api.PlayerState.ENDED) playTrack(activeIndex + 1);
           },
           onError(event) {
             if (version !== playerVersion) return;
+            frame.dataset.zorviPlayback = 'idle';
             const reason = {
               100: 'YouTube reports that this video is unavailable.',
               101: 'YouTube has restricted embedded playback for this video.',

@@ -1,15 +1,11 @@
-# Zorvi Music
+# Z23 Zorvi announcements and cinema navigation
 
-Upload the six project files to the existing Zorvi repository, keeping the two files in `assets/` in that directory. Open `/music` after Render deploys the commit.
+Apply this update to the Z22 Zorvi project. Extract the ZIP and copy `server.js`, `index.html`, and `zorvi-admin-routes.js` into the repository root. Copy the seven files under `assets/` into the repository's existing `assets/` directory. If you have made newer changes to any of those files, merge the changes into the current version before pushing. Render creates the announcement table on startup using Zorvi's existing PostgreSQL connection.
 
-| Location | Files |
-| --- | --- |
-| Repository root | `server.js`, `index.html`, `zorvi-music.html`, `zorvi-music-routes.js` |
-| `assets/` | `zorvi-music.css`, `zorvi-music.js` |
+In `/admin`, open **Global announcement** on the overview. Enter up to 360 characters and select **Publish**, **Update**, or **Take down**. Open pages check for changes about every ten seconds while visible. The message stays in the database until an admin changes or removes it.
 
-The included `server.js` is based on the Z20 hardening release. If your GitHub copy has newer server edits, keep them and add the two Music lines to that copy. Install the API alongside the sports routes with `require('./zorvi-music-routes')(app);`. Add the page route alongside the sports page route with `app.get(['/music','/music/'], (req,res)=>res.sendFile(page('zorvi-music.html')));`. If your homepage has newer edits, copy the Music link into its primary navigation.
+The banner hides while media is playing in that tab. For embedded players that do not report playback state to Zorvi, it hides while the player is open.
 
-Audius discovery, audio streaming, and the starter selections work without a new environment variable. For wider YouTube search, enable YouTube Data API v3 in Google Cloud and add its restricted API key to the Render service as `YOUTUBE_API_KEY`. Keep the key server-side. YouTube controls which videos can play inside an embed, and unavailable videos have a YouTube link.
+In Cinema Mode, the **ZORVI** logo opens Home. For series, **Seasons** opens the season list. Choose a season to see its episodes, then press **Seasons** again to return to the season list.
 
-The Music page checks for a hidden ad slot and offers a dismissible reminder. Playback stays available when the reminder appears.
-
+**Continue Watching** is in the navigation and at the top of Home's discovery section. Signed-in viewers can reopen their exact saved episode. Native playback can resume at its measured time. External embeds record the title or episode opened.

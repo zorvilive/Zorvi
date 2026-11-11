@@ -394,8 +394,16 @@ if (!process.env.DATABASE_URL) {
     res.json({ success: true, completed: Boolean(completed) });
   }));
 
+  // Music and Live Sports & PPV (web site). These modules and pages ship with the site but were
+  // no longer mounted, so /music, /sports and their APIs returned 404. Not used by /tv.
+  require('./zorvi-music-routes')(app);
+  require('./zorvi-sports-routes')(app);
+
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
+  app.get(['/music', '/music/'], (req, res) => res.sendFile(page('zorvi-music.html')));
+  app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
+  app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
   // Fire TV startup routes: serve the dedicated remote-friendly interface.
   app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema'], (req, res) => res.sendFile(page('zorvi-tv.html')));

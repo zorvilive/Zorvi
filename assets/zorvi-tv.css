@@ -313,3 +313,21 @@ html.zorvi-tv .zpv-binge { position: fixed; z-index: 6; }
 .tv-locale-panel .tv-locale-note{font-size:.72em;margin-top:10px}
 .tv-locale-panel button{justify-self:start;margin-top:8px;min-height:54px}
 .tv-locale-panel :focus-visible,.tv-account:focus-visible{outline:4px solid #e5b8ff;outline-offset:4px}
+
+/* Fire TV remote/player fix: no large obstructive central provider button. */
+html.zorvi-tv .tv-external-controls .tv-transport-center {
+  display: none !important;
+}
+html.zorvi-tv .tv-external-controls .tv-transport-footer .tv-external-open {
+  min-width: 90px;
+  padding: .45em .8em;
+  background: #25202dcc;
+}
+html.zorvi-tv .tv-external-controls .tv-player-transport {
+  background: linear-gradient(transparent 75%, #0009 91%, #000c);
+}
+html.zorvi-tv :is(.tv-shell,.zpv-overlay) button:focus,
+html.zorvi-tv :is(.tv-shell,.zpv-overlay) a:focus {
+  outline: 3px solid #d5a2ff !important;
+  outline-offset: 4px;
+}

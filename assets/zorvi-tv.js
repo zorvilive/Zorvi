@@ -40,8 +40,8 @@ let currentEpisode = 1;
     recordSource,
     embedUrl(url) {
       if (url.origin === embedOrigin) {
-        for (const [key, value] of Object.entries({ controls: 'false', autonext: 'false',
-          autoplay: 'true', continueprompt: 'false' })) url.searchParams.set(key, value);
+        for (const [key, value] of Object.entries({ autonext: 'false',
+          continueprompt: 'false' })) url.searchParams.set(key, value);
         if (url.pathname.startsWith('/embed/movie/')) url.searchParams.set('quality', movieQuality);
       }
       return url.href;
@@ -582,9 +582,9 @@ let currentEpisode = 1;
 
   function syncPlayState() {
     const external = embed && !embed.commandable;
-    const label = external ? 'Source controls' : isPlaying() ? 'Pause' : 'Play';
+    const label = external ? 'Open embedded player' : isPlaying() ? 'Pause' : 'Play';
     transport.primary.setAttribute('aria-label', label);
-    transport.primary.textContent = external ? label : label === 'Play' ? '▶' : 'Ⅱ';
+    transport.primary.textContent = label === 'Pause' ? 'Ⅱ' : '▶';
     showControls();
   }
 
@@ -680,8 +680,11 @@ let currentEpisode = 1;
     }
     const rewind = control(center, 'Rewind 10 seconds', () => mediaAction('rewind'), '↶ 10');
     const primary = control(center, 'Play', () => {
-      if (embed && !embed.commandable) activeMedia.focus();
-      else mediaAction('toggle');
+      if (embed && !embed.commandable) {
+        // External providers own their playback controls. Do not pretend a cross-origin
+        // iframe accepts the same commands as our own video element.
+        activeMedia.focus({ preventScroll: true });
+      } else mediaAction('toggle');
     }, '▶');
     primary.id = 'tvPlayerControls';
     primary.classList.add('tv-player-primary');
@@ -706,6 +709,7 @@ let currentEpisode = 1;
       embed = { origin, commandable, time: 0, duration: 0, playing: false, ready: false, pending: null };
       overlay.classList.toggle('tv-external-controls', !commandable);
       rewind.hidden = forward.hidden = !commandable;
+      if (!commandable) center.classList.add('tv-external-center');
       status.textContent = 'Loading video…';
       const current = embed;
       embed.timeout = setTimeout(() => {
@@ -729,6 +733,14 @@ let currentEpisode = 1;
         if (!next.hasAttribute('aria-busy')) void nextEpisode(next);
       });
       next.id = 'tvNextEpisode';
+    }
+    if (embed && !embed.commandable) {
+      const openExternal = control(footer, 'Focus embedded player', () => {
+        showControls();
+        activeMedia?.focus({ preventScroll: true });
+      }, 'Player');
+      openExternal.classList.add('tv-external-open');
+      // The bottom action does not cover a provider's Play button.
     }
     const options = control(footer, 'More', () => {
       const open = !overlay.classList.contains('tv-options-open');
@@ -776,6 +788,19 @@ let currentEpisode = 1;
       .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
         (!document.fullscreenElement || document.fullscreenElement.contains(node)));
     if (!options.includes(focused)) return options[0];
+    // From the navigation rail, Right should enter content rather than jump
+    // between unrelated controls in the rail. Left returns to the active tab.
+    if (!overlay && focused.closest('.tv-header') && key === 'ArrowRight') {
+      return document.querySelector('#detailWatch:not([hidden])') ||
+        document.querySelector('.tv-shelves .tv-card') ||
+        document.querySelector('.tv-search:not([hidden]) input');
+    }
+    if (!overlay && !focused.closest('.tv-header') && key === 'ArrowLeft') {
+      const r = focused.getBoundingClientRect();
+      const candidates = options.filter(node => node.closest('.tv-header'));
+      return candidates.sort((a,b) =>
+        Math.abs(a.getBoundingClientRect().top - r.top) - Math.abs(b.getBoundingClientRect().top - r.top))[0] || null;
+    }
     if (transport && !overlay.classList.contains('tv-options-open')) {
       const target = transportDirection(focused, key, options);
       if (target !== undefined) return target;
@@ -787,7 +812,8 @@ let currentEpisode = 1;
     const direction = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
     const row = focused.closest('.tv-row, .zpv-picker-list');
     if (view !== 'search' && row?.classList.contains('tv-row') && horizontal) {
-      return direction === 1 ? focused.nextElementSibling : focused.previousElementSibling;
+      const sibling = direction === 1 ? focused.nextElementSibling : focused.previousElementSibling;
+      if (sibling && options.includes(sibling)) return sibling;
     }
     let best;
     let distance = Infinity;
@@ -813,7 +839,15 @@ let currentEpisode = 1;
       if (closeView()) { event.preventDefault(); event.stopImmediatePropagation(); }
       return;
     }
-    if (!modal.hidden) return;
+    if (!modal.hidden) {
+      if (['ArrowUp','ArrowDown'].includes(key) && !event.target.matches?.('select')) {
+        const fields = [...modal.querySelectorAll('select,button')].filter(el => el.getClientRects().length);
+        const index = fields.indexOf(document.activeElement);
+        const next = fields[Math.max(0,Math.min(fields.length - 1,index + (key === 'ArrowDown' ? 1 : -1)))];
+        if (next) { event.preventDefault(); next.focus({preventScroll:true}); }
+      }
+      return;
+    }
     const action = { MediaPlayPause: 'toggle', MediaPlay: 'play', MediaPause: 'pause',
       MediaRewind: 'rewind', MediaFastForward: 'forward' }[key];
     if (action && mediaAction(action)) {

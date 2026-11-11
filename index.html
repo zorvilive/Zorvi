@@ -9,10 +9,49 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <style>
+    html { background-color: #090614; }
+    #zorvi-load-error { display: none; }
+    .zorvi-assets-failed body > :not(#zorvi-load-error) { display: none !important; }
+    .zorvi-assets-failed #zorvi-load-error {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 16px;
+      padding: 24px;
+      background: #090614;
+      color: #f6efff;
+      font: 16px/1.5 system-ui, sans-serif;
+      text-align: center;
+    }
+    #zorvi-load-error h1, #zorvi-load-error p { margin: 0; }
+    #zorvi-load-error a {
+      padding: 10px 20px;
+      border-radius: 12px;
+      background: #a875f4;
+      color: #140b25;
+      font-weight: 700;
+      text-decoration: none;
+    }
+  </style>
+  <script>
+    document.addEventListener('error', function (event) {
+      if (event.target.id === 'zorvi-main-styles' || event.target.id === 'zorvi-main-app') {
+        document.documentElement.classList.add('zorvi-assets-failed');
+      }
+    }, true);
+  </script>
+  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css">
   <style>.z-sports-tab{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:#f0e5ff;white-space:nowrap;border-radius:999px;font-weight:750;padding:10px 12px;background:linear-gradient(115deg,rgba(135,67,217,.2),rgba(20,16,38,.2));border:1px solid rgba(196,144,255,.22)}.z-sports-tab:hover,.z-sports-tab:focus-visible{color:#fff;box-shadow:0 0 25px rgba(168,97,255,.32);background:rgba(125,65,200,.3)}</style>
 </head>
 <body>
+  <section id="zorvi-load-error" role="alert">
+    <h1>Zorvi couldn’t load</h1>
+    <p>Reload the page to try again.</p>
+    <a href="">Reload Zorvi</a>
+  </section>
   <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
@@ -85,7 +124,7 @@
 
   <main class="main-stage" id="mainContent">
     <section id="heroSection" class="hero" aria-labelledby="detailTitle">
-      <div class="hero-media"><img id="heroBackdrop" src="assets/hero.webp" alt="Featured cinematic background" fetchpriority="high"></div>
+      <div class="hero-media"><img id="heroBackdrop" src="/assets/hero.webp" alt="Featured cinematic background" fetchpriority="high"></div>
       <div class="hero-shade" aria-hidden="true"></div>
       <div class="hero-content">
         <button type="button" class="return-to-discover" id="detailBack" hidden>← Back to Discover</button>
@@ -103,7 +142,7 @@
         </div>
         <div class="hero-secondary-actions"><button id="trailerButton" hidden>Watch trailer ↗</button><button id="shareButton">Share ↗</button></div>
       </div>
-      <button class="feature-poster" id="heroPosterButton" aria-label="Open featured title details"><img id="heroPoster" src="assets/hero.webp" alt="Featured poster"><span class="poster-reflection"></span></button>
+      <button class="feature-poster" id="heroPosterButton" aria-label="Open featured title details"><img id="heroPoster" src="/assets/hero.webp" alt="Featured poster"><span class="poster-reflection"></span></button>
       <div class="hero-counter" id="heroCounter">FEATURED ON ZORVI</div>
     </section>
 
@@ -172,11 +211,11 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js" defer></script>
-  <script src="assets/zorvi-player.js" defer></script>
-  <script src="assets/zorvi-routes.js" defer></script>
-  <script src="assets/zorvi-progress.js" defer></script>
-  <script src="assets/zorvi-nav-fix.js" defer></script>
+  <script id="zorvi-main-app" src="/app.js" defer></script>
+  <script src="/assets/zorvi-player.js" defer></script>
+  <script src="/assets/zorvi-routes.js" defer></script>
+  <script src="/assets/zorvi-progress.js" defer></script>
+  <script src="/assets/zorvi-nav-fix.js" defer></script>
   <script src="/assets/zorvi-activity.js" defer></script>
 </body>
 </html>

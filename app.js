@@ -18,7 +18,7 @@ const genres={12:'Adventure',14:'Fantasy',16:'Animation',18:'Drama',27:'Horror',
 let detailMode=false;
 let page='home',featured=null,currentDetail=null,currentDetails=null,currentSeason=1,currentEpisode=1,currentTab='overview',currentUser=null,authReady=false,searchToken=0,searchTimer=null,toastTimer=null,detailToken=0,loginMode='login',savedBusy=false,accountBusy=false,returnFocus=null,episodeRequestVersion=0;
 const escapeHTML=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const fallback='assets/hero.webp';
+const fallback='/assets/hero.webp';
 function imageURL(path,size='w500') {return typeof path==='string'&&/^\/[\w.-]+$/.test(path)?`https://image.tmdb.org/t/p/${size}${path}`:''}
 function safeImage(url){return typeof url==='string'&&/^https:\/\/image\.tmdb\.org\/t\/p\/(w500|w780|w1280|original)\/[\w.-]+$/.test(url)?url:fallback}
 function errorImage(img){img.addEventListener('error',()=>{if(!img.src.endsWith(fallback))img.src=fallback},{once:true})}

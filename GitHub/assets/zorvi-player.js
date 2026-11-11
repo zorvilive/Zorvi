@@ -206,7 +206,7 @@
       const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
       if (urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
-    return result;
+    return tvPlayback?.rank ? result.sort((a, b) => tvPlayback.rank(a) - tvPlayback.rank(b)) : result;
   }
   function status(message) {
     if (overlay) overlay.querySelector('.zpv-status').textContent = message;

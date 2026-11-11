@@ -175,12 +175,13 @@ body :is(button, a, input):focus, body .zpv-screen iframe:focus {
 html.zorvi-tv .zpv-overlay { overflow: hidden; background: #000; }
 html.zorvi-tv .zpv-overlay::before, html.zorvi-tv .zpv-overlay::after,
 .zorvi-tv .zpv-ambient, .zorvi-tv .zpv-header,
-.zorvi-tv .zpv-kicker, .zorvi-tv .zpv-actions > button:not(:first-of-type) { display: none; }
+.zorvi-tv .zpv-kicker, .zorvi-tv .zpv-actions > button:not(:first-of-type):not(.tv-quality-option) { display: none; }
 html.zorvi-tv .zpv-shell, html.zorvi-tv .zpv-theater { width: 100%; height: 100%; padding: 0; margin: 0; }
 html.zorvi-tv .zpv-frame { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
 html.zorvi-tv .zpv-screen { height: 100%; aspect-ratio: auto; background: #000; }
 html.zorvi-tv .zpv-screen video { object-fit: contain; min-height: 0; min-width: 0; }
 html.zorvi-tv .zpv-screen iframe { pointer-events: none; }
+html.zorvi-tv .tv-external-controls .zpv-screen iframe { pointer-events: auto; }
 html.zorvi-tv .zpv-heading {
   position: absolute;
   z-index: 4;
@@ -275,6 +276,13 @@ html.zorvi-tv .tv-transport-center .tv-player-primary {
   color: #17141d;
   background: #fff;
   font-size: 1.8rem;
+}
+html.zorvi-tv .tv-external-controls .tv-transport-center .tv-player-primary {
+  width: auto;
+  aspect-ratio: auto;
+  padding: .65em 1em;
+  border-radius: 8px;
+  font-size: 1rem;
 }
 #tvNextEpisode { margin-left: auto; }
 #tvOptions:last-child { margin-left: auto; }

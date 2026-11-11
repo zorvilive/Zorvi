@@ -36,6 +36,7 @@
   const DEFAULT_INTRO_SKIP_SECONDS = 85;
   const EPISODES_UNTIL_CHECK = 3;
   const NEXT_EPISODE_DELAY_SECONDS = 6;
+  const AUTOPLAY_PREFERENCE_KEY = 'zorvi:autoplay-next';
 
   // Your own authorized MP4, WebM or licensed player streams can be added here.
   // Movie: 'movie-<TMDB_ID>'. Episode: 'tv-<TMDB_ID>-s<SEASON>-e<EPISODE>'.
@@ -74,6 +75,8 @@
   let lastProgressTime = 0;
   let completedEpisodes = 0;
   let completedEpisodeKeys = new Set();
+  let autoplayNext = true;
+  let autoplayPreferenceRevision = 0;
   let nextEpisodeTimer = null;
   let nextEpisodeCountdown = null;
   let currentActiveVideo = null;
@@ -122,6 +125,10 @@
   .zpv-episode{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid rgba(205,160,255,.16);padding:15px 0 0;margin-top:14px}
   .zpv-episode label{display:flex;align-items:center;gap:7px;color:#d4c2e8;font-size:12px}
   .zpv-episode input{width:64px;min-height:38px;border:1px solid rgba(228,181,255,.25);border-radius:10px;background:rgba(30,20,50,.75);color:#fff;padding:7px 9px}
+  .zpv-autoplay{display:inline-flex;align-items:center;gap:8px}
+  .zpv-autoplay-state{border-radius:999px;padding:2px 7px;background:rgba(225,199,255,.12);color:#d4c2e8;font-size:11px}
+  .zpv-autoplay[aria-pressed=true]{border-color:rgba(200,145,255,.64);background:rgba(105,56,165,.3)}
+  .zpv-autoplay[aria-pressed=true] .zpv-autoplay-state{background:rgba(173,111,251,.27);color:#f8f0ff}
   .zpv-bottom{display:flex;justify-content:space-between;align-items:start;gap:16px;flex-wrap:wrap;margin-top:22px;color:#bdb0d4}
   .zpv-bottom small{font-size:11px;line-height:1.6;max-width:760px}
   .zpv-bottom .zpv-tag{padding:8px 11px;border-radius:20px;background:rgba(85,52,120,.25);border:1px solid rgba(205,154,248,.16);font-size:11px}
@@ -201,9 +208,12 @@
     promptBox.append(make('strong', '', headline), make('span', '', message));
     screen.append(promptBox);
   }
-  function stopMedia() {
+  function clearNextEpisodeTimers() {
     if (nextEpisodeTimer) { clearTimeout(nextEpisodeTimer); nextEpisodeTimer = null; }
     if (nextEpisodeCountdown) { clearInterval(nextEpisodeCountdown); nextEpisodeCountdown = null; }
+  }
+  function stopMedia() {
+    clearNextEpisodeTimers();
     currentActiveVideo = null;
     skipButton?.remove(); skipButton = null;
     if (!overlay) return;
@@ -274,16 +284,18 @@
     return {season,episode:episode+1};
   }
   async function continueToNext(previousProvider) {
-    if (!overlay || !mediaId?.startsWith('tv-')) return;
+    if (!autoplayNext || !overlay || !mediaId?.startsWith('tv-')) return;
     const opening = overlay;
     const episodeKey = key();
     const selectedSource = currentSource;
+    const preferenceRevision = autoplayPreferenceRevision;
     const next = await getNextEpisode();
-    if (overlay !== opening || key() !== episodeKey || currentSource !== selectedSource) return;
+    if (preferenceRevision !== autoplayPreferenceRevision ||
+        overlay !== opening || key() !== episodeKey || currentSource !== selectedSource) return;
     switchEpisode(next.season, next.episode, previousProvider);
   }
   function onEpisodeCompleted(source) {
-    if (!overlay || !mediaId?.startsWith('tv-') || !source || source.demo) return;
+    if (!autoplayNext || !overlay || !mediaId?.startsWith('tv-') || !source || source.demo) return;
     const finishedKey = key();
     if (completedEpisodeKeys.has(finishedKey)) return;
     completedEpisodeKeys.add(finishedKey);
@@ -299,8 +311,8 @@
     }
     let seconds = NEXT_EPISODE_DELAY_SECONDS;
     bingeOverlay('Up next', `The next episode starts automatically in ${seconds} seconds.`, [
-      {label:'Cancel autoplay',action:()=>{if(nextEpisodeTimer)clearTimeout(nextEpisodeTimer);if(nextEpisodeCountdown)clearInterval(nextEpisodeCountdown);nextEpisodeTimer=null;nextEpisodeCountdown=null;status('Autoplay cancelled.');}},
-      {label:'Play next now',primary:true,action:()=>{if(nextEpisodeTimer)clearTimeout(nextEpisodeTimer);if(nextEpisodeCountdown)clearInterval(nextEpisodeCountdown);nextEpisodeTimer=null;nextEpisodeCountdown=null;continueToNext(provider);}}
+      {label:'Cancel autoplay',action:()=>{clearNextEpisodeTimers();status('Autoplay cancelled.');}},
+      {label:'Play next now',primary:true,action:()=>{clearNextEpisodeTimers();continueToNext(provider);}}
     ]);
     const message = overlay.querySelector('.zpv-binge p');
     nextEpisodeCountdown = setInterval(()=>{
@@ -470,6 +482,33 @@
     return control;
   }
 
+  function autoplayButton() {
+    try { autoplayNext = localStorage.getItem(AUTOPLAY_PREFERENCE_KEY) !== 'off'; } catch (_) {}
+    const state = make('span', 'zpv-autoplay-state');
+    const control = button('Autoplay next', () => {
+      autoplayNext = !autoplayNext;
+      autoplayPreferenceRevision++;
+      try { localStorage.setItem(AUTOPLAY_PREFERENCE_KEY, autoplayNext ? 'on' : 'off'); } catch (_) {}
+      if (!autoplayNext) {
+        clearNextEpisodeTimers();
+        overlay.querySelector('.zpv-binge')?.remove();
+        completedEpisodes = 0;
+      }
+      render();
+    });
+    function render() {
+      control.setAttribute('aria-pressed', String(autoplayNext));
+      state.textContent = autoplayNext ? 'On' : 'Off';
+    }
+    control.classList.add('zpv-autoplay');
+    control.setAttribute('aria-label', 'Autoplay next');
+    control.title = 'Advance when the selected server reports that an episode has ended';
+    state.setAttribute('aria-hidden', 'true');
+    control.append(' ', state);
+    render();
+    return control;
+  }
+
   function openProfile() {
     overlay?.querySelector('video')?.pause();
     fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
@@ -569,7 +608,8 @@
         controls.append(label);
       }
       controls.append(button('← Previous', () => switchEpisode(season, episode - 1)),
-                      button('Next Episode →', () => switchEpisode(season, episode + 1)));
+                      button('Next Episode →', () => switchEpisode(season, episode + 1)),
+                      autoplayButton());
       theater.append(controls);
     }
     shell.append(header, heading, theater);

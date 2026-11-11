@@ -113,13 +113,17 @@
   function scheduleSourceCheck(source, media) {
     if (!tvPlayback || !autoSourceActive || source.demo) return;
     cancelSourceTimer();
+    // Cross-origin iframe providers are not required to send playback events.
+    // A timeout cannot prove that a movie failed. Avoid tearing down a working
+    // or loading iframe and silently swapping sources on Fire TV.
+    if (media.tagName === 'IFRAME') {
+      autoSourceActive = false;
+      status('Player loaded. Use its own Play control; switch source if it stays black.');
+      return;
+    }
     autoSourceTimer = setTimeout(() => {
       if (currentSource !== source || !overlay || !media.isConnected) return;
-      if (media.tagName === 'VIDEO' && !media.paused && media.currentTime > 1) {
-        markSourceStarted(source);
-        return;
-      }
-      if (media.tagName === 'IFRAME' && media.dataset.zorviPlayback === 'active') {
+      if (!media.paused && media.currentTime > 1) {
         markSourceStarted(source);
         return;
       }
@@ -420,7 +424,10 @@
       // can open popups and navigate visitors; keep this for local testing
       // only until each provider's security and distribution rights are vetted.
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
-      frame.referrerPolicy = 'no-referrer';
+      // Restore the browser's normal cross-origin referrer policy. Some embedded
+      // players reject anonymous embed requests, especially in TV WebViews.
+      // This does not bypass any provider authorization or DRM.
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;
       screen.append(frame);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));

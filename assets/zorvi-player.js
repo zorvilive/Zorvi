@@ -28,6 +28,7 @@
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
+  const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
 
   // Optional precise markers, in seconds from the beginning of an episode/movie.
   // Example: 'tv-1399-s1-e1': 91, 'movie-155': 75.
@@ -197,13 +198,13 @@
     const manual = SOURCES_BY_TITLE[key()] || [];
     for (const source of manual) {
       const provider = PROVIDERS.find(p => p.id === source.provider);
-      if (provider && urlFor(source)) result.push(source);
+      if (provider && urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
     for (const provider of PROVIDERS) {
       if (!provider.host) continue;
       const url = `https://${provider.host}${provider.path(kind,id,season,episode)}`;
       const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
-      if (urlFor(source)) result.push(source);
+      if (urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
     return result;
   }
@@ -349,7 +350,8 @@
     if (source.kind === 'iframe') {
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
-      frame.src = url.href;
+      const frameUrl = tvPlayback?.embedUrl(url) || url.href;
+      frame.src = frameUrl;
       // NOTE: iframe sandbox is intentionally omitted for compatibility with
       // external players that reject sandboxed embeds. An unsandboxed iframe
       // can open popups and navigate visitors; keep this for local testing
@@ -361,7 +363,9 @@
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
       frame.addEventListener('load', () => {
-        if (currentSource === source && frame.isConnected && frame.src === url.href) status(`${name} selected. Use the player controls to start.`);
+        if (currentSource === source && frame.isConnected && frame.src === frameUrl) {
+          status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
+        }
       }, { once: true });
       status(`Opening ${name}…`);
       return;

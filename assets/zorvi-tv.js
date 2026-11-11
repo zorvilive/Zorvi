@@ -6,6 +6,21 @@ let currentSeason = 1;
 let currentEpisode = 1;
 
 (() => {
+  const embedOrigin = 'https://cinesrc.st';
+  window.zorviTvPlayback = {
+    supports(source) {
+      return source.kind !== 'iframe' ||
+        (source.provider === 'cinesrc' && new URL(source.url).origin === embedOrigin);
+    },
+    embedUrl(url) {
+      if (url.origin !== embedOrigin) return url.href;
+      for (const [key, value] of Object.entries({ controls: 'false', autonext: 'false',
+        autoplay: 'true', continueprompt: 'false' })) {
+        url.searchParams.set(key, value);
+      }
+      return url.href;
+    }
+  };
   const $ = id => document.getElementById(id);
   const shelves = $('tvShelves');
   const watch = $('detailWatch');
@@ -28,10 +43,10 @@ let currentEpisode = 1;
   let catalogLoading = true;
   let overlay;
   let activeMedia;
-  let pointerRequested = false;
+  let embed;
+  let transport;
   let hideControlsTimer;
   let browseFocus;
-  const nativeRemote = /ZorviTV\/(?:[2-9]\.|1\.[1-9])/.test(navigator.userAgent);
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -352,7 +367,7 @@ let currentEpisode = 1;
     if (!overlay) return;
     clearTimeout(hideControlsTimer);
     overlay.classList.remove('tv-controls-hidden');
-    if (activeMedia?.tagName === 'VIDEO' && !activeMedia.paused) {
+    if (isPlaying()) {
       hideControlsTimer = setTimeout(() => {
         if (overlay && !overlay.classList.contains('tv-options-open') && !overlay.querySelector('.zpv-binge')) {
           overlay.classList.add('tv-controls-hidden');
@@ -405,41 +420,112 @@ let currentEpisode = 1;
     }
   }
 
-  function mediaAction(action) {
-    if (activeMedia?.tagName !== 'VIDEO' || !activeMedia.isConnected) return false;
-    showControls();
-    if (action === 'play' || (action === 'toggle' && activeMedia.paused)) {
-      activeMedia.play().catch(() => {});
-    } else if (action === 'pause' || action === 'toggle') {
-      activeMedia.pause();
+  function isPlaying() {
+    return embed ? embed.playing : activeMedia?.tagName === 'VIDEO' && !activeMedia.paused && !activeMedia.ended;
+  }
+
+  function sendEmbed(command, args = []) {
+    activeMedia.contentWindow?.postMessage({ type: 'cinesrc:command', command, args }, embedOrigin);
+  }
+
+  function seekTo(time) {
+    if (!Number.isFinite(time) || !activeMedia?.isConnected) return;
+    if (embed) {
+      if (!embed.ready || !embed.duration) return;
+      embed.time = Math.max(0, Math.min(embed.duration, time));
+      sendEmbed('seek', [embed.time]);
     } else if (activeMedia.seekable.length) {
-      const video = activeMedia;
-      const start = video.seekable.start(0);
-      const end = video.seekable.end(video.seekable.length - 1);
-      video.currentTime = Math.max(start, Math.min(end, video.currentTime + (action === 'rewind' ? -10 : 10)));
+      const ranges = activeMedia.seekable;
+      activeMedia.currentTime = Math.max(ranges.start(0), Math.min(ranges.end(ranges.length - 1), time));
+    }
+    renderTimeline();
+  }
+
+  function mediaAction(action) {
+    if (!activeMedia?.isConnected || !['play', 'pause', 'toggle', 'rewind', 'forward'].includes(action)) return false;
+    showControls();
+    if (action === 'rewind' || action === 'forward') {
+      seekTo((embed?.time ?? activeMedia.currentTime) + (action === 'rewind' ? -10 : 10));
+      return true;
+    }
+    if (action === 'toggle') action = isPlaying() ? 'pause' : 'play';
+    if (embed) {
+      embed.pending = embed.ready ? null : action;
+      if (embed.ready) sendEmbed(action);
+      if (action === 'play') {
+        transport.status.textContent = 'Starting playback…';
+        clearTimeout(embed.timeout);
+        const current = embed;
+        embed.timeout = setTimeout(() => {
+          if (embed === current && !embed.playing) transport.status.textContent = 'Video is taking too long. Open More to retry.';
+        }, 15000);
+      }
+    } else if (action === 'play') {
+      activeMedia.play().catch(() => {});
+    } else {
+      activeMedia.pause();
     }
     return true;
   }
   window.zorviTvMedia = mediaAction;
 
-  window.zorviTvPointer = (shortcut = false) => {
-    if ((!pointerRequested && !shortcut) || activeMedia?.tagName !== 'IFRAME' || !activeMedia.isConnected) return null;
-    pointerRequested = false;
-    activeMedia.scrollIntoView({ block: 'nearest' });
-    const rect = activeMedia.getBoundingClientRect();
-    const left = Math.max(0, rect.left);
-    const top = Math.max(0, rect.top);
-    const right = Math.min(innerWidth, rect.right);
-    const bottom = Math.min(innerHeight, rect.bottom);
-    if (right <= left || bottom <= top) return null;
-    overlay.classList.add('tv-pointer-active');
-    return [left / innerWidth, top / innerHeight, right / innerWidth, bottom / innerHeight];
-  };
-  window.zorviTvPointerExit = () => {
-    overlay?.classList.remove('tv-pointer-active');
+  function timeLabel(value) {
+    const seconds = Math.floor(Math.max(0, value));
+    const minutes = Math.floor(seconds / 60);
+    return (minutes >= 60 ? Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0') : minutes) +
+      ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  function renderTimeline() {
+    if (!transport) return;
+    const time = (embed?.time ?? activeMedia.currentTime) || 0;
+    const duration = (embed?.duration ?? activeMedia.duration) || 0;
+    const seekable = Number.isFinite(duration) && duration > 0 && (!embed || embed.ready);
+    transport.timeline.disabled = !seekable;
+    transport.timeline.max = seekable ? duration : 1;
+    transport.timeline.value = seekable ? time : 0;
+    transport.timeline.style.setProperty('--tv-fill', (seekable ? Math.min(100, 100 * time / duration) : 0) + '%');
+    transport.timeline.setAttribute('aria-valuetext', timeLabel(time));
+    const label = timeLabel(time) + ' / ' + (seekable ? timeLabel(duration) : '–:––');
+    if (transport.clock.textContent !== label) transport.clock.textContent = label;
+  }
+
+  function syncPlayState() {
+    const label = isPlaying() ? 'Pause' : 'Play';
+    transport.primary.setAttribute('aria-label', label);
+    transport.primary.textContent = label === 'Play' ? '▶' : 'Ⅱ';
     showControls();
-    $('tvPlayerControls')?.focus({ preventScroll: true });
-  };
+  }
+
+  window.addEventListener('message', event => {
+    if (!embed || !activeMedia?.isConnected || event.origin !== embedOrigin ||
+        event.source !== activeMedia.contentWindow || !event.data || typeof event.data !== 'object') return;
+    const { type, currentTime, duration } = event.data;
+    if (type === 'cinesrc:ready') {
+      embed.ready = true;
+      if (embed.pending) {
+        sendEmbed(embed.pending);
+        embed.pending = null;
+      }
+    } else if (type === 'cinesrc:play' || type === 'cinesrc:pause' || type === 'cinesrc:ended') {
+      embed.ready = true;
+      embed.playing = type === 'cinesrc:play';
+      clearTimeout(embed.timeout);
+      transport.status.textContent = '';
+      syncPlayState();
+    } else if (type === 'cinesrc:error') {
+      embed.playing = false;
+      clearTimeout(embed.timeout);
+      transport.status.textContent = 'Video couldn’t start. Open More to retry.';
+      syncPlayState();
+    } else if (!['cinesrc:timeupdate', 'cinesrc:loadedmetadata', 'cinesrc:seeked'].includes(type)) return;
+    if (Number.isFinite(currentTime) && currentTime >= 0) embed.time = currentTime;
+    if (Number.isFinite(duration) && duration > 0) {
+      embed.duration = duration;
+      if (embed.ready && transport.status.textContent === 'Loading video…') transport.status.textContent = '';
+    }
+    renderTimeline();
+  });
 
   function updatePlayer() {
     const next = document.querySelector('.zpv-overlay');
@@ -456,7 +542,9 @@ let currentEpisode = 1;
     overlay = next;
     if (!overlay) {
       activeMedia = null;
-      pointerRequested = false;
+      clearTimeout(embed?.timeout);
+      embed = null;
+      transport = null;
       clearTimeout(hideControlsTimer);
       return;
     }
@@ -464,65 +552,81 @@ let currentEpisode = 1;
     if (home && home.getAttribute('href') !== '/tv') home.href = '/tv';
     const media = overlay.querySelector('.zpv-screen iframe, .zpv-screen video');
     if (media === activeMedia) return;
-    const previousMedia = activeMedia;
     activeMedia = media;
-    pointerRequested = false;
+    clearTimeout(embed?.timeout);
+    embed = null;
+    transport = null;
     overlay.querySelector('.tv-player-transport')?.remove();
-    overlay.classList.remove('tv-pointer-active');
-    if (!media) {
-      if (previousMedia) showControls();
-      return;
-    }
-    const transport = element('div', 'tv-player-transport');
-    function control(label, action) {
-      const button = element('button', 'zpv-btn', label);
+    if (!media) return;
+    const panel = element('div', 'tv-player-transport');
+    const center = element('div', 'tv-transport-center');
+    const footer = element('div', 'tv-transport-footer');
+    const row = element('div', 'tv-timeline-row');
+    const timeline = element('input', 'tv-timeline');
+    timeline.type = 'range';
+    timeline.min = 0;
+    timeline.step = 'any';
+    timeline.setAttribute('aria-label', 'Playback position');
+    timeline.addEventListener('input', () => seekTo(Number(timeline.value)));
+    const clock = element('span', 'tv-timeline-clock');
+    const status = element('p', 'tv-transport-status');
+    status.setAttribute('role', 'status');
+    row.append(timeline, clock);
+
+    function control(parent, label, action, symbol = label) {
+      const button = element('button', 'zpv-btn', symbol);
       button.type = 'button';
+      button.setAttribute('aria-label', label);
       button.addEventListener('click', action);
-      transport.append(button);
+      parent.append(button);
       return button;
     }
-    control('Back', closeView);
-    let primary;
-    if (media.tagName === 'VIDEO') {
-      media.controls = false;
-      control('−10 sec', () => mediaAction('rewind'));
-      primary = control(media.paused ? 'Play' : 'Pause', () => mediaAction('toggle'));
-      control('+10 sec', () => mediaAction('forward'));
-      const skip = overlay.querySelector('.zpv-skip');
-      if (skip) transport.append(skip);
-      const sync = () => {
-        primary.textContent = media.paused ? 'Play' : 'Pause';
-        showControls();
-      };
-      media.addEventListener('play', sync);
-      media.addEventListener('pause', sync);
-      media.addEventListener('ended', sync);
-    } else {
-      primary = control(nativeRemote ? 'Control video' : 'Player controls', () => {
-        if (nativeRemote) pointerRequested = true;
-        else media.focus();
-      });
-    }
+    control(center, 'Rewind 10 seconds', () => mediaAction('rewind'), '↶ 10');
+    const primary = control(center, 'Play', () => mediaAction('toggle'), '▶');
     primary.id = 'tvPlayerControls';
     primary.classList.add('tv-player-primary');
+    control(center, 'Forward 10 seconds', () => mediaAction('forward'), '10 ↷');
+    control(footer, 'Back', closeView);
+    transport = { primary, status, timeline, clock };
+    if (media.tagName === 'VIDEO') {
+      media.controls = false;
+      const skip = overlay.querySelector('.zpv-skip');
+      if (skip) footer.append(skip);
+      for (const event of ['play', 'pause', 'ended']) {
+        media.addEventListener(event, () => { if (activeMedia === media) syncPlayState(); });
+      }
+      for (const event of ['loadedmetadata', 'durationchange', 'timeupdate']) {
+        media.addEventListener(event, () => { if (activeMedia === media) renderTimeline(); });
+      }
+    } else {
+      media.tabIndex = -1;
+      embed = { time: 0, duration: 0, playing: false, ready: false, pending: null };
+      status.textContent = 'Loading video…';
+      const current = embed;
+      embed.timeout = setTimeout(() => {
+        if (embed === current && !embed.playing) status.textContent = 'Press Play, or open More to retry.';
+      }, 15000);
+      if (overlay.querySelector('[data-episode=episode]')) {
+        control(footer, 'Skip Intro (approximately 85 seconds)', () => seekTo(embed.time + 85), 'Skip Intro (~85s)');
+      }
+    }
     if (overlay.querySelector('[data-episode=episode]')) {
-      const next = control('Next Episode', () => {
+      const next = control(footer, 'Next Episode', () => {
         if (!next.hasAttribute('aria-busy')) void nextEpisode(next);
       });
       next.id = 'tvNextEpisode';
     }
-    const options = control('More', () => {
+    const options = control(footer, 'More', () => {
       const open = !overlay.classList.contains('tv-options-open');
       setOptions(open);
       if (!open) options.focus({ preventScroll: true });
     });
     options.id = 'tvOptions';
     options.setAttribute('aria-expanded', String(overlay.classList.contains('tv-options-open')));
-    const status = element('p', 'tv-transport-status');
-    status.setAttribute('role', 'status');
-    transport.append(status);
-    overlay.append(transport);
-    showControls();
+    panel.append(center, row, footer, status);
+    overlay.append(panel);
+    renderTimeline();
+    syncPlayState();
     if (!overlay.contains(document.activeElement) ||
         document.activeElement === media || document.activeElement === overlay.querySelector('.zpv-utilities button')) {
       primary.focus({ preventScroll: true });
@@ -584,13 +688,19 @@ let currentEpisode = 1;
       const hidden = overlay.classList.contains('tv-controls-hidden');
       showControls();
       if (hidden) {
-        $('tvPlayerControls')?.focus({ preventScroll: true });
+        if (key === 'Enter') mediaAction('toggle');
+        else $('tvPlayerControls')?.focus({ preventScroll: true });
         event.preventDefault();
         return;
       }
     }
     if (event.altKey || event.ctrlKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
     if (editing && ['ArrowLeft', 'ArrowRight'].includes(key)) return;
+    if (event.target === transport?.timeline && ['ArrowLeft', 'ArrowRight'].includes(key)) {
+      event.preventDefault();
+      mediaAction(key === 'ArrowLeft' ? 'rewind' : 'forward');
+      return;
+    }
     if (event.target.matches?.('video')) return;
     const next = directionTarget(key);
     event.preventDefault();

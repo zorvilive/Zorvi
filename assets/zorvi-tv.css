@@ -4,8 +4,8 @@
   --tv-ink: #faf8ff;
   --tv-muted: #b9b5c3;
   --tv-accent: #d4a7ff;
-  --tv-rail: clamp(120px, 11.5vw, 214px);
-  --tv-gutter: clamp(24px, 4vw, 78px);
+  --tv-rail: clamp(152px, 14.5vw, 245px);
+  --tv-gutter: clamp(30px, 4.4vw, 86px);
   font: clamp(16px, 1.45vw, 28px)/1.4 'DM Sans', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -24,8 +24,8 @@ button { cursor: pointer; }
   width: var(--tv-rail);
   display: flex;
   flex-direction: column;
-  gap: 6vh;
-  padding: 5vh clamp(12px, 1.5vw, 30px);
+  gap: 8vh;
+  padding: 6vh clamp(16px, 1.8vw, 34px);
   background: #15141c;
   border-right: 1px solid #ffffff13;
 }
@@ -37,9 +37,10 @@ button { cursor: pointer; }
   letter-spacing: .13em;
 }
 .tv-brand span { color: var(--tv-accent); }
-.tv-nav { display: grid; gap: .65em; }
+.tv-nav { display: grid; gap: .85em; }
 .tv-nav button, .tv-account {
-  padding: .62em .55em;
+  min-height: 44px;
+  padding: .72em .65em;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -52,7 +53,7 @@ button { cursor: pointer; }
 .tv-nav [aria-current] { background: #302439; color: white; }
 .tv-account { margin-top: auto; }
 .tv-hero {
-  min-height: clamp(305px, 57vh, 780px);
+  min-height: clamp(325px, 60vh, 800px);
   display: flex;
   align-items: center;
   position: relative;
@@ -104,11 +105,11 @@ button { cursor: pointer; }
   font-weight: 800;
 }
 .tv-shelves { padding-inline: var(--tv-gutter); }
-.tv-shelf + .tv-shelf { margin-top: .65em; }
-.tv-shelf h2 { margin: 0; font: 700 clamp(23px, 2.3vw, 44px)/1.25 Outfit, sans-serif; }
+.tv-shelf + .tv-shelf { margin-top: clamp(22px, 3.8vh, 52px); }
+.tv-shelf h2 { margin: 0 0 .18em; font: 700 clamp(23px, 2.3vw, 44px)/1.25 Outfit, sans-serif; }
 .tv-row {
   display: flex;
-  gap: clamp(11px, 1.15vw, 24px);
+  gap: clamp(16px, 1.5vw, 30px);
   overflow-x: auto;
   padding: 9px 6px 12px;
   margin-inline: -6px;
@@ -116,7 +117,7 @@ button { cursor: pointer; }
 }
 .tv-row::-webkit-scrollbar { display: none; }
 .tv-card {
-  flex: 0 0 clamp(162px, 18vw, 360px);
+  flex: 0 0 clamp(168px, 18.5vw, 370px);
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -174,11 +175,12 @@ body :is(button, a, input):focus, body .zpv-screen iframe:focus {
 html.zorvi-tv .zpv-overlay { overflow: hidden; background: #000; }
 html.zorvi-tv .zpv-overlay::before, html.zorvi-tv .zpv-overlay::after,
 .zorvi-tv .zpv-ambient, .zorvi-tv .zpv-header,
-.zorvi-tv .zpv-kicker, .zorvi-tv .zpv-actions > button:not(.zpv-skip) { display: none; }
+.zorvi-tv .zpv-kicker, .zorvi-tv .zpv-actions > button:not(:first-of-type) { display: none; }
 html.zorvi-tv .zpv-shell, html.zorvi-tv .zpv-theater { width: 100%; height: 100%; padding: 0; margin: 0; }
 html.zorvi-tv .zpv-frame { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
 html.zorvi-tv .zpv-screen { height: 100%; aspect-ratio: auto; background: #000; }
 html.zorvi-tv .zpv-screen video { object-fit: contain; min-height: 0; min-width: 0; }
+html.zorvi-tv .zpv-screen iframe { pointer-events: none; }
 html.zorvi-tv .zpv-heading {
   position: absolute;
   z-index: 4;
@@ -206,19 +208,50 @@ html.zorvi-tv .tv-options-open .zpv-controls, html.zorvi-tv .tv-options-open .zp
 }
 html.zorvi-tv .tv-options-open .zpv-episode { bottom: calc(9vh + 9rem); }
 html.zorvi-tv .tv-options-open .zpv-controls { z-index: 7; }
+html.zorvi-tv .zpv-episode > button:not([aria-controls]):not(.zpv-autoplay) { display: none; }
 html.zorvi-tv .zpv-source-menu { left: auto; right: 0; }
 html.zorvi-tv .zpv-overlay .zpv-picker-list { scroll-padding: 8px; max-height: 26vh; }
 .tv-player-transport {
   position: absolute;
   z-index: 3;
-  inset: auto 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .65em;
-  padding: 5vh var(--tv-gutter) 6vh;
-  background: linear-gradient(transparent, #000e);
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 57%, #0008 76%, #000f);
 }
+.tv-player-transport :is(button, input) { pointer-events: auto; }
+.tv-transport-center {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: clamp(22px, 4vw, 65px);
+}
+.tv-transport-footer, .tv-timeline-row {
+  position: absolute;
+  inset: auto var(--tv-gutter) 5vh;
+  display: flex;
+  gap: .75em;
+  align-items: center;
+}
+.tv-timeline-row { bottom: calc(5vh + 3.25rem); }
+.tv-timeline {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  appearance: none;
+  border-radius: 10px;
+  background: linear-gradient(to right, #dbadff 0 var(--tv-fill, 0%), #fff5 var(--tv-fill, 0%) 100%);
+}
+.tv-timeline::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+}
+.tv-timeline:disabled::-webkit-slider-thumb { visibility: hidden; }
+.tv-timeline-clock { font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 html.zorvi-tv .tv-player-transport .zpv-btn {
   min-width: 4em;
   padding: .55em .85em;
@@ -228,11 +261,26 @@ html.zorvi-tv .tv-player-transport .zpv-btn {
   background: #22202ae8;
   backdrop-filter: none;
 }
-html.zorvi-tv .tv-player-transport .tv-player-primary { color: #17141d; background: #fff; }
+html.zorvi-tv .tv-transport-center .zpv-btn {
+  width: clamp(48px, 5.3vw, 90px);
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.05rem;
+  background: #14121ac7;
+}
+html.zorvi-tv .tv-transport-center .tv-player-primary {
+  width: clamp(63px, 7vw, 116px);
+  color: #17141d;
+  background: #fff;
+  font-size: 1.8rem;
+}
 #tvNextEpisode { margin-left: auto; }
-.tv-transport-status { position: absolute; right: var(--tv-gutter); bottom: 1vh; margin: 0; font-size: .8rem; }
+#tvOptions:last-child { margin-left: auto; }
+#tvNextEpisode + #tvOptions { margin-left: 0; }
+.tv-transport-status { position: absolute; left: var(--tv-gutter); bottom: calc(5vh + 5rem); margin: 0; font-size: .85rem; }
 .tv-transport-status:empty { display: none; }
-html.zorvi-tv .tv-pointer-active .zpv-heading, html.zorvi-tv .tv-pointer-active .tv-player-transport,
 html.zorvi-tv .tv-controls-hidden .zpv-heading, html.zorvi-tv .tv-controls-hidden .tv-player-transport {
   visibility: hidden;
 }

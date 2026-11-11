@@ -6,6 +6,7 @@
 <title>Live Sports & PPV | Zorvi</title><link rel="icon" type="image/svg+xml" href="/zorvi-tab-icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script>if(new URLSearchParams(location.search).has('watch'))document.documentElement.classList.add('watch-mode');</script>
 <style>
 :root{color-scheme:dark;--ink:#f7f2ff;--muted:#a99cbf;--panel:#151023;--line:rgba(207,174,255,.17);--accent:#bf86ff;--cyan:#7ee8ff;--violet:#7537c7;--red:#ff6d91;--good:#79e2bd}
 *{box-sizing:border-box}body{min-height:100vh;margin:0;color:var(--ink);font-family:'DM Sans',sans-serif;background:#070611;overflow-x:hidden}body:before{content:'';position:fixed;inset:-20% -10%;pointer-events:none;z-index:-2;background:radial-gradient(ellipse at 17% 11%,rgba(116,55,197,.31),transparent 36%),radial-gradient(ellipse at 85% 40%,rgba(26,67,116,.20),transparent 41%),radial-gradient(ellipse at 63% 99%,rgba(90,32,120,.14),transparent 34%)}body:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(7,6,17,.1),#070611 88%)}button,input,select{font:inherit}button,a{ -webkit-tap-highlight-color:transparent }button{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}.hidden,[hidden]{display:none!important}.wrap{max-width:1460px;margin:0 auto;padding:0 42px}
@@ -28,6 +29,17 @@
 @media(max-width:1180px){.topinner{gap:12px}.switch-movies{padding:10px 12px}.sportnav a{padding:10px 12px}}
 @media(max-width:680px){.topinner{grid-template-columns:1fr auto;align-items:center;gap:11px}.headright{grid-column:2;grid-row:1}.sportnav{grid-column:1/-1;grid-row:2;max-width:100%;margin:0;width:100%;border-radius:14px;overflow-x:auto}.switch-movies{padding:9px 13px}.filter-summary strong{font-size:21px}}
 .channelFilters{display:flex;gap:16px;flex-wrap:wrap;margin:15px 0 24px}.channelFilters label{color:#baaccb;font-size:12px;display:flex;gap:10px;align-items:center}.channelFilters select{border:1px solid rgba(207,174,255,.25);background:#211732;color:#f7f2ff;padding:11px 15px;border-radius:12px;min-width:155px}.catalogMessage{font-size:12px;color:#b8aec7;margin:15px 0}.more{display:flex;margin:28px auto 5px;min-width:220px;justify-content:center}.tvname{overflow-wrap:anywhere}#tvList,#sportChannelsList{scroll-margin-top:140px}@media(max-width:680px){.channelFilters{flex-direction:column}.channelFilters label{justify-content:space-between}.channelFilters select{flex:1}}
+
+/* Dedicated watch URLs use the existing /sports route, so no server changes are needed. */
+html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,html.watch-mode body>main.wrap,html.watch-mode body>.foot{display:none}
+.watch-page{min-height:100svh;background:#08070d}
+.watch-top{height:78px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 max(28px,calc((100vw - 1704px)/2));background:#0d0b15}
+.watch-top .wordmark{font-size:24px}.watch-top-links{display:flex;gap:12px;align-items:center}.watch-back,.watch-movies{display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid rgba(255,255,255,.13);border-radius:10px;font-size:12px;font-weight:700;color:#d8d0e3;background:#191420}.watch-back:hover,.watch-movies:hover{background:#2b203a}
+.watch-shell{max-width:1760px;margin:auto;padding:28px 28px 40px}.watch-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px}.watch-eyebrow{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:.17em;color:#b997e8;margin-bottom:9px}.watch-heading h1{font-size:clamp(22px,2.2vw,34px);line-height:1.2;letter-spacing:-.035em;margin:0}.watch-heading p{color:#9c91ac;font-size:12px;margin-top:9px}.watch-tools{display:flex;align-items:center;gap:12px}.watch-switch{display:flex;flex-direction:column;gap:6px;font-size:10px;font-weight:750;letter-spacing:.04em;color:#ab9dbd}.watch-switch select{width:250px;max-width:100%;background:#171220;color:#eee6f8;border:1px solid #352941;padding:10px 12px;border-radius:9px;font-size:12px}.watch-fullscreen{border:1px solid #40304e;background:#1e1729;color:#eee5fa;border-radius:9px;padding:11px 14px;font-size:12px;font-weight:750;white-space:nowrap}
+.watch-stage{border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden;background:#000}.watch-stage .player{width:100%;height:clamp(280px,calc(100svh - 260px),960px);aspect-ratio:auto;min-width:0}.watch-stage .player iframe,.watch-stage .player video{display:block;width:100%;height:100%;border:0}.watch-stage .player video{object-fit:contain}.watch-stage .player:fullscreen{width:100vw;height:100vh;max-height:none;background:#000}.watch-footer{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:20px 2px}.watch-footer #playerInfo{flex:1;min-width:0;font-size:12px;color:#aaa0b8;line-height:1.65}.watch-page .player-notice{background:none;border:0;border-radius:0;padding:0;margin:6px 0;color:#8f839e;font-size:12px}.watch-page .source-next{margin-top:10px;padding:9px 13px;font-size:12px}.watch-hint{font-size:11px;color:#776b88;max-width:260px;line-height:1.7}.watch-page .playempty{max-width:620px;font-size:14px}.watch-page .playempty strong{display:block;color:#f1e8fa;margin-bottom:12px}.watch-page .playempty .btn{margin-top:18px}
+@media(min-width:1900px){.watch-stage .player{height:min(calc(100svh - 260px),958px)}}
+@media(max-width:800px){.watch-top{height:68px;padding:0 18px}.watch-top .wordmark{font-size:20px}.watch-top-links{gap:7px}.watch-back,.watch-movies{padding:9px 10px;font-size:11px}.watch-shell{padding:22px 16px}.watch-heading{align-items:flex-start;flex-direction:column;gap:17px}.watch-tools{width:100%;justify-content:space-between}.watch-switch{flex:1;max-width:380px}.watch-switch select{width:100%}.watch-stage{border-radius:10px}.watch-stage .player{height:auto;aspect-ratio:16/9;min-height:190px}.watch-footer{padding:16px 1px}.watch-hint{display:none}.watch-heading h1{font-size:25px}}
+@media(max-width:420px){.watch-movies{display:none}.watch-fullscreen{padding:10px;font-size:11px}.watch-stage .player{min-height:180px}.watch-shell{padding-inline:12px}}
 </style>
 </head>
 <body>
@@ -59,7 +71,12 @@
 <section class="section" id="upcomingSection"><div class="heading"><div><h2>Upcoming fixtures</h2><p>What's next across major leagues and competitions</p></div></div><div id="upcomingList" class="list"></div></section>
 <div class="disclaimer">UK channels listed from third-party directories are not automatically confirmed to hold worldwide distribution rights. Zorvi Sports presents external schedules and event information. Configured streams may be restricted in your country, and a channel being listed does not guarantee it plays on every device. Offline and dead sources are excluded when their status is known. Streams requiring a login or subscription are hidden entirely. Event times appear in your local time zone.</div></main>
 <footer class="foot"><div class="wrap">ZORVI ✦ &nbsp; · &nbsp; Sports & PPV &nbsp; · &nbsp; Your universe, now in motion.</div></footer>
-<div class="overlay hidden" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle"><div class="modal"><div class="modalhead"><h2 id="viewerTitle">Event</h2><button class="close" id="closeViewer" type="button">✕ Close</button></div><div class="player" id="player"><div class="playempty">Select an event to see its viewing options.</div></div><div class="modalbody" id="playerInfo"></div></div></div>
+<main class="watch-page hidden" id="viewer">
+  <header class="watch-top"><a class="wordmark" href="/sports" aria-label="Zorvi Sports">ZORVI<span>✦</span></a><nav class="watch-top-links" aria-label="Watch navigation"><a class="watch-movies" href="/movies">Movies</a><a class="watch-back" id="closeViewer" href="/sports">← Back to Sports</a></nav></header>
+  <div class="watch-shell"><div class="watch-heading"><div><div class="watch-eyebrow">ZORVI SPORTS <span aria-hidden="true">/</span> WATCH</div><h1 id="viewerTitle" tabindex="-1">Your stream</h1><p id="watchSubtitle">Sports, on your screen.</p></div><div class="watch-tools"><label class="watch-switch" id="watchChannelLabel">SWITCH CHANNEL<select id="watchChannelSwitch" aria-label="Switch channel"></select></label><button class="watch-fullscreen" id="watchFullscreen" type="button">⛶ Fullscreen</button></div></div>
+  <section class="watch-stage" aria-label="Stream player"><div class="player" id="player"><div class="playempty">Connecting to your stream…</div></div></section>
+  <div class="watch-footer"><div id="playerInfo" aria-live="polite"></div><p class="watch-hint">Use the controls inside the player for sound, picture-in-picture and playback.</p></div></div>
+</main>
 <script>
 'use strict';
 (()=>{
@@ -81,7 +98,7 @@
   const fmt=new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n};
   const empty=(title,desc)=>{const b=el('div','empty');b.append(el('div','sym','✦'),el('b','',title),el('p','',desc));return b};
-  const startTime=e=>fmt.format(new Date(e.start));
+  const startTime=e=>{const date=new Date(e.start);return e.start&&Number.isFinite(date.getTime())?fmt.format(date):'Time to be confirmed'};
   function validImage(url){try{const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}}
   function team(name,logo,short){const block=el('div','team');if(validImage(logo)){const img=el('img');img.src=logo;img.alt='';img.loading='lazy';img.onerror=()=>img.replaceWith(el('div','monogram',(short||name||'?').slice(0,3).toUpperCase()));block.append(img)}else block.append(el('div','monogram',(short||name||'?').slice(0,3).toUpperCase()));block.append(el('b','',name||'TBD'));return block}
   function fixtureCard(e){const card=el('article','tile');const header=el('div','tilehead');const tag=el('span','tag '+(e.status==='live'?'live':e.status==='finished'?'finished':'soon'),(e.status==='live'?'● LIVE':e.status==='finished'?'FINAL':'◷ UPCOMING'));header.append(tag,el('span','mini',e.league||e.sport));card.append(header);
@@ -202,10 +219,22 @@
     for(const v of node.querySelectorAll('video')){try{v.pause();v.removeAttribute('src');v.load()}catch{}}
     node.replaceChildren();
   }
-  function exitViewer(){playbackGeneration++;clearPlayer();$('viewer').classList.add('hidden');document.body.style.overflow=''}
-  $('closeViewer').addEventListener('click',exitViewer);
-  $('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))exitViewer()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').classList.contains('hidden'))exitViewer()});
+  function sportsReturnURL(){
+    const url=new URL(location.href);
+    for(const name of ['watch','kind','title'])url.searchParams.delete(name);
+    return url.pathname+url.search;
+  }
+  function exitViewer(){playbackGeneration++;clearPlayer();location.assign(sportsReturnURL())}
+  $('closeViewer').href=sportsReturnURL();
+  $('closeViewer').addEventListener('click',e=>{e.preventDefault();exitViewer()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').classList.contains('hidden')&&!document.fullscreenElement)exitViewer()});
+  $('watchFullscreen').addEventListener('click',async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await playerNode().requestFullscreen()}
+    catch{$('watchSubtitle').textContent='Use the fullscreen control inside the player.'}
+  });
+  $('watchChannelSwitch').addEventListener('change',e=>{
+    const channel=configuredChannelById.get(e.target.value);if(channel)openViewer(channel);
+  });
   // A backup CDN avoids misdiagnosing a blocked script host as a broken TV channel.
   let hlsLoading=null;
   function ensureHls(){
@@ -333,10 +362,26 @@
       playerNode().replaceChildren(el('div','playempty','No playable stream is configured for this channel.'));return;}
     trySource();
   }
-  async function openViewer(event){
+  function openViewer(event){
+    const kind=['configured-channel','uk-official','channel'].includes(event.kind)?event.kind:'event';
+    try{sessionStorage.setItem('zorvi:sports-watch:'+kind+':'+event.id,JSON.stringify({...event,kind}))}catch{}
+    const url=new URL(location.href);url.searchParams.set('watch',event.id);url.searchParams.set('kind',kind);
+    url.searchParams.set('title',event.title||'Stream');
+    location.assign(url.pathname+url.search);
+  }
+  async function startWatchPage(event){
     const token=++playbackGeneration;
     $('viewerTitle').textContent=event.title;
-    $('viewer').classList.remove('hidden');document.body.style.overflow='hidden';
+    document.title=event.title+' | Zorvi Sports';
+    document.documentElement.classList.add('watch-mode');
+    $('viewer').classList.remove('hidden');document.body.style.overflow='';
+    $('watchSubtitle').textContent=event.league||(['channel','configured-channel'].includes(event.kind)?'Live TV':'Sports & PPV');
+    const isChannel=['channel','configured-channel','uk-official'].includes(event.kind);
+    $('watchChannelLabel').classList.toggle('hidden',!isChannel);
+    const select=$('watchChannelSwitch');select.replaceChildren();
+    if(!configuredChannelById.has(event.id)){const opt=el('option','',event.title);opt.value=event.id;select.append(opt)}
+    for(const channel of configuredChannels){const opt=el('option','',channel.title);opt.value=channel.id;select.append(opt)}
+    select.value=event.id;
     clearPlayer();$('playerInfo').replaceChildren();
     if(!event.video){
       playerNode().append(el('div','playempty','There is no configured video stream for this event.'));
@@ -361,7 +406,34 @@
       clearPlayer();playerNode().append(el('div','playempty','Stream lookup failed. '+error.message));
     }
   }
-  fetchFeed();fetchChannels(true);const timer=setInterval(()=>{if(document.visibilityState==='visible'){fetchFeed();fetchChannels(true)}},120000);window.addEventListener('pagehide',()=>clearInterval(timer));
+  const watchParams=new URLSearchParams(location.search),watchId=watchParams.get('watch');
+  let currentWatch=null;
+  if(watchId){
+    const kind=watchParams.get('kind')||'configured-channel';
+    if(kind==='configured-channel')currentWatch=configuredChannelById.get(watchId)||null;
+    else if(kind==='uk-official'){
+      const channel=ukOfficial.find(c=>c.id===watchId);
+      if(channel)currentWatch={id:channel.id,kind,title:channel.name,league:'UK News',video:true,
+        sources:[{type:'iframe',access:'direct',url:'https://www.youtube-nocookie.com/embed/'+channel.videoId+'?playsinline=1&rel=0'}]};
+    }else if(['channel','event'].includes(kind)){
+      try{const cached=JSON.parse(sessionStorage.getItem('zorvi:sports-watch:'+kind+':'+watchId));
+        if(cached&&String(cached.id)===watchId&&cached.kind===kind)currentWatch=cached;
+      }catch{}
+      if(!currentWatch)currentWatch={id:watchId,kind,title:watchParams.get('title')||'Stream',league:kind==='channel'?'Live TV':'Sports & PPV',video:true};
+    }
+    if(currentWatch)startWatchPage(currentWatch);
+    else{
+      document.documentElement.classList.add('watch-mode');$('viewer').classList.remove('hidden');
+      $('viewerTitle').textContent='Channel unavailable';$('watchSubtitle').textContent='Choose a channel from Sports to continue.';
+      $('watchChannelLabel').classList.add('hidden');playerNode().replaceChildren(el('div','playempty','This watch link is no longer available. Use Back to Sports to choose a channel.'));
+    }
+  }else{
+    fetchFeed();fetchChannels(true);
+    const timer=setInterval(()=>{if(document.visibilityState==='visible'){fetchFeed();fetchChannels(true)}},120000);
+    window.addEventListener('pagehide',()=>clearInterval(timer));
+  }
+  window.addEventListener('pagehide',()=>{playbackGeneration++;clearPlayer()});
+  window.addEventListener('pageshow',e=>{if(e.persisted&&currentWatch)startWatchPage(currentWatch)});
 })();
 </script>
 </body></html>

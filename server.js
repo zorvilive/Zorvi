@@ -468,6 +468,9 @@ if (!process.env.DATABASE_URL) {
   const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
   const page = name => path.join(__dirname, name);
+  app.get('/zorvi-sw.js', (req, res) => {
+    res.set('Cache-Control', 'no-cache').sendFile(page('zorvi-sw.js'));
+  });
   app.get('/', (req, res) => res.sendFile(page('index.html')));
   app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));

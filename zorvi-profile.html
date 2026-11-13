@@ -40,7 +40,7 @@
 <body><div class="nebula" aria-hidden="true"></div><header class="z-header"><a href="/" class="logo" aria-label="Zorvi homepage">ZORVI<span>✦</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">TV Series</a><a href="/my-list">My List</a></nav><span class="header-tag">YOUR UNIVERSE</span></header>
 <div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a href="/friends">✧ Friends &amp; Watch Parties</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a></nav><button id="logout" class="logout">Sign out</button></aside>
 <main id="main" class="main"><section class="profile-hero glass"><div class="avatar" aria-hidden="true">Z</div><div><p class="eyebrow">WELCOME TO YOUR SPACE</p><h1 id="profileName">Your Profile</h1><p class="muted" id="profileEmail">Loading your account…</p><p class="muted small" id="joined"></p></div><a class="btn ghost profile-settings-link" href="/profile/settings">Settings</a></section>
-<section id="routeContent" aria-live="polite"><div class="loading">Loading your Zorvi profile…</div></section><p class="footnote">Your watch history is private to your account. Progress is saved only when a player reports real playback time.</p></main></div>
+<section id="routeContent" aria-live="polite"><div class="loading">Loading your Zorvi profile…</div></section><p class="footnote">Your watch history is private to your account. Embedded players can save the episode you opened. Exact playback position requires a player that reports it.</p></main></div>
 <script>'use strict';
 /* Dedicated Zorvi account page. Renders one route at a time, never mixes users. */
 (() => {
@@ -68,8 +68,8 @@
     '/profile/settings':['Account Settings','Make your Zorvi experience yours.']
   };
   const movieHref = row => row.media_type === 'tv'
-    ? `/series/${row.media_id}?season=${row.season_number}&episode=${row.episode_number}&resume=1`
-    : `/movie/${row.media_id}?resume=1`;
+    ? `/watch/tv/${row.media_id}?season=${row.season_number}&episode=${row.episode_number}`
+    : `/watch/movie/${row.media_id}`;
   function header(title,description) {
     const head=elt('header','route-heading'); head.append(elt('h2','',title),elt('p','muted',description)); return head;
   }
@@ -93,10 +93,16 @@
     else {
       const episode=row.media_type==='tv' ? `S${row.season_number} · E${row.episode_number}${row.episode_title?' · '+row.episode_title:''}` : 'Movie';
       box.append(elt('p','muted',episode));
-      const percentage=row.duration_seconds>0?Math.min(100,Math.max(0,row.position_seconds/row.duration_seconds*100)):0;
-      const track=elt('div','progress-track');const fill=elt('div','progress-value');fill.style.width=`${percentage}%`;track.append(fill);box.append(track);
-      box.append(elt('p','muted',row.completed?'Completed':`${Math.floor(row.position_seconds/60)} min of ${Math.ceil(row.duration_seconds/60)} min`));
-      box.append(elt('span','action',row.completed?'Watch again':'Open to resume when supported'));
+      if (row.duration_seconds > 0) {
+        const percentage = Math.min(100, Math.max(0, row.position_seconds / row.duration_seconds * 100));
+        const track = elt('div', 'progress-track');
+        const fill = elt('div', 'progress-value');
+        fill.style.width = `${percentage}%`;
+        track.append(fill);
+        box.append(track, elt('p', 'muted', row.completed ? 'Completed'
+          : `${Math.floor(row.position_seconds / 60)} min of ${Math.ceil(row.duration_seconds / 60)} min`));
+      }
+      box.append(elt('span', 'action', row.completed ? 'Watch again' : 'Continue watching'));
     }
     return box;
   }
@@ -115,8 +121,16 @@
       const tile=elt('div','stat glass');tile.append(elt('b','',value),elt('span','',label));grid.append(tile);
     });return grid;
   }
-  const unfinished=()=>history.filter(x=>!x.completed&&x.position_seconds>=5&&x.duration_seconds>0);
-  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No videos with measurable playback progress yet.','/profile/continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
+  function unfinished() {
+    const seen = new Set();
+    return history.filter(row => {
+      const key = `${row.media_type}-${row.media_id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return !row.completed;
+    });
+  }
+  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No unfinished movies or episodes yet.','/profile/continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
   function filteredView(){
     const items=route.endsWith('/continue')?unfinished():route.endsWith('/movies')?history.filter(x=>x.media_type==='movie'&&x.completed):route.endsWith('/series')?history.filter(x=>x.media_type==='tv'&&x.completed):history;
     area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.'));

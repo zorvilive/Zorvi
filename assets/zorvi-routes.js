@@ -63,16 +63,17 @@
       }
       if(!item||typeof selectTitle!=='function')return;
       await selectTitle(item,false,true);
-      if(watch && typeof document.getElementById('detailWatch')?.click==='function'){
-        document.getElementById('detailWatch').click();
-        if(type==='tv'){
-          const params=new URLSearchParams(location.search);
-          const s=Number(params.get('season'))||1,e=Number(params.get('episode'))||1;
-          const overlay=document.querySelector('.zpv-overlay');
-          const seasonField=overlay?.querySelector('[data-episode=season]');
-          const epField=overlay?.querySelector('[data-episode=episode]');
-          if(seasonField&&epField){seasonField.value=String(s);epField.value=String(e);epField.dispatchEvent(new Event('change',{bubbles:true}));}
+      if (watch || new URLSearchParams(location.search).get('resume') === '1') {
+        if (type === 'tv') {
+          const params = new URLSearchParams(location.search);
+          const season = params.get('season');
+          const episode = params.get('episode');
+          if (/^[1-9]\d{0,2}$/.test(season) && /^[1-9]\d{0,3}$/.test(episode)) {
+            currentSeason = Number(season);
+            currentEpisode = Number(episode);
+          }
         }
+        document.getElementById('detailWatch')?.click();
       }
     }catch(error){console.warn('Could not open Zorvi route',error.message);}
     finally{internalNav=false;}

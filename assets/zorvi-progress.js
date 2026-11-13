@@ -54,6 +54,7 @@
       const response = await fetch('/api/progress', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (version !== refreshVersion) return;
       if (response.status === 401) {
+        signedIn = false;
         continueItems.replaceChildren();
         viewAll.hidden = true;
         const signIn = document.createElement('a');
@@ -71,10 +72,11 @@
       const cards = [];
       for (const row of data.results || []) {
         const id = row.media_type + '-' + row.media_id;
-        if (row.completed || seen.has(id) || (row.duration_seconds > 0 && row.position_seconds < 5)) continue;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (row.completed) continue;
         const card = continueCard(row);
         if (!card) continue;
-        seen.add(id);
         cards.push(card);
         if (cards.length >= 8) break;
       }
@@ -119,14 +121,14 @@
   function attach(video,overlay){
     if(processed.has(video))return;
     processed.add(video);
-    let lastSavedAt=0,lastPosition=-1,restoring=true,identity=null;
+    let lastSavedAt=0,lastPosition=-1,restoring=true;
+    const identity = mediaIdentity(overlay);
     const demoIsSelected=()=>{
       const pressed=overlay.querySelector('.zpv-source[aria-pressed="true"]');
       return pressed && /demo|sample video/i.test(pressed.textContent||'');
     };
-    const updateIdentity=()=>{identity=mediaIdentity(overlay);};
     const send=async(force=false,ended=false)=>{
-      if(!signedIn || !identity || restoring || demoIsSelected())return;
+      if(!hasAccount() || !identity || restoring || demoIsSelected())return;
       const position=Number(video.currentTime),duration=Number(video.duration);
       if(!Number.isFinite(position)||!Number.isFinite(duration)||duration<1)return;
       if(position<0||position>duration+2)return;
@@ -135,24 +137,34 @@
       if(force && !ended && Math.abs(position-lastPosition)<.5)return;
       lastSavedAt=now;lastPosition=position;
       const payload={...identity,position_seconds:Math.min(position,duration),duration_seconds:duration,completed:ended};
-      try {await fetch('/api/progress',{method:'PUT',credentials:'same-origin',keepalive:force,
-        headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch(e){console.warn('Zorvi progress save failed',e);}
+      try {
+        const response = await fetch('/api/progress', {
+          method:'PUT', credentials:'same-origin', keepalive:force,
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error(`Progress save failed (${response.status})`);
+        void refreshContinue();
+      } catch (_) {
+        if (lastSavedAt === now) { lastSavedAt = 0; lastPosition = -1; }
+      }
     };
-    video.addEventListener('loadedmetadata',async()=>{
-      updateIdentity();
-      if(!signedIn || !identity || demoIsSelected()){restoring=false;return;}
+    const restore = async () => {
+      await sessionReady;
+      if(!hasAccount() || !identity || demoIsSelected()){restoring=false;return;}
       const captured=identity;
       const record=await existingRecord(captured);
       // Never seek to a different episode if the controls changed during the request.
       const live=mediaIdentity(overlay);
-      if(record && live && record.media_type===live.media_type && record.media_id===live.media_id &&
+      if(video.isConnected && record && live && record.media_type===live.media_type && record.media_id===live.media_id &&
         record.season_number===live.season_number && record.episode_number===live.episode_number &&
         !record.completed && Number.isFinite(record.position_seconds) && record.position_seconds>=5 &&
         record.position_seconds<video.duration-10){
         try{video.currentTime=record.position_seconds;}catch(_){}
       }
       restoring=false;
-    },{once:true});
+    };
+    if (video.readyState >= 1) void restore();
+    else video.addEventListener('loadedmetadata', restore, { once:true });
     video.addEventListener('timeupdate',()=>{void send();});
     video.addEventListener('pause',()=>{void send(true);});
     video.addEventListener('ended',()=>{void send(true,true);});
@@ -169,25 +181,33 @@
     wasOpen = Boolean(open.length);
   }
   let wasOpen = false;
-  const lastOpened = new Map();
-  document.addEventListener('zorvi:embed-opened', async event => {
+  function hasAccount() {
+    return typeof authReady !== 'undefined' && authReady ? Boolean(currentUser) : signedIn;
+  }
+
+  let pendingOpen = Promise.resolve();
+  let lastOpened = null;
+  document.addEventListener('zorvi:embed-opened', event => {
     const overlay = event.target;
     if (!overlay.matches?.('.zpv-overlay')) return;
     const identity = mediaIdentity(overlay);
     if (!identity) return;
-    await sessionReady;
-    if (!signedIn) return;
     const key = [identity.media_type, identity.media_id, identity.season_number, identity.episode_number].join(':');
-    if (Date.now() - (lastOpened.get(key) || 0) < 15000) return;
-    lastOpened.set(key, Date.now());
-    try {
-      const response = await fetch('/api/progress/open', {
-        method:'POST',credentials:'same-origin',keepalive:true,
-        headers:{'Content-Type':'application/json'},body:JSON.stringify(identity)
-      });
-      if (response.ok) void refreshContinue();
-      else lastOpened.delete(key);
-    } catch { lastOpened.delete(key); }
+    pendingOpen = pendingOpen.then(async () => {
+      await sessionReady;
+      if (!hasAccount()) { lastOpened = null; return; }
+      const account = typeof currentUser !== 'undefined' ? currentUser?.id : null;
+      if (lastOpened?.key === key && lastOpened.account === account && Date.now() - lastOpened.time < 15000) return;
+      try {
+        const response = await fetch('/api/progress/open', {
+          method:'POST', credentials:'same-origin', keepalive:true, signal:AbortSignal.timeout(8000),
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify(identity)
+        });
+        if (!response.ok) return;
+        lastOpened = { key, account, time:Date.now() };
+        void refreshContinue();
+      } catch (_) { /* The next selection can retry. */ }
+    });
   });
   new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
   scan();

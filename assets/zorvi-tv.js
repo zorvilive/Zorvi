@@ -295,6 +295,19 @@ let currentEpisode = 1;
     rememberTitle(selected);
   }, true);
 
+  document.addEventListener('zorvi:embed-opened', event => {
+    const entry = currentDetail && recent.find(item => titleKey(item) === currentDetail);
+    if (entry?.type !== 'tv') return;
+    const season = Number(event.target.querySelector('[data-episode=season]')?.value);
+    const episode = Number(event.target.querySelector('[data-episode=episode]')?.value);
+    if (!positive(season) || !positive(episode) ||
+        (entry.season === season && entry.episode === episode)) return;
+    pendingResume = null;
+    Object.assign(entry, { season, episode, episodeName: '', time: 0, duration: 0, progress: 0 });
+    saveRecent();
+    lookupEpisodeName(entry, season, episode);
+  });
+
   function makeCard(item) {
     const button = element('button', 'tv-card');
     button.type = 'button';

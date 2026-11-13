@@ -268,7 +268,8 @@ async function selectTitle(item,scroll=true,showDetails=true){
 currentDetails=null;currentSeason=1;currentEpisode=1;currentTab=item.type==='Movie'?'overview':'episodes';renderTabs();$('detailTabBody').innerHTML='<div class="load-skeleton">Loading details and episodes…</div>';if(scroll)window.scrollTo({top:0,behavior:'smooth'});const ticket=++detailToken;const [media,id]=item.id.split('-');try{const detail=await api(`/api/media/${media}/${id}`);if(ticket!==detailToken)return;currentDetails=detail;if(detail.runtime)featured.duration=`${Math.floor(detail.runtime/60)}h ${detail.runtime%60}m`;else if(detail.number_of_seasons)featured.duration=`${detail.number_of_seasons} Seasons`;displayHero(featured);if(item.type!=='Movie'){const regular=detail.seasons?.find(s=>s.season_number>0);currentSeason=regular?.season_number||1}renderTabs();await renderTab()}catch(error){if(ticket!==detailToken)return;console.warn('Details endpoint not available:',error.message);$('detailTabBody').innerHTML='<p class="panel-intro">'+escapeHTML(item.description)+'</p><p class="muted">Additional details and episode lists need the included TMDB detail-route extension installed on your server.</p>'}}
 function renderTabs(){const isMovie=featured?.type==='Movie';const tabs=isMovie?[['overview','Overview','info'],['cast','Cast & Crew','user'],['trailers','Trailers','play'],['similar','Similar Movies','layers']]:[['episodes','Episodes','film'],['overview','About','info'],['cast','Cast & Crew','user'],['similar','Similar Shows','layers'],['trailers','Trailers','play']];const host=$('detailTabs');host.replaceChildren();for(const [id,label,ico] of tabs){const button=document.createElement('button');button.className='panel-tab';button.setAttribute('role','tab');button.setAttribute('aria-selected',String(currentTab===id));button.innerHTML=icon(ico)+escapeHTML(label);button.addEventListener('click',()=>{currentTab=id;renderTabs();void renderTab()});host.append(button)}}
 function renderTextPanel(title,body){const host=$('detailTabBody');host.replaceChildren();const header=document.createElement('div');header.className='panel-heading';const h=document.createElement('h3');h.textContent=title;header.append(h);host.append(header);const text=document.createElement('p');text.className='panel-intro';text.textContent=body;host.append(text)}
-async function renderTab(){const item=featured;if(!item)return;const host=$('detailTabBody');if(!currentDetails){renderTextPanel('About this title',item.description);return}const token=detailToken,media=item.id.startsWith('tv-')?'tv':'movie',id=item.id.split('-')[1];if(currentTab==='overview'){renderTextPanel('THE STORY',currentDetails.overview||item.description);const extra=document.createElement('p');extra.className='muted';extra.textContent=[currentDetails.status,currentDetails.original_language?`Original language: ${currentDetails.original_language.toUpperCase()}`:'',currentDetails.tagline].filter(Boolean).join('  ·  ');host.append(extra);return}
+let episodeRailResize;
+async function renderTab(){episodeRailResize?.disconnect();const item=featured;if(!item)return;const host=$('detailTabBody');if(!currentDetails){renderTextPanel('About this title',item.description);return}const token=detailToken,media=item.id.startsWith('tv-')?'tv':'movie',id=item.id.split('-')[1];if(currentTab==='overview'){renderTextPanel('THE STORY',currentDetails.overview||item.description);const extra=document.createElement('p');extra.className='muted';extra.textContent=[currentDetails.status,currentDetails.original_language?`Original language: ${currentDetails.original_language.toUpperCase()}`:'',currentDetails.tagline].filter(Boolean).join('  ·  ');host.append(extra);return}
 if(currentTab==='episodes'){
   const seasonVersion = ++episodeRequestVersion;
   const originalTitle = item.id;
@@ -302,7 +303,43 @@ if(currentTab==='episodes'){
   const list = document.createElement('div'); list.className = 'episode-list';
   list.setAttribute('aria-label', `Season ${season} episodes`);
   const foot = document.createElement('div');foot.className='episode-list-foot';
-  host.replaceChildren(row,heading,list,foot);
+  const rail = document.createElement('div');
+  rail.className = 'episode-rail';
+  list.id = 'seasonEpisodes';
+  const arrows = [-1, 1].map(direction => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'episode-arrow ' + (direction < 0 ? 'prev' : 'next');
+    button.setAttribute('aria-label', direction < 0 ? 'Scroll to earlier episodes' : 'Scroll to later episodes');
+    button.setAttribute('aria-controls', list.id);
+    button.innerHTML = icon('chevron');
+    button.hidden = true;
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      const first = list.children[0];
+      const second = list.children[1];
+      if (!first || !second) return;
+      const stride = second.offsetLeft - first.offsetLeft;
+      if (stride <= 0) return;
+      const steps = Math.max(1, Math.floor(list.clientWidth / stride));
+      list.scrollTo({
+        left: (Math.round(list.scrollLeft / stride) + direction * steps) * stride,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+    });
+    return button;
+  });
+  function syncEpisodeArrows() {
+    const maxScroll = list.scrollWidth - list.clientWidth;
+    for (const arrow of arrows) arrow.hidden = maxScroll <= 2;
+    arrows[0].setAttribute('aria-disabled', String(list.scrollLeft <= 2));
+    arrows[1].setAttribute('aria-disabled', String(list.scrollLeft >= maxScroll - 2));
+  }
+  rail.append(list, ...arrows);
+  host.replaceChildren(row,heading,rail,foot);
+  list.addEventListener('scroll', syncEpisodeArrows, { passive: true });
+  episodeRailResize = new ResizeObserver(syncEpisodeArrows);
+  episodeRailResize.observe(list);
   select.addEventListener('change',()=>{
     currentSeason=Number(select.value);
     currentEpisode=1;
@@ -352,6 +389,7 @@ if(currentTab==='episodes'){
         list.append(card);
       }
       displayed+=segment.length;
+      syncEpisodeArrows();
       foot.replaceChildren();
       if(displayed<episodes.length){
         const more=document.createElement('button');more.type='button';

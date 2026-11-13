@@ -123,7 +123,9 @@ body { background:#080612; }
 .season-row label {font-weight:700;letter-spacing:.16em;color:#d7bee8;font-size:11px;}
 .season-row select {min-height:42px; padding:10px 35px 10px 14px;background:rgba(79,54,119,.52);border-color:rgba(232,181,255,.39);}
 .season-hint {margin-left:auto;color:#b6a9ce;font-size:12px;}
+.episode-rail {position:relative;min-width:0;}
 .episode-list {
+  scrollbar-width:none;
   display:grid;
   grid-auto-columns:minmax(260px,29%);
   grid-auto-flow:column;
@@ -131,6 +133,33 @@ body { background:#080612; }
   scroll-snap-type:x proximity;
   padding:4px 4px 17px;
 }
+.episode-list::-webkit-scrollbar {display:none;}
+.episode-arrow {
+  position:absolute;
+  top:33%;
+  transform:translateY(-50%);
+  z-index:1;
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  padding:0;
+  border:1px solid #c99aef;
+  border-radius:50%;
+  background:linear-gradient(145deg,#4e336f,#251936);
+  color:#fff0ff;
+  box-shadow:0 4px 16px #090613b3, inset 0 1px #ffffff20;
+  cursor:pointer;
+  transition:background .18s,border-color .18s;
+}
+.episode-arrow[hidden] {display:none;}
+.episode-arrow.prev {left:0;}
+.episode-arrow.next {right:0;}
+.episode-arrow svg {width:18px;height:18px;}
+.episode-arrow.prev svg {transform:rotate(180deg);}
+.episode-arrow:hover:not([aria-disabled=true]) {background:#68418c;border-color:#f2c9ff;}
+.episode-arrow:focus-visible {outline:2px solid #f7d9ff;outline-offset:3px;}
+.episode-arrow[aria-disabled=true] {opacity:.42;cursor:default;}
 .episode-card {
   display:flex;
   flex-direction:column;

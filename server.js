@@ -359,6 +359,33 @@ if (!process.env.DATABASE_URL) {
   }));
   const validNumber = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
   const safeText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+  app.post('/api/progress/open', requireUser, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const { media_type: type, media_id: id } = body;
+    if (!['movie', 'tv'].includes(type) || !Number.isSafeInteger(id) || id < 1 || id > 9999999999) {
+      return res.status(400).json({ error: 'Invalid media type or ID' });
+    }
+    const season = type === 'tv' ? body.season_number : 0;
+    const episode = type === 'tv' ? body.episode_number : 0;
+    if (!Number.isInteger(season) || season < 0 || season > 999 ||
+        !Number.isInteger(episode) || episode < 0 || episode > 9999 ||
+        (type === 'tv' && (season < 1 || episode < 1))) {
+      return res.status(400).json({ error: 'Invalid episode' });
+    }
+    const title = safeText(body.title, 250).replaceAll('\u0000', '') || 'Untitled';
+    const episodeTitle = safeText(body.episode_title, 250).replaceAll('\u0000', '');
+    const poster = typeof body.poster_path === 'string' && /^\/[a-zA-Z0-9_.-]{1,199}$/.test(body.poster_path)
+      ? body.poster_path : '';
+    const now = Date.now();
+    await query(`INSERT INTO zorvi_watch_progress
+      (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,created_at,last_watched_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
+      ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
+      DO UPDATE SET last_watched_at=GREATEST(zorvi_watch_progress.last_watched_at,EXCLUDED.last_watched_at)`,
+      [req.user.id, type, id, season, episode, title, episodeTitle, poster, now]);
+    res.status(204).end();
+  }));
+
   app.put('/api/progress', requireUser, asyncHandler(async (req, res) => {
     const body = req.body || {};
     if (!['movie', 'tv'].includes(body.media_type) || !Number.isSafeInteger(body.media_id) ||

@@ -30,17 +30,13 @@ function normalizeEvent(row) {
       !/^\d{2}:\d{2}(?::\d{2})?$/.test(time) || !Number.isFinite(start.getTime())) return null;
   if (!['ns', 'live'].includes(rawStatus)) return null;
 
-  const prefix = '/embed/live/' + id;
-  const path = text(row.playerUrl, 2049);
-  const player = path === prefix || path.startsWith(prefix + '/') ? providerUrl(path, '/embed/live/') : null;
-  if (!player || new URL(player).pathname.split('/')[3] !== id) return null;
   const sport = text(row.sport, 50);
   const scores = /^(\d+)\s*:\s*(\d+)$/.exec(text(row.score));
   const names = title.split(/\s+vs\.?\s+/i);
   const status = rawStatus === 'live' ? 'live' : 'scheduled';
   const event = {
     id: 'cinevid:' + id, title, sport: sportNames.get(sport.toLowerCase()) || sport || 'Other',
-    league: text(row.league), start: start.toISOString(), status, video: status === 'live',
+    league: text(row.league), start: start.toISOString(), status, video: false,
     venue: text(row.venue), image: providerUrl(row.thumbnail, '/api/public/img/'),
     ppv: row.ppv === true || row.isPPV === true
   };
@@ -48,7 +44,7 @@ function normalizeEvent(row) {
     event.home = { name: names[0], score: scores?.[1], logo: providerUrl(row.homeTeamImage, '/api/public/img/') };
     event.away = { name: names[1], score: scores?.[2], logo: providerUrl(row.awayTeamImage, '/api/public/img/') };
   }
-  return { event, player };
+  return event;
 }
 
 module.exports = function installCineVidEvents(app) {
@@ -69,11 +65,11 @@ module.exports = function installCineVidEvents(app) {
         if (!Array.isArray(data.events)) throw new Error('Unexpected event feed');
         const byId = new Map();
         for (const row of data.events) {
-          const item = normalizeEvent(row);
-          if (item && !byId.has(item.event.id)) byId.set(item.event.id, item);
+          const event = normalizeEvent(row);
+          if (event && !byId.has(event.id)) byId.set(event.id, event);
         }
-        const events = [...byId.values()].map(item => item.event).sort((a,b) => a.start.localeCompare(b.start));
-        snapshot = { byId, events, updatedAt: new Date().toISOString() };
+        const events = [...byId.values()].sort((a,b) => a.start.localeCompare(b.start));
+        snapshot = { events, updatedAt: new Date().toISOString() };
         expires = Date.now() + CACHE_MS;
         return snapshot;
       } catch (error) {
@@ -85,19 +81,9 @@ module.exports = function installCineVidEvents(app) {
     return pending;
   }
 
-  app.get('/api/sports/cinevid/events', async (req, res) => {
+  app.get(['/api/sports/cinevid/events', '/api/sports/events'], async (req, res) => {
     const feed = await loadEvents();
     if (!feed) return res.status(503).json({ error: 'Sports event feed temporarily unavailable.' });
     res.json({ events: feed.events, updatedAt: feed.updatedAt });
-  });
-
-  app.get('/api/sports/cinevid/events/:id', async (req, res) => {
-    if (!/^cinevid:[a-z0-9_-]{1,64}$/i.test(req.params.id)) return res.sendStatus(404);
-    const feed = await loadEvents();
-    if (!feed) return res.status(503).json({ error: 'Sports event feed temporarily unavailable.' });
-    const item = feed.byId.get(req.params.id);
-    if (!item) return res.status(404).json({ error: 'This event is no longer listed.' });
-    const sources = item.event.video ? [{ type: 'iframe', access: 'direct', url: item.player }] : [];
-    res.json({ event: item.event, sources });
   });
 };

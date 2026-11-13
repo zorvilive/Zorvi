@@ -449,9 +449,16 @@ if (!process.env.DATABASE_URL) {
   // Music and Live Sports & PPV (web site). These modules and pages ship with the site but were
   // no longer mounted, so /music, /sports and their APIs returned 404. Not used by /tv.
   require('./zorvi-music-routes')(app);
-  require('./zorvi-sports-routes')(app);
-  require('./zorvi-famelack-routes')(app);
+  app.get([
+    '/api/sports/stream/:eventId',
+    '/api/sports/channels/:channelId/stream',
+    '/api/sports/channels/:channelId/alternatives',
+    '/api/sports/cinevid/events/:id'
+  ], (req, res) => {
+    res.set('Cache-Control', 'no-store').status(410).json({ error: 'Live playback is unavailable on Zorvi.' });
+  });
   require('./zorvi-cinevid-events')(app);
+  require('./zorvi-sports-routes')(app);
 
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler

@@ -15,7 +15,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
   const adminEmail = (process.env.ZORVI_ADMIN_EMAIL || '').trim().toLowerCase();
   const rawAdminId = (process.env.ZORVI_ADMIN_USER_ID || '').trim();
   const adminId = /^\d{1,15}$/.test(rawAdminId) ? Number(rawAdminId) : NaN;
-  const configured = adminEmail === 'crosszak9@gmail.com' && Number.isSafeInteger(adminId) && adminId > 0;
+  const configured = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) && Number.isSafeInteger(adminId) && adminId > 0;
   const isAdmin = user => configured && Boolean(user) && Number(user.id) === adminId &&
     String(user.email).trim().toLowerCase() === adminEmail;
   const noCache = (_, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); };

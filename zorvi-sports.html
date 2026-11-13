@@ -41,6 +41,7 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
 @media(max-width:800px){.watch-top{height:68px;padding:0 18px}.watch-top .wordmark{font-size:20px}.watch-top-links{gap:7px}.watch-back,.watch-movies{padding:9px 10px;font-size:11px}.watch-shell{padding:22px 16px}.watch-heading{align-items:flex-start;flex-direction:column;gap:17px}.watch-tools{width:100%;justify-content:space-between}.watch-switch{flex:1;max-width:380px}.watch-switch select{width:100%}.watch-stage{border-radius:10px}.watch-stage .player{height:auto;aspect-ratio:16/9;min-height:190px}.watch-footer{padding:16px 1px}.watch-hint{display:none}.watch-heading h1{font-size:25px}}
 @media(max-width:420px){.watch-movies{display:none}.watch-fullscreen{padding:10px;font-size:11px}.watch-stage .player{min-height:180px}.watch-shell{padding-inline:12px}}
 </style>
+<link rel="stylesheet" href="/assets/zorvi-announcement.css">
 </head>
 <body>
 <header class="top"><div class="topinner">
@@ -436,4 +437,6 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
   window.addEventListener('pageshow',e=>{if(e.persisted&&currentWatch)startWatchPage(currentWatch)});
 })();
 </script>
+<script src="/assets/zorvi-announcement.js" defer></script>
+<script src="/assets/zorvi-activity.js" defer></script>
 </body></html>

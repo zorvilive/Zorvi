@@ -390,7 +390,18 @@ if (!process.env.DATABASE_URL) {
       ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
       DO UPDATE SET title=EXCLUDED.title,episode_title=EXCLUDED.episode_title,poster_path=EXCLUDED.poster_path,
         position_seconds=EXCLUDED.position_seconds,duration_seconds=EXCLUDED.duration_seconds,
-        completed=EXCLUDED.completed,source_id=EXCLUDED.source_id,last_watched_at=EXCLUDED.last_watched_at`, record);
+        completed=EXCLUDED.completed,source_id=EXCLUDED.source_id,last_watched_at=EXCLUDED.last_watched_at,
+        tracked_seconds=zorvi_watch_progress.tracked_seconds+
+          CASE WHEN
+            EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at BETWEEN 3000 AND 90000
+            AND EXCLUDED.position_seconds > zorvi_watch_progress.position_seconds
+            AND EXCLUDED.position_seconds-zorvi_watch_progress.position_seconds <=
+              (EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at)/1000.0+5
+          THEN LEAST(
+            EXCLUDED.position_seconds-zorvi_watch_progress.position_seconds,
+            (EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at)/1000.0,
+            60.0
+          ) ELSE 0 END`, record);
     res.json({ success: true, completed: Boolean(completed) });
   }));
 
@@ -398,6 +409,10 @@ if (!process.env.DATABASE_URL) {
   // no longer mounted, so /music, /sports and their APIs returned 404. Not used by /tv.
   require('./zorvi-music-routes')(app);
   require('./zorvi-sports-routes')(app);
+
+  const admin = require('./zorvi-admin-routes')({
+    app, query, requireUser, userFromRequest, asyncHandler
+  });
 
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
@@ -426,6 +441,7 @@ if (!process.env.DATABASE_URL) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
     }
     await initDatabase();
+    await admin.initialize();
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
     });

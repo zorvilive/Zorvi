@@ -84,6 +84,11 @@ let currentEpisode = 1;
   let preferences = null;
   const byTitle = new Map();
   let recent = [];
+  let syncUser = null;
+  let lastAccountSave = 0;
+  let recentChanged = 0;
+  let syncRequest = 0;
+  let pendingAccountSave = Promise.resolve();
   let resumeStatus = 'Loading…';
   let selected = null;
   let view = 'home';
@@ -155,7 +160,8 @@ let currentEpisode = 1;
     return item ? recent.find(other => titleKey(other) === titleKey(item)) : undefined;
   }
   function saveRecent() {
-    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch {}
+    recentChanged++;
+    try { localStorage.setItem(syncUser ? recentKey + ':' + syncUser : recentKey, JSON.stringify(recent)); } catch {}
   }
   function timeLeft(entry) {
     const minutes = Math.max(1, Math.round((entry.duration - entry.time) / 60));
@@ -508,9 +514,44 @@ let currentEpisode = 1;
     if (searching) keyboard.firstElementChild.focus();
   }
 
+  async function refreshAccountRecent() {
+    const request = ++syncRequest;
+    const revision = recentChanged;
+    try {
+      await pendingAccountSave;
+      const session = await api('/api/auth/me', AbortSignal.timeout(8000));
+      if (request !== syncRequest || document.querySelector('.zpv-overlay')) return;
+      const user = session.user?.id || null;
+      const signIn = document.querySelector('.tv-sync-link');
+      if (signIn) signIn.hidden = Boolean(user);
+      if (user !== syncUser) {
+        syncUser = user;
+        restoreRecent();
+      }
+      if (!user) return;
+      const progress = await api('/api/progress', AbortSignal.timeout(8000));
+      if (request !== syncRequest || syncUser !== user || revision !== recentChanged || document.querySelector('.zpv-overlay')) return;
+      const seen = new Set();
+      recent = [];
+      for (const row of progress.results || []) {
+        const key = row.media_type + '-' + row.media_id;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (row.completed || row.continue_hidden) continue;
+        recent.push({ type:row.media_type, id:Number(row.media_id), name:row.title, poster:row.poster_path,
+          season:row.season_number, episode:row.episode_number, episodeName:row.episode_title,
+          time:row.position_seconds, duration:row.duration_seconds, resume:true,
+          progress:row.duration_seconds > 0 ? row.position_seconds / row.duration_seconds : 0 });
+        if (recent.length >= 15) break;
+      }
+      saveRecent();
+      updateResume();
+    } catch (_) { /* Keep the current device history when offline. */ }
+  }
+
   function restoreRecent() {
     try {
-      const stored = JSON.parse(localStorage.getItem(recentKey) || '[]');
+      const stored = JSON.parse(localStorage.getItem(syncUser ? recentKey + ':' + syncUser : recentKey) || '[]');
       recent = Array.isArray(stored) ? stored.filter(validEntry).slice(0, 15) : [];
     } catch { recent = []; }
     updateResume();
@@ -835,7 +876,8 @@ let currentEpisode = 1;
     if (pendingResume || Date.now() - lastTracked < 4000) return;
     const position = playbackPosition();
     const entry = currentDetail && recent.find(item => titleKey(item) === currentDetail);
-    if (!position || !entry || position.time < 1) return;
+    if (!position || !entry || position.time < 1 ||
+        overlay?.querySelector('.zpv-source[aria-pressed=true]')?.textContent.match(/demo|sample video/i)) return;
     lastTracked = Date.now();
     if (entry.type === 'tv' && positive(position.season) && positive(position.episode)) {
       if (entry.season !== position.season || entry.episode !== position.episode) {
@@ -849,6 +891,16 @@ let currentEpisode = 1;
     entry.duration = Math.round(position.duration);
     entry.progress = Math.min(1, position.time / position.duration);
     saveRecent();
+    if (syncUser && embed && Date.now() - lastAccountSave >= 20000 &&
+        (entry.type === 'movie' || (positive(position.season) && positive(position.episode)))) {
+      lastAccountSave = Date.now();
+      pendingAccountSave = fetch('/api/progress', {
+        method:'PUT', credentials:'same-origin', keepalive:true, signal:AbortSignal.timeout(8000), headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ media_type:entry.type, media_id:entry.id, season_number:position.season,
+          episode_number:position.episode, title:entry.name, episode_title:entry.episodeName || '',
+          poster_path:entry.poster || '', position_seconds:position.time, duration_seconds:position.duration })
+      }).catch(() => {});
+    }
   }
   function applyResume() {
     if (!pendingResume) return;
@@ -981,6 +1033,7 @@ let currentEpisode = 1;
   }
   document.addEventListener('zorvi:player-closed', () => {
     restoreBrowsingFocus();
+    void refreshAccountRecent();
     // Let the observer reconcile the removed overlay without relying on
     // browser-history events to restore focus.
     updatePlayer();
@@ -1322,6 +1375,8 @@ let currentEpisode = 1;
 
   restoreMyList();
   restoreRecent();
+  void refreshAccountRecent();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshAccountRecent(); });
   renderView();
   document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
   if (preferences) void loadCatalog();

@@ -51,6 +51,7 @@
 <script src="/assets/zorvi-help.js" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-continue-actions.css">
 <script src="/assets/zorvi-continue-actions.js" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-retention.css">
 </head>
 <body>
   <section id="zorvi-load-error" role="alert">
@@ -97,11 +98,12 @@
       <a class="topnav-item z-sports-tab" href="/sports" aria-label="Live Sports and PPV">✦ <span>Sports &amp; PPV</span></a>
       <a class="topnav-item" href="/music"><svg aria-hidden="true"><use href="#i-volume"/></svg>Music</a>
       <a class="topnav-item" href="/#continue-watching"><svg aria-hidden="true"><use href="#i-film"/></svg>Continue Watching</a>
+      <a class="topnav-item" href="/lists">Shared Lists</a>
       <button class="topnav-item" data-page="list"><svg><use href="#i-layers"/></svg>My List <span class="nav-badge" id="listBadge" hidden>0</span></button>
     </nav>
     <div class="header-actions glass">
       <button class="round-btn" id="openSearch" aria-label="Search titles" title="Search (/) "><svg><use href="#i-search"/></svg></button>
-      <button class="round-btn notifications" id="notifications" aria-label="Notifications"><svg><use href="#i-bell"/></svg><span class="notice-dot"></span></button>
+      <button class="round-btn notifications" id="notifications" aria-label="Notifications"><svg><use href="#i-bell"/></svg><span class="notice-dot" hidden></span></button>
       <button class="avatar-btn" id="openAccount" aria-label="Your account"><span>Z</span></button>
       <a class="z-friends-link" href="/friends" aria-label="Open Zorvi friends and watch parties">Friends</a>
       <a class="z-profile-link" href="/profile" aria-label="Open your Zorvi profile">Profile</a>
@@ -143,6 +145,8 @@
         <div class="genre-pills" id="heroGenres"><span>Drama</span><span>Sci-Fi</span><span>Adventure</span></div>
         <p class="hero-description" id="heroDescription">Find the stories you never knew you needed. Discover a universe of film, television and animation.</p>
         <div class="hero-actions">
+          <button class="btn btn-glass" id="followShow" type="button" hidden>Follow show</button>
+          <span id="followStatus" role="status"></span>
           <button class="btn btn-primary" id="detailWatch"><svg><use href="#i-play"/></svg> Watch Now</button>
           <button class="btn btn-glass" id="watchTogether" type="button" title="Host a private watch party">✦ Watch Together</button>
           <button class="btn btn-glass" id="heroSave"><svg><use href="#i-plus"/></svg><span>Add to My List</span></button>
@@ -164,6 +168,15 @@
         <div class="zorvi-continue-heading"><h2 id="continue-watching-title">Continue Watching</h2><a href="/profile/continue" id="zorvi-continue-view-all" hidden>View all</a></div>
         <p id="zorvi-continue-status">Loading your watch list…</p>
         <div id="zorvi-continue-items" class="zorvi-continue-items"></div>
+      </section>
+      <section class="zret zret-release" id="yourReleases" hidden aria-label="Releases from followed shows">
+        <p id="releaseStatus" role="status"></p>
+        <h2>New From Your Shows</h2>
+        <div id="recentReleases"></div>
+        <h2>This Week · Release Calendar</h2>
+        <div id="upcomingReleases"></div>
+        <button type="button" id="followingShows">Manage followed shows</button>
+        <div id="followedTitles"></div>
       </section>
       <div class="section-intro"><div><p class="kicker">EXPLORE YOUR UNIVERSE</p><h2>Something worth <em>watching.</em></h2></div><div class="quick-genres" aria-label="Quick genre filters"><button data-genre="878">Sci-Fi</button><button data-genre="28">Action</button><button data-genre="9648">Mystery</button><button data-genre="16">Animation</button></div></div>
       <div class="season-feature" id="seasonFeature" hidden>
@@ -224,12 +237,17 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script id="zorvi-main-app" src="/app.js?v=episode-arrows" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=show-follows" defer></script>
+  <script src="/assets/zorvi-retention.js" defer></script>
   <script src="/assets/zorvi-player.js" defer></script>
   <script src="/assets/zorvi-routes.js?v=2" defer></script>
   <script src="/assets/zorvi-progress.js?v=3" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
   <script src="/assets/zorvi-activity.js" defer></script>
 <script src="/assets/zorvi-announcement.js" defer></script>
+<dialog class="zret zret-dialog" id="releaseBell" aria-labelledby="releaseBellHeading">
+  <header><h2 id="releaseBellHeading">Episode notifications</h2><button type="button" id="releaseClose">Close</button></header>
+  <div id="releaseNotices"></div>
+</dialog>
 </body>
 </html>

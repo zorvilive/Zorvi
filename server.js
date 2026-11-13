@@ -455,8 +455,11 @@ if (!process.env.DATABASE_URL) {
     app, query, requireUser, userFromRequest, asyncHandler
   });
 
+  const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb });
+
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
+  app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));
   app.get(['/music', '/music/'], (req, res) => res.sendFile(page('zorvi-music.html')));
   app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
@@ -484,6 +487,7 @@ if (!process.env.DATABASE_URL) {
     }
     await initDatabase();
     await admin.initialize();
+    await initializeRetention();
     await query('ALTER TABLE zorvi_watch_progress ADD COLUMN IF NOT EXISTS continue_hidden BOOLEAN NOT NULL DEFAULT FALSE');
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);

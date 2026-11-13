@@ -1,0 +1,117 @@
+'use strict';
+const { randomUUID } = require('node:crypto');
+
+module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
+  const route = (method, path, handler) => app[method](path, requireUser, asyncHandler(handler));
+  const validShow = id => /^[1-9]\d{0,9}$/.test(id);
+  const validTitle = id => typeof id === 'string' && /^(movie|tv)-[1-9]\d{0,9}$/.test(id);
+  const cache = new Map();
+
+  function loadShow(id) {
+    const cached = cache.get(id);
+    if (cached?.until > Date.now()) return cached.promise;
+    if (cache.size >= 500) cache.delete(cache.keys().next().value);
+    const promise = tmdb('/tv/' + id).then(async show => {
+      const last = show.last_episode_to_air;
+      const season = last?.season_number;
+      const details = season > 0 ? await tmdb('/tv/' + id + '/season/' + season).catch(() => ({})) : {};
+      return { name: show.name, episodes: [...(details.episodes || []), last, show.next_episode_to_air] };
+    });
+    cache.set(id, { promise, until: Date.now() + 900000 });
+    promise.catch(() => { if (cache.get(id)?.promise === promise) cache.delete(id); });
+    return promise;
+  }
+
+  route('get', '/api/follows', async (req, res) => {
+    const { rows } = await query('SELECT show_id FROM zorvi_follows WHERE user_id=$1 ORDER BY followed_at DESC', [req.user.id]);
+    res.json({ ids: rows.map(row => Number(row.show_id)) });
+  });
+
+  for (const method of ['put', 'delete']) route(method, '/api/follows/:id', async (req, res) => {
+    if (!validShow(req.params.id)) return res.status(400).json({ error: 'Invalid show' });
+    const args = [req.user.id, Number(req.params.id)];
+    if (method === 'delete') {
+      await query('DELETE FROM zorvi_follows WHERE user_id=$1 AND show_id=$2', args);
+    } else {
+      const show = await loadShow(args[1]).catch(() => null);
+      if (!show?.name) return res.status(503).json({ error: 'Could not verify this show. Try again shortly.' });
+      const result = await query('INSERT INTO zorvi_follows SELECT $1,$2,$3 WHERE (SELECT count(*) FROM zorvi_follows WHERE user_id=$1)<30 ON CONFLICT DO NOTHING', [...args, Date.now()]);
+      if (!result.rowCount && !(await query('SELECT 1 FROM zorvi_follows WHERE user_id=$1 AND show_id=$2', args)).rowCount) {
+        return res.status(409).json({ error: 'You can follow up to 30 shows.' });
+      }
+    }
+    res.status(204).end();
+  });
+
+  route('get', '/api/releases', async (req, res) => {
+    const { rows } = await query('SELECT show_id FROM zorvi_follows WHERE user_id=$1 ORDER BY followed_at DESC LIMIT 30', [req.user.id]);
+    const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    const today = day(0), cutoff = day(-7), upcoming = day(7);
+    const releases = new Map();
+    let unavailable = 0;
+    for (let offset = 0; offset < rows.length; offset += 5) {
+      await Promise.all(rows.slice(offset, offset + 5).map(async row => {
+        const id = Number(row.show_id);
+        const show = await loadShow(id).catch(() => null);
+        if (!show) { unavailable++; return; }
+        for (const ep of show.episodes) {
+          if (!ep || !(ep.season_number > 0 && ep.episode_number > 0) ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(ep.air_date || '') || ep.air_date < cutoff || ep.air_date > upcoming) continue;
+          const key = [id, ep.season_number, ep.episode_number].join(':');
+          releases.set(key, { key, id, title: show.name, name: ep.name, date: ep.air_date,
+            season: ep.season_number, episode: ep.episode_number, status: ep.air_date <= today ? 'aired' : 'upcoming' });
+        }
+      }));
+    }
+    res.json({ results: [...releases.values()].sort((a,b) => a.date.localeCompare(b.date)), unavailable });
+  });
+
+  route('get', '/api/shared-lists', async (req, res) => {
+    const { rows } = await query('SELECT l.id,l.title,l.user_id=$1 AS owned FROM zorvi_shared_lists l LEFT JOIN zorvi_saved_lists s ON s.list_id=l.id AND s.user_id=$1 WHERE l.user_id=$1 OR s.user_id=$1 ORDER BY l.created_at DESC', [req.user.id]);
+    res.json({ results: rows });
+  });
+
+  route('post', '/api/shared-lists', async (req, res) => {
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const ids = req.body?.ids;
+    if (!title || title.length > 80 || title.includes('\u0000') || !Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every(validTitle)) {
+      return res.status(400).json({ error: 'Name your list and choose 1–50 titles from My List.' });
+    }
+    const selected = [...new Set(ids)];
+    const { rows } = await query('SELECT item_id,data FROM watchlist WHERE user_id=$1 AND item_id=ANY($2::text[])', [req.user.id, selected]);
+    const items = new Map(rows.map(row => [row.item_id, row.data]));
+    if (!selected.every(key => items.has(key))) return res.status(400).json({ error: 'Some titles are no longer in My List.' });
+    const id = randomUUID();
+    const result = await query('INSERT INTO zorvi_shared_lists SELECT $1,$2,$3,$4,$5 WHERE (SELECT count(*) FROM zorvi_shared_lists WHERE user_id=$2)<30',
+      [id, req.user.id, title, JSON.stringify(selected.map(key => items.get(key))), Date.now()]);
+    if (!result.rowCount) return res.status(409).json({ error: 'You can publish up to 30 lists.' });
+    res.status(201).json({ id });
+  });
+
+  app.get('/api/shared-lists/:id', asyncHandler(async (req, res) => {
+    const { rows } = await query('SELECT id,title,items FROM zorvi_shared_lists WHERE id=$1', [req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: 'List unavailable' });
+    res.json(rows[0]);
+  }));
+
+  route('put', '/api/shared-lists/:id/save', async (req, res) => {
+    const result = await query('INSERT INTO zorvi_saved_lists SELECT $1,id FROM zorvi_shared_lists WHERE id=$2 ON CONFLICT DO NOTHING', [req.user.id, req.params.id]);
+    if (!result.rowCount && !(await query('SELECT 1 FROM zorvi_shared_lists WHERE id=$1', [req.params.id])).rowCount) {
+      return res.status(404).json({ error: 'List unavailable' });
+    }
+    res.status(204).end();
+  });
+
+  route('delete', '/api/shared-lists/:id', async (req, res) => {
+    await query('DELETE FROM zorvi_shared_lists WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+    await query('DELETE FROM zorvi_saved_lists WHERE list_id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+    res.status(204).end();
+  });
+
+  return async () => {
+    await query('CREATE TABLE IF NOT EXISTS zorvi_follows (user_id BIGINT REFERENCES users(id) ON DELETE CASCADE, show_id BIGINT, followed_at BIGINT NOT NULL, PRIMARY KEY(user_id,show_id))');
+    await query('CREATE TABLE IF NOT EXISTS zorvi_shared_lists (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, items JSONB NOT NULL, created_at BIGINT NOT NULL)');
+    await query('CREATE TABLE IF NOT EXISTS zorvi_saved_lists (user_id BIGINT REFERENCES users(id) ON DELETE CASCADE, list_id TEXT REFERENCES zorvi_shared_lists(id) ON DELETE CASCADE, PRIMARY KEY(user_id,list_id))');
+  };
+};
+

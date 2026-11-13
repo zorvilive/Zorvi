@@ -10,12 +10,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/zorvi-tv.css?v=34">
-  <script src="/assets/zorvi-tv.js?v=35" defer></script>
+  <script src="/assets/zorvi-tv.js?v=36" defer></script>
   <script src="/assets/zorvi-player.js?v=30" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-announcement.css">
 <link rel="stylesheet" href="/assets/zorvi-help.css">
 <script src="/assets/zorvi-help.js" defer></script>
+<style>.tv-sync-link{display:inline-flex;align-items:center;padding:8px 12px;color:#efd5ff}.tv-sync-link[hidden]{display:none}.tv-sync-link:focus-visible{outline:2px solid #e7c1ff;border-radius:8px}</style>
 </head>
 <body>
   <svg class="tv-icons" aria-hidden="true" focusable="false">
@@ -53,6 +54,7 @@
         <button type="button" data-tv-view="home" aria-current="page"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
         <button type="button" data-tv-view="movies"><svg aria-hidden="true"><use href="#i-film"/></svg><span>Movies</span></button>
         <button type="button" data-tv-view="series"><svg aria-hidden="true"><use href="#i-series"/></svg><span>Series</span></button>
+        <a class="tv-sync-link" href="/login?return=%2Ftv">Sign in to sync</a>
         <button type="button" data-tv-view="mylist"><svg aria-hidden="true"><use href="#i-list"/></svg><span>My List</span></button>
       </nav>
       <div class="tv-tools">

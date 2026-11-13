@@ -1,0 +1,245 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  function node(tag, label) {
+    const el = document.createElement(tag);
+    if (label) el.textContent = label;
+    return el;
+  }
+  function link(label, href) {
+    const el = node('a', label);
+    el.href = href;
+    return el;
+  }
+  function action(label, handler) {
+    const el = node('button', label);
+    el.type = 'button';
+    el.addEventListener('click', handler);
+    return el;
+  }
+  async function api(path, method = 'GET', data) {
+    const response = await fetch(path, {
+      method, cache: 'no-store', signal: AbortSignal.timeout(45000),
+      ...(data && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    });
+    const result = response.status === 204 ? {} : await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(result.error || 'Try again shortly.'), { status: response.status });
+    return result;
+  }
+  const login = () => '/login?return=' + encodeURIComponent(location.pathname + location.search);
+  const watch = ep => '/watch/tv/' + ep.id + '?season=' + ep.season + '&episode=' + ep.episode;
+
+  const hub = $('sharedLists');
+  if (hub) {
+    const status = $('sharedStatus');
+    const content = $('sharedContent');
+    const publicId = location.pathname.split('/').filter(Boolean)[1];
+    async function showLists() {
+      status.textContent = '';
+      content.replaceChildren();
+      if (publicId) {
+        const list = await api('/api/shared-lists/' + publicId);
+        hub.querySelector('h1').textContent = list.title;
+        content.append(action('Save this list', async event => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            await api('/api/shared-lists/' + publicId + '/save', 'PUT');
+            status.textContent = 'Saved to your shared watchlists.';
+          } catch (error) {
+            button.disabled = false;
+            if (error.status === 401) location.assign(login());
+            else status.textContent = error.message;
+          }
+        }), action('Copy public link', async () => {
+          try {
+            await navigator.clipboard.writeText(location.href);
+            status.textContent = 'Public link copied.';
+          } catch { status.textContent = 'Copy the address from your browser to share this list.'; }
+        }), link('My shared watchlists', '/lists'));
+        const entries = node('ul');
+        for (const item of list.items) {
+          const [type, id] = item.id.split('-');
+          const row = node('li');
+          row.append(link(item.title, (type === 'tv' ? '/series/' : '/movie/') + id));
+          entries.append(row);
+        }
+        content.append(entries);
+        return;
+      }
+      const [lists, saved] = await Promise.all([api('/api/shared-lists'), api('/api/watchlist')]);
+      const entries = node('ul');
+      for (const list of lists.results) {
+        const row = node('li');
+        row.append(link(list.title, '/lists/' + list.id), action(list.owned ? 'Unpublish' : 'Remove saved list', async event => {
+          if (list.owned && !confirm('Unpublish this list? Its shared link will stop working.')) return;
+          const button = event.currentTarget;
+          button.disabled = true;
+          try { await api('/api/shared-lists/' + list.id, 'DELETE'); row.remove(); }
+          catch (error) { status.textContent = error.message; button.disabled = false; }
+        }));
+        entries.append(row);
+      }
+      content.append(entries, node('h2', 'Publish a watchlist'));
+      if (!saved.results.length) {
+        content.append(node('p', 'Save some movies or series to My List first.'), link('Go to My List', '/my-list'));
+        return;
+      }
+      const form = node('form');
+      const title = node('input');
+      title.required = true;
+      title.maxLength = 80;
+      title.placeholder = 'List name';
+      title.setAttribute('aria-label', 'List name');
+      const choices = node('fieldset');
+      choices.append(node('legend', 'Choose up to 50 titles from My List'));
+      for (const item of saved.results) {
+        const label = node('label');
+        const input = node('input');
+        input.type = 'checkbox';
+        input.value = item.id;
+        label.append(input, document.createTextNode(item.title));
+        choices.append(label);
+      }
+      const submit = node('button', 'Publish public link');
+      form.append(title, choices, submit);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const ids = [...choices.querySelectorAll(':checked')].map(input => input.value);
+        submit.disabled = true;
+        try {
+          const list = await api('/api/shared-lists', 'POST', { title: title.value, ids });
+          location.assign('/lists/' + list.id);
+        } catch (error) { status.textContent = error.message; submit.disabled = false; }
+      });
+      content.append(form);
+    }
+    showLists().catch(error => {
+      status.textContent = error.status === 401 ? 'Sign in to create and save lists.' : error.message;
+      if (error.status === 401) content.append(link('Sign in', login()));
+    });
+    return;
+  }
+
+  const follow = $('followShow');
+  if (!follow) return;
+  const bell = $('notifications');
+  const panel = $('releaseBell');
+  const releases = $('yourReleases');
+  let followed = new Set();
+  let episodeRows = [];
+  let version = 0;
+  let pendingFollow = false;
+  let unavailable = 0;
+  const currentId = () => /^tv-(\d+)$/.exec(typeof currentDetail === 'string' ? currentDetail : '')?.[1];
+
+  function updateButton() {
+    const id = currentId();
+    follow.hidden = !id;
+    follow.disabled = pendingFollow;
+    follow.textContent = followed.has(Number(id)) ? 'Following' : 'Follow show';
+    follow.setAttribute('aria-pressed', String(followed.has(Number(id))));
+  }
+  function episodeLinks(host, rows, empty) {
+    host.replaceChildren();
+    if (!rows.length) host.append(node('p', empty));
+    for (const ep of rows) {
+      const date = new Date(ep.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      const row = node('div');
+      row.className = 'zret-episode';
+      row.append(link(ep.title + ' · S' + ep.season + ' E' + ep.episode, ep.status === 'aired' ? watch(ep) : '/series/' + ep.id),
+        node('small', [date, ep.status === 'aired' ? 'Aired · playback unverified' : 'Upcoming', ep.name].filter(Boolean).join(' · ')));
+      host.append(row);
+    }
+  }
+  const seenKey = () => 'zorvi-release-seen:' + (currentUser?.id || 'guest');
+  function render() {
+    const aired = episodeRows.filter(ep => ep.status === 'aired').reverse();
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch {}
+    const count = aired.filter(ep => !Array.isArray(seen) || !seen.includes(ep.key)).length;
+    bell.querySelector('.notice-dot').hidden = count === 0;
+    bell.setAttribute('aria-label', count ? 'Notifications, ' + count + ' new episodes' : 'Notifications');
+    releases.hidden = !currentUser;
+    const empty = unavailable ? 'Some release dates could not be loaded. Try again later.' :
+      followed.size ? 'No episodes in this window.' : 'Follow a show to see its releases here.';
+    episodeLinks($('recentReleases'), aired.slice(0, 10), empty);
+    episodeLinks($('upcomingReleases'), episodeRows.filter(ep => ep.status === 'upcoming'), empty);
+    episodeLinks($('releaseNotices'), aired, currentUser ? empty : 'Sign in to see episode updates.');
+    $('followingShows').hidden = !currentUser;
+    if (!currentUser) $('followedTitles').replaceChildren();
+    if (unavailable) $('releaseStatus').textContent = 'Some release dates are temporarily unavailable.';
+  }
+  async function refresh() {
+    const request = ++version;
+    if (!currentUser) {
+      followed = new Set(); episodeRows = []; unavailable = 0;
+      updateButton(); render(); return;
+    }
+    try {
+      const [shows, feed] = await Promise.all([api('/api/follows'), api('/api/releases')]);
+      if (request !== version) return;
+      followed = new Set(shows.ids);
+      episodeRows = feed.results;
+      unavailable = feed.unavailable;
+      $('releaseStatus').textContent = '';
+    } catch {
+      if (request !== version) return;
+      $('releaseStatus').textContent = 'Episode updates could not load. Open notifications to retry.';
+    }
+    updateButton();
+    render();
+  }
+
+  follow.addEventListener('click', async () => {
+    if (!currentUser) { location.assign(login()); return; }
+    const id = currentId();
+    if (!id) return;
+    pendingFollow = true;
+    $('followStatus').textContent = '';
+    updateButton();
+    try {
+      const remove = followed.has(Number(id));
+      await api('/api/follows/' + id, remove ? 'DELETE' : 'PUT');
+      if (remove) followed.delete(Number(id));
+      else followed.add(Number(id));
+      void refresh();
+    } catch (error) {
+      $('followStatus').textContent = error.message;
+    } finally {
+      pendingFollow = false;
+      updateButton();
+    }
+  });
+  bell.addEventListener('click', async () => {
+    if (panel.open) return;
+    panel.showModal();
+    await refresh();
+    if (!panel.open || !currentUser) return;
+    try { localStorage.setItem(seenKey(), JSON.stringify(episodeRows.filter(ep => ep.status === 'aired').map(ep => ep.key))); } catch {}
+    render();
+  });
+  $('releaseClose').addEventListener('click', () => panel.close());
+  $('followingShows').addEventListener('click', async () => {
+    const host = $('followedTitles');
+    host.replaceChildren();
+    for (const id of followed) {
+      const row = node('div');
+      const title = link('Show ' + id, '/series/' + id);
+      row.append(title, action('Unfollow', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try { await api('/api/follows/' + id, 'DELETE'); row.remove(); void refresh(); }
+        catch (error) { $('releaseStatus').textContent = error.message; button.disabled = false; }
+      }));
+      host.append(row);
+      api('/api/media/tv/' + id).then(show => { title.textContent = show.name || title.textContent; }).catch(() => {});
+    }
+  });
+  document.addEventListener('zorvi:title', updateButton);
+  document.addEventListener('zorvi:account', () => { followed = new Set(); episodeRows = []; void refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+  updateButton();
+  render();
+  void refresh();
+})();

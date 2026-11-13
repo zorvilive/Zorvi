@@ -97,7 +97,8 @@
       const body = mode === 'reset' ? { token, password: password.value } : { email: email.value.trim() };
       if (!recovery) body.password = password.value;
       const response = await fetch(`/api/auth/${endpoint}`, {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', mode: 'same-origin', credentials: 'same-origin', referrerPolicy: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       });
       const data = await response.json().catch(() => ({}));

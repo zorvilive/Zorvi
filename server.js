@@ -27,7 +27,9 @@ if (!process.env.DATABASE_URL) {
   const production = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
   const host = production ? '0.0.0.0' : '127.0.0.1';
   const port = Number(process.env.PORT) || (production ? 10000 : 3000);
-  const publicOrigin = (process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`).replace(/\/$/, '');
+  const renderUrl = process.env.RENDER_EXTERNAL_URL?.trim();
+  const publicOrigin = new URL(process.env.PUBLIC_ORIGIN?.trim() || renderUrl || `http://127.0.0.1:${port}`).origin;
+  const renderOrigin = renderUrl ? new URL(renderUrl).origin : null;
   const apiKey = process.env.TMDB_API_KEY?.trim();
   const cookieName = 'zorvi_sid';
   const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -36,6 +38,19 @@ if (!process.env.DATABASE_URL) {
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1); // Render reverse proxy.
   app.use(express.json({ limit: '12kb' }));
+
+  function isZorviOrigin(req, origin) {
+    if (origin === publicOrigin || origin === renderOrigin) return true;
+    // Use the Host received by the app. Client-supplied X-Forwarded-Host is ignored.
+    const hostname = req.get('host')?.toLowerCase();
+    if (!hostname || !/^(?:[a-z0-9.-]+|\[[a-f0-9:.]+\])(?::\d{1,5})?$/.test(hostname)) return false;
+    try {
+      const target = new URL(`${production ? 'https' : req.protocol}://${hostname}`);
+      return origin === target.origin;
+    } catch {
+      return false;
+    }
+  }
 
   // HTTPS and same-origin cookie protection for state-changing browser requests.
   app.use((req, res, next) => {
@@ -48,7 +63,7 @@ if (!process.env.DATABASE_URL) {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       const origin = req.get('origin');
       const fetchSite = req.get('sec-fetch-site');
-      if ((origin && origin !== publicOrigin) ||
+      if ((origin && !isZorviOrigin(req, origin)) ||
           (fetchSite && !['same-origin', 'none'].includes(fetchSite))) {
         return res.status(403).json({ error: 'Forbidden origin' });
       }
@@ -515,7 +530,7 @@ if (!process.env.DATABASE_URL) {
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
   app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
   app.get(['/forgot-password', '/reset-password'], (req, res) => {
-    res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
+    res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'same-origin');
     res.sendFile(page('zorvi-auth.html'));
   });
   app.get(['/profile','/profile/continue','/profile/history','/profile/movies',

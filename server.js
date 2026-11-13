@@ -449,6 +449,7 @@ if (!process.env.DATABASE_URL) {
   // Music and Live Sports & PPV (web site). These modules and pages ship with the site but were
   // no longer mounted, so /music, /sports and their APIs returned 404. Not used by /tv.
   require('./zorvi-music-routes')(app);
+  require('./zorvi-raptor-routes')(app);
   app.get([
     '/api/sports/stream/:eventId',
     '/api/sports/channels/:channelId/stream',

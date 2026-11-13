@@ -132,7 +132,11 @@ module.exports = function mountPasswordReset({
         [userId, tokenHash, Date.now()]
       );
       if (!claimed.rowCount) return false;
-      await client.query('UPDATE users SET password_hash = $1, salt = $2 WHERE id = $3', [hash, salt, userId]);
+      const updated = await client.query(
+        'UPDATE users SET password_hash = $1, salt = $2 WHERE id = $3',
+        [hash, salt, userId]
+      );
+      if (updated.rowCount !== 1) throw new Error('Password reset did not update the verified account.');
       await client.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
       return true;
     });

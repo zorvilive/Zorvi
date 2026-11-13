@@ -19,7 +19,9 @@
   const resend = $('authResend');
   const status = $('authStatus');
   const title = $('authTitle');
+  const passwordUpdated = mode === 'login' && new URLSearchParams(location.search).get('reset') === 'done';
   let token = null;
+  let verifiedEmail = '';
   let resendUntil = 0;
   let resendTimer;
   let busy = false;
@@ -74,7 +76,10 @@
     const reset = mode === 'reset';
 
     $('authEyebrow').textContent = login || register ? 'YOUR ZORVI ACCOUNT' : 'ACCOUNT RECOVERY';
-    $('authEmailField').hidden = email.disabled = reset;
+    $('authEmailField').hidden = email.disabled = reset && !verifiedEmail;
+    email.readOnly = reset || busy;
+    if (reset && verifiedEmail) email.value = verifiedEmail;
+    email.autocomplete = login || register || reset ? 'username' : 'email';
     $('authCodeField').hidden = resetCode.disabled = mode !== 'verify';
     $('authPasswordField').hidden = password.disabled = mode === 'forgot' || mode === 'verify';
     password.autocomplete = login ? 'current-password' : 'new-password';
@@ -112,6 +117,7 @@
   async function run(action, label) {
     if (busy) return;
     busy = true;
+    email.readOnly = true;
     submit.disabled = true;
     refreshResend();
     showStatus(label);
@@ -127,6 +133,7 @@
       }
     } finally {
       busy = false;
+      email.readOnly = mode === 'reset';
       submit.disabled = false;
       refreshResend();
     }
@@ -147,11 +154,13 @@
   }
 
   async function verifyCode() {
-    const data = await post('verify-reset-code', { email: email.value.trim(), code: resetCode.value });
+    const accountEmail = email.value.trim();
+    const data = await post('verify-reset-code', { email: accountEmail, code: resetCode.value });
     if (typeof data.token !== 'string' || !/^[a-f0-9]{64}$/.test(data.token)) {
       throw new Error('Unable to verify the code. Please try again.');
     }
     token = data.token;
+    verifiedEmail = accountEmail;
     resetCode.value = '';
     mode = 'reset';
     render();
@@ -164,7 +173,7 @@
     if (data.success !== true) throw new Error('Unable to save your password. Please try again.');
     token = null;
     form.reset();
-    showResult('Password updated', 'Sign in with your new password to get back to Zorvi.', 'Sign in', '/login');
+    showResult('Password updated', 'Your new password is ready to use. If your browser fills in a saved password on the next screen, replace it with the one you just chose.', 'Sign in', '/login?reset=done');
   }
 
   async function authenticate() {
@@ -184,6 +193,9 @@
   }
 
   render();
+  if (passwordUpdated) {
+    showStatus('Sign in with the password you just created. Replace any password your browser fills in automatically.');
+  }
   const toggle = $('showPassword');
   toggle.addEventListener('click', () => {
     const visible = password.type === 'password';

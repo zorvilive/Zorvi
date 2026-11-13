@@ -3,8 +3,8 @@
    browser Back/Forward work without replacing the current catalog/app. */
 (() => {
   const toPage={ '/':'home','/movies':'movies','/series':'series','/discover':'trending',
-    '/my-list':'list','/anime':'anime','/trending':'trending'};
-  const toPath={home:'/',movies:'/movies',series:'/series',trending:'/discover',anime:'/anime',list:'/my-list'};
+    '/my-list':'list','/anime':'anime','/trending':'trending','/coming-soon':'coming-soon'};
+  const toPath={home:'/',movies:'/movies',series:'/series',trending:'/discover',anime:'/anime',list:'/my-list','coming-soon':'/coming-soon'};
   const detailPattern=/^\/(movie|series)\/([1-9]\d{0,9})\/?$/;
   const watchPattern=/^\/watch\/(movie|tv)\/([1-9]\d{0,9})\/?$/;
   let internalNav=false;
@@ -17,7 +17,7 @@
     if(!control || !control.isConnected)return;
     if(control.matches('[data-page]')) {publishPath(toPath[control.dataset.page]||'/discover');return;}
     if(control.matches('.poster-card')&&control.dataset.id){
-      const match=/^(movie|tv)-([1-9]\d+)$/.exec(control.dataset.id);
+      const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(control.dataset.id);
       if(match)publishPath(`/${match[1]==='tv'?'series':'movie'}/${match[2]}`);
       return;
     }
@@ -81,7 +81,9 @@
   const path=location.pathname;
   // The app loads its catalog asynchronously. Wait for it to finish drawing
   // its first rail before restoring route-specific content.
-  if(path!=='/'){
+  if(path==='/coming-soon' || path==='/coming-soon/'){
+    navigate('coming-soon');
+  }else if(path!=='/'){
     let settled=false;
     const ready=()=>{
       if(settled)return;

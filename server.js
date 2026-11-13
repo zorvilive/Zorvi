@@ -473,7 +473,7 @@ if (!process.env.DATABASE_URL) {
   app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
   app.get(['/profile','/profile/continue','/profile/history','/profile/movies',
     '/profile/series','/profile/settings'], (req, res) => res.sendFile(page('zorvi-profile.html')));
-  app.get(['/movies','/series','/anime','/discover','/my-list','/trending',
+  app.get(['/movies','/series','/anime','/discover','/my-list','/trending','/coming-soon',
     '/movie/:id','/series/:id','/watch/:kind/:id'], (req, res) => res.sendFile(page('index.html')));
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((err, req, res, next) => {

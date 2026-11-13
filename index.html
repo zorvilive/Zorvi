@@ -43,7 +43,7 @@
       }
     }, true);
   </script>
-  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=episode-arrows">
+  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=coming-soon">
   <link rel="stylesheet" href="/assets/zorvi-progress.css">
   <style>.z-sports-tab{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:#f0e5ff;white-space:nowrap;border-radius:999px;font-weight:750;padding:10px 12px;background:linear-gradient(115deg,rgba(135,67,217,.2),rgba(20,16,38,.2));border:1px solid rgba(196,144,255,.22)}.z-sports-tab:hover,.z-sports-tab:focus-visible{color:#fff;box-shadow:0 0 25px rgba(168,97,255,.32);background:rgba(125,65,200,.3)}</style>
 <link rel="stylesheet" href="/assets/zorvi-announcement.css">
@@ -51,7 +51,7 @@
 <script src="/assets/zorvi-help.js" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-continue-actions.css">
 <script src="/assets/zorvi-continue-actions.js" defer></script>
-<link rel="stylesheet" href="/assets/zorvi-retention.css">
+<link rel="stylesheet" href="/assets/zorvi-retention.css?v=coming-soon">
 </head>
 <body>
   <section id="zorvi-load-error" role="alert">
@@ -95,6 +95,7 @@
       <button class="topnav-item" data-page="series"><svg><use href="#i-tv"/></svg>Series</button>
       <button class="topnav-item" data-page="anime"><svg><use href="#i-sparkles"/></svg>Anime</button>
       <button class="topnav-item" data-page="trending"><svg><use href="#i-zap"/></svg>Trending</button>
+      <button class="topnav-item" data-page="coming-soon"><svg aria-hidden="true"><use href="#i-clock"/></svg>Coming Soon</button>
       <a class="topnav-item z-sports-tab" href="/sports" aria-label="Live Sports and PPV">✦ <span>Sports &amp; PPV</span></a>
       <a class="topnav-item" href="/music"><svg aria-hidden="true"><use href="#i-volume"/></svg>Music</a>
       <a class="topnav-item" href="/#continue-watching"><svg aria-hidden="true"><use href="#i-film"/></svg>Continue Watching</a>
@@ -145,13 +146,13 @@
         <div class="genre-pills" id="heroGenres"><span>Drama</span><span>Sci-Fi</span><span>Adventure</span></div>
         <p class="hero-description" id="heroDescription">Find the stories you never knew you needed. Discover a universe of film, television and animation.</p>
         <div class="hero-actions">
-          <button class="btn btn-glass" id="followShow" type="button" hidden>Follow show</button>
-          <span id="followStatus" role="status"></span>
           <button class="btn btn-primary" id="detailWatch"><svg><use href="#i-play"/></svg> Watch Now</button>
           <button class="btn btn-glass" id="watchTogether" type="button" title="Host a private watch party">✦ Watch Together</button>
           <button class="btn btn-glass" id="heroSave"><svg><use href="#i-plus"/></svg><span>Add to My List</span></button>
+          <button class="btn btn-glass" id="followShow" type="button" hidden><svg aria-hidden="true"><use href="#i-bell"/></svg><span>Follow Show</span></button>
           <button class="btn btn-glass" id="heroExplore"><svg><use href="#i-info"/></svg> More Info</button>
         </div>
+        <p class="follow-status" id="followStatus" role="status"></p>
         <div class="hero-secondary-actions"><button id="trailerButton" hidden>Watch trailer ↗</button><button id="shareButton">Share ↗</button></div>
       </div>
       <button class="feature-poster" id="heroPosterButton" aria-label="Open featured title details"><img id="heroPoster" src="/assets/hero.webp" alt="Featured poster"><span class="poster-reflection"></span></button>
@@ -169,15 +170,6 @@
         <p id="zorvi-continue-status">Loading your watch list…</p>
         <div id="zorvi-continue-items" class="zorvi-continue-items"></div>
       </section>
-      <section class="zret zret-release" id="yourReleases" hidden aria-label="Releases from followed shows">
-        <p id="releaseStatus" role="status"></p>
-        <h2>New From Your Shows</h2>
-        <div id="recentReleases"></div>
-        <h2>This Week · Release Calendar</h2>
-        <div id="upcomingReleases"></div>
-        <button type="button" id="followingShows">Manage followed shows</button>
-        <div id="followedTitles"></div>
-      </section>
       <div class="section-intro"><div><p class="kicker">EXPLORE YOUR UNIVERSE</p><h2>Something worth <em>watching.</em></h2></div><div class="quick-genres" aria-label="Quick genre filters"><button data-genre="878">Sci-Fi</button><button data-genre="28">Action</button><button data-genre="9648">Mystery</button><button data-genre="16">Animation</button></div></div>
       <div class="season-feature" id="seasonFeature" hidden>
   <div class="season-feature-glow" aria-hidden="true"></div>
@@ -192,6 +184,23 @@
 </div>
 <div class="view-tools"><span class="view-tools-note"><span aria-hidden="true">✦</span> CURATED FOR YOUR NEXT MOVIE NIGHT</span><a href="/profile/settings" class="view-tools-link" aria-label="Customize Zorvi layout in profile settings">Customize layout <span class="view-layout-name" id="layoutCurrent">Cinematic</span> ↗</a></div>
 <div id="rails" class="rails"><div class="load-skeleton glass">Loading the Zorvi universe…</div></div>
+    </section>
+
+    <section class="catalog-view" id="comingSoonView" hidden aria-labelledby="comingSoonTitle">
+      <header class="catalog-heading">
+        <h1 id="comingSoonTitle">Coming Soon</h1>
+        <p>Popular movies and series premiering in the next 90 days. Release dates may vary by country.</p>
+      </header>
+      <p class="muted" id="comingSoonStatus" role="status"></p>
+      <button class="btn btn-glass" id="comingSoonRetry" type="button" hidden>Try again</button>
+      <section class="upcoming-section" aria-labelledby="comingSoonMoviesTitle">
+        <h2 id="comingSoonMoviesTitle">Upcoming Movies</h2>
+        <div class="catalog-grid" id="comingSoonMovies"></div>
+      </section>
+      <section class="upcoming-section" aria-labelledby="comingSoonSeriesTitle">
+        <h2 id="comingSoonSeriesTitle">Upcoming Series</h2>
+        <div class="catalog-grid" id="comingSoonSeries"></div>
+      </section>
     </section>
 
     <section class="catalog-view" id="catalogView" hidden>
@@ -237,17 +246,24 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script id="zorvi-main-app" src="/app.js?v=show-follows" defer></script>
-  <script src="/assets/zorvi-retention.js" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=coming-soon" defer></script>
+  <script src="/assets/zorvi-retention.js?v=coming-soon" defer></script>
   <script src="/assets/zorvi-player.js" defer></script>
-  <script src="/assets/zorvi-routes.js?v=2" defer></script>
+  <script src="/assets/zorvi-routes.js?v=coming-soon" defer></script>
   <script src="/assets/zorvi-progress.js?v=3" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
   <script src="/assets/zorvi-activity.js" defer></script>
 <script src="/assets/zorvi-announcement.js" defer></script>
 <dialog class="zret zret-dialog" id="releaseBell" aria-labelledby="releaseBellHeading">
   <header><h2 id="releaseBellHeading">Episode notifications</h2><button type="button" id="releaseClose">Close</button></header>
+  <p id="releaseStatus" role="status"></p>
   <div id="releaseNotices"></div>
+  <section id="followCalendar" hidden aria-labelledby="followCalendarTitle">
+    <h3 id="followCalendarTitle">This Week</h3>
+    <div id="upcomingReleases"></div>
+    <button type="button" id="followingShows">Manage followed shows</button>
+    <div id="followedTitles"></div>
+  </section>
 </dialog>
 </body>
 </html>

@@ -31,7 +31,7 @@ function guestSaved(){try{const data=JSON.parse(localStorage.getItem(GUEST_KEY)|
 function updateSaves(){const badge=$('listBadge');badge.textContent=String(saved.size);badge.hidden=!saved.size;const button=$('heroSave');if(featured){let yes=saved.has(featured.id);button.innerHTML=icon(yes?'check':'plus')+`<span>${yes?'In My List':'Watchlist'}</span>`;button.setAttribute('aria-pressed',String(yes));button.disabled=savedBusy}if(page==='list')renderCatalog()}
 async function syncWatchlist(){const data=await api('/api/watchlist');saved.clear();for(const raw of data.results||[]){const clean=cleanSaved(raw);if(clean){saved.set(clean.id,clean);byId.set(clean.id,clean)}}updateSaves()}
 async function toggleSaved(){if(!featured||savedBusy)return;if(!authReady){notify('Checking your session. Try again shortly.');return}savedBusy=true;updateSaves();const item=featured;const existed=saved.has(item.id);try{if(currentUser){if(existed){await api(`/api/watchlist/${encodeURIComponent(item.id)}`,{method:'DELETE'});saved.delete(item.id)}else{const data=await api('/api/watchlist',{method:'POST',body:JSON.stringify({id:item.id})});const clean=cleanSaved(data.item);if(!clean)throw new Error('Invalid saved-title response');saved.set(item.id,clean)}}else{if(existed)saved.delete(item.id);else saved.set(item.id,item);localStorage.setItem(GUEST_KEY,JSON.stringify([...saved.values()]))}notify(existed?'Removed from My List':'Added to My List')}catch(e){notify(`Could not update watchlist: ${e.message}`)}finally{savedBusy=false;updateSaves()}}
-function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(safeImage(landscape?(item.backdrop||item.image):item.image))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(item.badge||'DISCOVER')}</span><span class="poster-play">${icon('play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.year)} · ${escapeHTML(item.type)}</span></span><span class="poster-rating">${escapeHTML(item.rating)} ★</span></span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
+function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(safeImage(landscape?(item.backdrop||item.image):item.image))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(item.badge||'DISCOVER')}</span><span class="poster-play">${icon(item.upcomingDate?'info':'play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.upcomingDate||item.year)} · ${escapeHTML(item.type)}</span></span>${item.upcomingDate?'':`<span class="poster-rating">${escapeHTML(item.rating)} ★</span>`}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
 
 function renderRails(){
   const defaults=[
@@ -230,6 +230,51 @@ function refreshFullCatalog(){
   else renderCatalog();
 }
 
+let comingSoonRequest;
+let comingSoonLoadedAt = 0;
+async function loadComingSoon() {
+  if (comingSoonRequest || Date.now() - comingSoonLoadedAt < 15 * 60 * 1000) return;
+  const status = $('comingSoonStatus');
+  const retry = $('comingSoonRetry');
+  const view = $('comingSoonView');
+  status.textContent = 'Loading upcoming releases…';
+  retry.hidden = true;
+  view.setAttribute('aria-busy', 'true');
+  comingSoonRequest = api('/api/coming-soon');
+  try {
+    const { movies, series } = await comingSoonRequest;
+    const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    for (const [host, releases, source] of [
+      [$('comingSoonMovies'), movies, 'movies'],
+      [$('comingSoonSeries'), series, 'series']
+    ]) {
+      host.replaceChildren();
+      for (const raw of releases || []) {
+        const item = normalize(raw, source);
+        const date = new Date(raw.upcoming_date + 'T00:00:00Z');
+        if (!item || !Number.isFinite(date.getTime())) continue;
+        host.append(poster({ ...item, badge: 'COMING SOON', upcomingDate: dateFormat.format(date) }));
+      }
+      if (!host.childElementCount) {
+        const empty = document.createElement('p');
+        empty.className = 'empty-state';
+        empty.textContent = releases ? 'No upcoming releases found.' : 'These releases are temporarily unavailable.';
+        host.append(empty);
+      }
+    }
+    const complete = Array.isArray(movies) && Array.isArray(series);
+    status.textContent = complete ? '' : 'Some upcoming releases could not load.';
+    retry.hidden = complete;
+    if (complete) comingSoonLoadedAt = Date.now();
+  } catch {
+    status.textContent = 'Upcoming releases could not load.';
+    retry.hidden = false;
+  } finally {
+    view.setAttribute('aria-busy', 'false');
+    comingSoonRequest = null;
+  }
+}
+
 function syncView(){
   document.body.classList.toggle('is-detail-page',detailMode);
   const home=page==='home';
@@ -237,7 +282,8 @@ function syncView(){
   $('featurePanel').hidden=!detailMode;
   $('detailBack').hidden=!detailMode;
   $('discoverView').hidden=!home||detailMode;
-  $('catalogView').hidden=home||detailMode;
+  $('catalogView').hidden=home||detailMode||page==='coming-soon';
+  $('comingSoonView').hidden=detailMode||page!=='coming-soon';
   document.querySelectorAll('[data-page]').forEach(b=>{
     const yes=b.dataset.page===page;
     b.classList.toggle('is-active',yes);
@@ -250,9 +296,15 @@ function navigate(next){
   ++detailToken; ++episodeRequestVersion;
   syncView();
   $('filters').hidden=next==='list';
-  if(isFullBrowse(next)){configureBrowseFilters(next);void loadBrowseChunk(true);}else{clearBrowse();if(next!=='home')renderCatalog();}
+  if(isFullBrowse(next)){configureBrowseFilters(next);void loadBrowseChunk(true);}
+  else {
+    clearBrowse();
+    if(next==='coming-soon')void loadComingSoon();
+    else if(next!=='home')renderCatalog();
+  }
   $('sidebar').classList.remove('mobile-open');
   $('topnav')?.classList.remove('mobile-open');
+  $('openMobileMenu')?.setAttribute('aria-expanded','false');
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -429,9 +481,10 @@ async function logout(){if(accountBusy)return;accountBusy=true;try{await api('/a
 async function initSession(){try{const result=await api('/api/auth/me');if(result.user?.email){currentUser=result.user;await syncWatchlist()}else{currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i))}authReady=true;updateAccountView();updateSaves();applyLayout()}catch(e){authReady=false;notify('Account connection unavailable. Check your local server.');console.warn(e)}}
 async function loadCatalog(){const names=['trending','movies','series','anime'];const results=await Promise.allSettled(names.map(async name=>{const json=await api(`/api/${name}`);return (json.results||[]).map(raw=>normalize(raw,name)).filter(Boolean)}));let count=0;results.forEach((result,i)=>{if(result.status==='fulfilled'){catalog[names[i]]=result.value;count++}else console.warn('Catalog',names[i],result.reason)});if(count){renderRails();void loadCollections();const featuredCandidates=[...catalog.trending,...catalog.movies]
   .filter(x=>x.type==='Movie' && x.backdrop && x.image && ![10767,10764,10763].some(g=>x.genreIds?.includes(g)) && Number(x.rating)>=6.5);
-const first=featuredCandidates[0] || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first)void selectTitle(first,false,false);const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(page!=='home'&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
+const first=featuredCandidates[0] || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first&&!featured&&!detailMode)displayHero(first);const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
 function populateYears(){const select=$('yearFilter');const current=new Date().getFullYear();for(let y=current;y>=1970;y--){const opt=document.createElement('option');opt.value=String(y);opt.textContent=String(y);select.append(opt)}}
 function wire(){if($('seasonExplore'))$('seasonExplore').addEventListener('click',()=>{$('rail-christmas')?.scrollIntoView({behavior:'smooth',block:'start'});});
+  $('comingSoonRetry').addEventListener('click',loadComingSoon);
   if($('seasonYear'))$('seasonYear').textContent=String(new Date().getFullYear());document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.page)));document.querySelectorAll('[data-genre]').forEach(button=>button.addEventListener('click',()=>{$('genreFilter').value=button.dataset.genre;navigate('movies')}));$('genreFilter').addEventListener('change',refreshFullCatalog);$('yearFilter').addEventListener('change',refreshFullCatalog);$('sortFilter').addEventListener('change',refreshFullCatalog);$('loadMore').addEventListener('click',()=>void loadBrowseChunk(false));$('openSearch').addEventListener('click',openSearch);$('searchInput').addEventListener('input',e=>searchTitles(e.target.value));$('openAccount').addEventListener('click',openAccount);$('accountForm').addEventListener('submit',e=>void submitLogin(e));$('tabLogin').addEventListener('click',()=>switchLogin('login'));$('tabRegister').addEventListener('click',()=>switchLogin('register'));$('logoutButton').addEventListener('click',()=>void logout());$('heroSave').addEventListener('click',()=>void toggleSaved());$('heroExplore').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('heroPosterButton').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('detailBack').addEventListener('click',()=>navigate('home'));$('shareButton').addEventListener('click',async()=>{const url=location.href.split('#')[0]+(featured?`#${featured.id}`:'');try{await navigator.clipboard.writeText(url);notify('Link copied')}catch{notify('Share this page: '+url)}});$('trailerButton').addEventListener('click',async()=>{if(!featured)return;if(!detailMode)await selectTitle(featured,true,true);currentTab='trailers';renderTabs();void renderTab();$('featurePanel').scrollIntoView({behavior:'smooth'})});$('watchTogether').addEventListener('click',async()=>{
     if(!featured || !isValidId(featured.id)){notify('Choose a movie or episode first.');return;}
     if(!authReady){notify('Checking your login. Please try again.');return;}

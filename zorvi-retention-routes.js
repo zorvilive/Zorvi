@@ -6,6 +6,52 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
   const validShow = id => /^[1-9]\d{0,9}$/.test(id);
   const validTitle = id => typeof id === 'string' && /^(movie|tv)-[1-9]\d{0,9}$/.test(id);
   const cache = new Map();
+  const upcomingCache = new Map();
+
+  function loadUpcoming(kind, start, end) {
+    const cached = upcomingCache.get(kind);
+    if (cached?.start === start && cached.until > Date.now()) return cached.promise;
+    const dateField = kind === 'movie' ? 'release_date' : 'first_air_date';
+    const dateFilter = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const promise = tmdb('/discover/' + kind, {
+      sort_by: 'popularity.desc',
+      include_adult: false,
+      [dateFilter + '.gte']: start,
+      [dateFilter + '.lte']: end
+    }).then(data => {
+      const seen = new Set();
+      const results = [];
+      for (const item of data.results) {
+        const date = item?.[dateField];
+        if (!item || !validShow(item.id) || seen.has(item.id) || item.adult ||
+            !(item.title || item.name) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            date < start || date > end) continue;
+        seen.add(item.id);
+        results.push({ ...item, media_type: kind, upcoming_date: date });
+        if (results.length === 12) break;
+      }
+      return results;
+    });
+    upcomingCache.set(kind, { start, until: Date.now() + 15 * 60 * 1000, promise });
+    promise.catch(() => {
+      if (upcomingCache.get(kind)?.promise === promise) upcomingCache.delete(kind);
+    });
+    return promise;
+  }
+
+  app.get('/api/coming-soon', asyncHandler(async (req, res) => {
+    const now = Date.now();
+    const start = new Date(now + 86400000).toISOString().slice(0, 10);
+    const end = new Date(now + 90 * 86400000).toISOString().slice(0, 10);
+    const [movies, series] = await Promise.allSettled([
+      loadUpcoming('movie', start, end),
+      loadUpcoming('tv', start, end)
+    ]);
+    if (movies.status === 'rejected' && series.status === 'rejected') {
+      return res.status(503).json({ error: 'Coming Soon is temporarily unavailable.' });
+    }
+    res.json({ movies: movies.value ?? null, series: series.value ?? null });
+  }));
 
   function loadShow(id) {
     const cached = cache.get(id);

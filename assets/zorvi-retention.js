@@ -125,7 +125,6 @@
   if (!follow) return;
   const bell = $('notifications');
   const panel = $('releaseBell');
-  const releases = $('yourReleases');
   let followed = new Set();
   let episodeRows = [];
   let version = 0;
@@ -137,7 +136,7 @@
     const id = currentId();
     follow.hidden = !id;
     follow.disabled = pendingFollow;
-    follow.textContent = followed.has(Number(id)) ? 'Following' : 'Follow show';
+    follow.querySelector('span').textContent = followed.has(Number(id)) ? 'Following' : 'Follow Show';
     follow.setAttribute('aria-pressed', String(followed.has(Number(id))));
   }
   function episodeLinks(host, rows, empty) {
@@ -160,13 +159,11 @@
     const count = aired.filter(ep => !Array.isArray(seen) || !seen.includes(ep.key)).length;
     bell.querySelector('.notice-dot').hidden = count === 0;
     bell.setAttribute('aria-label', count ? 'Notifications, ' + count + ' new episodes' : 'Notifications');
-    releases.hidden = !currentUser;
     const empty = unavailable ? 'Some release dates could not be loaded. Try again later.' :
       followed.size ? 'No episodes in this window.' : 'Follow a show to see its releases here.';
-    episodeLinks($('recentReleases'), aired.slice(0, 10), empty);
     episodeLinks($('upcomingReleases'), episodeRows.filter(ep => ep.status === 'upcoming'), empty);
     episodeLinks($('releaseNotices'), aired, currentUser ? empty : 'Sign in to see episode updates.');
-    $('followingShows').hidden = !currentUser;
+    $('followCalendar').hidden = !currentUser;
     if (!currentUser) $('followedTitles').replaceChildren();
     if (unavailable) $('releaseStatus').textContent = 'Some release dates are temporarily unavailable.';
   }

@@ -91,7 +91,7 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
   const allowedSports=new Set(['All','Football','American Football','Boxing','MMA','Basketball','Motorsport','Hockey','Baseball']);
   function stateFromLocation(){const params=new URLSearchParams(location.search);const requested=params.get('sport')||'All';return {sport:allowedSports.has(requested)?requested:'All',view:['ppv','tv','uk'].includes(params.get('view'))?params.get('view'):'all'}}
   const initial=stateFromLocation();
-  const state={events:[],channels:[],sportChannels:[],tvTotal:0,sportTotal:0,tvHasMore:false,sportHasMore:false,tvPage:0,sportPage:0,tvCategory:'all',tvCountry:'',countries:[],sportsError:null,tvError:null,sport:initial.sport,view:initial.view,term:'',updatedAt:null,source:''};
+  const state={events:[],channels:[],sportChannels:[],tvTotal:0,sportTotal:0,tvHasMore:false,sportHasMore:false,tvPage:0,sportPage:0,tvCategory:'all',tvCountry:'',countries:[],sportsError:null,tvError:null,sport:initial.sport,view:initial.view,term:'',eventError:false};
   function updateNav(){for(const a of $('sportsTopNav').querySelectorAll('a')){const selected=a.dataset.view?state.view===a.dataset.view:state.view==='all'&&a.dataset.sport===state.sport;a.classList.toggle('active',selected);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
     const title=state.view==='uk'?'UK TV':state.view==='tv'?'Live TV':state.view==='ppv'?'Pay-per-view':state.sport==='All'?'All sports':state.sport; $('filterTitle').textContent=title;
   }
@@ -181,11 +181,34 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
     $('ukFeatured').classList.toggle('hidden',state.view!=='uk');
     $('tvSection').classList.toggle('hidden',!['tv','uk'].includes(state.view));$('sportChannelsSection').classList.toggle('hidden',state.view!=='all');$('liveSection').classList.toggle('hidden',state.view!=='all');$('upcomingSection').classList.toggle('hidden',state.view!=='all');$('ppvSection').classList.toggle('hidden',['tv','uk'].includes(state.view));renderTV();renderSportTV();$('tvMore').classList.toggle('hidden',!state.tvHasMore);$('sportMore').classList.toggle('hidden',!state.sportHasMore);$('tvStatus').textContent=state.tvError|| (state.tvTotal?('Showing '+state.channels.length+' of '+state.tvTotal+' channels'):'No channels currently match');$('sportsStatus').textContent=state.sportsError|| (state.sportTotal?('Showing '+state.sportChannels.length+' of '+state.sportTotal+' sports channels'):'No sports channels currently match');
     $('liveMeta').textContent=live.length?'Live fixtures: '+live.length:'';
+    if(state.eventError){
+      for(const id of ['liveList','ppvList','upcomingList']){
+        $(id).replaceChildren(empty('Listings unavailable','The events service is temporarily unavailable.'));
+      }
+      return;
+    }
     renderSection('liveList',live,'No live matches at the moment','Check upcoming fixtures below. Live status is updated from the event feed.');
-    renderSection('ppvList',ppv,'No PPV events listed yet','Upcoming PPV cards appear when verified event listings are configured. Regular league fixtures are listed below.');
+    renderSection('ppvList',ppv,'No PPV events listed yet','Pay-per-view events appear here when the provider identifies them as PPV.');
     renderSection('upcomingList',upcoming,'Nothing matches these filters','Try All sports or clear the search.');
   }
-  async function fetchFeed(){try{const r=await fetch('/api/sports/events',{credentials:'same-origin',headers:{Accept:'application/json'}});if(!r.ok)throw new Error('Event service returned '+r.status);const d=await r.json();if(!Array.isArray(d.events))throw new Error('Unexpected feed response');state.events=d.events;state.updatedAt=d.updatedAt;state.source=d.source||'Sports feeds';$('updateState').textContent=(d.partial?'Some leagues temporarily unavailable · ':'')+'Updated '+new Date(d.updatedAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+' · '+state.source;render()}catch(err){$('updateState').textContent='Sports feed temporarily unavailable';$('liveList').replaceChildren(empty('Unable to load live events','Please refresh this page shortly. '+err.message));$('ppvList').replaceChildren(empty('Listings unavailable','The events service is temporarily unavailable.'));$('upcomingList').replaceChildren(empty('Fixtures unavailable','The events service is temporarily unavailable.'))}}
+  async function fetchFeed(){
+    try{
+      const r=await fetch('/api/sports/cinevid/events',{
+        credentials:'same-origin',signal:AbortSignal.timeout(8000),headers:{Accept:'application/json'}
+      });
+      if(!r.ok)throw Error('Event service returned '+r.status);
+      const data=await r.json();
+      if(!Array.isArray(data.events))throw Error('Unexpected feed response');
+      state.events=data.events;
+      state.eventError=false;
+      $('updateState').textContent='Updated '+new Date(data.updatedAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    }catch{
+      state.events=[];
+      state.eventError=true;
+      $('updateState').textContent='Sports feed temporarily unavailable';
+    }
+    render();
+  }
 
   let catalogSequence=0, searchDelay;
   async function fetchChannels(reset=true){
@@ -380,6 +403,7 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
   }
   async function startWatchPage(event){
     const token=++playbackGeneration;
+    const cinevidEvent=event.kind==='event'&&event.id.startsWith('cinevid:');
     $('viewerTitle').textContent=event.title;
     document.title=event.title+' | Zorvi Sports';
     document.documentElement.classList.add('watch-mode');
@@ -392,12 +416,29 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
     for(const channel of configuredChannels){const opt=el('option','',channel.title);opt.value=channel.id;select.append(opt)}
     select.value=event.id;
     clearPlayer();$('playerInfo').replaceChildren();
-    if(!event.video){
+    if(!event.video&&!cinevidEvent){
       playerNode().append(el('div','playempty','There is no configured video stream for this event.'));
       return;
     }
     playerNode().append(el('div','playempty','Looking for playable sources…'));
     try{
+      if(cinevidEvent){
+        const response=await fetch('/api/sports/cinevid/events/'+encodeURIComponent(event.id),{
+          headers:{Accept:'application/json'},signal:AbortSignal.timeout(8000)
+        });
+        const result=await response.json();
+        if(token!==playbackGeneration)return;
+        if(!response.ok)throw Error(result.error||'Event unavailable.');
+        event={...result.event,kind:'event'};
+        $('viewerTitle').textContent=event.title;
+        document.title=event.title+' | Zorvi Sports';
+        $('watchSubtitle').textContent=event.league||event.sport;
+        if(!event.video){
+          playerNode().replaceChildren(el('div','playempty','Scheduled for '+startTime(event)+'. Check back when the event goes live.'));
+          return;
+        }
+        playCandidates(event,result.sources,token);return;
+      }
       if(event.kind==='configured-channel'){
         const existing=configuredChannelById.get(event.id)?.sources||[];
         const catalog=await fetch('/api/sports/channels/'+encodeURIComponent(event.id)+'/alternatives',{
@@ -413,8 +454,8 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
       if(event.kind==='uk-official'&&Array.isArray(event.sources)){
         playCandidates(event,event.sources,token);return;
       }
-      const route=event.kind==='channel'?'/api/sports/channels/'+encodeURIComponent(event.id)+'/stream':
-        '/api/sports/stream/'+encodeURIComponent(event.id);
+      if(event.kind!=='channel')throw Error('Choose a current event from Sports & PPV.');
+      const route='/api/sports/channels/'+encodeURIComponent(event.id)+'/stream';
       const r=await fetch(route,{credentials:'same-origin',headers:{Accept:'application/json'}});
       if(token!==playbackGeneration)return;
       if(!r.ok)throw Error('Zorvi could not retrieve stream details (HTTP '+r.status+').');
@@ -450,7 +491,7 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
     }
   }else{
     fetchFeed();fetchChannels(true);
-    const timer=setInterval(()=>{if(document.visibilityState==='visible'){fetchFeed();fetchChannels(true)}},120000);
+    const timer=setInterval(()=>{if(document.visibilityState==='visible'){fetchFeed();fetchChannels(true)}},60000);
     window.addEventListener('pagehide',()=>clearInterval(timer));
   }
   window.addEventListener('pagehide',()=>{playbackGeneration++;clearPlayer()});

@@ -451,6 +451,7 @@ if (!process.env.DATABASE_URL) {
   require('./zorvi-music-routes')(app);
   require('./zorvi-sports-routes')(app);
   require('./zorvi-famelack-routes')(app);
+  require('./zorvi-cinevid-events')(app);
 
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler

@@ -183,7 +183,7 @@ if (!process.env.DATABASE_URL) {
       next();
     } catch (err) { next(err); }
   }
-  async function createSession(req, res, userId, verifiedHash) {
+  async function createSession(req, res, userId, verifiedHash, persistent = true) {
     const oldToken = getToken(req);
     const token = crypto.randomBytes(32).toString('hex');
     const created = await transaction(async client => {
@@ -195,9 +195,9 @@ if (!process.env.DATABASE_URL) {
       return true;
     });
     if (!created) return false;
-    res.cookie(cookieName, token, {
-      httpOnly: true, secure: production, sameSite: 'strict', path: '/', maxAge: sessionAge
-    });
+    const options = { httpOnly: true, secure: production, sameSite: 'strict', path: '/' };
+    if (persistent) options.maxAge = sessionAge;
+    res.cookie(cookieName, token, options);
     return true;
   }
   function credentialsValid(email, password) {
@@ -238,7 +238,7 @@ if (!process.env.DATABASE_URL) {
     res.status(201).json({ user: { id: Number(row.id), email: normalized } });
   }));
   app.post('/api/auth/login', authLimit, asyncHandler(async (req, res) => {
-    const { email, password } = req.body || {};
+    const { email, password, stayLoggedIn } = req.body || {};
     if (typeof email !== 'string' || email.length > 254 || typeof password !== 'string' || password.length > 128) {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
@@ -247,7 +247,7 @@ if (!process.env.DATABASE_URL) {
     const computed = Buffer.from(await passwordHash(password, user?.salt || dummySalt), 'hex');
     const expected = Buffer.from(user?.password_hash || '00'.repeat(64), 'hex');
     if (!user || computed.length !== expected.length || !crypto.timingSafeEqual(computed, expected) ||
-        !await createSession(req, res, user.id, user.password_hash)) {
+        !await createSession(req, res, user.id, user.password_hash, stayLoggedIn !== false)) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     res.json({ user: { id: Number(user.id), email: user.email } });
@@ -262,6 +262,7 @@ if (!process.env.DATABASE_URL) {
   const initPasswordReset = require('./zorvi-password-reset')({
     app, query, transaction, passwordHash, digest, asyncHandler, publicOrigin,
     requestLimit: limit('password-reset-request', 5, 15 * 60000),
+    verifyLimit: limit('password-reset-verify', 12, 15 * 60000),
     resetLimit: limit('password-reset-complete', 8, 15 * 60000)
   });
 

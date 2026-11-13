@@ -8,4 +8,8 @@ TMDB metadata region filters DO NOT confirm streaming availability or territoria
 
 The mobile bundle is built into the web pages and uses the existing standalone app manifest. Deploy the root project and its `assets/` directory together.
 
-For reset emails, set `RESEND_API_KEY` and `PASSWORD_RESET_FROM` in the Render web service's environment. Use a Resend API key with permission to send email and a From address on a verified domain, for example `Zorvi <accounts@your-domain.example>`. Set `PUBLIC_ORIGIN` to Zorvi's canonical HTTPS origin if you use a custom domain. The server creates its reset-token table on startup. Resend setup is required for email delivery.
+For reset emails, set `RESEND_API_KEY` and `PASSWORD_RESET_FROM` in the Render web service's environment. Use a Resend API key with permission to send email and a From address on a verified domain, for example `Zorvi <accounts@your-domain.example>`. Set `PUBLIC_ORIGIN` to Zorvi's canonical HTTPS origin if you use a custom domain. Resend setup is required for email delivery.
+
+The server updates its password recovery table on startup. New requests send a six-digit code that expires after 10 minutes. A successful verification grants 10 minutes to choose a new password. Previously emailed reset links remain usable until their original expiration.
+
+The sign-in page's **Stay logged in** checkbox keeps its login cookie for up to seven days. Leaving it unchecked uses a browser-session cookie.

@@ -3,72 +3,187 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const path = location.pathname.replace(/\/$/, '');
-  const mode = {
+  let mode = {
     '/register': 'register',
     '/forgot-password': 'forgot',
-    '/reset-password': 'reset'
+    '/reset-password': 'verify'
   }[path] || 'login';
+
   const form = $('authForm');
   const email = $('email');
+  const resetCode = $('resetCode');
   const password = $('password');
   const confirmation = $('confirmPassword');
+  const stayLoggedIn = $('stayLoggedIn');
   const submit = $('authButton');
+  const resend = $('authResend');
   const status = $('authStatus');
-  const recovery = mode === 'forgot' || mode === 'reset';
-  const newPassword = mode === 'register' || mode === 'reset';
-  const endpoint = {
-    login: 'login', register: 'register', forgot: 'forgot-password', reset: 'reset-password'
-  }[mode];
-  const token = mode === 'reset' ? new URLSearchParams(location.hash.slice(1)).get('token') : null;
-  if (mode === 'reset') {
+  const title = $('authTitle');
+  let token = null;
+  let resendUntil = 0;
+  let resendTimer;
+  let busy = false;
+
+  // Previously emailed links remain usable until their original expiration.
+  if (path === '/reset-password') {
+    const legacyToken = new URLSearchParams(location.hash.slice(1)).get('token');
+    if (/^[a-f0-9]{64}$/.test(legacyToken || '')) {
+      token = legacyToken;
+      mode = 'reset';
+    }
     window.addEventListener('hashchange', () => {
       if (new URLSearchParams(location.hash.slice(1)).has('token')) location.reload();
     });
-  }
-  if (mode === 'reset' && location.hash) {
-    history.replaceState(history.state, '', location.pathname + location.search);
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
   }
 
-  const copy = {
+  const pageCopy = {
     login: ['Welcome back', 'Sign in to pick up where you left off.', 'Sign in'],
     register: ['Create your account', 'Save your list and keep watching across devices.', 'Create account'],
-    forgot: ['Forgot your password?', 'Enter the email you use for Zorvi and we’ll send you a reset link.', 'Send reset link'],
+    forgot: ['Forgot your password?', 'Enter the email you use for Zorvi and we’ll send you a six-digit code.', 'Email me a code'],
+    verify: ['Enter your reset code', 'Enter the six-digit code from your email. The code expires after 10 minutes.', 'Verify code'],
     reset: ['Choose a new password', 'Use at least 12 characters for your new password.', 'Reset password']
-  }[mode];
+  };
 
   function showStatus(message, error = false) {
     status.textContent = message;
     status.classList.toggle('is-error', error);
   }
 
-  function showResult(title, caption, linkLabel, href) {
-    $('authTitle').textContent = title;
+  function showResult(heading, caption, linkLabel, href) {
+    title.textContent = heading;
     $('authCaption').textContent = caption;
     form.hidden = true;
+    resend.hidden = true;
     $('authSwitch').hidden = true;
     $('authNext').textContent = linkLabel;
     $('authNext').href = href;
     $('authResult').hidden = false;
     showStatus('');
-    $('authTitle').focus();
+    title.focus();
   }
 
-  [$('authTitle').textContent, $('authCaption').textContent, submit.textContent] = copy;
-  document.title = `${copy[0]} | Zorvi`;
-  $('authEyebrow').textContent = recovery ? 'ACCOUNT RECOVERY' : 'YOUR ZORVI ACCOUNT';
-  $('authEmailField').hidden = mode === 'reset';
-  email.disabled = mode === 'reset';
-  $('authPasswordField').hidden = mode === 'forgot';
-  password.disabled = mode === 'forgot';
-  password.autocomplete = newPassword ? 'new-password' : 'current-password';
-  $('authPasswordLabel').textContent = mode === 'reset' ? 'New password' : 'Password';
-  $('forgotPassword').hidden = mode !== 'login';
-  $('authConfirmField').hidden = mode !== 'reset';
-  confirmation.disabled = mode !== 'reset';
-  $('authSwitchText').textContent = mode === 'login' ? 'New to Zorvi? ' : mode === 'register' ? 'Already have an account? ' : '';
-  $('authSwitchLink').textContent = mode === 'login' ? 'Create an account' : recovery ? 'Back to sign in' : 'Sign in';
-  $('authSwitchLink').href = mode === 'login' ? '/register' : '/login';
+  function render() {
+    const [heading, caption, label] = pageCopy[mode];
+    title.textContent = heading;
+    $('authCaption').textContent = caption;
+    submit.textContent = label;
+    document.title = heading + ' | Zorvi';
+    const login = mode === 'login';
+    const register = mode === 'register';
+    const reset = mode === 'reset';
 
+    $('authEyebrow').textContent = login || register ? 'YOUR ZORVI ACCOUNT' : 'ACCOUNT RECOVERY';
+    $('authEmailField').hidden = email.disabled = reset;
+    $('authCodeField').hidden = resetCode.disabled = mode !== 'verify';
+    $('authPasswordField').hidden = password.disabled = mode === 'forgot' || mode === 'verify';
+    password.autocomplete = login ? 'current-password' : 'new-password';
+    $('authPasswordLabel').textContent = reset ? 'New password' : 'Password';
+    $('authLoginOptions').hidden = stayLoggedIn.disabled = !login;
+    $('authConfirmField').hidden = confirmation.disabled = !reset;
+    resend.hidden = mode !== 'verify';
+    $('authSwitchText').textContent = login ? 'New to Zorvi? ' : register ? 'Already have an account? ' : '';
+    $('authSwitchLink').textContent = login ? 'Create an account' : register ? 'Sign in' : 'Back to sign in';
+    $('authSwitchLink').href = login ? '/register' : '/login';
+  }
+
+  function refreshResend() {
+    const seconds = Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000));
+    resend.disabled = busy || seconds > 0;
+    resend.textContent = seconds ? 'Send a new code in ' + seconds + 's' : 'Send a new code';
+    if (!seconds || resend.hidden) clearInterval(resendTimer);
+  }
+
+  async function post(endpoint, body) {
+    const response = await fetch('/api/auth/' + endpoint, {
+      method: 'POST', mode: 'same-origin', credentials: 'same-origin', referrerPolicy: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.error || 'Something went wrong. Please try again.');
+      error.code = data.code;
+      throw error;
+    }
+    return data;
+  }
+
+  async function run(action, label) {
+    if (busy) return;
+    busy = true;
+    submit.disabled = true;
+    refreshResend();
+    showStatus(label);
+    try {
+      await action();
+    } catch (error) {
+      if (error.code === 'invalid_reset') {
+        token = null;
+        form.reset();
+        showResult('Start a new reset', error.message, 'Request a new code', '/forgot-password');
+      } else {
+        showStatus(error.message, true);
+      }
+    } finally {
+      busy = false;
+      submit.disabled = false;
+      refreshResend();
+    }
+  }
+
+  async function sendCode() {
+    const data = await post('forgot-password', { email: email.value.trim() });
+    if (data.accepted !== true) throw new Error('Unable to request a code. Please try again.');
+    mode = 'verify';
+    if (location.pathname !== '/reset-password') history.replaceState(history.state, '', '/reset-password');
+    resetCode.value = '';
+    render();
+    resendUntil = Date.now() + 120_000;
+    clearInterval(resendTimer);
+    resendTimer = setInterval(refreshResend, 1000);
+    showStatus('If a Zorvi account uses that address, check your inbox or spam folder for the code.');
+    resetCode.focus();
+  }
+
+  async function verifyCode() {
+    const data = await post('verify-reset-code', { email: email.value.trim(), code: resetCode.value });
+    if (typeof data.token !== 'string' || !/^[a-f0-9]{64}$/.test(data.token)) {
+      throw new Error('Unable to verify the code. Please try again.');
+    }
+    token = data.token;
+    resetCode.value = '';
+    mode = 'reset';
+    render();
+    showStatus('');
+    title.focus();
+  }
+
+  async function resetPassword() {
+    const data = await post('reset-password', { token, password: password.value });
+    if (data.success !== true) throw new Error('Unable to save your password. Please try again.');
+    token = null;
+    form.reset();
+    showResult('Password updated', 'Sign in with your new password to get back to Zorvi.', 'Sign in', '/login');
+  }
+
+  async function authenticate() {
+    const body = { email: email.value.trim(), password: password.value };
+    if (mode === 'login') body.stayLoggedIn = stayLoggedIn.checked;
+    const data = await post(mode, body);
+    if (!data.user) throw new Error('Unable to sign in. Please try again.');
+    const wanted = new URLSearchParams(location.search).get('return');
+    let target = '/profile';
+    if (wanted?.startsWith('/')) {
+      try {
+        const requested = new URL(wanted, location.origin);
+        if (requested.origin === location.origin && !requested.username && !requested.password) target = requested.href;
+      } catch { /* Use the profile page if the return URL is malformed. */ }
+    }
+    location.assign(target);
+  }
+
+  render();
   const toggle = $('showPassword');
   toggle.addEventListener('click', () => {
     const visible = password.type === 'password';
@@ -78,57 +193,26 @@
   });
   confirmation.addEventListener('input', () => confirmation.setCustomValidity(''));
   password.addEventListener('input', () => confirmation.setCustomValidity(''));
+  resetCode.addEventListener('input', () => {
+    resetCode.value = resetCode.value.replace(/[^0-9]/g, '');
+  });
 
-  if (mode === 'reset' && !/^[a-f0-9]{64}$/.test(token || '')) {
-    showResult('Reset link unavailable', 'Open the link from your reset email or request a new one.', 'Request a new link', '/forgot-password');
-    return;
-  }
+  resend.addEventListener('click', () => {
+    if (email.reportValidity()) void run(sendCode, 'Requesting a new code.');
+  });
 
-  form.addEventListener('submit', async (event) => {
+  form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (mode === 'reset' && confirmation.value !== password.value) {
       confirmation.setCustomValidity('The passwords must match.');
       confirmation.reportValidity();
       return;
     }
-    submit.disabled = true;
-    showStatus(mode === 'forgot' ? 'Requesting a reset link…' : mode === 'reset' ? 'Saving your password…' : 'Connecting…');
-    try {
-      const body = mode === 'reset' ? { token, password: password.value } : { email: email.value.trim() };
-      if (!recovery) body.password = password.value;
-      const response = await fetch(`/api/auth/${endpoint}`, {
-        method: 'POST', mode: 'same-origin', credentials: 'same-origin', referrerPolicy: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (mode === 'reset' && response.status === 400 && /reset link/.test(data.error || '')) {
-        showResult('This link has expired or been used', 'Request a fresh reset link to choose a new password.', 'Request a new link', '/forgot-password');
-        return;
-      }
-      if (!response.ok || !(data.user || data.accepted || data.success)) {
-        throw new Error(data.error || 'Something went wrong. Please try again.');
-      }
-      if (mode === 'forgot') {
-        showResult('Check your inbox', 'If a Zorvi account uses that address, a reset link will arrive shortly. Check spam or junk if you don’t see it.', 'Back to sign in', '/login');
-      } else if (mode === 'reset') {
-        form.reset();
-        showResult('Password updated', 'Sign in with your new password to get back to Zorvi.', 'Sign in', '/login');
-      } else {
-        const wanted = new URLSearchParams(location.search).get('return');
-        let target = '/profile';
-        if (wanted?.startsWith('/')) {
-          try {
-            const requested = new URL(wanted, location.origin);
-            if (requested.origin === location.origin && !requested.username && !requested.password) target = requested.href;
-          } catch { /* Use the profile page if the return URL is malformed. */ }
-        }
-        location.assign(target);
-      }
-    } catch (error) {
-      showStatus(error.message, true);
-    } finally {
-      submit.disabled = false;
-    }
+    const [action, label] = {
+      forgot: [sendCode, 'Requesting a reset code.'],
+      verify: [verifyCode, 'Verifying your code.'],
+      reset: [resetPassword, 'Saving your password.']
+    }[mode] || [authenticate, 'Connecting.'];
+    void run(action, label);
   });
 })();

@@ -1,13 +1,69 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090714"><title>Zorvi · Sign in</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%20y1%3D%221%22%20y2%3D%220%22%3E%3Cstop%20stop-color%3D%22%23a775f5%22%2F%3E%3Cstop%20offset%3D%220.6%22%20stop-color%3D%22%23c49aff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23efb5ff%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2217%22%20fill%3D%22%23130a27%22%2F%3E%3Cpath%20d%3D%22M32%206C36%2023%2041%2028%2058%2032C41%2036%2036%2041%2032%2058C28%2041%2023%2036%206%2032C23%2028%2028%2023%2032%206Z%22%20fill%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"><link rel="stylesheet" href="/assets/zorvi-profile.css"><link rel="stylesheet" href="/assets/zorvi-announcement.css">
-<link rel="stylesheet" href="/assets/zorvi-help.css">
-<script src="/assets/zorvi-help.js" defer></script>
-<link rel="manifest" href="/assets/zorvi.webmanifest">
-<link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Zorvi">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="/assets/zorvi-install.css">
-<script src="/assets/zorvi-install.js" defer></script>
-</head><body><div class="nebula"></div><header class="z-header"><a class="logo" href="/">ZORVI<span>✦</span></a><a href="/">Back to Discover</a></header><main class="auth-wrap glass"><p class="eyebrow">YOUR UNIVERSE OF STORIES</p><h1 id="authTitle">Sign in</h1><p class="muted" id="authCaption">Your watchlist and viewing history in one place.</p><form id="authForm"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required><label for="password">Password</label><input id="password" name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" required><button class="btn" type="submit" id="authButton">Sign in</button></form><p class="auth-status" id="authStatus" role="status" aria-live="polite"></p><p class="muted small" id="authSwitch"></p></main><script src="/assets/zorvi-auth.js" defer></script><script src="/assets/zorvi-announcement.js" defer></script>
-</body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090714">
+  <meta name="referrer" content="no-referrer">
+  <title>Sign in | Zorvi</title>
+  <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/assets/zorvi.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/zorvi-icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zorvi">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/zorvi-auth.css?v=1">
+  <link rel="stylesheet" href="/assets/zorvi-announcement.css">
+  <link rel="stylesheet" href="/assets/zorvi-help.css">
+  <link rel="stylesheet" href="/assets/zorvi-install.css">
+  <link rel="stylesheet" href="/assets/zorvi-mobile.css?v=1">
+  <script src="/assets/zorvi-auth.js?v=2" defer></script>
+  <script src="/assets/zorvi-help.js" defer></script>
+  <script src="/assets/zorvi-install.js" defer></script>
+  <script src="/assets/zorvi-mobile.js?v=1" defer></script>
+  <script src="/assets/zorvi-announcement.js" defer></script>
+</head>
+<body class="zorvi-auth-page">
+  <header class="auth-header">
+    <a class="auth-logo" href="/" aria-label="Zorvi home">ZORVI<span aria-hidden="true">✦</span></a>
+    <a href="/">Back to Discover</a>
+  </header>
+
+  <main class="auth-card" aria-labelledby="authTitle">
+    <div class="auth-emblem" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+    </div>
+    <p class="auth-eyebrow" id="authEyebrow">YOUR ZORVI ACCOUNT</p>
+    <h1 id="authTitle" tabindex="-1">Welcome back</h1>
+    <p class="auth-caption" id="authCaption">Sign in to pick up where you left off.</p>
+
+    <form id="authForm" method="post" action="/api/auth/login">
+      <div id="authEmailField">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254" required>
+      </div>
+      <div id="authPasswordField">
+        <label for="password" id="authPasswordLabel">Password</label>
+        <div class="auth-password-row">
+          <input id="password" name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" required>
+          <button class="auth-visibility" id="showPassword" type="button" aria-label="Show password">Show</button>
+        </div>
+        <a class="auth-recover" id="forgotPassword" href="/forgot-password">Forgot password?</a>
+      </div>
+      <div id="authConfirmField" hidden>
+        <label for="confirmPassword">Confirm new password</label>
+        <input id="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required disabled>
+      </div>
+      <button class="auth-primary" type="submit" id="authButton">Sign in</button>
+    </form>
+    <div id="authResult" hidden>
+      <a class="auth-primary" id="authNext" href="/login">Back to sign in</a>
+    </div>
+    <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+    <p class="auth-switch" id="authSwitch"><span id="authSwitchText">New to Zorvi? </span><a id="authSwitchLink" href="/register">Create an account</a></p>
+  </main>
+</body>
+</html>

@@ -309,7 +309,7 @@ function navigate(next){
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo({top:0,behavior:'smooth'});
 }
-function heroTitleHTML(title){const parts=title.split(/\s+/);const half=Math.max(1,Math.ceil(parts.length/2));return escapeHTML(parts.slice(0,half).join(' '))+(parts.length>1?`<br><em>${escapeHTML(parts.slice(half).join(' '))}</em>`:'')}
+function heroTitleHTML(title){const parts=title.split(/\s+/);const half=Math.max(1,Math.ceil(parts.length/2));return escapeHTML(parts.slice(0,half).join(' '))+(parts.length>1?`<br> <em>${escapeHTML(parts.slice(half).join(' '))}</em>`:'')}
 function displayHero(item){featured=item;currentDetail=item.id;document.dispatchEvent(new Event('zorvi:title'));$('heroBackdrop').src=safeImage(item.backdrop||item.image);$('heroBackdrop').alt=`Background for ${item.title}`;errorImage($('heroBackdrop'));$('heroPoster').src=safeImage(item.image);$('heroPoster').alt=`Poster for ${item.title}`;errorImage($('heroPoster'));$('detailTitle').innerHTML=heroTitleHTML(item.title);$('heroEyebrow').textContent=`✦  A ZORVI ${item.type.toUpperCase()}`;$('heroTagline').textContent=item.type==='Movie'?'EVERY STORY BEGINS SOMEWHERE.':'THE NEXT EPISODE STARTS HERE.';$('heroMeta').innerHTML=`<span class="score">${icon('star')} ${escapeHTML(item.rating)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.year)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.duration)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.type)}</span>`;$('heroGenres').replaceChildren();for(const genre of item.genres.split(',').filter(Boolean).slice(0,4)){const span=document.createElement('span');span.textContent=genre.trim();$('heroGenres').append(span)}$('heroDescription').textContent=item.description;$('heroCounter').textContent=item.type==='Movie'?'FEATURED FILM':'FEATURED SERIES';updateSaves()}
 async function selectTitle(item,scroll=true,showDetails=true){
   if(!item)return;
@@ -495,7 +495,18 @@ function wire(){if($('seasonExplore'))$('seasonExplore').addEventListener('click
     more.open = false;
     more.querySelector('summary').focus();
   });
-  if($('seasonYear'))$('seasonYear').textContent=String(new Date().getFullYear());document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.page)));document.querySelectorAll('[data-genre]').forEach(button=>button.addEventListener('click',()=>{$('genreFilter').value=button.dataset.genre;navigate('movies')}));$('genreFilter').addEventListener('change',refreshFullCatalog);$('yearFilter').addEventListener('change',refreshFullCatalog);$('sortFilter').addEventListener('change',refreshFullCatalog);$('loadMore').addEventListener('click',()=>void loadBrowseChunk(false));$('openSearch').addEventListener('click',openSearch);$('searchInput').addEventListener('input',e=>searchTitles(e.target.value));$('openAccount').addEventListener('click',openAccount);$('accountForm').addEventListener('submit',e=>void submitLogin(e));$('tabLogin').addEventListener('click',()=>switchLogin('login'));$('tabRegister').addEventListener('click',()=>switchLogin('register'));$('logoutButton').addEventListener('click',()=>void logout());$('heroSave').addEventListener('click',()=>void toggleSaved());$('heroExplore').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('heroPosterButton').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('detailBack').addEventListener('click',()=>navigate('home'));$('shareButton').addEventListener('click',async()=>{const url=location.href.split('#')[0]+(featured?`#${featured.id}`:'');try{await navigator.clipboard.writeText(url);notify('Link copied')}catch{notify('Share this page: '+url)}});$('trailerButton').addEventListener('click',async()=>{if(!featured)return;if(!detailMode)await selectTitle(featured,true,true);currentTab='trailers';renderTabs();void renderTab();$('featurePanel').scrollIntoView({behavior:'smooth'})});$('watchTogether').addEventListener('click',async()=>{
+  if($('seasonYear'))$('seasonYear').textContent=String(new Date().getFullYear());document.querySelectorAll('[data-page]').forEach(control => control.addEventListener('click', event => {
+    if (control.matches('a')) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+    }
+    navigate(control.dataset.page);
+  }));document.querySelectorAll('[data-genre]').forEach(button=>button.addEventListener('click',()=>{$('genreFilter').value=button.dataset.genre;navigate('movies')}));$('genreFilter').addEventListener('change',refreshFullCatalog);$('yearFilter').addEventListener('change',refreshFullCatalog);$('sortFilter').addEventListener('change',refreshFullCatalog);$('loadMore').addEventListener('click',()=>void loadBrowseChunk(false));$('openSearch').addEventListener('click',openSearch);
+  $('openMobileSearch')?.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openSearch();
+  });$('searchInput').addEventListener('input',e=>searchTitles(e.target.value));$('openAccount').addEventListener('click',openAccount);$('accountForm').addEventListener('submit',e=>void submitLogin(e));$('tabLogin').addEventListener('click',()=>switchLogin('login'));$('tabRegister').addEventListener('click',()=>switchLogin('register'));$('logoutButton').addEventListener('click',()=>void logout());$('heroSave').addEventListener('click',()=>void toggleSaved());$('heroExplore').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('heroPosterButton').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('detailBack').addEventListener('click',()=>navigate('home'));$('shareButton').addEventListener('click',async()=>{const url=location.href.split('#')[0]+(featured?`#${featured.id}`:'');try{await navigator.clipboard.writeText(url);notify('Link copied')}catch{notify('Share this page: '+url)}});$('trailerButton').addEventListener('click',async()=>{if(!featured)return;if(!detailMode)await selectTitle(featured,true,true);currentTab='trailers';renderTabs();void renderTab();$('featurePanel').scrollIntoView({behavior:'smooth'})});$('watchTogether').addEventListener('click',async()=>{
     if(!featured || !isValidId(featured.id)){notify('Choose a movie or episode first.');return;}
     if(!authReady){notify('Checking your login. Please try again.');return;}
     if(!currentUser){location.href='/login?return=%2Ffriends';return;}
@@ -511,6 +522,16 @@ function wire(){if($('seasonExplore'))$('seasonExplore').addEventListener('click
     finally{btn.disabled=false;}
   });
   $('detailWatch').addEventListener('click',()=>{if(!document.querySelector('.zpv-overlay')) notify('Choose a playback source in the Zorvi player when it opens.');});$('openMobileMenu').addEventListener('click',()=>{const open=$('topnav').classList.toggle('mobile-open');$('openMobileMenu').setAttribute('aria-expanded',String(open))});document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.close==='search'){searchToken++;clearTimeout(searchTimer)}closeOverlay(el.dataset.close==='search'?'searchOverlay':'accountOverlay')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('accountOverlay').hidden)closeOverlay('accountOverlay');else if(!$('searchOverlay').hidden)closeOverlay('searchOverlay')}if(e.key==='/'&&$('searchOverlay').hidden&&$('accountOverlay').hidden&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openSearch()}if(['ArrowLeft','ArrowRight'].includes(e.key)){const track=document.activeElement?.closest?.('.rail-track,.episode-list');if(track){const buttons=[...track.querySelectorAll('button')];const idx=buttons.indexOf(document.activeElement),next=buttons[idx+(e.key==='ArrowRight'?1:-1)];if(next){e.preventDefault();next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'})}}}});window.addEventListener('popstate',()=>{});}
-function boot(){populateYears();syncView();applyLayout();wire();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog()}
+function boot(){populateYears();syncView();applyLayout();wire();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();
+  const url = new URL(location.href);
+  if (url.searchParams.get('search') === '1') {
+    url.searchParams.delete('search');
+    history.replaceState(history.state, '', url);
+    openSearch();
+    returnFocus = document.querySelector('.zorvi-mobile-dock')?.getClientRects().length
+      ? $('openMobileSearch')
+      : $('openSearch');
+  }
+}
 window.addEventListener('storage',event=>{if(event.key===layoutStorageKey(currentUser))applyLayout();});
 boot();

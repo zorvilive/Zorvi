@@ -15,6 +15,7 @@
   document.addEventListener('click',event=>{
     const control=event.target.closest?.('[data-page],.poster-card,#heroExplore,#heroPosterButton,#detailBack,#detailWatch');
     if(!control || !control.isConnected)return;
+    if (control.matches('a') && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     if(control.matches('[data-page]')) {publishPath(toPath[control.dataset.page]||'/discover');return;}
     if(control.matches('.poster-card')&&control.dataset.id){
       const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(control.dataset.id);

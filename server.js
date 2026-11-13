@@ -443,6 +443,7 @@ if (!process.env.DATABASE_URL) {
 
   const page = name => path.join(__dirname, name);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
+  app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));
   app.get(['/music', '/music/'], (req, res) => res.sendFile(page('zorvi-music.html')));
   app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));

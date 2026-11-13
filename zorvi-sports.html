@@ -80,7 +80,7 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
   <section class="watch-stage" aria-label="Stream player"><div class="player" id="player"><div class="playempty">Connecting to your stream…</div></div></section>
   <div class="watch-footer"><div id="playerInfo" aria-live="polite"></div><p class="watch-hint">Use the controls inside the player for sound, picture-in-picture and playback.</p></div></div>
 </main>
-<script src="/assets/zorvi-configured-channels.js?v=1"></script>
+<script src="/assets/zorvi-configured-channels.js?v=2"></script>
 <script>
 'use strict';
 (()=>{
@@ -136,6 +136,10 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
       const footer=el('div','tilefooter');
       footer.append(el('span','tag',channel.league+(channel.country?' · '+channel.country:'')));
       const watch=el('button','watch','▶ Watch Channel');watch.type='button';
+      if(channel.requiresConfiguredSource){
+        watch.textContent='Channel details';
+        watch.className='detail';
+      }
       watch.addEventListener('click',()=>openViewer(channel));footer.append(watch);
       card.append(logo,el('div','tvname',channel.title),el('div','tvmeta',channel.league),footer);
       target.append(card);
@@ -440,7 +444,26 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
         playCandidates(event,result.sources,token);return;
       }
       if(event.kind==='configured-channel'){
-        const existing=configuredChannelById.get(event.id)?.sources||[];
+        const channel=configuredChannelById.get(event.id);
+        if(channel?.requiresConfiguredSource){
+          const response=await fetch('/api/sports/channels/'+encodeURIComponent(event.id)+'/stream',{
+            headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000)
+          }).catch(()=>null);
+          const result=response?.ok?await response.json().catch(()=>null):null;
+          if(token!==playbackGeneration)return;
+          const sources=Array.isArray(result?.sources)&&result.sources.length?result.sources:result?.stream?[result.stream]:[];
+          if(sources.length){
+            playCandidates(event,sources,token);return;
+          }
+          const box=el('div','playempty');
+          const browse=el('a','btn','Browse live events');
+          browse.href='/sports#liveSection';
+          box.append(el('strong','','Channel unavailable on Zorvi'),
+            el('p','',channel.title+' needs a feed that supports playback on Zorvi.'),browse);
+          playerNode().replaceChildren(box);
+          return;
+        }
+        const existing=channel?.sources||[];
         const catalog=await fetch('/api/sports/channels/'+encodeURIComponent(event.id)+'/alternatives',{
           headers:{Accept:'application/json'},signal:AbortSignal.timeout(5000)
         }).then(response=>response.ok?response.json():null)

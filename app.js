@@ -305,6 +305,7 @@ function navigate(next){
   $('sidebar').classList.remove('mobile-open');
   $('topnav')?.classList.remove('mobile-open');
   $('openMobileMenu')?.setAttribute('aria-expanded','false');
+  $('navMore').open=false;
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -485,6 +486,15 @@ const first=featuredCandidates[0] || catalog.movies.find(x=>x.backdrop&&x.image)
 function populateYears(){const select=$('yearFilter');const current=new Date().getFullYear();for(let y=current;y>=1970;y--){const opt=document.createElement('option');opt.value=String(y);opt.textContent=String(y);select.append(opt)}}
 function wire(){if($('seasonExplore'))$('seasonExplore').addEventListener('click',()=>{$('rail-christmas')?.scrollIntoView({behavior:'smooth',block:'start'});});
   $('comingSoonRetry').addEventListener('click',loadComingSoon);
+  const more = $('navMore');
+  document.addEventListener('click', event => {
+    if (more.open && (!more.contains(event.target) || event.target.closest?.('.nav-more-links a'))) more.open = false;
+  });
+  more.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !more.open) return;
+    more.open = false;
+    more.querySelector('summary').focus();
+  });
   if($('seasonYear'))$('seasonYear').textContent=String(new Date().getFullYear());document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.page)));document.querySelectorAll('[data-genre]').forEach(button=>button.addEventListener('click',()=>{$('genreFilter').value=button.dataset.genre;navigate('movies')}));$('genreFilter').addEventListener('change',refreshFullCatalog);$('yearFilter').addEventListener('change',refreshFullCatalog);$('sortFilter').addEventListener('change',refreshFullCatalog);$('loadMore').addEventListener('click',()=>void loadBrowseChunk(false));$('openSearch').addEventListener('click',openSearch);$('searchInput').addEventListener('input',e=>searchTitles(e.target.value));$('openAccount').addEventListener('click',openAccount);$('accountForm').addEventListener('submit',e=>void submitLogin(e));$('tabLogin').addEventListener('click',()=>switchLogin('login'));$('tabRegister').addEventListener('click',()=>switchLogin('register'));$('logoutButton').addEventListener('click',()=>void logout());$('heroSave').addEventListener('click',()=>void toggleSaved());$('heroExplore').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('heroPosterButton').addEventListener('click',()=>{if(featured)void selectTitle(featured,true,true)});$('detailBack').addEventListener('click',()=>navigate('home'));$('shareButton').addEventListener('click',async()=>{const url=location.href.split('#')[0]+(featured?`#${featured.id}`:'');try{await navigator.clipboard.writeText(url);notify('Link copied')}catch{notify('Share this page: '+url)}});$('trailerButton').addEventListener('click',async()=>{if(!featured)return;if(!detailMode)await selectTitle(featured,true,true);currentTab='trailers';renderTabs();void renderTab();$('featurePanel').scrollIntoView({behavior:'smooth'})});$('watchTogether').addEventListener('click',async()=>{
     if(!featured || !isValidId(featured.id)){notify('Choose a movie or episode first.');return;}
     if(!authReady){notify('Checking your login. Please try again.');return;}

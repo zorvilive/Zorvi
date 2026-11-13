@@ -43,7 +43,7 @@
       }
     }, true);
   </script>
-  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=coming-soon">
+  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=compact-nav">
   <link rel="stylesheet" href="/assets/zorvi-progress.css">
   <style>.z-sports-tab{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:#f0e5ff;white-space:nowrap;border-radius:999px;font-weight:750;padding:10px 12px;background:linear-gradient(115deg,rgba(135,67,217,.2),rgba(20,16,38,.2));border:1px solid rgba(196,144,255,.22)}.z-sports-tab:hover,.z-sports-tab:focus-visible{color:#fff;box-shadow:0 0 25px rgba(168,97,255,.32);background:rgba(125,65,200,.3)}</style>
 <link rel="stylesheet" href="/assets/zorvi-announcement.css">
@@ -97,10 +97,16 @@
       <button class="topnav-item" data-page="trending"><svg><use href="#i-zap"/></svg>Trending</button>
       <button class="topnav-item" data-page="coming-soon"><svg aria-hidden="true"><use href="#i-clock"/></svg>Coming Soon</button>
       <a class="topnav-item z-sports-tab" href="/sports" aria-label="Live Sports and PPV">✦ <span>Sports &amp; PPV</span></a>
-      <a class="topnav-item" href="/music"><svg aria-hidden="true"><use href="#i-volume"/></svg>Music</a>
-      <a class="topnav-item" href="/#continue-watching"><svg aria-hidden="true"><use href="#i-film"/></svg>Continue Watching</a>
-      <a class="topnav-item" href="/lists">Shared Lists</a>
       <button class="topnav-item" data-page="list"><svg><use href="#i-layers"/></svg>My List <span class="nav-badge" id="listBadge" hidden>0</span></button>
+      <details class="nav-more" id="navMore">
+        <summary class="topnav-item">More<svg class="nav-more-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary>
+        <div class="nav-more-links">
+          <a class="topnav-item" href="/music"><svg aria-hidden="true"><use href="#i-volume"/></svg>Music</a>
+          <a class="topnav-item" href="/#continue-watching"><svg aria-hidden="true"><use href="#i-film"/></svg>Continue Watching</a>
+          <a class="topnav-item" href="/lists"><svg aria-hidden="true"><use href="#i-layers"/></svg>Shared Lists</a>
+          <a class="topnav-item nav-more-friends" href="/friends">Friends</a>
+        </div>
+      </details>
     </nav>
     <div class="header-actions glass">
       <button class="round-btn" id="openSearch" aria-label="Search titles" title="Search (/) "><svg><use href="#i-search"/></svg></button>
@@ -109,7 +115,7 @@
       <a class="z-friends-link" href="/friends" aria-label="Open Zorvi friends and watch parties">Friends</a>
       <a class="z-profile-link" href="/profile" aria-label="Open your Zorvi profile">Profile</a>
     </div>
-    <button class="mobile-menu-toggle glass" id="openMobileMenu" aria-label="Open navigation" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    <button class="mobile-menu-toggle glass" id="openMobileMenu" aria-label="Open navigation" aria-controls="topnav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
   </header>
 
   <aside class="sidebar glass" id="sidebar" aria-label="Discover menu">
@@ -246,7 +252,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script id="zorvi-main-app" src="/app.js?v=coming-soon" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=compact-nav" defer></script>
   <script src="/assets/zorvi-retention.js?v=coming-soon" defer></script>
   <script src="/assets/zorvi-player.js" defer></script>
   <script src="/assets/zorvi-routes.js?v=coming-soon" defer></script>

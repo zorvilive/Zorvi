@@ -34,9 +34,10 @@ function loadCountry(country) {
     const entries = await response.json();
     if (!Array.isArray(entries)) throw Error('Invalid Famelack catalog');
     return entries;
-  }).catch(() => {
-    cache.set(country, { until: Date.now() + 60000, result: Promise.resolve([]) });
-    return [];
+  }).catch(error => {
+    console.warn('Famelack catalog ' + country + ': ' + error.message);
+    cache.set(country, { until: Date.now() + 60000, result: Promise.resolve(null) });
+    return null;
   });
   cache.set(country, { until: now + 15 * 60000, result });
   return result;
@@ -52,7 +53,7 @@ function parseSource(raw, entry) {
     const extension = /\.(m3u8|mp4|webm)$/i.exec(url.pathname)?.[1]?.toLowerCase();
     if (!extension) return null;
     return { type: extension === 'm3u8' ? 'hls' : extension, url: url.href,
-      label: 'Alternative source', access: 'direct', geoRestricted: entry.isGeoBlocked === true };
+      label: 'Famelack', access: 'direct', geoRestricted: entry.isGeoBlocked === true };
   } catch {
     return null;
   }
@@ -69,7 +70,7 @@ function sourcesFor(channel, entries) {
   const [entry] = matching;
   if (entry.drm || entry.requiresAuth || entry.requiresLogin || entry.subscriptionRequired ||
       entry.referrer || entry.user_agent || !Array.isArray(entry.sources?.streams)) return [];
-  const seen = new Set(channel.sources.map(source => source.url));
+  const seen = new Set();
   const sources = [];
   for (const raw of entry.sources.streams) {
     const source = parseSource(raw, entry);
@@ -84,7 +85,10 @@ function sourcesFor(channel, entries) {
 module.exports = app => {
   app.get('/api/sports/channels/:channelId/alternatives', async (req, res) => {
     const channel = channels.get(req.params.channelId);
-    const entries = channel ? await loadCountry(channel.country) : [];
-    res.json({ sources: channel ? sourcesFor(channel, entries) : [] });
+    if (!channel) return res.json({ status: 'out-of-scope', sources: [] });
+    const entries = await loadCountry(channel.country);
+    if (!entries) return res.status(503).json({ status: 'catalog-unavailable', sources: [] });
+    const sources = sourcesFor(channel, entries);
+    res.json({ status: sources.length ? 'matched' : 'no-source', sources });
   });
 };

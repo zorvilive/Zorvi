@@ -271,7 +271,7 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
     if(code===4)return 'The browser cannot play this source or the source rejected playback.';
     return 'The source stopped or did not respond.';
   }
-  function playCandidates(event,rawSources,token){
+  function playCandidates(event,rawSources,token,catalogStatus){
     const sources=rawSources.filter(s=>s&&s.access==='direct'&&['hls','mp4','webm','iframe'].includes(s.type)&&
       typeof s.url==='string'&&s.url.startsWith('https://')).slice(0,6);
     let index=0,lastFailure='';
@@ -281,6 +281,11 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
       (event.league||'Sports')+' · '+startTime(event)+(event.broadcast?' · Coverage: '+event.broadcast:''));
     const notice=el('div','player-notice','Connecting…');
     info.replaceChildren(meta,notice);
+    if(catalogStatus==='catalog-unavailable'||catalogStatus==='no-source'){
+      info.append(el('div','player-notice',catalogStatus==='catalog-unavailable'
+        ? 'The primary channel catalog is temporarily unavailable. Trying the configured source.'
+        : 'The primary catalog has no compatible source for this channel. Trying the configured source.'));
+    }
     if(event.geoRestricted||sources.some(source=>source.geoRestricted))info.append(el('div','player-notice','Some sources may only play in certain regions.'));
     function showMessage(message){notice.textContent=message}
     function lastSourceFailed(reason){
@@ -395,13 +400,15 @@ html.watch-mode body>.top,html.watch-mode body>.hero,html.watch-mode body>.wrap,
     try{
       if(event.kind==='configured-channel'){
         const existing=configuredChannelById.get(event.id)?.sources||[];
-        const alternatives=await fetch('/api/sports/channels/'+encodeURIComponent(event.id)+'/alternatives',{
+        const catalog=await fetch('/api/sports/channels/'+encodeURIComponent(event.id)+'/alternatives',{
           headers:{Accept:'application/json'},signal:AbortSignal.timeout(5000)
         }).then(response=>response.ok?response.json():null)
-          .then(result=>Array.isArray(result?.sources)?result.sources:[])
-          .catch(()=>[]);
+          .catch(()=>null);
         if(token!==playbackGeneration)return;
-        playCandidates(event,[...existing,...alternatives],token);return;
+        const primary=Array.isArray(catalog?.sources)?catalog.sources:[];
+        const primaryUrls=new Set(primary.map(source=>source.url));
+        const fallback=existing.filter(source=>!primaryUrls.has(source.url));
+        playCandidates(event,[...primary,...fallback],token,catalog?.status??'catalog-unavailable');return;
       }
       if(event.kind==='uk-official'&&Array.isArray(event.sources)){
         playCandidates(event,event.sources,token);return;

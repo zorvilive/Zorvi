@@ -354,11 +354,24 @@ if (!process.env.DATABASE_URL) {
   app.get('/api/progress', requireUser, asyncHandler(async (req, res) => {
     const result = await query(`SELECT media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
       position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at
+      , continue_hidden
       FROM zorvi_watch_progress WHERE user_id=$1 ORDER BY last_watched_at DESC LIMIT 500`, [req.user.id]);
     res.json({ results: result.rows.map(readProgress) });
   }));
   const validNumber = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
   const safeText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+  app.delete('/api/progress/continue/:type/:id', requireUser, asyncHandler(async (req, res) => {
+    const { type, id } = req.params;
+    if (!['movie', 'tv'].includes(type) || !/^[1-9]\d{0,9}$/.test(id)) {
+      return res.status(400).json({ error: 'Invalid title' });
+    }
+    await query(
+      'UPDATE zorvi_watch_progress SET continue_hidden=TRUE WHERE user_id=$1 AND media_type=$2 AND media_id=$3',
+      [req.user.id, type, Number(id)]
+    );
+    res.status(204).end();
+  }));
+
   app.post('/api/progress/open', requireUser, asyncHandler(async (req, res) => {
     const body = req.body || {};
     const { media_type: type, media_id: id } = body;
@@ -381,7 +394,7 @@ if (!process.env.DATABASE_URL) {
       (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,created_at,last_watched_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
       ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
-      DO UPDATE SET last_watched_at=GREATEST(zorvi_watch_progress.last_watched_at,EXCLUDED.last_watched_at)`,
+      DO UPDATE SET continue_hidden=FALSE, last_watched_at=GREATEST(zorvi_watch_progress.last_watched_at,EXCLUDED.last_watched_at)`,
       [req.user.id, type, id, season, episode, title, episodeTitle, poster, now]);
     res.status(204).end();
   }));
@@ -418,6 +431,7 @@ if (!process.env.DATABASE_URL) {
       DO UPDATE SET title=EXCLUDED.title,episode_title=EXCLUDED.episode_title,poster_path=EXCLUDED.poster_path,
         position_seconds=EXCLUDED.position_seconds,duration_seconds=EXCLUDED.duration_seconds,
         completed=EXCLUDED.completed,source_id=EXCLUDED.source_id,last_watched_at=EXCLUDED.last_watched_at,
+        continue_hidden=FALSE,
         tracked_seconds=zorvi_watch_progress.tracked_seconds+
           CASE WHEN
             EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at BETWEEN 3000 AND 90000
@@ -470,6 +484,7 @@ if (!process.env.DATABASE_URL) {
     }
     await initDatabase();
     await admin.initialize();
+    await query('ALTER TABLE zorvi_watch_progress ADD COLUMN IF NOT EXISTS continue_hidden BOOLEAN NOT NULL DEFAULT FALSE');
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
     });

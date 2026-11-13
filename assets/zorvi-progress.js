@@ -44,7 +44,7 @@
       label.append(progress);
     }
     card.append(label);
-    return card;
+    return window.zorviContinueActions(card, row, refreshContinue);
   }
 
   async function refreshContinue() {
@@ -74,7 +74,7 @@
         const id = row.media_type + '-' + row.media_id;
         if (seen.has(id)) continue;
         seen.add(id);
-        if (row.completed) continue;
+        if (row.completed || row.continue_hidden) continue;
         const card = continueCard(row);
         if (!card) continue;
         cards.push(card);
@@ -212,5 +212,5 @@
   new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
   scan();
   void refreshContinue();
-  window.addEventListener('pageshow', event => { if (event.persisted) void refreshContinue(); });
+  window.addEventListener('pageshow', () => void refreshContinue());
 })();

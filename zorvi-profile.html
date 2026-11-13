@@ -38,6 +38,8 @@
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
 <link rel="stylesheet" href="/assets/zorvi-help.css">
 <script src="/assets/zorvi-help.js" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-continue-actions.css">
+<script src="/assets/zorvi-continue-actions.js"></script>
 </head>
 <body><div class="nebula" aria-hidden="true"></div><header class="z-header"><a href="/" class="logo" aria-label="Zorvi homepage">ZORVI<span>✦</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">TV Series</a><a href="/my-list">My List</a></nav><span class="header-tag">YOUR UNIVERSE</span></header>
 <div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a href="/friends">✧ Friends &amp; Watch Parties</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a></nav><button id="logout" class="logout">Sign out</button></aside>
@@ -106,7 +108,7 @@
       }
       box.append(elt('span', 'action', row.completed ? 'Watch again' : 'Continue watching'));
     }
-    return box;
+    return kind === 'continue' ? window.zorviContinueActions(box, row, reloadHistory) : box;
   }
   function section(title,rows,emptyText,link='',kind='progress'){
     const wrap=elt('section','section');const top=elt('div','section-title');top.append(elt('h3','',title));
@@ -129,13 +131,13 @@
       const key = `${row.media_type}-${row.media_id}`;
       if (seen.has(key)) return false;
       seen.add(key);
-      return !row.completed;
+      return !row.completed && !row.continue_hidden;
     });
   }
-  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No unfinished movies or episodes yet.','/profile/continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
+  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No unfinished movies or episodes yet.','/profile/continue','continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
   function filteredView(){
     const items=route.endsWith('/continue')?unfinished():route.endsWith('/movies')?history.filter(x=>x.media_type==='movie'&&x.completed):route.endsWith('/series')?history.filter(x=>x.media_type==='tv'&&x.completed):history;
-    area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.'));
+    area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.','',route.endsWith('/continue')?'continue':'progress'));
   }
   function settingsView(){
     area.append(header(...label[route]));const form=elt('form','settings-form glass');
@@ -184,6 +186,12 @@ const security=elt('a','btn ghost','Change account password');
     security.style.display='inline-block';
     security.style.marginTop='18px';
     area.append(security);
+  }
+  async function reloadHistory() {
+    history = (await api('/api/progress')).results || [];
+    area.replaceChildren();
+    if (route === '/profile') overview();
+    else filteredView();
   }
   async function boot(){
     const nav=document.querySelector(`[data-route="${CSS.escape(route)}"]`);if(nav){nav.classList.add('active');nav.setAttribute('aria-current','page');}

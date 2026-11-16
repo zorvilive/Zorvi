@@ -12,7 +12,7 @@ let currentEpisode = 1;
     'https://vidsrc.to', 'https://vidfast.vc', 'https://www.nontongo.win',
     'https://vidnest.fun'
   ]);
-  const defaultOrder = ['vidlink', 'cinesrc', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  const defaultOrder = ['cinesrc', 'vidlink', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
   const healthKey = 'zorvi:tv:source-health-v1';
   let movieQuality = '720';
   function providerHealth() {
@@ -35,7 +35,7 @@ let currentEpisode = 1;
       if (source.kind !== 'iframe') return -100;
       const position = defaultOrder.indexOf(source.provider);
       const score = Number(providerHealth()[source.provider]) || 0;
-      return (position < 0 ? 50 : position) - score * 2;
+      return (position < 0 ? 50 : position) - Math.max(-0.1, Math.min(0.1, score / 100));
     },
     recordSource,
     embedUrl(url) {
@@ -68,7 +68,7 @@ let currentEpisode = 1;
   let activeShelf = null;
   // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
   // player must not add browser-history entries there. Silk and other browsers keep them.
-  const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
+  const inZorviApp = /\bZorviTV\//.test(navigator.userAgent) || Boolean(window.tizen?.tvinputdevice);
   const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [] };
   let catalogRevision = 0;
   const preferencesKey = 'zorvi:tv:preferences-v1';
@@ -381,27 +381,33 @@ let currentEpisode = 1;
     return section;
   }
 
-  // One shelf is shown at a time below the hero; the focused shelf slides into place.
+  // Stable Fire TV scrolling: focus never translates the entire catalogue.
+  // D-pad always moves exactly one card or row at a time; scroll only to reveal it.
+  const shelfViewport = $('tvShelfViewport');
   function syncTrack() {
-    if (view === 'search' || !activeShelf?.isConnected || activeShelf.parentElement !== shelves) {
-      activeShelf = null;
-      shelves.style.transform = '';
-      return;
+    shelves.style.transform = '';
+    if (activeShelf?.isConnected && view !== 'search') {
+      shelfViewport.scrollTop = activeShelf.offsetTop;
     }
-    shelves.style.transform = activeShelf.offsetTop ? `translateY(${-activeShelf.offsetTop}px)` : '';
   }
   function reveal(node) {
     if (!(node instanceof Element) || !shelves.contains(node)) return;
-    if (view === 'search') {
-      node.scrollIntoView({ block: 'nearest' });
-      return;
-    }
-    activeShelf = node.closest('.tv-shelf');
-    syncTrack();
+    const section = node.closest('.tv-shelf');
+    if (section && view !== 'search') { activeShelf = section; syncTrack(); }
     const row = node.closest('.tv-row');
-    if (row && node.parentElement === row) {
-      // The focused card leads the row, as in the reference design.
-      row.scrollTo({ left: Math.max(0, node.offsetLeft - row.firstElementChild.offsetLeft) });
+    if (row && node.classList.contains('tv-card')) {
+      const left = node.offsetLeft - row.firstElementChild.offsetLeft;
+      const visibleLeft = row.scrollLeft;
+      const visibleRight = visibleLeft + row.clientWidth - 2;
+      if (left < visibleLeft) row.scrollLeft = left;
+      else if (left + node.offsetWidth > visibleRight)
+        row.scrollLeft = left + node.offsetWidth - row.clientWidth + 24;
+    }
+    if (view === 'search') {
+      const rect = node.getBoundingClientRect();
+      const bounds = shelfViewport.getBoundingClientRect();
+      if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+        node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     }
   }
   function entryCard(section) {
@@ -427,7 +433,10 @@ let currentEpisode = 1;
     const previous = $('tvResume');
     const focused = previous?.contains(document.activeElement) ? document.activeElement.dataset.titleKey : null;
     if (!recent.length) {
+      const hadFocus = previous?.contains(document.activeElement);
       previous?.remove();
+      activeShelf = null;
+      if (hadFocus) document.querySelector('[data-tv-view=home]')?.focus({preventScroll:true});
       syncTrack();
       return;
     }
@@ -743,7 +752,7 @@ let currentEpisode = 1;
     if (!modal.hidden) { languageSelect.focus({ preventScroll: true }); return true; }
     if (overlay) {
       showControls();
-      (transport?.primary || overlay.querySelector('button'))?.focus({ preventScroll: true });
+      (overlay.querySelector('.tv-external-open') || (transport?.primary?.getClientRects().length ? transport.primary : null) || overlay.querySelector('.tv-transport-footer button'))?.focus({ preventScroll: true });
       return true;
     }
     restoreBrowsingFocus();
@@ -1195,7 +1204,7 @@ let currentEpisode = 1;
     syncPlayState();
     if (!overlay.contains(document.activeElement) ||
         document.activeElement === media || document.activeElement === overlay.querySelector('.zpv-utilities button')) {
-      primary.focus({ preventScroll: true });
+      (overlay.querySelector('.tv-external-open') || (primary.getClientRects().length ? primary : footer.querySelector('button')))?.focus({ preventScroll: true });
     }
   }
   tvShell.addEventListener('focusin', event => {
@@ -1222,44 +1231,81 @@ let currentEpisode = 1;
     return center ? timeline || more : onTimeline ? more : null;
   }
 
-  // Browse layout: top bar → hero buttons → one row at a time. Returns undefined to fall back
-  // to geometric navigation (search keyboard, hero buttons side by side).
+  // Predictable browse D-pad: header -> hero -> shelves. No geometric fallback
+  // while browsing, no wrapping at horizontal row ends. Vertical navigation
+  // preserves the title's column instead of jumping to a random nearby button.
   function browseDirection(focused, key, options) {
-    const header = focused.closest('.tv-header');
-    const currentTab = () => document.querySelector('.tv-header [aria-current=page]') || options.find(node => node.closest('.tv-header'));
-    const heroButton = () => options.find(node => node.id === 'detailWatch') || options.find(node => node.closest('.tv-hero'));
-    const firstShelf = () => activeShelf?.isConnected && activeShelf.querySelector('.tv-card') ? activeShelf
-      : [...shelves.children].find(section => section.querySelector?.('.tv-card'));
-    if (header) {
-      if (key === 'ArrowLeft' || key === 'ArrowRight') {
-        const items = options.filter(node => node.closest('.tv-header'));
-        return items[items.indexOf(focused) + (key === 'ArrowLeft' ? -1 : 1)] || null;
-      }
+    const headerItems = options.filter(node => node.closest('.tv-header'));
+    const currentTab = () => document.querySelector('.tv-header [aria-current=page]') || headerItems[0];
+    const heroItems = options.filter(node => node.closest('.tv-hero'));
+    const sections = [...shelves.children].filter(node => node.querySelector?.('.tv-card'));
+    const heroButton = () => heroItems[0] || null;
+    const firstCard = () => sections[0]?.querySelector('.tv-card') || null;
+    if (focused.closest('.tv-header')) {
       if (key === 'ArrowUp') return null;
-      if (view === 'search') return document.querySelector('#tvQuery') || keyboard.firstElementChild;
-      return heroButton() || entryCard(firstShelf()) || null;
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const i = headerItems.indexOf(focused);
+        return headerItems[i + (key === 'ArrowRight' ? 1 : -1)] || null;
+      }
+      return view === 'search' ? searchInput : (heroButton() || firstCard());
     }
-    if (view === 'search') return undefined;
+    if (view === 'search') return searchDirection(focused, key, options);
     if (focused.closest('.tv-hero')) {
       if (key === 'ArrowUp') return currentTab();
-      if (key === 'ArrowDown') return entryCard(firstShelf()) || null;
-      if (key === 'ArrowLeft' && focused === heroButton()) return null;
-      return undefined;
+      if (key === 'ArrowDown') return firstCard();
+      const i = heroItems.indexOf(focused);
+      return heroItems[i + (key === 'ArrowRight' ? 1 : -1)] || null;
     }
     const section = focused.closest('.tv-shelf');
-    if (!section || !focused.closest('.tv-row')) return undefined;
-    if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      const sibling = key === 'ArrowLeft' ? focused.previousElementSibling : focused.nextElementSibling;
-      if (sibling && options.includes(sibling)) return sibling;
-      // The first card of any row hands Left to the top menu's current tab.
-      return key === 'ArrowLeft' ? currentTab() : null;
+    if (section && focused.classList.contains('tv-card')) {
+      const row = focused.parentElement;
+      const cards = [...row.querySelectorAll(':scope > .tv-card')];
+      const index = cards.indexOf(focused);
+      if (key === 'ArrowLeft' || key === 'ArrowRight')
+        return cards[index + (key === 'ArrowRight' ? 1 : -1)] || null;
+      const shelfIndex = sections.indexOf(section);
+      const nextShelf = sections[shelfIndex + (key === 'ArrowDown' ? 1 : -1)];
+      if (!nextShelf) return key === 'ArrowUp' ? heroButton() || currentTab() : null;
+      const nextCards = [...nextShelf.querySelectorAll('.tv-row > .tv-card')];
+      return nextCards[Math.min(index, nextCards.length - 1)] || null;
     }
-    let target = key === 'ArrowUp' ? section.previousElementSibling : section.nextElementSibling;
-    while (target && !target.querySelector?.('.tv-card')) {
-      target = key === 'ArrowUp' ? target.previousElementSibling : target.nextElementSibling;
+    return null;
+  }
+
+  // Explicit 6-column on-screen keyboard. Never use geometry for its keys:
+  // labels and responsive layout must not change directional intent.
+  function searchDirection(focused, key, options) {
+    const letters = [...keyboard.querySelectorAll('button')];
+    const actions = [...searchForm.querySelectorAll('.tv-search-actions button')];
+    const results = [...shelves.querySelectorAll('.tv-card')];
+    const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+    if (focused === searchInput) {
+      if (key === 'ArrowUp') return document.getElementById('tvSearchToggle');
+      if (key === 'ArrowDown') return letters[0] || actions[0];
+      return null;
     }
-    if (target) return entryCard(target);
-    return key === 'ArrowUp' ? heroButton() || currentTab() : null;
+    const letterIndex = letters.indexOf(focused);
+    if (letterIndex >= 0) {
+      if (step) {
+        const col = letterIndex % 6;
+        return (col + step >= 0 && col + step < 6) ? letters[letterIndex + step] : null;
+      }
+      if (key === 'ArrowUp') return letters[letterIndex - 6] || searchInput;
+      return letters[letterIndex + 6] || actions[Math.min(actions.length - 1, Math.floor((letterIndex % 6) * actions.length / 6))];
+    }
+    const actionIndex = actions.indexOf(focused);
+    if (actionIndex >= 0) {
+      if (step) return actions[actionIndex + step] || null;
+      if (key === 'ArrowUp') return letters[30 + Math.min(5,Math.floor((actionIndex+.5)*6/actions.length))];
+      return results[0] || null;
+    }
+    const resultIndex = results.indexOf(focused);
+    if (resultIndex >= 0) {
+      if (step) return Math.floor((resultIndex + step) / 2) === Math.floor(resultIndex / 2) ? results[resultIndex + step] || null : null;
+      if (key === 'ArrowUp') return results[resultIndex - 2] || actions[Math.min(actions.length - 1, resultIndex % 2)];
+      return results[resultIndex + 2] || null;
+    }
+    return null;
   }
 
   function directionTarget(key) {
@@ -1269,26 +1315,36 @@ let currentEpisode = 1;
     const options = [...scope.querySelectorAll('button:not(:disabled),a[href],input:not([type=hidden]):not(:disabled)')]
       .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
         (!document.fullscreenElement || document.fullscreenElement.contains(node)));
-    if (!options.includes(focused)) return options[0];
-    if (!overlay) {
-      const target = browseDirection(focused, key, options);
-      if (target !== undefined) return target;
+    if (!options.includes(focused)) return options[0] || null;
+    if (!overlay) return browseDirection(focused, key, options);
+    if (menu && !menu.hidden) {
+      const list = options.filter(node => node.matches('button:not(:disabled)'));
+      const i = list.indexOf(focused);
+      if (key === 'ArrowDown') return list[i+1] || null;
+      if (key === 'ArrowUp') return list[i-1] || null;
+      return null;
+    }
+    if (overlay.classList.contains('tv-options-open')) {
+      const panel = overlay.querySelector('.zpv-controls');
+      const episode = overlay.querySelector('.zpv-episode');
+      const panelItems = options.filter(node => panel?.contains(node) || episode?.contains(node));
+      const i = panelItems.indexOf(focused);
+      if (i >= 0) {
+        if (key === 'ArrowDown') return panelItems[i+1] || document.getElementById('tvOptions');
+        if (key === 'ArrowUp') return panelItems[i-1] || document.getElementById('tvOptions');
+        return null;
+      }
+      if (key === 'ArrowUp' && panelItems.length) return panelItems[0];
+      if (key === 'ArrowDown' && panelItems.length) return panelItems[0];
     }
     if (transport && !overlay.classList.contains('tv-options-open')) {
       const target = transportDirection(focused, key, options);
       if (target !== undefined) return target;
     }
-    const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
-    const direction = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
-    const row = focused.closest('.tv-row, .zpv-picker-list');
-    if (view !== 'search' && row?.classList.contains('tv-row') && horizontal) {
-      const sibling = direction === 1 ? focused.nextElementSibling : focused.previousElementSibling;
-      if (sibling && options.includes(sibling)) return sibling;
-    }
+    // Player source/options menus use directional geometry; browse never does.
     return nearest(focused, key, options);
   }
 
-  // Closest control in the pressed direction, preferring ones in line with the focused control.
   function nearest(focused, key, options) {
     const current = focused.getBoundingClientRect();
     const x = current.left + current.width / 2;
@@ -1311,8 +1367,17 @@ let currentEpisode = 1;
     return best;
   }
 
+  // Samsung packaged-TV apps must register optional media keys.
+  // Mandatory D-pad/Enter/Back keys do not require registration.
+  if (window.tizen?.tvinputdevice) {
+    for (const name of ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaRewind', 'MediaFastForward']) {
+      try { window.tizen.tvinputdevice.registerKey(name); } catch (_) { /* Unsupported on this remote */ }
+    }
+  }
+
   document.addEventListener('keydown', event => {
-    const key = event.key;
+    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',10252:'MediaPlayPause',415:'MediaPlay',19:'MediaPause',412:'MediaRewind',417:'MediaFastForward'}[event.keyCode] || event.key);
+    if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
     // Self-heal if the player element disappeared without a close notification.
     if ((overlay && !overlay.isConnected) ||
         (!document.querySelector('.zpv-overlay') && (tvShell.hasAttribute('inert') ||
@@ -1326,14 +1391,28 @@ let currentEpisode = 1;
       return;
     }
     if (!modal.hidden) {
-      if (['ArrowUp','ArrowDown'].includes(key) && !event.target.matches?.('select')) {
-        const fields = [...modal.querySelectorAll('select,button')].filter(el => el.getClientRects().length);
-        const index = fields.indexOf(document.activeElement);
-        const next = fields[Math.max(0,Math.min(fields.length - 1,index + (key === 'ArrowDown' ? 1 : -1)))];
-        if (next) { event.preventDefault(); next.focus({preventScroll:true}); }
+      // Fire remote cannot TAB through native selects: Up/Down moves between
+      // fields and Left/Right changes a select option without focus escaping.
+      const fields = [...modal.querySelectorAll('select,button')]
+        .filter(el => el.getClientRects().length && !el.disabled);
+      const index = fields.indexOf(document.activeElement);
+      if (key === 'ArrowUp' || key === 'ArrowDown') {
+        event.preventDefault();
+        const next = fields[Math.max(0,Math.min(fields.length-1,(index<0?0:index)+(key==='ArrowDown'?1:-1)))];
+        next?.focus({preventScroll:true});
+      } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && document.activeElement.matches('select')) {
+        event.preventDefault();
+        const select = document.activeElement;
+        const delta = key === 'ArrowRight' ? 1 : -1;
+        const nextIndex = Math.max(0, Math.min(select.options.length - 1, select.selectedIndex + delta));
+        if (nextIndex !== select.selectedIndex) {
+          select.selectedIndex = nextIndex;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
       }
       return;
     }
+
     const action = { MediaPlayPause: 'toggle', MediaPlay: 'play', MediaPause: 'pause',
       MediaRewind: 'rewind', MediaFastForward: 'forward' }[key];
     if (action && mediaAction(action)) {
@@ -1344,14 +1423,14 @@ let currentEpisode = 1;
       const hidden = overlay.classList.contains('tv-controls-hidden');
       showControls();
       if (hidden) {
-        if (key === 'Enter' && !mediaAction('toggle')) transport?.primary.focus({ preventScroll: true });
+        if (key === 'Enter' && !mediaAction('toggle')) (overlay.querySelector('.tv-external-open') || transport?.primary)?.focus({ preventScroll: true });
         else $('tvPlayerControls')?.focus({ preventScroll: true });
         event.preventDefault();
         return;
       }
       if (!overlay.contains(document.activeElement)) {
         // Focus escaped the player (e.g. a control was re-rendered): bring it back first.
-        transport?.primary.focus({ preventScroll: true });
+        (overlay.querySelector('.tv-external-open') || transport?.primary)?.focus({ preventScroll: true });
         event.preventDefault();
         return;
       }

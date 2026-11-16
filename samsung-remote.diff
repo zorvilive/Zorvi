@@ -1,0 +1,29 @@
+--- a/assets/zorvi-tv.js
++++ b/assets/zorvi-tv.js
+@@ -68,7 +68,7 @@
+   let activeShelf = null;
+   // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
+   // player must not add browser-history entries there. Silk and other browsers keep them.
+-  const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
++  const inZorviApp = /\bZorviTV\//.test(navigator.userAgent) || Boolean(window.tizen?.tvinputdevice);
+   const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [] };
+   let catalogRevision = 0;
+   const preferencesKey = 'zorvi:tv:preferences-v1';
+@@ -1367,8 +1367,16 @@
+     return best;
+   }
+ 
++  // Samsung packaged-TV apps must register optional media keys.
++  // Mandatory D-pad/Enter/Back keys do not require registration.
++  if (window.tizen?.tvinputdevice) {
++    for (const name of ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaRewind', 'MediaFastForward']) {
++      try { window.tizen.tvinputdevice.registerKey(name); } catch (_) { /* Unsupported on this remote */ }
++    }
++  }
++
+   document.addEventListener('keydown', event => {
+-    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',27:'Escape',4:'GoBack',461:'GoBack'}[event.keyCode] || event.key);
++    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',10252:'MediaPlayPause',415:'MediaPlay',19:'MediaPause',412:'MediaRewind',417:'MediaFastForward'}[event.keyCode] || event.key);
+     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
+     // Self-heal if the player element disappeared without a close notification.
+     if ((overlay && !overlay.isConnected) ||

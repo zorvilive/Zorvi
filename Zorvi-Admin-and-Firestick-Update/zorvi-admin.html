@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#070813"><title>Zorvi · Admin Studio</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%20y1%3D%221%22%20y2%3D%220%22%3E%3Cstop%20stop-color%3D%22%23a775f5%22%2F%3E%3Cstop%20offset%3D%220.6%22%20stop-color%3D%22%23c49aff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23efb5ff%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2217%22%20fill%3D%22%23130a27%22%2F%3E%3Cpath%20d%3D%22M32%206C36%2023%2041%2028%2058%2032C41%2036%2036%2041%2032%2058C28%2041%2023%2036%206%2032C23%2028%2028%2023%2032%206Z%22%20fill%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
+:root{color-scheme:dark;--bg:#070813;--surface:#101122;--panel:#121326;--panel2:#18172e;--border:rgba(208,192,251,.12);--border2:rgba(208,192,251,.2);--text:#f9f8ff;--muted:#9d9ab5;--muted2:#c2bad5;--purple:#b79aff;--mint:#8fe7d9;--gold:#e9c396;--error:#ffc3d0}
+*{box-sizing:border-box}html{min-width:320px;scroll-behavior:smooth}body{min-width:320px;margin:0;background:var(--bg);color:var(--text);font:14px/1.55 'DM Sans',Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}body:before{content:'';pointer-events:none;position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 46% 38% at 75% -12%,#6542ad42,transparent),radial-gradient(ellipse 48% 51% at 10% 90%,#193c5c36,transparent),radial-gradient(circle at 84% 80%,#573b8620,transparent 38%)}body:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.11;background-image:radial-gradient(#d9c9ff .7px,transparent .9px);background-size:61px 53px}a{text-decoration:none;color:inherit}button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.6;cursor:progress}[hidden]{display:none!important}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}::selection{background:#6e4dba;color:#fff}
+.shell{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100dvh;position:relative}.sidebar{position:sticky;top:0;align-self:start;height:100dvh;padding:26px 17px 22px;display:flex;flex-direction:column;background:linear-gradient(166deg,rgba(22,19,42,.98),rgba(10,11,26,.98));border-right:1px solid var(--border2);box-shadow:12px 0 60px rgba(0,0,0,.12)}.brand{display:inline-flex;align-items:center;gap:9px;padding:7px 12px;font-family:Outfit,Inter,sans-serif;font-size:20px;font-weight:800;letter-spacing:.19em}.brand-orb{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:11px;background:linear-gradient(135deg,#dbc9ff,#a6a1fd 65%,#84ede5);color:#1b1332;letter-spacing:0;font-size:22px;box-shadow:0 0 25px #a289f23c}.brand-dot{color:var(--mint);margin-left:-8px}.sidebar-kicker{color:#8c83a9;letter-spacing:.18em;font-size:10px;font-weight:800;margin:37px 13px 13px}.admin-ident{display:flex;align-items:center;gap:11px;padding:13px 12px;border:1px solid rgba(176,143,245,.17);border-radius:15px;background:linear-gradient(120deg,#a78bf019,#2f426326)}.icon-shield{display:grid;place-items:center;height:38px;width:38px;border-radius:12px;border:1px solid #b59cff55;background:#b59cff17;color:#d8c7ff;font-size:23px}.admin-ident strong,.admin-ident small{display:block}.admin-ident strong{font-size:13px;font-weight:700}.admin-ident small{color:#9f95b5;font-size:11px;margin-top:2px}.sidebar-label{font-size:10px;letter-spacing:.2em;color:#7e7599;font-weight:800;margin:38px 13px 10px}.section-nav{display:grid;gap:5px}.nav-action{width:100%;display:flex;align-items:center;gap:13px;padding:12px 13px;border-radius:11px;background:transparent;border:1px solid transparent;text-align:left;color:#b3accb;font-weight:650;transition:background .18s,border-color .18s}.nav-action span{display:grid;place-items:center;width:20px;font-size:18px;color:#8b83ab}.nav-action:hover{color:#fff;background:#ffffff0c}.nav-action.selected{color:#fff;background:linear-gradient(94deg,#a98cf130,#8ae6d513);border-color:#bca5fa2e;box-shadow:inset 3px 0 0 #b899ff}.nav-action.selected span{color:#cdbbff}.sidebar-bottom{margin-top:auto;padding:18px 12px 4px;border-top:1px solid var(--border);display:grid;gap:13px}.connection{display:flex;align-items:center;gap:9px;color:#b1a8c9;font-size:11px}.status-dot,.pulse-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px #8fe7d917,0 0 12px #8fe7d949;flex:none}.back-link{font-size:12px;color:#a99bbf;transition:color .16s}.back-link:hover{color:#f9f2ff}
+.main{padding:0 clamp(20px,3.7vw,62px) 26px;min-width:0;max-width:1750px;width:100%;margin:0 auto}.topbar{height:73px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--border)}.path{font-size:10px;color:#aaa1bf;letter-spacing:.14em;font-weight:750}.path span{margin:0 7px;color:#796d90}.top-actions{display:flex;align-items:center;gap:17px}.private-label{display:inline-flex;align-items:center;gap:9px;color:#a9e5d7;font-size:10px;letter-spacing:.16em;font-weight:700}.refresh{display:flex;align-items:center;gap:8px;padding:9px 15px;border-radius:99px;background:#24233d77;border:1px solid var(--border2);color:#e6dbf5;font-size:12px;font-weight:700}.refresh:hover{background:#35304c}.page-header{position:relative;display:flex;justify-content:space-between;align-items:center;gap:22px;margin-top:26px;margin-bottom:21px;border-radius:23px;padding:30px 34px;overflow:hidden;background:radial-gradient(ellipse 60% 110% at 96% -9%,#8d65cc32,transparent),linear-gradient(120deg,#231c3f,#12152c 76%);border:1px solid #c4a9ff29;box-shadow:0 16px 70px #00000028}.page-header:after{content:'✦';position:absolute;right:35px;top:0;font:200px/.93 serif;color:#b6a1ef0d;transform:rotate(17deg);pointer-events:none}.page-header>div{position:relative;z-index:1}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a3e5e1;font-weight:800}.eyebrow span{padding:0 5px;color:#c5acfa}.page-header h1{margin:10px 0 9px;font:750 clamp(31px,3vw,44px)/1.14 Outfit,Inter,sans-serif;letter-spacing:-.04em}.page-header em{font-style:normal;background:linear-gradient(92deg,#e0ccff,#b8baff,#80e9d9);background-clip:text;-webkit-background-clip:text;color:transparent}.page-header p{font-size:13px;color:#b9b2d0;max-width:560px;margin:0;line-height:1.65}.updated{white-space:nowrap;color:#a6abc5;font-size:11px;display:flex;gap:8px;align-items:center;align-self:end;padding-bottom:3px}.error{padding:15px 18px;background:#7d31482b;border:1px solid #f3a6bb6e;color:var(--error);border-radius:14px;margin-bottom:15px;font-size:12px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.stat-card{min-width:0;min-height:168px;padding:18px 20px 19px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(140deg,rgba(28,25,50,.9),rgba(14,17,34,.92));position:relative;overflow:hidden;box-shadow:inset 0 1px #ffffff08,0 15px 40px #0000001c}.stat-card:after{content:'';position:absolute;top:0;right:-28px;width:125px;height:125px;background:radial-gradient(circle,#9a85ce13,transparent 68%);pointer-events:none}.stat-top{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:10px;letter-spacing:.12em;font-weight:800;color:#b5accb}.stat-symbol{width:35px;height:35px;display:grid;place-items:center;font-size:20px;border:1px solid #bca2f52a;border-radius:11px;background:#b89cf014}.stat-symbol.cyan{color:var(--mint);background:#8fe7d90d;border-color:#8fe7d923}.stat-symbol.purple{color:var(--purple)}.stat-symbol.gold{color:var(--gold);background:#edc89a11;border-color:#e9c39623}.stat-number{font:750 clamp(29px,2.55vw,40px)/1.1 Outfit,Inter,sans-serif;letter-spacing:-.04em;margin:21px 0 10px;white-space:nowrap}.stat-card p{font-size:11px;color:#9e99b4;margin:0;line-height:1.45}.stat-line{position:absolute;bottom:0;left:20px;width:36%;height:2px;border-radius:3px;background:#b6a0ef}.cyan-line{background:#81eadd}.gold-line{background:#edc08b}.purple-line{background:#ad89f9}
+.panel{background:linear-gradient(135deg,rgba(22,23,44,.91),rgba(13,16,34,.95));border:1px solid var(--border);border-radius:19px;box-shadow:inset 0 1px #ffffff06,0 18px 50px #0000001c;padding:25px 27px;min-width:0}.content-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr);gap:15px;margin-top:15px}.panel-heading{display:flex;justify-content:space-between;gap:13px;align-items:flex-start}.small-kicker{font-size:10px;letter-spacing:.17em;color:#a98ceb;font-weight:800}.panel-heading h2{font:700 20px/1.15 Outfit,Inter,sans-serif;letter-spacing:-.02em;margin:7px 0}.panel-heading p{font-size:11px;color:#9e96b7;margin:0}.tiny-pill{font-size:9px;font-weight:800;letter-spacing:.1em;color:#c7b6e9;border:1px solid #b5a1e23a;background:#b5a1e20b;border-radius:99px;padding:6px 10px;white-space:nowrap}.chart{margin:28px 0 12px;min-height:195px;display:flex;gap:9px;align-items:stretch;border-bottom:1px solid var(--border2);background:repeating-linear-gradient(to top,transparent 0,transparent 43px,#ffffff08 44px);padding:5px 2px 0}.chart-column{min-width:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end}.chart-bars{height:140px;display:flex;align-items:end;justify-content:center;width:100%}.chart-bar{display:block;min-height:3px;width:min(32px,65%);background:linear-gradient(180deg,#c7b1ff,#6c61c5);box-shadow:0 -5px 20px #aa91ef30;border-radius:7px 7px 2px 2px;transition:height .4s ease}.chart-column:last-child .chart-bar{background:linear-gradient(180deg,#a0f0dc,#518fbb)}.chart-day{font-size:11px;font-weight:650;color:#b2a9c8;margin:10px 0 0}.chart-count{font-size:9px;text-align:center;color:#9189ab;margin:5px 0 7px}.chart-legend{display:flex;justify-content:space-between;gap:12px;font-size:10px;color:#a49abb}.chart-legend span:first-child{display:flex;align-items:center;gap:8px}.chart-legend i{width:8px;height:8px;background:#b5a0ff;border-radius:2px;display:inline-block}.muted{color:#8f88a5}.breakdown{display:grid;gap:0;margin-top:15px}.metric-row{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--border);padding:10px 0}.metric-row:last-child{border-bottom:0}.metric-icon{height:39px;width:39px;display:grid;place-items:center;border-radius:11px;background:#a58de71a;border:1px solid #a58de727;color:#d1bafc;font-size:18px}.metric-desc strong{display:block;font:700 21px Outfit,Inter,sans-serif}.metric-desc small{display:block;color:#aba2bf;font-size:11px;margin-top:1px}.top-content{margin-top:15px}.top-content-list{margin-top:17px}.top-row{display:flex;align-items:center;gap:13px;padding:14px 4px;border-top:1px solid var(--border)}.top-rank{font:750 15px Outfit,sans-serif;width:28px;color:#b19ae7}.top-name{min-width:0;flex:1;font-weight:650;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.top-name small{font-size:11px;font-weight:400;color:#9b96ae;display:block;margin-top:3px}.top-time{color:#b0e9e0;font-weight:700;font-size:12px;white-space:nowrap}.empty{padding:25px;color:#aaa2be;background:#8e74b00b;border:1px dashed #ab95d128;border-radius:13px;font-size:12px}.disclaimer{font-size:11px;color:#9792aa;line-height:1.7;margin:17px 3px 30px}.disclaimer strong{color:#c5bbdb}.foot{font-size:10px;color:#716e88;letter-spacing:.11em;text-align:center;margin-top:38px;padding:21px 8px;border-top:1px solid var(--border)}.foot span{color:#bca4e8}
+.user-panel{min-height:330px}.users-heading{align-items:center}.search{display:flex;gap:8px;align-items:center;border-radius:11px;border:1px solid #a893db48;padding:8px 11px;background:#07081299}.search span{font-size:18px;color:#bda2e1}.search input{min-width:175px;border:0;background:transparent;outline:0;color:#f9f8ff;font-size:12px}.search input::placeholder{color:#8c84a3}.table-scroll{overflow-x:auto;margin-top:20px}table{width:100%;min-width:570px;border-collapse:collapse}th{text-align:left;font-size:10px;letter-spacing:.11em;font-weight:750;color:#928ba6;padding:15px 8px;border-bottom:1px solid var(--border2)}td{padding:13px 8px;border-bottom:1px solid var(--border);color:#cfc9e1;font-size:12px}tr:last-child td{border:0}td .name{font-size:12px;font-weight:750;color:#f8f3ff}td .sub{font-size:10px;color:#9f96b5;margin-top:2px}.row-icon{float:left;display:grid;place-items:center;margin-right:10px;width:35px;height:35px;border-radius:12px;background:linear-gradient(145deg,#7955c7,#457ba5);font-weight:800}.live{display:inline-block;color:#96efdc;background:#82dec711;border:1px solid #8be5ce29;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:700}.table-footer{padding-top:16px;color:#9a92b1;font-size:11px}
+@media(max-width:1200px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content-grid{grid-template-columns:minmax(0,1fr)}.breakdown{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.metric-row:nth-last-child(2){border-bottom:0}}@media(max-width:850px){.shell{display:block}.sidebar{height:auto;position:relative;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:13px;justify-content:space-between;padding:12px 18px;border-right:0;border-bottom:1px solid var(--border)}.brand{padding:6px;margin:0}.sidebar-kicker,.admin-ident,.sidebar-label{display:none}.section-nav{display:flex;gap:6px}.nav-action{width:auto;padding:10px 12px}.sidebar-bottom{padding:0;margin:0;border:0}.sidebar-bottom .back-link,.sidebar-bottom .connection{display:none}.main{padding:0 17px 25px}.topbar{height:55px}.page-header{margin-top:17px;padding:25px}.page-header h1{font-size:33px}.updated{display:none}}@media(max-width:600px){.sidebar{padding:12px 12px;gap:9px}.brand{font-size:16px;letter-spacing:.14em}.brand-orb{height:28px;width:28px}.nav-action{font-size:12px;padding:7px 9px;gap:5px}.nav-action span{font-size:15px;width:17px}.topbar{height:55px}.path{font-size:9px;letter-spacing:.04em}.top-actions{gap:7px}.private-label{display:none}.refresh{font-size:11px;padding:7px 12px}.page-header{padding:23px 20px;margin-bottom:12px}.page-header h1{font-size:30px}.page-header p{font-size:12px}.stat-grid{gap:10px}.stat-card{padding:16px 14px;min-height:148px}.stat-top{font-size:9px;letter-spacing:.055em}.stat-symbol{height:29px;width:29px;font-size:16px}.stat-number{font-size:29px;margin:16px 0 8px}.stat-card p{font-size:10px}.content-grid{gap:12px;margin-top:12px}.panel{padding:18px 16px}.chart{gap:3px}.chart-count{font-size:8px}.breakdown{grid-template-columns:1fr}.metric-row:nth-last-child(2){border-bottom:1px solid var(--border)}.top-content{margin-top:12px}.users-heading{flex-direction:column;align-items:stretch}.search input{min-width:0;width:100%}.foot{font-size:9px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
+<link rel="manifest" href="/assets/zorvi.webmanifest">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zorvi">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="/assets/zorvi-install.css">
+<script src="/assets/zorvi-install.js" defer></script>
+<style>.admin-pagination{display:inline-flex;gap:12px;align-items:center}.admin-pagination button{border:1px solid #aa8ee2;border-radius:8px;padding:8px 12px;color:#f7edff;background:#2a1a40;cursor:pointer}.admin-pagination button:hover:not(:disabled),.admin-pagination button:focus-visible{background:#503274;outline:2px solid #e7bdff}.admin-pagination button:disabled{opacity:.42;cursor:default}</style></head><body>
+<div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
+<div class="main"><div class="topbar"><div class="path">ZORVI <span>/</span> ADMIN STUDIO <span>/</span> <span id="breadcrumb">OVERVIEW</span></div><div class="top-actions"><span class="private-label"><span class="status-dot"></span> PRIVATE ACCESS</span><button class="refresh" id="refreshBtn" type="button">↻ Refresh</button></div></div>
+<header class="page-header"><div><div class="eyebrow">INSIDE YOUR UNIVERSE <span>✦</span> REAL-TIME INSIGHTS</div><h1 id="pageTitle">Control room<em>.</em></h1><p id="pageSubtitle">Your platform at a glance. Real accounts, activity and time on watch pages.</p></div><div class="updated"><span class="pulse-dot"></span><span id="lastUpdated">Loading live data…</span></div></header><div class="error" id="error" role="alert" hidden></div>
+<section id="overviewPage" aria-label="Admin dashboard overview"><div class="stat-grid">
+<article class="stat-card"><div class="stat-top"><span>ACTIVE NOW</span><span class="stat-symbol cyan">◌</span></div><div class="stat-number" id="activeNow">—</div><p>Signed-in visitors · last 5 min</p><span class="stat-line cyan-line"></span></article>
+<article class="stat-card"><div class="stat-top"><span>TOTAL MEMBERS</span><span class="stat-symbol purple">♙</span></div><div class="stat-number" id="registeredUsers">—</div><p><span id="newRegistrations">—</span> joined in the last 7 days</p><span class="stat-line purple-line"></span></article>
+<article class="stat-card"><div class="stat-top"><span>TIME ON WATCH PAGES</span><span class="stat-symbol cyan">◷</span></div><div class="stat-number" id="watchTime">—</div><p>Visible movie and episode pages</p><span class="stat-line cyan-line"></span></article>
+<article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Unique signed-in accounts · UTC</p><span class="stat-line gold-line"></span></article></div>
+<div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active members across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active members</span><span class="muted">Registration counts shown below each day</span></div></section>
+<section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
+<section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most visited watch pages</h2><p>Sorted by time spent on watch pages</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading watch-page activity…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active counts require a signed-in browser with a visible tab. Watch-page time measures how long signed-in members keep a movie or episode viewer open in a visible tab, even if playback never starts. It is <strong>not actual playback time</strong>. Hidden tabs and closed viewing pages stop the timer.</p></section>
+<section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Search all registered accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search by email or name" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>JOINED</th></tr></thead><tbody id="userRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div></section>
+<footer class="foot">ZORVI ADMIN STUDIO <span>✦</span> YOUR PRIVATE PLATFORM INSIGHTS · REFRESHES EVERY 30 SECONDS</footer></div></div><script>'use strict';
+/* Zorvi admin app. Every number comes from the protected, authenticated API. */
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = { overview: null, users: [], tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0 };
+  const num = value => Number(value) || 0;
+  const integer = value => value == null ? '—' : new Intl.NumberFormat('en-US').format(num(value));
+  const watchTime = seconds => {
+    if (seconds == null) return '—';
+    const n = num(seconds);
+    return n >= 3600 ? `${(n / 3600).toFixed(1)} hrs` : n >= 60 ? `${Math.round(n / 60)} min` : `${Math.round(n)} sec`;
+  };
+  const dateText = t => t ? new Date(Number(t)).toLocaleDateString(undefined, {year:'numeric',month:'short',day:'numeric'}) : '—';
+  const lastSeen = t => {
+    if (!t) return 'Not recorded';
+    const seconds = Math.max(0, Math.floor((Date.now()-Number(t))/1000));
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return `${Math.floor(seconds/60)} min ago`;
+    if (seconds < 86400) return `${Math.floor(seconds/3600)} hr ago`;
+    return dateText(t);
+  };
+  const el = (tag, className, text) => {
+    const node=document.createElement(tag);
+    if(className)node.className=className;
+    if(text!==undefined)node.textContent=String(text);
+    return node;
+  };
+  async function api(url){
+    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(response.status===403?'Admin access denied. Sign in with the authorized Zorvi account.':payload.error||`Request failed (${response.status})`);
+    return payload;
+  }
+  function error(message){ $('error').textContent=message; $('error').hidden=false; }
+  function clearError(){ $('error').textContent=''; $('error').hidden=true; }
+  function renderOverview(data){
+    const c=data.counts||{};
+    $('activeNow').textContent=integer(c.active_users);
+    $('registeredUsers').textContent=integer(c.registered_users);
+    $('newRegistrations').textContent=integer(c.registrations_7d);
+    $('watchTime').textContent=watchTime(c.page_seconds);
+    $('activeToday').textContent=integer(c.active_today);
+    $('completedMovies').textContent=integer(c.completed_movies);
+    $('completedEpisodes').textContent=integer(c.completed_episodes);
+    $('savedTitles').textContent=integer(c.saved_titles);
+    $('trackedViewers').textContent=integer(c.page_viewers);
+    const days=Array.isArray(data.daily)?data.daily:[];
+    const max=Math.max(1,...days.map(d=>num(d.active_users)));
+    const chart=$('activityChart'); chart.replaceChildren();
+    for(const day of days){
+      const col=el('div','chart-column');
+      const bars=el('div','chart-bars');
+      const bar=el('div','chart-bar');
+      const height=num(day.active_users)===0?3:Math.max(9,num(day.active_users)/max*145);
+      bar.style.height=`${height}px`;
+      const label=el('span','chart-day',new Date(`${day.day}T12:00:00Z`).toLocaleDateString(undefined,{weekday:'short'}));
+      const count=el('span','chart-count',`${integer(day.active_users)} active · ${integer(day.new_users)} new`);
+      col.title=`${day.day}: ${integer(day.active_users)} active users, ${integer(day.new_users)} new registrations`;
+      bars.append(bar);col.append(bars,label,count);chart.append(col);
+    }
+    if(days.length===0)chart.append(el('div','empty','No activity history recorded yet.'));
+    const top=$('topContent');top.replaceChildren();
+    if(!Array.isArray(data.popular)||!data.popular.length){top.append(el('div','empty','No measured playback time yet. Supported video sources will appear here after playback is recorded.'));}
+    else data.popular.forEach((row,index)=>{
+      const item=el('div','top-row');
+      const rank=el('span','top-rank',String(index+1).padStart(2,'0'));
+      const name=el('div','top-name',row.title||'Untitled');
+      name.append(el('small','',`${row.media_type==='tv'?'TV series':'Movie'} · ${integer(row.viewers)} viewers`));
+      item.append(rank,name,el('span','top-time',watchTime(row.page_seconds)));top.append(item);
+    });
+  }
+  function renderUsers(){
+    const tbody=$('userRows');tbody.replaceChildren();
+    if(!state.users.length){
+      const tr=el('tr'),td=el('td','', 'No matching accounts.');
+      td.colSpan=4;tr.append(td);tbody.append(tr);
+    }
+    for(const row of state.users){
+      const tr=el('tr');
+      const account=el('td');
+      const icon=el('span','row-icon',(row.display_name||row.email||'Z').slice(0,1).toUpperCase());
+      const name=el('div','name',row.display_name||row.email.split('@')[0]);
+      const subtitle=el('div','sub',row.email);
+      account.append(icon,name,subtitle);
+      const seen=el('td');
+      const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
+      seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active now':lastSeen(row.last_seen_at)));
+      tr.append(account,seen,el('td','',watchTime(row.page_seconds)),el('td','',dateText(row.created_at)));
+      tbody.append(tr);
+    }
+    const start=state.total ? (state.page-1)*40+1 : 0;
+    const end=Math.min(state.total, (state.page-1)*40+state.users.length);
+    $('userCount').textContent=`Showing ${start}–${end} of ${integer(state.total)} accounts`;
+    $('usersPageLabel').textContent=`Page ${state.page} of ${state.pages}`;
+    $('usersPrev').disabled=state.page<=1;
+    $('usersNext').disabled=state.page>=state.pages;
+  }
+  async function loadUsers(page=state.page){
+    const request=++state.usersRequest;
+    const query=$('userSearch').value.trim();
+    try {
+      const result=await api('/api/admin/users?' + new URLSearchParams({page:String(page),q:query}));
+      if(request!==state.usersRequest || query!==$('userSearch').value.trim())return;
+      state.users=Array.isArray(result.users)?result.users:[];
+      state.total=Number(result.total)||0;
+      state.page=Number(result.page)||page;
+      state.pages=Number(result.pages)||1;
+      renderUsers();
+      if(result.unavailable?.length)
+        error('Some activity statistics are unavailable; accounts can still be searched. See your server logs.');
+    } catch(e){
+      if(request!==state.usersRequest)return;
+      state.users=[];state.total=0;state.pages=1;
+      renderUsers();error(`Could not load users: ${e.message}`);
+    }
+  }
+  async function refresh(){
+    if(state.busy)return;
+    state.busy=true;const btn=$('refreshBtn');btn.disabled=true;
+    clearError();
+    try{
+      const data=await api('/api/admin/overview');
+      state.overview=data;
+      renderOverview(data);
+      const unavailable=Array.isArray(data.unavailable)?[...data.unavailable]:[];
+      if(state.tab==='users') await loadUsers(state.page);
+      $('serviceStatus').textContent=unavailable.length?'Some metrics unavailable':'Connected to Zorvi';
+      $('lastUpdated').textContent=`Updated ${new Date(data.as_of).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
+      if(unavailable.length)error(`Some statistics could not be loaded (${unavailable.join(', ')}). Your available figures are shown. Check Render logs for the underlying database error.`);
+    }catch(e){error(`Could not load admin statistics: ${e.message}`);$('serviceStatus').textContent='Connection unavailable';}
+    finally{state.busy=false;btn.disabled=false;}
+  }
+  async function switchTab(tab){
+    if(!['overview','users'].includes(tab))return;
+    state.tab=tab;
+    $('overviewPage').hidden=tab!=='overview';$('usersPage').hidden=tab!=='users';
+    $('pageTitle').innerHTML=tab==='overview'?'Control room<em>.</em>':'Your community<em>.</em>';
+    $('pageSubtitle').textContent=tab==='overview'?'Your platform at a glance. Real accounts, activity and time on watch pages.':'Your signed-in members and time on watch pages, securely stored in Zorvi.';
+    $('breadcrumb').textContent=tab==='overview'?'OVERVIEW':'USERS';
+    document.querySelectorAll('[data-tab]').forEach(button=>{
+      const selected=button.dataset.tab===tab;
+      button.classList.toggle('selected',selected);
+      if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+    });
+    if(tab==='users'){ clearError(); await loadUsers(1); }
+  }
+  document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{void switchTab(button.dataset.tab);}));
+  let searchTimer;
+  $('userSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{void loadUsers(1);},250);});
+  $('usersPrev').addEventListener('click',()=>{if(state.page>1)void loadUsers(state.page-1);});
+  $('usersNext').addEventListener('click',()=>{if(state.page<state.pages)void loadUsers(state.page+1);});
+  $('refreshBtn').addEventListener('click',()=>{void refresh();});
+  setInterval(()=>{if(document.visibilityState==='visible')void refresh();},30000);
+  void refresh();
+})();
+
+</script><script src="/assets/zorvi-announcement.js" defer></script>
+<script src="/assets/zorvi-activity.js" defer></script>
+</body></html>

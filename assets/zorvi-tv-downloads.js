@@ -12,11 +12,13 @@
     return '';
   }
   var inferred = detect();
+  var samsungTvBrowser = inferred === 'samsung' && !wrapper; // Native wrapper is not the browser.
+
   var tvBrowser = !!inferred || /HbbTV|BRAVIA|Viera|Roku|SmartTV|Smart TV/i.test(ua);
   var data = {
     samsung: { name: 'Samsung Smart TV', ext: '.wgt', file: 'zorvi-samsung.wgt',
       description: 'Tizen TV application package',
-      note: 'BETA: This WGT is UNSIGNED. A Samsung-capable installer must sign it for your TV or you must sign it with a Samsung TV certificate that authorizes your device. Downloading it from the TV browser does not bypass this restriction.' },
+      note: 'BETA: This WGT is UNSIGNED and has not been TV-tested. A compatible installer must sign and authorize it for your TV. Samsung Internet often refuses WGT downloads even when the file exists.' },
     lg: { name: 'LG Smart TV', ext: '.ipk', file: 'zorvi-lg.ipk',
       description: 'webOS TV application package',
       note: 'BETA: This hosted webOS IPK has not been verified on a physical LG TV. Installing it requires a compatible authorized developer or store distribution route; a browser download alone is not sufficient.' },
@@ -44,6 +46,23 @@
     + '<div class="ztd-bottom"><button type="button" class="ztd-finish">Return to Zorvi</button></div>'
     + '</section>';
   document.body.appendChild(modal);
+  // Samsung Internet on a TV rejects unsupported binary downloads. Provide a
+  // package address / QR handoff rather than a download button that errors.
+  // This does NOT sidestep Tizen signing or magically install a WGT.
+  var samsungHandoff = document.createElement('div');
+  samsungHandoff.className = 'ztd-samsung-handoff';
+  samsungHandoff.hidden = true;
+  samsungHandoff.innerHTML = '<div class="ztd-handoff-heading">Samsung TV browser cannot download WGT files</div>'
+    + '<p>The file exists, but Samsung Internet blocks this download. Use an authorized Tizen installer instead. Your TV still needs the app signed for that device.</p>'
+    + '<div class="ztd-handoff-grid">'
+    + '<div class="ztd-handoff-qr"><img src="/assets/zorvi-samsung-wgt-qr.png" width="168" height="168" alt="QR code to Zorvi Samsung WGT download on a phone or computer"><span>Scan with your phone</span></div>'
+    + '<div class="ztd-handoff-info"><strong>Direct Zorvi WGT file address</strong>'
+    + '<p class="ztd-handoff-url" aria-label="Samsung WGT file address"></p>'
+    + '<p>Does your TV installer accept a web URL? Enter the address above there. If it only accepts a local file, scan the QR code with a phone or use a computer on the same network as the TV.</p>'
+    + '<p>Apps2Samsung can sign and install custom WGT packages. TV-Store can install from a configured repository after its one-time setup.</p></div></div>';
+  var resultPanel = modal.querySelector('.ztd-result');
+  resultPanel.insertBefore(samsungHandoff, modal.querySelector('.ztd-note'));
+
   var trigger = document.getElementById('tvShortcutOpen');
   var desktopTrigger = null;
   if (!trigger) {
@@ -101,6 +120,13 @@
     try { xhr.send(null); } catch (_) { result(false); }
   }
   function focus(el) { if (!el) return; try { el.focus({preventScroll:true}); } catch (_) { el.focus(); } }
+  function setHandoff(visible, path) {
+    samsungHandoff.hidden = !visible;
+    if (visible && path) {
+      var absoluteUrl = location.protocol + '//' + location.host + path;
+      samsungHandoff.querySelector('.ztd-handoff-url').textContent = absoluteUrl;
+    }
+  }
   function update() {
     var buttons = choices.querySelectorAll('button');
     for (var i=0;i<buttons.length;i++) {
@@ -110,6 +136,7 @@
     detectedEl.textContent = inferred ? 'Detected device: ' + data[inferred].name + ' · ' + data[inferred].ext + ' recommended' :
       (tvBrowser ? 'Your TV system could not be identified. Choose it below.' : 'Choose the television you want to install Zorvi on.');
     if (!selected) {
+      setHandoff(false);
       modal.querySelector('.ztd-filetype').textContent = 'Choose a platform';
       modal.querySelector('.ztd-result-name').textContent = 'No TV selected';
       modal.querySelector('.ztd-desc').textContent = 'Select a TV system above to see its package.';
@@ -121,6 +148,7 @@
       return;
     }
     var key = selected, d=data[key];
+    setHandoff(false);
     modal.querySelector('.ztd-filetype').textContent = d.ext.toUpperCase();
     modal.querySelector('.ztd-result-name').textContent = d.name;
     modal.querySelector('.ztd-desc').textContent = d.description;
@@ -133,10 +161,20 @@
       if (selected !== key) return;
       statusEl.textContent = ok ? 'Beta package available' : 'File not uploaded yet';
       if (ok) {
-        download.setAttribute('href', getUrl(key));
-        download.setAttribute('download', d.file);
-        download.removeAttribute('aria-disabled'); download.removeAttribute('tabindex');
-        download.textContent = 'Download ' + d.ext.toUpperCase() + ' for ' + d.name;
+        if (samsungTvBrowser && key === 'samsung') {
+          // Unsupported by Samsung Internet, regardless of file availability.
+          setHandoff(true, getUrl(key));
+          statusEl.textContent = 'WGT available · TV browser blocks downloads';
+          download.removeAttribute('href'); download.removeAttribute('download');
+          download.setAttribute('aria-disabled','true'); download.setAttribute('tabindex','-1');
+          download.textContent = 'Use the file address or QR below';
+        } else {
+          setHandoff(false);
+          download.setAttribute('href', getUrl(key));
+          download.setAttribute('download', d.file);
+          download.removeAttribute('aria-disabled'); download.removeAttribute('tabindex');
+          download.textContent = 'Download ' + d.ext.toUpperCase() + ' for ' + d.name;
+        }
       } else {
         download.removeAttribute('href'); download.setAttribute('aria-disabled','true');
         download.setAttribute('tabindex','-1');

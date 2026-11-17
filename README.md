@@ -1,39 +1,35 @@
-# Zorvi Samsung TV remote patch — November 16, 2026
+# Zorvi — Universal Get App / Smart TV Quick Access (GitHub drop-in)
 
-This package is a **targeted source patch**, NOT a signed Samsung `.wgt` application.
+**Existing project, not a rebuild.** This update is based on the supplied Zorvi archive + the November 16 Firestick/admin patch. It adds an always-available **Get App** guide to the Zorvi website and updates the existing TV **Get Zorvi** guide. No server, database, admin panel, accounts, or streaming logic is replaced.
 
-## Files
-- `zorvi-tv.js`
-- `assets/zorvi-tv.js`
+## How to upload to GitHub
 
-Both files were based on the user's latest `Zorvi-Admin-and-Firestick-Update.zip`. Do not blindly overwrite changes made to the live GitHub repo after that ZIP; merge the diff below.
+1. Back up your current Zorvi GitHub repository, especially if commits have been added since the two supplied archives.
+2. Download and **extract this ZIP**. Its folder contains `index.html`, `zorvi-tv.html`, and the `assets/` directory. Upload those files into **the root of the existing GitHub repo**, preserving `assets/` as a folder. Merge / commit changes and redeploy your hosting service.
+3. Do NOT upload just the ZIP and expect the website to change. `README.md` may remain in GitHub or be omitted. Do not delete any other existing repo files.
+4. If your live GitHub files have newer modifications to `index.html`, `zorvi-tv.html`, `assets/zorvi-tv.js`, or `assets/zorvi-tv.css`, **merge instead of blindly overwriting**. The latter two files are the most recent Firestick versions from the supplied update.
 
-## Changes
-1. Samsung Back / Return (`10009`) is normalized to `GoBack`, so existing Zorvi menus can close one layer at a time.
-2. Samsung media keycodes `10252`, `415`, `19`, `412`, `417` map to existing TV player actions.
-3. Optional media keys are registered via `tizen.tvinputdevice` only where available; the standard D-pad, Enter and Back are not registered.
-4. Tizen packaged app is treated as an installed TV app for the existing player history behavior. Fire TV logic remains.
+## What users see
 
-## Important limits
-- This is **not** an installable Samsung TV app. Tizen Studio, a Samsung signing certificate, Tizen `config.xml`, local asset bundling and integration with the remote API are still required.
-- The backend's `SameSite: strict` auth cookies and `X-Frame-Options: DENY` prevent a naive embedded remote-webpage wrapper from being a complete implementation. Do NOT weaken global auth or allow arbitrary CORS merely to make a wrapper work.
-- For a real Tizen app, preserve the Zorvi TV frontend and build an explicit HTTPS API authentication/pairing flow for Samsung. Package local assets for store-eligible architectures.
-- Third-party iframe players may not support Samsung focus or playback control. Test direct, authorized media streams with Samsung APIs for reliable playback.
-- No physical Samsung TV or live backend was used in testing; this patch is code-level only.
+- iPhone/iPad: `Get App` button -> Safari Add to Home Screen instructions. Zorvi already has its mobile web-app manifest and install prompt.
+- Android: `Get App` -> browser Install app / Add to Home screen instructions. Existing native PWA prompt remains intact.
+- Windows/Mac: `Get App` -> browser install or shortcut guide.
+- Samsung TV: visiting the main site auto-redirects to `/tv`. `Get Zorvi` -> Samsung Internet bookmark instructions.
+- LG Smart TV: visiting the main site auto-redirects to `/tv`. `Get Zorvi` -> LG web browser bookmark instructions.
+- Other recognized TV browser user agents: `/tv` with TV-brand-specific guides or the generic TV fallback.
+- Existing Zorvi Firestick app wrapper: install prompt hidden; keep using the app.
 
-## Steps to begin
-1. Install Samsung Tizen Studio, Samsung TV Extension and Samsung Certificate Extension.
-2. On Samsung TV: Apps > Settings, enter 12345, enable Developer Mode, enter PC IP, reboot. Connect through Device Manager (port 26101).
-3. Create a **TV Web Application > Basic Project** in Tizen Studio. Let the wizard generate a unique `config.xml` application/package ID; set minimum Tizen version for oldest supported TV (2023 commonly Tizen 7.0).
-4. Package the existing `zorvi-tv.html`, `zorvi-tv.css`, `zorvi-tv.js` and player assets locally, with relative resource references and a configured HTTPS backend API.
-5. Implement a secure Samsung TV account linking / API auth mechanism instead of relying on web site same-origin cookies.
-6. Test Back, 4-way navigation, search, source picker and login on the real TV. Test CineSrc and other providers; compatibility is not guaranteed.
-7. Create Samsung author/distributor certificate including your TV DUID, build a signed `.wgt` and Run As > Tizen Web Application.
+All guides are available to **every visitor**, not tied to a single person, account, location, or country.
 
-## Suggested verification before rollout
-- [ ] Samsung remote D-pad moves exactly one item, no wrap across shelf boundaries.
-- [ ] OK, Back and search keyboard work in menus, modals, player.
-- [ ] All TV data loads from production HTTPS API without unrestricted CORS.
-- [ ] Device account pairing, Continue Watching and logout work.
-- [ ] Player works with supported, authorized formats on Samsung Tizen.
-- [ ] TV app update strategy is defined separately from remote server deployments.
+## Test URLs (on your hosted domain)
+
+- `/?install=1`: force-open the universal web install instructions for demo/testing.
+- `/tv?setup=1`: force-open TV bookmark instructions. Choose Samsung / LG / Fire TV / Other with your remote.
+- `/tv`: the direct TV shortcut link. TV players and login still depend on the existing backend and each browser’s capabilities.
+- `/?desktop=1`: avoid TV auto-redirect if a browser has a TV-like user agent.
+
+## Technical limitations
+
+This **does not create** a signed Tizen `.wgt`, LG `.ipk`, native Smart Hub/Launcher tile, or downloadable Fire TV app. Samsung/LG TV browsers generally **do not** support mobile-style website-to-app install in the same way as phone browsers. Browser bookmarks/favorites are the achievable fallback; some models do not offer them or automatically expose them on the TV home screen. Fullscreen and streaming provider support varies across TV browsers. Test on physical TVs before claiming full compatibility.
+
+No new npm dependencies, databases, or API routes. Uses existing icon files: `assets/zorvi-icon-192.png` and `assets/zorvi-icon-512.png` already in Zorvi.

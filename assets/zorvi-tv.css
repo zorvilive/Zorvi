@@ -470,3 +470,33 @@ html.zorvi-tv.tv-playing .zpv-screen video {
 }
 html.zorvi-tv.tv-playing ::backdrop { background: transparent !important; }
 html.zorvi-tv.tv-playing .tv-shell { visibility: hidden; }
+
+/* Zorvi Fire TV simplified navigation 2026-11: no moving shelves, stable focus. */
+.tv-shell { background:linear-gradient(125deg,rgba(10,9,22,.18),rgba(13,12,31,.75)); }
+.tv-header { background:linear-gradient(180deg,#0b0a19f0,#0b0a1900); }
+.tv-nav { border-radius:calc(.8 * var(--u)); background:#17152cee; border-color:#ffffff29; box-shadow:none; }
+.tv-nav button { border-radius:calc(.6 * var(--u)); padding:0 calc(1.45 * var(--u)); }
+.tv-nav [aria-current] { background:#5532a4; border-color:#af98ff; box-shadow:none; }
+.tv-tools { border-radius:calc(.8 * var(--u)); box-shadow:none; background:#17152cee; }
+.tv-hero { height:calc(31 * var(--u)); }
+.tv-hero-copy { bottom:calc(1.25 * var(--u)); width:calc(48 * var(--u)); }
+.tv-hero h1 { font-size:calc(4.05 * var(--u)); }
+.tv-hero h1.tv-title-long { font-size:calc(3.6 * var(--u)); }
+.tv-hero h1.tv-title-xlong { font-size:calc(2.9 * var(--u)); }
+.tv-hero-actions .tv-play { min-width:calc(15 * var(--u)); height:calc(3.7 * var(--u)); background:#8050df; box-shadow:none; }
+.tv-shelf-viewport { top:calc(31.2 * var(--u)); bottom:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
+.tv-shelf-viewport::-webkit-scrollbar { display:none; }
+.tv-shelves { transform:none !important; transition:none !important; }
+.tv-shelf { height:calc(15.6 * var(--u)); }
+.tv-shelf h2 { font-size:calc(1.55 * var(--u)); }
+.tv-row { scroll-behavior:auto !important; }
+.tv-card { height:calc(10.2 * var(--u)); border-radius:calc(.75 * var(--u)); transition:none !important; transform:none !important; }
+.tv-card:focus { transform:none !important; border:calc(.23 * var(--u)) solid #ffffff; box-shadow:0 0 0 calc(.15 * var(--u)) #9d78ff,0 0 calc(1.6 * var(--u)) #6c44bdcc; }
+.tv-nav button:focus,.tv-tools button:focus,.tv-hero-actions button:focus { transform:none !important; outline:calc(.15 * var(--u)) solid #fff; outline-offset:calc(.12 * var(--u)); }
+.tv-row-arrow { display:none !important; }
+.tv-remote-guide { position:fixed; z-index:4; right:calc(5.8 * var(--u)); bottom:calc(.55 * var(--u)); pointer-events:none; background:#100e1bbd; border:1px solid #ffffff29; padding:calc(.27 * var(--u)) calc(.8 * var(--u)); border-radius:999px; font-size:calc(.75 * var(--u)); color:#e0d5f7; }
+.tv-searching .tv-remote-guide,html.tv-playing .tv-remote-guide { display:none; }
+.tv-searching .tv-shelf-viewport { top:calc(7.5 * var(--u)); bottom:0; }
+.tv-searching .tv-shelf { height:auto; }
+.tv-searching .tv-row { scroll-behavior:auto !important; }
+@media (max-width:900px) { .tv-remote-guide {display:none;} }

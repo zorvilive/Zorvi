@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Direct supported Smart TV browser visitors into the existing remote-friendly UI. -->
+  <script>
+    (function () {
+      var ua = navigator.userAgent || '';
+      var tv = /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}/i.test(ua);
+      var desktopOverride = /(?:^|[?&])desktop=1(?:&|$)/.test(location.search);
+      if (tv && !desktopOverride) location.replace('/tv');
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090714">
   <meta name="description" content="Zorvi — discover your universe of movies and series.">
@@ -61,6 +70,8 @@
 <link rel="stylesheet" href="/assets/zorvi-install.css">
 <script src="/assets/zorvi-install.js" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-mobile.css?v=1">
+<link rel="stylesheet" href="/assets/zorvi-universal-install.css?v=1">
+<script src="/assets/zorvi-universal-install.js?v=1" defer></script>
 </head>
 <body class="zorvi-browse-page">
   <section id="zorvi-load-error" role="alert">
@@ -275,6 +286,7 @@
   <script src="/assets/zorvi-player.js" defer></script>
   <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
   <script src="/assets/zorvi-progress.js?v=3" defer></script>
+  <script src="/assets/zorvi-watch-page-time.js?v=1" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
   <script src="/assets/zorvi-activity.js" defer></script>
 <script src="/assets/zorvi-announcement.js" defer></script>

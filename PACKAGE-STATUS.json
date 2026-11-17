@@ -1,0 +1,29 @@
+{
+  "project": "Zorvi TV",
+  "stage": "beta-untested",
+  "host": "https://zorvi.onrender.com/tv",
+  "platforms": {
+    "samsung": {
+      "file": "assets/downloads/zorvi-samsung.wgt",
+      "signed": false,
+      "device_tested": false,
+      "installer_requires_resign": true
+    },
+    "lg": {
+      "file": "assets/downloads/zorvi-lg.ipk",
+      "signed": null,
+      "device_tested": false,
+      "official_cli_verified": false
+    },
+    "android": {
+      "file": "assets/downloads/zorvi-android-tv.apk",
+      "signed_v1": true,
+      "device_tested": false
+    },
+    "fire": {
+      "file": "assets/downloads/zorvi-fire-tv.apk",
+      "signed_v1": true,
+      "device_tested": false
+    }
+  }
+}

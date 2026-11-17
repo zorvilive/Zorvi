@@ -1,0 +1,13 @@
+{
+  "id": "com.zorvi.tv",
+  "version": "1.0.0",
+  "vendor": "Zorvi",
+  "type": "web",
+  "main": "index.html",
+  "title": "Zorvi",
+  "icon": "icon.png",
+  "largeIcon": "largeicon.png",
+  "resolution": "1920x1080",
+  "trustLevel": "default",
+  "transparent": false
+}

@@ -1,0 +1,4 @@
+6f7096b53201eafd3f7ae05ec6067f1b933583c5f6902a548c8c8a56a35efe55  zorvi-android-tv.apk
+6f7096b53201eafd3f7ae05ec6067f1b933583c5f6902a548c8c8a56a35efe55  zorvi-fire-tv.apk
+90c3232b7508ff8595113a9493dcdbcb2c409d06f0bc06df322fc4d2efa7e28c  zorvi-lg.ipk
+304ed3c33cfafed1fa5cd4f7f676cc8cef9eabb676c9dbfd9570fc8e5a859bcf  zorvi-samsung.wgt

@@ -17,7 +17,9 @@
   <script src="/assets/zorvi-player.js?v=30" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=1" defer></script>
-  <script src="/assets/zorvi-tv-shortcut.js?v=2" defer></script>
+  <link rel="stylesheet" href="/assets/zorvi-tv-downloads.css?v=1">
+  <script src="/assets/zorvi-tv-downloads-config.js?v=1" defer></script>
+  <script src="/assets/zorvi-tv-downloads.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-announcement.css">
 <link rel="stylesheet" href="/assets/zorvi-help.css">
 <script src="/assets/zorvi-help.js" defer></script>
@@ -63,8 +65,8 @@
         <button type="button" data-tv-view="mylist"><svg aria-hidden="true"><use href="#i-list"/></svg><span>My List</span></button>
       </nav>
       <div class="tv-tools">
-        <button type="button" class="tv-shortcut-button" id="tvShortcutOpen" aria-label="Get Zorvi shortcut instructions" aria-haspopup="dialog" aria-controls="tvShortcutDialog">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4.5h12v16l-6-4.6-6 4.6z"/></svg><span>Get Zorvi</span>
+        <button type="button" class="tv-shortcut-button" id="tvShortcutOpen" aria-label="Download Zorvi TV app" aria-haspopup="dialog" aria-controls="zorviTvDownloadDialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4.5h12v16l-6-4.6-6 4.6z"/></svg><span>Get TV App</span>
         </button>
         <button type="button" class="tv-search-button" id="tvSearchToggle" data-tv-view="search" aria-label="Search" aria-controls="tvSearch" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
         <button type="button" class="tv-account" id="tvLanguageSettings" aria-label="Profile: Language &amp; Region"><span aria-hidden="true">Z</span></button>
@@ -104,23 +106,6 @@
       </div>
     </main>
     <div class="tv-remote-guide" aria-hidden="true">← → Choose title &nbsp; · &nbsp; ↑ ↓ Change row &nbsp; · &nbsp; OK Select &nbsp; · &nbsp; Back Return</div>
-  </div>
-  <div id="tvShortcutDialog" class="tv-shortcut-dialog" role="dialog" aria-modal="true" aria-labelledby="tvShortcutTitle" aria-describedby="tvShortcutDescription" hidden>
-    <section class="tv-shortcut-panel">
-      <div class="tv-shortcut-topline"><span class="tv-shortcut-eyebrow">ZORVI · GET THE APP</span><button type="button" id="tvShortcutClose" class="tv-shortcut-close" aria-label="Close instructions">✕</button></div>
-      <div class="tv-shortcut-intro"><div class="tv-shortcut-appicon" aria-hidden="true"><img src="/assets/zorvi-icon-192.png" alt=""></div><div><h2 id="tvShortcutTitle">Make Zorvi easy to open</h2><p id="tvShortcutDescription">Save a shortcut that opens Zorvi directly in this TV-friendly interface.</p></div></div>
-      <div class="tv-shortcut-devices" role="group" aria-label="Choose your TV brand">
-        <button type="button" data-tv-shortcut-device="samsung">Samsung TV</button>
-        <button type="button" data-tv-shortcut-device="lg">LG TV</button>
-        <button type="button" data-tv-shortcut-device="fire">Fire TV</button>
-        <button type="button" data-tv-shortcut-device="other">Other TV</button>
-      </div>
-      <ol class="tv-shortcut-steps" id="tvShortcutSteps"></ol>
-      <div class="tv-shortcut-url-row"><span>YOUR TV LINK</span><code id="tvShortcutUrl">/tv</code></div>
-      <p class="tv-shortcut-caveat">TV browser shortcuts are bookmarks, not native TV apps. A separate TV home-screen icon and borderless app window are not guaranteed.</p>
-      <div class="tv-shortcut-actions"><button type="button" id="tvShortcutCopy">Copy link</button><button type="button" id="tvShortcutFullscreen">Try fullscreen</button><button type="button" id="tvShortcutDone">Done</button></div>
-      <p class="tv-shortcut-feedback" id="tvShortcutFeedback" role="status" aria-live="polite"></p>
-    </section>
   </div>
   <div id="tvLanguageDialog" class="tv-locale-modal" role="dialog" aria-modal="true" aria-labelledby="tvLocaleTitle" hidden>
     <form id="tvPreferencesForm" class="tv-locale-panel">

@@ -1,6 +1,6 @@
 'use strict';
 /*
-  ZORVI PLAYER V5 (FREE-ACCOUNT PREMIUM GATE) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
+  ZORVI PLAYER V6 (EMBEDWAVE / VIDCORE / STELLAR) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
   Works with the existing Zorvi app.js, index.html, server.js and SQLite database.
   Uses published iframe URL formats, not scraping, downloading or stream extraction.
   Site operators must verify distribution rights before public deployment.
@@ -11,10 +11,16 @@
   // title availability or distribution licenses. The iframe is created only
   // when the viewer selects a provider.
   const PROVIDERS = [
-    { id: 'vidlink', name: 'VidLink', group: 'Premium', host: 'vidlink.pro',
-      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
     { id: 'cinesrc', name: 'CineSrc', group: 'Premium', host: 'cinesrc.st',
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}?s=${s}&e=${e}` },
+    { id: 'vidlink', name: 'VidLink', group: 'Premium', host: 'vidlink.pro',
+      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
+    { id: 'embedwave', name: 'EmbedWave', group: 'Premium', host: 'embedwave.cc',
+      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
+    { id: 'vidcore', name: 'VidCore', group: 'Premium', host: 'vidcore.org',
+      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
+    { id: 'stellar', name: 'Stellar', group: 'Premium', host: 'stellar.rip',
+      path: (kind,id,s,e) => kind === 'movie' ? `/en/watch/embed/movie/${id}?theme=9B8CFF&autoPlay=false` : `/en/watch/embed/tv/${id}-${s}-${e}?theme=9B8CFF&autoPlay=false` },
     { id: 'vidsrc', name: 'VidSrc.to', group: 'More Servers', host: 'vidsrc.to',
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
     { id: 'vidfast', name: 'VidFast', group: 'More Servers', host: 'vidfast.vc',
@@ -1019,13 +1025,13 @@
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
-    const playbackEvent = currentSource.provider === 'cinesrc' ? event.data.type
+    const playbackEvent = ['cinesrc', 'vidcore'].includes(currentSource.provider) ? event.data.type
       : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
-    if (['cinesrc:play', 'play', 'playing'].includes(playbackEvent)) {
+    if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
     }
-    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'pause', 'ended', 'error'].includes(playbackEvent)) {
+    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
     }
     if (currentSource.provider === 'cinesrc') {
@@ -1034,6 +1040,10 @@
         showSourceUnavailable();
       }
       if (event.data.type === 'cinesrc:ended') onEpisodeCompleted(currentSource);
+    }
+    if (currentSource.provider === 'vidcore') {
+      if (event.data.type === 'vidcore:play') status('VidCore reports playback started.');
+      if (event.data.type === 'vidcore:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');

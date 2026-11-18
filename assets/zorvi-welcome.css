@@ -1,0 +1,20 @@
+/* Zorvi free-account welcome, desktop and mobile */
+.zorvi-welcome-dialog{border:1px solid rgba(211,174,255,.3);border-radius:24px;padding:0;width:min(480px,calc(100vw - 28px));max-height:min(92dvh,760px);overflow:auto;color:#faf5ff;background:linear-gradient(160deg,#271640,#100c20 72%);box-shadow:0 28px 90px #000b;font-family:Outfit,'DM Sans',system-ui,sans-serif}
+.zorvi-welcome-dialog::backdrop{background:rgba(5,3,13,.78);backdrop-filter:blur(9px)}
+.zorvi-welcome-content{position:relative;text-align:center;padding:clamp(23px,5vw,42px) clamp(19px,5vw,36px) 28px}
+.zorvi-welcome-close{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff36;background:#ffffff12;color:#fff;font-size:26px;cursor:pointer}
+.zorvi-welcome-mark{font-size:40px;color:#d9b3ff;filter:drop-shadow(0 0 15px #a95aff85)}
+.zorvi-welcome-eyebrow{font-size:11px;font-weight:800;letter-spacing:.24em;color:#d5affd;margin:12px 0}
+.zorvi-welcome-content h2{font-size:clamp(26px,6vw,38px);line-height:1.1;letter-spacing:-.035em;margin:8px 0 13px}
+.zorvi-welcome-content h2 span{color:#dab1ff}
+.zorvi-welcome-desc{color:#d0c4de;font-size:15px;line-height:1.55;margin:0 0 20px}
+.zorvi-welcome-benefits{display:grid;gap:10px;text-align:left;margin:0 0 24px;padding:0;list-style:none}
+.zorvi-welcome-benefits li{border:1px solid #ffffff16;background:#ffffff0b;border-radius:12px;padding:11px 13px;font-size:14px;color:#f5eeff}
+.zorvi-welcome-benefits li::before{content:'✦';color:#dab4ff;margin-right:9px}
+.zorvi-welcome-primary,.zorvi-welcome-skip{width:100%;min-height:48px;border-radius:13px;cursor:pointer;font-size:15px;font-weight:800;font-family:inherit}
+.zorvi-welcome-primary{border:0;background:linear-gradient(100deg,#9e61f6,#cf9bff);color:#170c27}
+.zorvi-welcome-skip{margin-top:10px;background:transparent;color:#e6d8f6;border:1px solid #a888cc55}
+.zorvi-welcome-primary:focus-visible,.zorvi-welcome-skip:focus-visible,.zorvi-welcome-close:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.zorvi-welcome-fineprint{font-size:12px;color:#bba9cb;margin:14px 0 0}
+@media(max-width:480px){.zorvi-welcome-dialog{width:calc(100vw - 20px);border-radius:19px}.zorvi-welcome-content{padding:27px 18px 21px}.zorvi-welcome-benefits li{padding:9px 11px}}
+@media(prefers-reduced-motion:reduce){.zorvi-welcome-dialog,.zorvi-welcome-dialog *{animation:none!important;transition:none!important}}

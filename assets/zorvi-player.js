@@ -1,6 +1,6 @@
 'use strict';
 /*
-  ZORVI PLAYER V4 (ON-DEMAND SOURCE FINDER) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
+  ZORVI PLAYER V5 (FREE-ACCOUNT PREMIUM GATE) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
   Works with the existing Zorvi app.js, index.html, server.js and SQLite database.
   Uses published iframe URL formats, not scraping, downloading or stream extraction.
   Site operators must verify distribution rights before public deployment.
@@ -29,6 +29,51 @@
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
+  // This gate applies to the website and mobile web only. TV behavior is unchanged.
+  // Auth is checked against the existing first-party session endpoint, not localStorage.
+  let premiumSignedIn = false;
+  let premiumAuthReady = false;
+  let authRequest = null;
+  const premiumProviders = new Set(PROVIDERS.filter(p => p.group === 'Premium').map(p => p.id));
+  const premiumLocked = source => !tvPlayback && premiumProviders.has(source?.provider) && !premiumSignedIn;
+  function checkPremiumSession() {
+    if (tvPlayback) return Promise.resolve(true);
+    if (authRequest) return authRequest;
+    authRequest = fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(response => { if (!response.ok) throw new Error('Session check unavailable'); return response.json(); })
+      .then(data => { premiumSignedIn = Boolean(data?.user?.email); premiumAuthReady = true; return premiumSignedIn; })
+      .catch(() => { premiumSignedIn = false; premiumAuthReady = false; return false; })
+      .finally(() => { authRequest = null; if (overlay) renderServers(); });
+    return authRequest;
+  }
+  function openPremiumUnlock() {
+    if (!overlay || tvPlayback) return;
+    overlay.querySelector('.zpv-premium-unlock')?.remove();
+    const panel = make('div', 'zpv-premium-unlock');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-labelledby', 'zpv-premium-head');
+    const content = make('div', 'zpv-premium-unlock-card');
+    const title = make('h2', '', 'Unlock Premium Servers — Free'); title.id = 'zpv-premium-head';
+    content.append(make('div', 'zpv-premium-icon', '✦'), title,
+      make('p', '', 'Create a free Zorvi account or sign in to access Premium sources. No payment is required to create an account.'),
+      make('p', 'zpv-premium-caption', 'You can continue watching with available guest sources without signing up.'));
+    const actions = make('div', 'zpv-premium-actions');
+    const continueWithAccount = mode => {
+      panel.remove();
+      // Close the player so its focus trap does not interfere with account form.
+      close();
+      const account = document.getElementById('openAccount');
+      const tab = document.getElementById(mode === 'register' ? 'tabRegister' : 'tabLogin');
+      if (account && tab) { account.click(); tab.click(); document.getElementById('emailInput')?.focus(); }
+      else location.assign(mode === 'register' ? '/register' : '/login');
+    };
+    const signup = button('Create free account', () => continueWithAccount('register')); signup.classList.add('zpv-primary');
+    actions.append(signup, button('Sign in', () => continueWithAccount('login')),
+      button('Continue as guest', () => { panel.remove(); overlay?.querySelector('#zpv-change')?.focus(); }));
+    content.append(actions); panel.append(content); overlay.append(panel); signup.focus();
+  }
+
 
   // Optional precise markers, in seconds from the beginning of an episode/movie.
   // Example: 'tv-1399-s1-e1': 91, 'movie-155': 75.
@@ -92,7 +137,7 @@
   function hideUnconfirmedHelp() { overlay?.querySelector('.zpv-auto-help')?.remove(); overlay?.querySelector('.zpv-finder-strip')?.remove(); }
   function sourceFinderNext(reason) {
     if (!overlay) return;
-    const options = configuredForCurrent().filter(item => !item.demo && !sourceFinderTried.has(item.provider));
+    const options = configuredForCurrent().filter(item => !item.demo && !premiumLocked(item) && !sourceFinderTried.has(item.provider));
     const next = options[0];
     if (!next) {
       sourceFinderActive = false;
@@ -171,7 +216,7 @@
     cancelSourceTimer();
     if (!tvPlayback || !overlay || !currentSource) return;
     tvPlayback.recordSource?.(currentSource.provider, false);
-    const available = configuredForCurrent().filter(item => !triedSources.has(item.provider));
+    const available = configuredForCurrent().filter(item => !premiumLocked(item) && !triedSources.has(item.provider));
     const next = available[0];
     if (!next) {
       autoSourceActive = false;
@@ -256,6 +301,15 @@
   .zpv-source{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;margin:5px 0;border-radius:10px;border:1px solid transparent;background:rgba(64,45,86,.42);color:#f1e8fa;cursor:pointer;font-size:13px;text-align:left}
   .zpv-source:hover,.zpv-source[aria-pressed=true]{border-color:rgba(218,151,254,.7);background:rgba(117,76,160,.33)}
   .zpv-source small{font-size:10px;color:#af9abe}.zpv-source:disabled{opacity:.5;cursor:not-allowed}
+  .zpv-source-locked{opacity:.48!important;filter:grayscale(.75);border:1px dashed rgba(180,165,204,.32)!important;cursor:pointer!important}
+  .zpv-source-locked:hover,.zpv-source-locked:focus-visible{opacity:.8!important;filter:grayscale(.3)}
+  .zpv-premium-unlock{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(7,5,16,.78);backdrop-filter:blur(9px)}
+  .zpv-premium-unlock-card{width:min(430px,100%);background:linear-gradient(145deg,#281944,#141022);border:1px solid rgba(214,168,255,.4);border-radius:22px;padding:clamp(20px,5vw,34px);text-align:center;box-shadow:0 28px 90px #0009;color:#f7f0ff}
+  .zpv-premium-icon{font-size:34px;color:#e3bdff}.zpv-premium-unlock-card h2{font-size:clamp(21px,5vw,28px);margin:8px 0 14px}.zpv-premium-unlock-card p{line-height:1.55;font-size:14px;color:#ded0ec}
+  .zpv-premium-unlock-card .zpv-premium-caption{font-size:12px;color:#b8a6c8}
+  .zpv-premium-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px}.zpv-premium-actions .zpv-btn{min-height:44px}
+  @media(max-width:520px){.zpv-premium-actions{flex-direction:column}.zpv-premium-actions .zpv-btn{width:100%;font-size:14px}}
+
   .zpv-source-note{margin:9px 5px 2px;color:#ac99b8;line-height:1.45;font-size:10px}
   .zpv-episode{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid rgba(205,160,255,.16);padding:15px 0 0;margin-top:14px}
   .zpv-picker{flex:1 0 100%;max-width:640px;padding:12px;border:1px solid #9875bf60;border-radius:12px;background:#161024}
@@ -516,6 +570,7 @@
   }
   function play(source, automatic = false) {
     if (!overlay) return;
+    if (premiumLocked(source)) { openPremiumUnlock(); return; }
     const url = urlFor(source);
     if (!url) { status('Source rejected: invalid URL or unapproved embedded player.'); return; }
     stopMedia();
@@ -627,14 +682,20 @@
       const choices = sources.filter(source => PROVIDERS.find(provider => provider.id === source.provider)?.group === group);
       if (group === 'Beta / Testing') choices.push(DEMO);
       if (!choices.length) continue;
-      host.append(make('div', 'zpv-source-heading', group));
+      host.append(make('div', 'zpv-source-heading', group === 'Premium' && !tvPlayback && !premiumSignedIn ? 'Premium · Free account required' : group));
       for (const source of choices) {
         const name = source.demo ? 'Demo video' : source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
         const option = make('button', 'zpv-source', name);
         option.type = 'button';
         option.dataset.provider = source.provider;
         option.setAttribute('aria-pressed', String(currentSource?.provider === source.provider && currentSource?.url === source.url));
-        option.addEventListener('click', () => play(source));
+        if (premiumLocked(source)) {
+          option.classList.add('zpv-source-locked');
+          option.setAttribute('aria-disabled', 'true');
+          option.setAttribute('aria-label', `${name} — Premium, free sign-in required`);
+          option.append(make('small', '', '🔒 FREE ACCOUNT'));
+          option.addEventListener('click', openPremiumUnlock);
+        } else option.addEventListener('click', () => play(source));
         host.append(option);
       }
     }
@@ -642,7 +703,8 @@
 
   function loadPreferredServer(preferredProvider) {
     const sources = configuredForCurrent();
-    const source = sources.find(item => item.provider === preferredProvider) || sources[0];
+    const accessible = sources.filter(item => !premiumLocked(item));
+    const source = accessible.find(item => item.provider === preferredProvider) || accessible[0];
     if (source) {
       if (tvPlayback) { triedSources = new Set(); autoSourceActive = true; }
       play(source, Boolean(tvPlayback));
@@ -946,9 +1008,9 @@
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
-    setTimeout(() => {
+    void checkPremiumSession().then(() => {
       if (overlay === opening && !currentSource) loadPreferredServer();
-    }, 0);
+    });
   }
 
   // Optional status updates, only if the currently loaded iframe sends them.
@@ -982,6 +1044,7 @@
     }
   });
 
+  document.addEventListener('zorvi:account', () => { void checkPremiumSession(); });
   // Capture the Watch click before the existing app.js placeholder toast.
   document.addEventListener('click', event => {
     const card = event.target.closest?.('.poster-card');

@@ -75,6 +75,7 @@
 <link rel="stylesheet" href="/assets/zorvi-tv-downloads.css?v=1">
 <script src="/assets/zorvi-tv-downloads-config.js?v=1" defer></script>
 <script src="/assets/zorvi-tv-downloads.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-welcome.css?v=1">
 </head>
 <body class="zorvi-browse-page">
   <section id="zorvi-load-error" role="alert">
@@ -286,7 +287,7 @@
   <script src="/assets/zorvi-mobile.js?v=1" defer></script>
   <script id="zorvi-main-app" src="/app.js?v=mobile-1" defer></script>
   <script src="/assets/zorvi-retention.js?v=coming-soon" defer></script>
-  <script src="/assets/zorvi-player.js" defer></script>
+  <script src="/assets/zorvi-player.js?v=5" defer></script>
   <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
   <script src="/assets/zorvi-progress.js?v=3" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=1" defer></script>
@@ -304,5 +305,23 @@
     <div id="followedTitles"></div>
   </section>
 </dialog>
+  <dialog class="zorvi-welcome-dialog" id="zorviWelcomeDialog" aria-labelledby="zorviWelcomeTitle" aria-describedby="zorviWelcomeDesc">
+    <div class="zorvi-welcome-content">
+      <button type="button" class="zorvi-welcome-close" id="zorviWelcomeClose" aria-label="Skip account signup">×</button>
+      <div class="zorvi-welcome-mark" aria-hidden="true">✦</div>
+      <p class="zorvi-welcome-eyebrow">WELCOME TO ZORVI</p>
+      <h2 id="zorviWelcomeTitle">Unlock Premium. <span>For free.</span></h2>
+      <p id="zorviWelcomeDesc" class="zorvi-welcome-desc">Create a free account to unlock Premium Servers on Zorvi. No payment required to sign up.</p>
+      <ul class="zorvi-welcome-benefits">
+        <li>Unlock Premium Servers when signed in</li>
+        <li>Save movies and shows to your watchlist</li>
+        <li>Sign in across mobile and laptop</li>
+      </ul>
+      <button id="zorviWelcomeCreate" class="zorvi-welcome-primary" type="button">Create my free account</button>
+      <button id="zorviWelcomeSkip" class="zorvi-welcome-skip" type="button">Skip for now — continue as guest</button>
+      <p class="zorvi-welcome-fineprint">Skip to browse and use guest sources. Premium Servers require sign-in.</p>
+    </div>
+  </dialog>
+  <script src="/assets/zorvi-welcome.js?v=1" defer></script>
 </body>
 </html>

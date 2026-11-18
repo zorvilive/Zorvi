@@ -1,6 +1,6 @@
 'use strict';
 /*
-  ZORVI PLAYER V3.1 (NO SANDBOX) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
+  ZORVI PLAYER V3.2 (SOURCE HELP) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
   Works with the existing Zorvi app.js, index.html, server.js and SQLite database.
   Uses published iframe URL formats, not scraping, downloading or stream extraction.
   Site operators must verify distribution rights before public deployment.
@@ -217,6 +217,12 @@
   .zpv-screen{overflow:hidden;border-top-left-radius:inherit;border-top-right-radius:inherit}
   .zpv-controls{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
   .zpv-source-menu{z-index:6}
+  .zpv-unavailable{display:grid;justify-items:center;gap:16px;text-align:center;max-width:560px;padding:32px 22px;color:#e4d6ef}
+  .zpv-unavailable-symbol{font-size:36px;color:#e7b5ff}
+  .zpv-unavailable h2{margin:0;color:#fff;font-size:clamp(20px,3vw,30px)}
+  .zpv-unavailable p{margin:0;line-height:1.65;font-size:14px}
+  .zpv-unavailable-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .zpv-unavailable .zpv-primary{background:linear-gradient(120deg,#8967ee,#c16ee8);border-color:#e2b1ff}
   .zpv-screen:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#000}
   `;
   const style = make('style');
@@ -271,6 +277,34 @@
   }
   function status(message) {
     if (overlay) overlay.querySelector('.zpv-status').textContent = message;
+  }
+  // Iframes cannot be inspected for a provider's on-screen errors because of
+  // cross-origin browser isolation. Only call this after an explicit provider
+  // error or when the viewer confirms the movie is not playing.
+  function showSourceUnavailable() {
+    if (!overlay || !currentSource) return;
+    const failedSource = currentSource;
+    const name = failedSource.name || failedSource.provider;
+    const screen = overlay.querySelector('.zpv-screen');
+    stopMedia();
+    screen.replaceChildren();
+    const panel = make('div', 'zpv-unavailable');
+    panel.setAttribute('role', 'alert');
+    panel.append(make('div', 'zpv-unavailable-symbol', '✧'));
+    panel.append(make('h2', '', 'This source can’t provide this movie'));
+    panel.append(make('p', '', `${name} could not play this title. Try a different source. This does not mean the movie is unavailable on every server.`));
+    panel.append(make('p', '', 'To change sources: select “Change Source” below the player, then choose another server from Premium or More Servers.'));
+    const actions = make('div', 'zpv-unavailable-actions');
+    const change = button('⇄ Choose another source', () => {
+      toggleSourceMenu(true);
+      overlay?.querySelector('#zpv-change')?.scrollIntoView({ block: 'nearest' });
+    });
+    change.classList.add('zpv-primary');
+    const retry = button('↻ Retry this source', () => play(failedSource));
+    actions.append(change, retry);
+    panel.append(actions);
+    screen.append(panel);
+    status(`${name} could not play this title. Choose another source.`);
   }
   function prompt(headline, message) {
     if (!overlay) return;
@@ -432,6 +466,7 @@
       screen.append(frame);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
+      frame.addEventListener('error', () => { if (currentSource === source) showSourceUnavailable(); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected && frame.src === frameUrl) {
           status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
@@ -481,7 +516,7 @@
     video.addEventListener('playing', () => { markSourceStarted(source); status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'); });
     video.addEventListener('error', () => {
       if (autoSourceActive) nextSource('Video failed.');
-      else status('Playback failed. Check the URL, format, availability or try another configured source.');
+      else showSourceUnavailable();
     });
     screen.append(video);
     currentActiveVideo = video;
@@ -794,6 +829,7 @@
     menu.hidden = true;
     sourceAnchor.append(sourceButton, menu);
     actions.append(sourceAnchor,
+      button('Not playing? Get help', () => currentSource ? showSourceUnavailable() : toggleSourceMenu(true)),
       button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
@@ -851,13 +887,16 @@
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
       if (event.data.type === 'cinesrc:error') {
         if (autoSourceActive) nextSource('CineSrc reported an error.');
-        else status('CineSrc reported an error. Select another server.');
+        else showSourceUnavailable();
       }
       if (event.data.type === 'cinesrc:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');
-      if (event.data.data?.event === 'error' && autoSourceActive) nextSource('VixSrc reported an error.');
+      if (event.data.data?.event === 'error') {
+        if (autoSourceActive) nextSource('VixSrc reported an error.');
+        else showSourceUnavailable();
+      }
       if (event.data.data?.event === 'ended') onEpisodeCompleted(currentSource);
     }
   });

@@ -1,6 +1,6 @@
 'use strict';
 /*
-  ZORVI PLAYER V6 (EMBEDWAVE / VIDCORE / STELLAR) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
+  ZORVI PLAYER V7 (SMART DEFAULT SOURCE) — documented third-party embed adapters, drop-in replacement for assets/zorvi-player.js
   Works with the existing Zorvi app.js, index.html, server.js and SQLite database.
   Uses published iframe URL formats, not scraping, downloading or stream extraction.
   Site operators must verify distribution rights before public deployment.
@@ -139,6 +139,63 @@
   // from iframe load or a fixed timeout; only provider error messages count.
   let sourceFinderActive = false;
   let sourceFinderTried = new Set();
+  // Learned source preferences are scoped to one title or TV episode, on this device.
+  // A successful iframe load never counts as playback. Only HTML5 'playing',
+  // an origin-checked supported provider message, or explicit user confirmation counts.
+  const SOURCE_MEMORY_KEY = 'zorvi:verified-sources:v1';
+  const SOURCE_FAILURE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  const SOURCE_SUCCESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  let automaticRecoveryTried = new Set();
+  function readSourceMemory() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SOURCE_MEMORY_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+  function rememberSource(source, success) {
+    if (!source || source.demo || !mediaId) return;
+    const memory = readSourceMemory();
+    const titleKey = key();
+    const row = memory[titleKey] && typeof memory[titleKey] === 'object' ? memory[titleKey] : {};
+    row[source.provider] = { ...(row[source.provider] || {}), [success ? 'successAt' : 'failureAt']: Date.now() };
+    memory[titleKey] = row;
+    // Bound storage size so the cache remains small on mobile browsers.
+    const entries = Object.entries(memory).slice(-160);
+    try { localStorage.setItem(SOURCE_MEMORY_KEY, JSON.stringify(Object.fromEntries(entries))); } catch (_) {}
+  }
+  function smartSourceOrder(sources, preferredProvider) {
+    const states = readSourceMemory()[key()] || {};
+    const now = Date.now();
+    const scored = sources.map((source, index) => {
+      const state = states[source.provider] || {};
+      const success = Number(state.successAt) || 0;
+      const failure = Number(state.failureAt) || 0;
+      const cooling = failure > success && now - failure < SOURCE_FAILURE_COOLDOWN_MS;
+      const verified = success > failure && now - success < SOURCE_SUCCESS_MAX_AGE_MS;
+      // Explicit episode carryover is only a tie-breaker, below proven per-title success.
+      const score = (cooling ? -1000 : 0) + (verified ? 100 : 0) +
+        (!cooling && source.provider === preferredProvider ? 10 : 0) - index / 100;
+      return { source, score };
+    });
+    return scored.sort((a, b) => b.score - a.score).map(item => item.source);
+  }
+  // Switch on a confirmed error, never on a timer or an iframe's load event.
+  function autoRecoverFailedSource(reason) {
+    if (!overlay || !currentSource) return;
+    const failed = currentSource;
+    rememberSource(failed, false);
+    automaticRecoveryTried.add(failed.provider);
+    const options = smartSourceOrder(configuredForCurrent().filter(item =>
+      !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)));
+    if (!options.length) {
+      showSourceUnavailable();
+      return;
+    }
+    const next = options[0];
+    automaticRecoveryTried.add(next.provider);
+    status(`${reason || 'Source failed.'} Switching to ${next.name || next.provider}…`);
+    play(next, false);
+  }
   function cancelIframeHelpTimer() {} // Retained for compatibility with older calls.
   function hideUnconfirmedHelp() { overlay?.querySelector('.zpv-auto-help')?.remove(); overlay?.querySelector('.zpv-finder-strip')?.remove(); }
   function sourceFinderNext(reason) {
@@ -196,8 +253,9 @@
     strip.append(label,find);
     if (sourceFinderActive) strip.append(button('This one works', () => {
       sourceFinderActive = false;
+      rememberSource(source, true);
       hideUnconfirmedHelp();
-      status(`${source.name || source.provider} marked as working by viewer.`);
+      status(`${source.name || source.provider} saved as working for this title.`);
     }));
     screen.append(strip);
   }
@@ -215,6 +273,7 @@
   function markSourceStarted(source) {
     hideUnconfirmedHelp();
     cancelSourceTimer();
+    rememberSource(source, true);
     autoSourceActive = false;
     if (tvPlayback && source && !source.demo) tvPlayback.recordSource?.(source.provider, true);
   }
@@ -608,7 +667,7 @@
       screen.append(frame);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
-      frame.addEventListener('error', () => { if (currentSource === source) showSourceUnavailable(); }, { once: true });
+      frame.addEventListener('error', () => { if (currentSource === source) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected && frame.src === frameUrl) {
           status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
@@ -659,7 +718,7 @@
     video.addEventListener('playing', () => { markSourceStarted(source); status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'); });
     video.addEventListener('error', () => {
       if (autoSourceActive) nextSource('Video failed.');
-      else showSourceUnavailable();
+      else autoRecoverFailedSource('Video failed.');
     });
     screen.append(video);
     currentActiveVideo = video;
@@ -710,7 +769,7 @@
   function loadPreferredServer(preferredProvider) {
     const sources = configuredForCurrent();
     const accessible = sources.filter(item => !premiumLocked(item));
-    const source = accessible.find(item => item.provider === preferredProvider) || accessible[0];
+    const source = smartSourceOrder(accessible, preferredProvider)[0];
     if (source) {
       if (tvPlayback) { triedSources = new Set(); autoSourceActive = true; }
       play(source, Boolean(tvPlayback));
@@ -838,6 +897,7 @@
     if (sameEpisode && currentSource) return;
     stopMedia();
     triedSources = new Set();
+    automaticRecoveryTried = new Set();
     sourceFinderActive = false; sourceFinderTried = new Set();
     currentSource = null;
     season = newSeason;
@@ -922,6 +982,7 @@
     episode = series && typeof currentEpisode !== 'undefined' ? episodeNumber(currentEpisode) : 1;
     currentSource = null;
     triedSources = new Set();
+    automaticRecoveryTried = new Set();
     lastProgressTime = 0;
     completedEpisodeKeys.clear();
     completedEpisodes = 0;
@@ -1037,7 +1098,7 @@
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
       if (event.data.type === 'cinesrc:error') {
-        showSourceUnavailable();
+        autoRecoverFailedSource('CineSrc reported an error.');
       }
       if (event.data.type === 'cinesrc:ended') onEpisodeCompleted(currentSource);
     }
@@ -1048,7 +1109,7 @@
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');
       if (event.data.data?.event === 'error') {
-        showSourceUnavailable();
+        autoRecoverFailedSource('Provider reported an error.');
       }
       if (event.data.data?.event === 'ended') onEpisodeCompleted(currentSource);
     }

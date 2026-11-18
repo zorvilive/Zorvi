@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const byId=new Map(),saved=new Map();
-const catalog={trending:[],movies:[],series:[],anime:[],curated:[]};
+const catalog={trending:[],movies:[],series:[],anime:[],curated:[],justReleased:[]};
 const ZORVI_LAYOUTS=['cinematic','showcase','gallery'];
 let layoutChoice='cinematic';
 function layoutStorageKey(user){return `zorvi_layout_v1_${user?.id??'guest'}`;}
@@ -35,6 +35,7 @@ function poster(item,landscape=false){const button=document.createElement('butto
 
 function renderRails(){
   const defaults=[
+    {id:'just-released',title:'JUST RELEASED',description:'Fresh movie and series premieres · playback depends on your sources',items:catalog.justReleased},
     {id:'trending',title:'TRENDING NOW',description:'Discover what everyone is watching',items:catalog.trending},
     {id:'popular',title:'POPULAR MOVIES',description:'Your next cinematic obsession',items:catalog.movies},
     {id:'series',title:'SERIES WORTH STARTING',description:'One more episode',items:catalog.series},
@@ -228,6 +229,31 @@ async function loadBrowseChunk(reset=false){
 function refreshFullCatalog(){
   if(isFullBrowse())void loadBrowseChunk(true);
   else renderCatalog();
+}
+
+// The backend uses TMDB metadata and day-aware caches. No deployment or cron is
+// required for titles to change when release dates arrive.
+const CATALOG_REFRESH_MS = 30 * 60 * 1000;
+let catalogRefreshRunning = false;
+let lastCatalogRefresh = 0;
+async function refreshNewReleases(){
+  try {
+    const payload = await api('/api/just-released');
+    if (!Array.isArray(payload.movies) && !Array.isArray(payload.series)) return;
+    const fresh = [ ...(payload.movies || []).map(raw => normalize(raw, 'movies')),
+      ...(payload.series || []).map(raw => normalize(raw, 'series')) ].filter(Boolean);
+    catalog.justReleased = [...new Map(fresh.map(item => [item.id,item])).values()];
+    if (page === 'home' && !detailMode) renderRails();
+  } catch (err) { console.warn('New releases temporarily unavailable:', err.message); }
+}
+async function refreshAutomaticCatalog(){
+  if (catalogRefreshRunning || document.hidden || Date.now()-lastCatalogRefresh < CATALOG_REFRESH_MS) return;
+  catalogRefreshRunning = true;
+  try {
+    await Promise.allSettled([loadCatalog(), refreshNewReleases(),
+      page === 'coming-soon' ? loadComingSoon() : Promise.resolve()]);
+    lastCatalogRefresh = Date.now();
+  } finally { catalogRefreshRunning = false; }
 }
 
 let comingSoonRequest;
@@ -522,7 +548,11 @@ function wire(){if($('seasonExplore'))$('seasonExplore').addEventListener('click
     finally{btn.disabled=false;}
   });
   $('detailWatch').addEventListener('click',()=>{if(!document.querySelector('.zpv-overlay')) notify('Choose a playback source in the Zorvi player when it opens.');});$('openMobileMenu').addEventListener('click',()=>{const open=$('topnav').classList.toggle('mobile-open');$('openMobileMenu').setAttribute('aria-expanded',String(open))});document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.close==='search'){searchToken++;clearTimeout(searchTimer)}closeOverlay(el.dataset.close==='search'?'searchOverlay':'accountOverlay')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('accountOverlay').hidden)closeOverlay('accountOverlay');else if(!$('searchOverlay').hidden)closeOverlay('searchOverlay')}if(e.key==='/'&&$('searchOverlay').hidden&&$('accountOverlay').hidden&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openSearch()}if(['ArrowLeft','ArrowRight'].includes(e.key)){const track=document.activeElement?.closest?.('.rail-track,.episode-list');if(track){const buttons=[...track.querySelectorAll('button')];const idx=buttons.indexOf(document.activeElement),next=buttons[idx+(e.key==='ArrowRight'?1:-1)];if(next){e.preventDefault();next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'})}}}});window.addEventListener('popstate',()=>{});}
-function boot(){populateYears();syncView();applyLayout();wire();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();
+function boot(){populateYears();syncView();applyLayout();wire();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();void refreshNewReleases();
+  lastCatalogRefresh = Date.now();
+  window.setInterval(() => { void refreshAutomaticCatalog(); }, CATALOG_REFRESH_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshAutomaticCatalog(); });
+  window.addEventListener('focus', () => { void refreshAutomaticCatalog(); });
   const url = new URL(location.href);
   if (url.searchParams.get('search') === '1') {
     url.searchParams.delete('search');

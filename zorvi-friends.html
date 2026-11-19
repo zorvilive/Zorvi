@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/assets/zorvi-social.css?v=4">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1"><script src="/assets/zorvi-christmas.js?v=1" defer></script>
   <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1"><script src="/assets/zorvi-invites.js?v=2" defer></script>
-  <script src="/assets/zorvi-social.js?v=5" defer></script>
+  <script src="/assets/zorvi-social.js?v=6" defer></script>
 </head>
 <body data-social-page="friends">
   <div class="container">
@@ -53,8 +53,8 @@
       <header class="picker-head"><div><p class="kicker">PRIVATE MOVIE INVITATION</p><h2 id="moviePickerTitle">Choose a compatible movie</h2><p id="moviePickerSubtitle" class="muted">Invite your friend to watch with you.</p></div><button type="button" class="picker-close" id="moviePickerClose" aria-label="Close movie picker">×</button></header>
       <form class="form picker-search" id="movieSearchForm"><label class="sr-only" for="movieQuery">Find a movie</label><input id="movieQuery" autocomplete="off" type="search" placeholder="Search for a movie…" maxlength="100"><button class="btn alt" type="submit">Search</button></form>
       <label class="party-source-field" for="moviePickerServer">Synchronized watch-party server
-      <select id="moviePickerServer" aria-label="Synchronized server"><option value="vidsrcsh">VidSrc.sh · Playback-control API</option></select></label>
-      <p class="muted small">Only films that this provider reports as available appear below. Availability does not guarantee playback in every region or browser.</p><p class="notice" id="moviePickerStatus" role="status"></p>
+      <select id="moviePickerServer" aria-label="Synchronized server"><option value="vidspark">VidSpark · Primary watch-party player</option><option value="cinesrcst">CineSrc.st · Backup (unverified availability)</option><option value="vidsrcsh">VidSrc.sh · Requires initial player click</option></select></label>
+      <p class="muted small">VidSpark and VidSrc.sh filter against their published catalogs. CineSrc.st has no verified per-film availability API. A listing does not guarantee playable video or ad-free viewing.</p><p class="notice" id="moviePickerStatus" role="status"></p>
       <div id="movieSearchResults" class="movie-results" aria-label="Select a movie"><p class="empty">Loading popular films…</p></div>
       <footer class="picker-footer"><span id="moviePickerSelected" class="muted small">No film selected yet</span><div class="actions"><button class="btn alt" type="button" id="moviePickerCancel">Cancel</button><button class="btn" id="moviePickerSend" type="button" disabled>Send invitation ✦</button></div></footer>
     </section>

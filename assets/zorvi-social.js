@@ -102,17 +102,23 @@
         if(!candidates.length){
           selectedMovie=null;drawMovies([]);selectedMovieChanged();pickerStatus('No movie matches that search.',true);return;
         }
-        pickerStatus(`Checking which of ${candidates.length} movies this synchronized server can play…`);
-        const check=await api('/api/party/available?ids='+candidates.map(x=>x.id).join(','));
+        pickerStatus(`Checking which of ${candidates.length} movies are listed in this provider’s catalog…`);
+        const provider=$('moviePickerServer').value;
+        if(provider==='cinesrcst'){
+          drawMovies(candidates);selectedMovieChanged();
+          pickerStatus('Backup provider: playback controls are documented, but no per-title availability check exists. Test the film before inviting friends.');
+          return;
+        }
+        const check=await api('/api/party/available?provider='+encodeURIComponent(provider)+'&ids='+candidates.map(x=>x.id).join(','));
         if(serial!==searchSequence||picker.hidden)return;
         const verified=new Set(check.available||[]);
         const items=candidates.filter(x=>verified.has(x.id));
         if(selectedMovie&&!items.some(x=>x.id===selectedMovie.id))selectedMovie=null;
         drawMovies(items);selectedMovieChanged();
         pickerStatus(items.length?
-          `${items.length} of ${candidates.length} movies reported available · select one to invite your friend.`:
-          `No verified playable movies among these ${candidates.length} results. Try another search.`,!items.length);
-      }catch(e){if(serial!==searchSequence||picker.hidden)return;selectedMovie=null;selectedMovieChanged();empty(pickerResults,'Playable movie verification is unavailable right now. Please retry.');pickerStatus(e.message,true);}
+          `${items.length} of ${candidates.length} movies listed by the provider · playback still requires verification.`:
+          `No titles listed in the provider catalog among these ${candidates.length} results. Try another search.`,!items.length);
+      }catch(e){if(serial!==searchSequence||picker.hidden)return;selectedMovie=null;selectedMovieChanged();empty(pickerResults,'Provider catalog verification is unavailable right now. Please retry.');pickerStatus(e.message,true);}
     }
     function openPicker(friend){
       selectedFriend=friend;selectedMovie=null;
@@ -152,6 +158,7 @@
       }
     });
     $('movieSearchForm').addEventListener('submit',e=>{e.preventDefault();void listMovies($('movieQuery').value.trim());});
+    $('moviePickerServer').addEventListener('change',()=>{selectedMovie=null;selectedMovieChanged();void listMovies($('movieQuery').value.trim());});
     let movieSearchTimer=0;
     $('movieQuery').addEventListener('input',()=>{
       clearTimeout(movieSearchTimer);

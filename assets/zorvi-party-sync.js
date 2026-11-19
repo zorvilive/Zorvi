@@ -8,7 +8,7 @@
   const make = (tag, cls='', copy) => {const n=document.createElement(tag);if(cls)n.className=cls;if(copy!==undefined)n.textContent=String(copy);return n;};
   const roomId = /^\/party\/([a-f0-9]{32})$/.exec(location.pathname)?.[1];
   const trustedProviders = Object.freeze({
-    vidsrcsh:'vidsrc.sh',vidlink:'vidlink.pro',embedwave:'embedwave.cc',vidcore:'vidcore.org',stellar:'stellar.rip',
+    vidspark:'vidspark.to',cinesrcst:'cinesrc.st',vidsrcsh:'vidsrc.sh',vidlink:'vidlink.pro',embedwave:'embedwave.cc',vidcore:'vidcore.org',stellar:'stellar.rip',
     vidsrc:'vidsrc.to',vidfast:'vidfast.vc',vixsrc:'vixsrc.to',nontongo:'www.nontongo.win',vidnest:'vidnest.fun'
   });
   const status = (message, error=false) => {const n=$('partyStatus');n.textContent=message;n.classList.toggle('error',error);};
@@ -31,8 +31,8 @@
   let room=null, currentSourceKey='', isHost=false, closed=false, busy=false;
   let latest=null, lastVersion=-1, lastAppliedVersion=-1, sendQueue=Promise.resolve();
   let frame=null, video=null, frameReady=false, iframeOrigin='';
-  let reportedTime=NaN,reportedPlaying=null,lastTelemetryAt=0;
-  let lastSentProgress=0,lastSeekCommand=0,lastControlCommand=0,lastNativeRestore=false;
+  let reportedTime=NaN,reportedPlaying=null,lastTelemetryAt=0,playerReady=false;
+  let lastSentProgress=0,lastSeekCommand=0,lastSeekTarget=NaN,lastControlCommand=0,lastNativeRestore=false;
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
   let polling=null,presence=null,ticker=null,frameStatusTimer=null;
   const supportsControl = p => p?.source_kind==='video'||['documented','experimental'].includes(p?.sync_capability);
@@ -62,14 +62,14 @@
     }
     const responded=Date.now()-lastTelemetryAt<14000;
     provider.textContent=responded?
-      (isHost?'Player events received · sharing state':`Player reports ${reportedPlaying===true?'playing':reportedPlaying===false?'paused':'ready'} · following host`):
-      'Press Play once inside the embedded movie to activate synchronization';
+      (isHost?'Player is responding · sharing host actions':room.is_playing&&reportedPlaying===false?'Guest player is paused while host is playing':`Player reports ${reportedPlaying===true?'playing':reportedPlaying===false?'paused':'ready'} · following host`):
+      'No confirmed player response yet · playback synchronization not verified';
   }
   function removePlayer(){
     if(frame){frame.src='about:blank';frame.remove();}
     if(video){suppressNativeEvents=Date.now()+5000;video.pause();video.remove();}
-    frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;
-    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastControlCommand=0;browserBlocked=false;
+    frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;playerReady=false;
+    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;browserBlocked=false;
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
     $('partyEmbedControls').hidden=true;
@@ -80,6 +80,17 @@
   }
   function sendToFrame(command,time){
     if(!room||!isFrameControlled()||!frame||!frameReady||!iframeOrigin)return false;
+    if(room.provider_id==='vidspark'){
+      if(!['getStatus','play','pause','seek','mute','unmute'].includes(command))return false;
+      const message={action:command};if(command==='seek')message.time=Math.max(0,Math.round(Number(time)*10)/10);
+      try{frame.contentWindow?.postMessage(message,iframeOrigin);return true;}catch(_){return false;}
+    }
+    if(room.provider_id==='cinesrcst'){
+      const choices={getStatus:'getCurrentTime',play:'play',pause:'pause',seek:'seek',mute:'setMuted',unmute:'setMuted'};
+      if(!choices[command])return false;
+      const args=command==='seek'?[Math.max(0,Math.round(Number(time)*10)/10)]:command==='mute'?[true]:command==='unmute'?[false]:[];
+      try{frame.contentWindow?.postMessage({type:'cinesrc:command',command:choices[command],args},iframeOrigin);return true;}catch(_){return false;}
+    }
     if(room.provider_id==='vidsrcsh'){
       if(!['play','pause','seek'].includes(command))return false;
       const action=command==='seek'?'seek'+Math.max(0,Math.round(Number(time)||0)):command;
@@ -103,8 +114,8 @@
   function hostPosition(){return video?video.currentTime:Number.isFinite(reportedTime)?reportedTime:sharedTime();}
   function hostControl(action,seconds){
     if(!isHost||!room)return;
-    if(room.sync_capability==='documented' && Date.now()-lastTelemetryAt>30000){
-      status('Press Play inside the movie once to activate player control before using host commands.',true);return;
+    if(room.sync_capability==='documented' && !playerReady){
+      status('Waiting for the embedded player to confirm it is ready. If it stays here, its API is not responding.',true);return;
     }
     const time=Number.isFinite(seconds)?seconds:hostPosition();
     if(room.source_kind==='video'&&video){
@@ -112,11 +123,10 @@
       else if(action==='play')void video.play().catch(()=>status('Press Play on the video first.'));
       else if(action==='pause')video.pause();
     }else if(isFrameControlled()){
-      if(action==='seek')sendToFrame('seek',time);
-      else sendToFrame(action);
-    }
-    // The lobby controls work even if the external iframe gives no event callback.
-    // Without a player reply these are requested actions, NOT confirmed playback.
+      if(!sendToFrame(action, time)){status('The player did not accept a control command.',true);return;}
+    }else return;
+    // Only publish a requested state if the player accepted a message; guest telemetry
+    // still determines whether the requested action actually took effect.
     sendState(action,time);
     if(room.source_kind==='embed'&&isFrameControlled())
       status('Sent '+action+' to the room. Waiting for the embedded player to confirm.');
@@ -160,13 +170,13 @@
       if(frame!==attachedFrame)return;
       frameReady=true;
       if(['documented','experimental'].includes(p.sync_capability)){
-        if(p.sync_capability==='experimental')sendToFrame('getStatus');
+        if(['vidspark','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
         if(!isHost){setTimeout(()=>{if(!closed&&frame)followFrame(true);},750);}
       }
     });
     // Iframe's load event alone is NOT proof the movie is playable or that playback commands worked.
     status(p.sync_capability==='documented'?
-      'Watch Together player loaded. Press Play once inside the movie to activate controls, then host playback should guide the group.':
+      'Player frame loaded; waiting for a readiness signal. Host controls need a valid player response.':
       p.sync_capability==='experimental'?`${p.provider_name} loaded. Playback commands are experimental until confirmed by player events.`:
       `Everyone has the same ${p.provider_name} server. Its embedded player doesn't expose verified remote controls.`);
     return true;
@@ -185,7 +195,7 @@
     $('partyProviderNote').textContent= p.source_kind==='video'?
       `All participants load your configured media file. Host play, pause and seek are synchronized.`:
       p.sync_capability==='documented'?
-        `${p.provider_name}: documented play/pause/seek controls. Each participant must activate the embedded player once; live playback still requires browser verification.`:
+        `${p.provider_name}: two-way playback controls are documented. Guest autoplay, ads and video availability still require live testing.`:
       p.sync_capability==='experimental'?
         `${p.provider_name}: legacy experimental control; live verification required.`:
         `${p.provider_name}: everyone loads the same movie server, but automatic playback following is NOT supported by a verified control API.`;
@@ -194,15 +204,34 @@
     if(!frame||event.source!==frame.contentWindow||event.origin!==iframeOrigin||!isFrameControlled())return;
     const root=event.data;
     if(!root||typeof root!=='object')return;
-    // VidFast may emit PLAYER_EVENT or MEDIA_DATA; do not treat arbitrary postMessage as telemetry.
-    if(!['PLAYER_EVENT','MEDIA_DATA','PLAYER_STATUS'].includes(root.type))return;
-    const payload=(root.data&&typeof root.data==='object')?root.data:root;
-    const action=String(payload.event||payload.player_status||payload.status||'').toLowerCase();
-    const t=Number(payload.currentTime??payload.player_progress??payload.time??payload.progress);
+    const wasReady=playerReady;
+    let payload=root, action='', rawTime;
+    if(room?.provider_id==='vidspark'){
+      if(root.source!=='vidspark-player'||typeof root.event!=='string')return;
+      action=root.event.toLowerCase();rawTime=root.currentTime;
+      if(action==='playerstatus')reportedPlaying=typeof root.paused==='boolean'?!root.paused:reportedPlaying;
+      playerReady=true;
+    }else if(room?.provider_id==='cinesrcst'){
+      if(typeof root.type!=='string'||!root.type.startsWith('cinesrc:'))return;
+      action=root.type.slice(8).toLowerCase();
+      if(action==='ready')playerReady=true;
+      if(action==='response'){
+        if(root.command==='getCurrentTime'){rawTime=root.result;playerReady=true;}
+        else if(root.command==='getPaused'&&typeof root.result==='boolean')reportedPlaying=!root.result;
+      } else rawTime=root.currentTime;
+    }else{
+      if(!['PLAYER_EVENT','MEDIA_DATA','PLAYER_STATUS'].includes(root.type))return;
+      payload=(root.data&&typeof root.data==='object')?root.data:root;
+      action=String(payload.event||payload.player_status||payload.status||'').toLowerCase();
+      rawTime=payload.currentTime??payload.player_progress??payload.time??payload.progress;
+      playerReady=true;
+    }
+    const t=rawTime===undefined||rawTime===null?NaN:Number(rawTime);
     if(Number.isFinite(t)&&t>=0&&t<=86400)reportedTime=t;
     if(['play','playing'].includes(action))reportedPlaying=true;
     if(['pause','paused','ended','completed'].includes(action))reportedPlaying=false;
     lastTelemetryAt=Date.now();
+    if(!isHost&&playerReady&&!wasReady)followFrame(true);
     if(isHost){
       if(!Number.isFinite(reportedTime))return;
       if(['play','playing'].includes(action))sendState('play',reportedTime);
@@ -229,19 +258,22 @@
   }
   function followFrame(force=false){
     if(isHost||!frame||!frameReady||!isFrameControlled()||!latest||closed)return;
+    if(['vidspark','cinesrcst'].includes(room?.provider_id)&&!playerReady)return;
     const at=Date.now(),target=sharedTime();
     const offset=Number.isFinite(reportedTime)?Math.abs(target-reportedTime):Infinity;
-    if((force||offset>1.8)&&at-lastSeekCommand>1200){
-      sendToFrame('seek',target);lastSeekCommand=at;
+    const newTarget=!Number.isFinite(lastSeekTarget)||Math.abs(target-lastSeekTarget)>1.8;
+    if((force||offset>1.8)&&(at-lastSeekCommand>1200||(force&&newTarget))){
+      if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;}
     }
-    if(at-lastControlCommand>1800){
+    if(force||at-lastControlCommand>1800){
+      let delivered=false;
       if(!room.is_playing||!room.host_online){
-        if(reportedPlaying!==false)sendToFrame('pause');
-      }else if(reportedPlaying!==true){
-        sendToFrame('play');
+        if(force||reportedPlaying!==false)delivered=sendToFrame('pause');
+      }else if(force||reportedPlaying!==true){
+        delivered=sendToFrame('play');
         $('enablePartyPlayback').hidden=Date.now()-lastTelemetryAt<13000&&reportedPlaying===true;
       }
-      lastControlCommand=at;
+      if(delivered)lastControlCommand=at;
     }
   }
   function updateMembers(list){
@@ -349,7 +381,8 @@
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed&&document.visibilityState==='visible')void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
     ticker=setInterval(()=>{if(closed)return;syncLabel();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
-    frameStatusTimer=setInterval(()=>{if(!closed&&frame&&room?.sync_capability==='experimental')sendToFrame('getStatus');},6500);
+    frameStatusTimer=setInterval(()=>{if(!closed&&frame&&['vidspark','cinesrcst'].includes(room?.provider_id))sendToFrame('getStatus');
+      else if(!closed&&frame&&room?.sync_capability==='experimental')sendToFrame('getStatus');},5000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});
     window.addEventListener('focus',()=>void refresh(true));
     window.addEventListener('pagehide',()=>{closed=true;closeTimers();},{once:true});

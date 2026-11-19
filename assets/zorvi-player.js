@@ -11,8 +11,6 @@
   // title availability or distribution licenses. The iframe is created only
   // when the viewer selects a provider.
   const PROVIDERS = [
-    { id: 'cinesrc', name: 'CineSrc', group: 'Premium', host: 'cinesrc.st',
-      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}?s=${s}&e=${e}` },
     { id: 'vidlink', name: 'VidLink', group: 'Premium', host: 'vidlink.pro',
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
     { id: 'embedwave', name: 'EmbedWave', group: 'Premium', host: 'embedwave.cc',
@@ -138,6 +136,7 @@
   // Cross-origin iframe contents cannot be inspected. Never infer a failure
   // from iframe load or a fixed timeout; only provider error messages count.
   let sourceFinderActive = false;
+  let sourceFinderDismissed = false;  // Remember the viewer dismissal until this player is reopened.
   let sourceFinderTried = new Set();
   // Learned source preferences are scoped to one title or TV episode, on this device.
   // A successful iframe load never counts as playback. Only HTML5 'playing',
@@ -214,6 +213,7 @@
   }
   function startSourceFinder() {
     if (!overlay) return;
+    sourceFinderDismissed = false; // Explicit request from the toolbar reopens the helper.
     sourceFinderActive = true;
     sourceFinderTried = new Set(currentSource ? [currentSource.provider] : []);
     sourceFinderNext('Trying');
@@ -237,27 +237,38 @@
     status('No confirmed working source found. Availability is unverified.');
   }
   function showFinderControls(source, frame) {
-    if (!overlay || !frame.isConnected || currentSource !== source) return;
+    if (!overlay || !frame.isConnected || currentSource !== source || sourceFinderDismissed) return;
     const screen = overlay.querySelector('.zpv-screen');
-    const existing = screen?.querySelector('.zpv-finder-strip');
-    existing?.remove();
+    overlay.querySelector('.zpv-finder-strip')?.remove();
     if (!screen) return;
-    const strip = make('div','zpv-finder-strip');
-    strip.setAttribute('role','group');
-    strip.setAttribute('aria-label','Playback source recovery');
-    const label = make('span','',sourceFinderActive ? `Trying ${source.name || source.provider}. Is the film playing?` : 'Movie not playing or showing “content not found”?');
+    const strip = make('div', 'zpv-finder-strip');
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Playback source recovery');
+    const label = make('span', 'zpv-finder-text',
+      sourceFinderActive ? `Trying ${source.name || source.provider}. Is the film playing?` : 'Movie not playing or showing “content not found”?');
+    const actions = make('div', 'zpv-finder-actions');
     const find = button(sourceFinderActive ? 'Try next source' : 'Find working source for me', () => {
       if (sourceFinderActive) sourceFinderNext('Trying'); else startSourceFinder();
     });
     find.classList.add('primary');
-    strip.append(label,find);
-    if (sourceFinderActive) strip.append(button('This one works', () => {
+    actions.append(find);
+    if (sourceFinderActive) actions.append(button('This one works', () => {
       sourceFinderActive = false;
       rememberSource(source, true);
       hideUnconfirmedHelp();
       status(`${source.name || source.provider} saved as working for this title.`);
     }));
-    screen.append(strip);
+    const dismiss = button('×', () => {
+      sourceFinderDismissed = true;
+      strip.remove(); // Only hides this message; playback is untouched.
+      overlay?.querySelector('#zpv-change')?.focus({ preventScroll: true });
+    });
+    dismiss.classList.add('zpv-finder-close');
+    dismiss.setAttribute('aria-label', 'Close content not found bar');
+    dismiss.title = 'Dismiss this message';
+    strip.append(label, actions, dismiss);
+    // Insert a normal-flow row BELOW the video. Never cover provider playback controls.
+    screen.insertAdjacentElement('afterend', strip);
   }
   function scheduleIframeHelp(source, frame) {
     // Visible immediately, no 20-second wait; does not interrupt the iframe.
@@ -403,10 +414,24 @@
     .zpv-binge-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}
     .zpv-binge-primary{background:#762be6;border-color:#a17bf7}
     .zpv-btn[hidden]{display:none!important}
-  .zpv-finder-strip{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:rgba(16,10,31,.93);border:1px solid rgba(215,170,255,.5);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-  .zpv-finder-strip span{font-size:12px;color:#f6edff;line-height:1.4}
-  .zpv-finder-strip .zpv-btn{min-height:44px}
-  @media(max-width:660px){.zpv-finder-strip{left:6px;right:6px;bottom:6px;padding:7px;gap:6px;border-radius:9px}.zpv-finder-strip span{font-size:11px;flex:1 1 100%;text-align:center}.zpv-finder-strip .zpv-btn{min-height:42px;flex:1;font-size:11px;padding:7px 8px}}
+  /* Responsive non-overlay helper: stays inside the player's frame on laptops and phones. */
+  .zpv-finder-strip{position:relative;box-sizing:border-box;width:100%;min-width:0;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 40px;align-items:center;gap:10px;margin:0;padding:10px 12px;background:rgba(16,10,31,.97);border-top:1px solid rgba(215,170,255,.4);color:#f6edff;box-shadow:0 5px 18px rgba(0,0,0,.22)}
+  .zpv-finder-text{min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.45;color:#f6edff}
+  .zpv-finder-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0}
+  .zpv-finder-strip .zpv-btn{min-height:38px;white-space:normal;padding:8px 12px;font-size:12px;line-height:1.25}
+  .zpv-finder-strip .zpv-finder-close{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;background:rgba(224,185,255,.11);font-size:24px;line-height:1;flex:none}
+  .zpv-finder-close:hover{background:rgba(205,127,255,.28)}
+  @media(max-width:870px){
+    .zpv-finder-strip{grid-template-columns:minmax(0,1fr) 40px;gap:8px;padding:9px 10px}
+    .zpv-finder-text{grid-column:1;grid-row:1}
+    .zpv-finder-actions{grid-column:1 / -1;grid-row:2;justify-content:flex-start}
+    .zpv-finder-close{grid-column:2;grid-row:1}
+  }
+  @media(max-width:440px){
+    .zpv-finder-strip{gap:7px;padding:8px}
+    .zpv-finder-text{font-size:11px}
+    .zpv-finder-actions .zpv-btn{flex:1 1 auto;padding:8px 9px;font-size:11px}
+  }
   .zpv-frame{overflow:visible}
   .zpv-screen{overflow:hidden;border-top-left-radius:inherit;border-top-right-radius:inherit}
   .zpv-controls{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
@@ -983,6 +1008,7 @@
     currentSource = null;
     triedSources = new Set();
     automaticRecoveryTried = new Set();
+    sourceFinderDismissed = false;
     lastProgressTime = 0;
     completedEpisodeKeys.clear();
     completedEpisodes = 0;

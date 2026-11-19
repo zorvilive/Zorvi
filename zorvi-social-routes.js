@@ -85,7 +85,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     vidsrcsh:{label:'VidSrc.sh (Watch Together)',host:'vidsrc.sh',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=0`:`/embed/tv/${id}/${s}/${e}?autoplay=0`},
     vidspark:{label:'VidSpark · Watch Together',host:'vidspark.to',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?theme=8E6CFF&t=0`:`/tv/${id}/${s}/${e}?theme=8E6CFF&t=0`},
     vidscene:{label:'VidScene · Lower-ad trial',host:'player.vidscene.app',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`:`/tv/${id}/${s}/${e}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`},
-    cinesrcst:{label:'CineSrc.st · Backup',host:'cinesrc.st',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=true&continueprompt=false`:`/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&continueprompt=false&autonext=false`},
+    cinesrcst:{label:'CineSrc.st · Backup',host:'cinesrc.st',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?t=0&autoplay=true&continueprompt=false`:`/embed/tv/${id}?s=${s}&e=${e}&t=0&autoplay=true&continueprompt=false&autonext=false`},
     vixsrc:{label:'VixSrc',host:'vixsrc.to',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?autoplay=false`:`/tv/${id}/${s}/${e}?autoplay=false`},
     nontongo:{label:'NontonGo',host:'www.nontongo.win',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
     vidnest:{label:'VidNest',host:'vidnest.fun',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}`:`/tv/${id}/${s}/${e}`}

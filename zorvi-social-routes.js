@@ -4,6 +4,8 @@
    Sync works only for video elements connected to a media source the operator is authorized to serve.
 */
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 module.exports = function socialRoutes({app, query, requireUser, asyncHandler, tmdb}) {
   const fail = (res, status, msg) => res.status(status).json({error:msg});
   const uid = req => Number(req.user.id);
@@ -12,20 +14,30 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   const validName = name => typeof name==='string' && /^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(name);
   const roomId = id => typeof id==='string' && /^[a-f0-9]{32}$/.test(id);
   const since = () => Date.now();
+  const PARTY_MAX_MEMBERS = 8; // One host and up to seven invited friends.
   const mediaKey = row => row.media_type === 'movie' ? `movie-${row.media_id}` : `tv-${row.media_id}-s${row.season_number}-e${row.episode_number}`;
   let sourceMap = {};
   try { sourceMap = JSON.parse(process.env.ZORVI_PARTY_MEDIA_JSON || '{}'); } catch (_) { console.error('Invalid ZORVI_PARTY_MEDIA_JSON configuration'); }
   if (!sourceMap || Array.isArray(sourceMap) || typeof sourceMap !== 'object') sourceMap = {};
   const videoSource = row => {
-    const raw = sourceMap[mediaKey(row)];
-    // Only operator-configured, same-origin files from /assets/videos/. Never proxy arbitrary URLs.
-    return typeof raw === 'string' && /^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(raw) && !raw.includes('..') ? raw : null;
+    const key = mediaKey(row);
+    const raw = sourceMap[key];
+    // Only same-origin, operator-provided media files can be shared. Do not proxy third-party embeds.
+    if (typeof raw === 'string' && /^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(raw) && !raw.includes('..')) return raw;
+    // If the operator added a licensed file under assets/videos/movie-123.mp4 (or .webm),
+    // use it automatically, without any extra configuration or new player files.
+    for (const ext of ['mp4','webm']) {
+      if (fs.existsSync(path.join(__dirname, 'assets', 'videos', `${key}.${ext}`)))
+        return `/assets/videos/${key}.${ext}`;
+    }
+    return null;
   };
   const safeRoom = row => ({id:row.id, host_id:Number(row.host_id),host_username:row.host_username||'Host',
     media_type:row.media_type,media_id:Number(row.media_id),season_number:row.season_number,
     episode_number:row.episode_number,title:row.title,poster_path:row.poster_path,
     is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
-    state_version:Number(row.state_version),expires_at:Number(row.expires_at),source_url:videoSource(row)});
+    state_version:Number(row.state_version),expires_at:Number(row.expires_at),
+    max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-40000,source_url:videoSource(row)});
   const validUsername = () => 'Choose a username starting with a letter (3–20 letters, numbers or underscores).';
 
   async function init() {
@@ -210,7 +222,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     if(me!==Number(p.host_id))return fail(res,403,'Only the host can invite.');
     if(!validId(other)||other===me||!(await isFriend(me,other)))return fail(res,403,'Only accepted friends can be invited.');
     const count=await query('SELECT COUNT(*)::int AS total FROM zorvi_party_invites WHERE party_id=$1 AND status IN ($2,$3)',[p.id,'pending','joined']);
-    if(Number(count.rows[0].total)>=7)return fail(res,409,'Watch party is full (8 people maximum).');
+    if(Number(count.rows[0].total)>=PARTY_MAX_MEMBERS-1)return fail(res,409,`Watch party is full (${PARTY_MAX_MEMBERS} people maximum).`);
     const r=await query(`INSERT INTO zorvi_party_invites(party_id,user_id,invited_by,status,created_at)
       VALUES($1,$2,$3,'pending',$4) ON CONFLICT DO NOTHING`,[p.id,other,me,since()]);
     if(!r.rowCount)return fail(res,409,'That friend has already been invited.');

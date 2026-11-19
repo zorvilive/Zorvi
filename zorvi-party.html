@@ -8,8 +8,20 @@
 <section class="hero"><div><p class="kicker">PRIVATE WATCH PARTY</p><h1>Your cinema. <em>Your people.</em></h1><p id="partyDescription">Connecting to your private room…</p></div><span class="pill" id="memberCount">Connecting…</span></section>
 <div class="party-layout"><main><div class="party-title"><img class="poster" id="partyPoster" alt="Movie poster" hidden><div><p class="kicker" id="partyMediaType">WATCH TOGETHER</p><h1 id="partyTitle">Loading your watch party…</h1><p id="partyHost"></p></div></div>
 <div class="video-shell" id="videoShell"><div class="video-none"><span class="mark">✦</span><h2>Preparing your cinema</h2><p>Checking this room's video source and synchronization support.</p></div></div>
+<div class="party-syncbar" role="group" aria-label="Watch party synchronization">
+ <span class="party-role" id="syncRole">CONNECTING</span>
+ <span class="party-playing" id="syncState">❚❚ PAUSED</span>
+ <strong class="party-clock" id="partyClock" aria-label="Shared playback position">0:00</strong>
+ <span class="party-offset" id="syncOffset" role="status">Connecting to the host…</span>
+ <button type="button" class="btn alt small" id="partyResync">↻ Sync now</button>
+</div>
+<div class="party-guest-actions" id="partyVideoActions" hidden>
+ <button type="button" class="btn" id="enablePartyPlayback" hidden>▶ Enable playback</button>
+ <button type="button" class="btn alt small" id="partyMute">Mute</button>
+ <button type="button" class="btn alt small" id="partyFullscreen">Fullscreen</button>
+</div>
 <div class="movie-controls"><p class="status" id="partyStatus" role="status">Connecting…</p><div class="actions"><a class="btn alt" id="originalTitle" href="/" target="_blank" rel="noopener noreferrer">Open movie / episode in Zorvi ↗</a><button type="button" class="btn danger" id="leaveParty">Leave party</button></div></div>
-<p class="footnote">All participants use their own authorized video source. The host controls play, pause and seeking when using supported native video. Embedded players without playback APIs cannot be synchronized. Browser autoplay may require one click.</p></main>
-<aside class="stack"><section class="panel"><h2>Who's here</h2><p class="intro">Up to eight people per private room. Online status updates while this page is open.</p><div id="partyPeople"><p class="empty">Loading members…</p></div></section>
+<p class="footnote">One host and up to seven friends can join. When Zorvi has a supported shared video source, the host controls play, pause and seeking for everyone. Embedded third-party players without an official playback API cannot be controlled automatically. Browser autoplay may require each guest to press Enable playback once.</p></main>
+<aside class="stack"><section class="panel"><h2>Who's here</h2><p class="intro">One host and up to seven invited guests per private room. Online status updates while this page is open.</p><div id="partyPeople"><p class="empty">Loading members…</p></div></section>
 <section class="panel" id="invitePanel" hidden><h2>Invite a friend</h2><p class="intro">Send a private invitation to one of your accepted Zorvi friends.</p><form id="inviteForm" class="form"><select id="friendSelect" aria-label="Choose a friend" required><option value="">Choose friend</option></select><button class="btn" type="submit">Invite</button></form><p class="notice" id="inviteStatus" role="status"></p></section>
 <section class="panel"><h2>Room rules</h2><div class="inline-list"><p class="muted small">Only invited friends can enter.</p><p class="muted small">Only the host can change the synchronized playback position.</p><p class="muted small">Rooms expire after six hours or when the host ends them.</p></div></section></aside></div></div><script src="/assets/zorvi-social.js" defer></script></body></html>

@@ -4,7 +4,13 @@
    No stream extraction, iframe DOM access, retransmission or DRM bypass is attempted. */
 (() => {
   if (document.body.dataset.socialPage !== 'party') return;
-  const $ = id => document.getElementById(id);
+  const elementCache=new Map();
+  const $ = id => {
+    if(!elementCache.has(id))elementCache.set(id,document.getElementById(id));
+    return elementCache.get(id);
+  };
+  // Do not invalidate whole panels on every 1.5-second room poll.
+  const setText = (id,value) => {const node=$(id);if(!node)return;const next=String(value);if(node.textContent!==next)node.textContent=next;};
   const make = (tag, cls='', copy) => {const n=document.createElement(tag);if(cls)n.className=cls;if(copy!==undefined)n.textContent=String(copy);return n;};
   const roomId = /^\/party\/([a-f0-9]{32})$/.exec(location.pathname)?.[1];
   const trustedProviders = Object.freeze({
@@ -31,12 +37,45 @@
   let room=null, currentSourceKey='', isHost=false, closed=false, busy=false;
   let latest=null, lastVersion=-1, lastAppliedVersion=-1, sendQueue=Promise.resolve();
   let frame=null, video=null, frameReady=false, iframeOrigin='';
-  let reportedTime=NaN,reportedPlaying=null,lastTelemetryAt=0,playerReady=false;
+  let reportedTime=NaN,reportedPlaying=null,lastTelemetryAt=0,lastTimeSampleAt=0,playerReady=false;
+  // Embedded player timestamps are snapshots, not a continuously advancing clock.
+  // Comparing a 5-second-old snapshot against the live host clock was causing
+  // repeated seeks (and audio buffer underruns) on guests.
+  const GUEST_SEEK_COOLDOWN_MS=15000;
+  const GUEST_HARD_DRIFT_SECONDS=7;
+  const GUEST_DRIFT_HOLD_MS=5000;
+  const GUEST_SAMPLE_MAX_AGE_MS=12000;
+  let driftStartedAt=0,nativeDriftStartedAt=0,lastNativeGuestSeekAt=0;
+  let guestUnexpectedStateAt=0,lastGuestRepairAt=0,lastGuestDesiredPlaying=null;
   let lastSentProgress=0,lastSeekCommand=0,lastSeekTarget=NaN,lastControlCommand=0,lastNativeRestore=false;
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
   let hostRequest=null,hostCommandAt=0,localCinema=false,cinemaOptOut=false,lastSharedCinema=false;
   let polling=null,presence=null,ticker=null,frameStatusTimer=null;
+  let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null;
+  let slowConnectionTimer=null;
+  function showPending(button,pendingLabel){
+    const original=button.textContent;
+    button.disabled=true;
+    button.textContent=pendingLabel;
+    slowConnectionTimer=setTimeout(()=>status('The server is taking longer than usual to respond. Your connection or Render may be slow.'),3500);
+    return ()=>{clearTimeout(slowConnectionTimer);slowConnectionTimer=null;button.textContent=original;button.disabled=false;};
+  }
   const supportsControl = p => p?.source_kind==='video'||['documented','experimental'].includes(p?.sync_capability);
+  function estimatedFrameTime(){
+    if(!Number.isFinite(reportedTime))return NaN;
+    const age=Date.now()-lastTimeSampleAt;
+    if(age<0||age>GUEST_SAMPLE_MAX_AGE_MS)return NaN;
+    return reportedTime+(reportedPlaying===true?age/1000:0);
+  }
+  function isExplicitHostTransition(previous,next,sourceChanged){
+    if(sourceChanged||!previous)return true;
+    // The backend increments control_version ONLY for deliberate host commands.
+    // Routine progress reports must never be mistaken for a new seek or play.
+    if(Number.isFinite(Number(next.control_version)) && Number.isFinite(Number(previous.control_version)))
+      return Number(next.control_version)!==Number(previous.control_version);
+    // Compatibility with an older backend during a rolling deployment.
+    return Boolean(previous.is_playing)!==Boolean(next.is_playing);
+  }
   const isFrameControlled = () => ['documented','experimental'].includes(room?.sync_capability);
   function sharedTime(){
     if(!latest)return 0;
@@ -46,31 +85,33 @@
   }
   function syncLabel(){
     if(!room)return;
-    $('partyClock').textContent=toClock(isHost&&video?video.currentTime:isHost&&Number.isFinite(reportedTime)?reportedTime:sharedTime())+
-      (video&&Number.isFinite(video.duration)?' / '+toClock(video.duration):'');
-    $('syncRole').textContent=isHost?'HOST CONTROLS':'FOLLOWING HOST';
-    $('syncState').textContent=room.is_playing?'● PLAYING':'❚❚ PAUSED';
+    setText('partyClock',toClock(isHost&&video?video.currentTime:isHost&&Number.isFinite(reportedTime)?reportedTime:sharedTime())+
+      (video&&Number.isFinite(video.duration)?' / '+toClock(video.duration):''));
+    setText('syncRole',isHost?'HOST CONTROLS':'FOLLOWING HOST');
+    setText('syncState',room.is_playing?'● PLAYING':'❚❚ PAUSED');
     $('syncState').classList.toggle('playing',room.is_playing);
     const provider=$('syncOffset');
-    if(!room.source_url){provider.textContent='No playable source configured';return;}
+    if(!room.source_url){provider.textContent=provider.textContent==='No playable source configured'?provider.textContent:'No playable source configured';return;}
     if(room.source_kind==='video'){
       const drift=video&&!isHost?Math.abs(video.currentTime-sharedTime()):0;
-      provider.textContent=isHost?'Your video controls the group':browserBlocked?'Press Enable playback to follow host':drift>1.2?`Correcting ${drift.toFixed(1)}s difference`:'Synchronized video';
+      const label=isHost?'Your video controls the group':browserBlocked?'Press Enable playback to follow host':drift>1.2?`Correcting ${drift.toFixed(1)}s difference`:'Synchronized video';
+      if(provider.textContent!==label)provider.textContent=label;
       return;
     }
     if(!isFrameControlled()){
-      provider.textContent='Shared server · remote playback unavailable';return;
+      if(provider.textContent!=='Shared server · remote playback unavailable')provider.textContent='Shared server · remote playback unavailable';return;
     }
     const responded=Date.now()-lastTelemetryAt<14000;
-    provider.textContent=responded?
+    const label=responded?
       (isHost?'Player is responding · sharing host actions':room.is_playing&&reportedPlaying===false?'Guest player is paused while host is playing':`Player reports ${reportedPlaying===true?'playing':reportedPlaying===false?'paused':'ready'} · following host`):
       'No confirmed player response yet · playback synchronization not verified';
+    if(provider.textContent!==label)provider.textContent=label;
   }
   function removePlayer(){
     if(frame){frame.src='about:blank';frame.remove();}
     if(video){suppressNativeEvents=Date.now()+5000;video.pause();video.remove();}
-    frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;playerReady=false;
-    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;browserBlocked=false;hostRequest=null;hostCommandAt=0;
+    frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;lastTimeSampleAt=0;playerReady=false;driftStartedAt=0;nativeDriftStartedAt=0;lastNativeGuestSeekAt=0;
+    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;guestUnexpectedStateAt=0;lastGuestRepairAt=0;lastGuestDesiredPlaying=null;browserBlocked=false;hostRequest=null;hostCommandAt=0;
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
     $('partyEmbedControls').hidden=true;
@@ -137,9 +178,9 @@
     if(playOk&&(wanted.action!=='seek'||timeOk)){
       hostRequest=null;status('Host player confirmed '+wanted.action+'.');return;
     }
-    if(!frame||!frameReady||!playerReady||!isFrameControlled()||now-hostCommandAt<(force?300:1050))return;
-    if(wanted.action==='seek'||!timeOk&&Number.isFinite(reportedTime)&&Math.abs(reportedTime-wanted.time)>2.25)
-      sendToFrame('seek',wanted.action==='seek'?wanted.time:Math.max(0,wanted.time+(wanted.action==='play'?(now-wanted.createdAt)/1000:0)));
+    if(!frame||!frameReady||!playerReady||!isFrameControlled()||now-hostCommandAt<(force?700:2200))return;
+    if(wanted.action==='seek' && !timeOk)
+      sendToFrame('seek',wanted.time);
     if(wanted.action!=='seek')sendToFrame(wanted.action);
     hostCommandAt=now;
   }
@@ -147,13 +188,14 @@
     if(!room)return;
     const enabled=Boolean(room.cinema_mode);
     if(enabled!==lastSharedCinema){lastSharedCinema=enabled;cinemaOptOut=false;}
-    document.body.classList.toggle('party-cinema',localCinema||(enabled&&!cinemaOptOut));
-    $('partyCinemaEveryone').textContent=enabled?'⛶ End cinema view for everyone':'⛶ Cinema view for everyone';
-    $('partyCinemaEveryone').setAttribute('aria-pressed',String(enabled));
+    const effective=localCinema||(enabled&&!cinemaOptOut);
+    if(lastAppliedCinemaState!==effective){document.body.classList.toggle('party-cinema',effective);lastAppliedCinemaState=effective;}
+    setText('partyCinemaEveryone',enabled?'⛶ End cinema view for everyone':'⛶ Cinema view for everyone');
+    if($('partyCinemaEveryone').getAttribute('aria-pressed')!==String(enabled))$('partyCinemaEveryone').setAttribute('aria-pressed',String(enabled));
   }
   function exitCinema(){
     localCinema=false;if(room?.cinema_mode)cinemaOptOut=true;
-    document.body.classList.remove('party-cinema');
+    document.body.classList.remove('party-cinema');lastAppliedCinemaState=false;
     if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
   }
   function requestLocalFullscreen(){
@@ -209,7 +251,7 @@
     });
     video.addEventListener('playing',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('play',video.currentTime);});
     video.addEventListener('pause',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('pause',video.currentTime);});
-    video.addEventListener('seeked',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('seek',video.currentTime);else if(!isHost)void followNative(true);});
+    video.addEventListener('seeked',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('seek',video.currentTime);else if(!isHost)void followNative();});
     video.addEventListener('timeupdate',()=>{if(isHost&&Date.now()>suppressNativeEvents&&room.is_playing)sendState('sync',video.currentTime);});
     video.addEventListener('waiting',()=>{if(isHost&&!video.paused)sendState('pause',video.currentTime);});
     video.addEventListener('ended',()=>{if(isHost)sendState('pause',video.currentTime);});
@@ -234,7 +276,7 @@
       frameReady=true;
       if(['documented','experimental'].includes(p.sync_capability)){
         if(['vidspark','vidscene','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
-        if(!isHost){setTimeout(()=>{if(!closed&&frame)followFrame(true);},750);}
+        if(!isHost){setTimeout(()=>{if(!closed&&frame)followFrame(true,'initial');},750);}
       }
     });
     // Iframe's load event alone is NOT proof the movie is playable or that playback commands worked.
@@ -300,11 +342,11 @@
       playerReady=true;
     }
     const t=rawTime===undefined||rawTime===null?NaN:Number(rawTime);
-    if(Number.isFinite(t)&&t>=0&&t<=86400)reportedTime=t;
+    if(Number.isFinite(t)&&t>=0&&t<=86400){reportedTime=t;lastTimeSampleAt=Date.now();}
     if(['play','playing'].includes(action))reportedPlaying=true;
     if(['pause','paused','ended','completed'].includes(action))reportedPlaying=false;
     lastTelemetryAt=Date.now();
-    if(!isHost&&playerReady&&!wasReady)followFrame(true);
+    if(!isHost&&playerReady&&!wasReady)followFrame(true,'initial');
     if(isHost&&hostRequest)reconcileHost();
     if(isHost){
       if(!Number.isFinite(reportedTime))return;
@@ -324,8 +366,17 @@
   window.addEventListener('message',receivePlayerMessage);
   async function followNative(force=false){
     if(isHost||!video||!latest||closed||video.readyState<1)return;
-    const target=sharedTime(),difference=target-video.currentTime;
-    if(Math.abs(difference)>(force?.35:1.15))try{video.currentTime=target;}catch(_){}
+    const target=sharedTime(),difference=target-video.currentTime,at=Date.now();
+    const offset=Math.abs(difference);
+    if(force){nativeDriftStartedAt=0;}
+    else if(offset>5 && video.readyState>=3){
+      if(!nativeDriftStartedAt)nativeDriftStartedAt=at;
+    }else nativeDriftStartedAt=0;
+    const shouldSeek=force?offset>1.5:
+      nativeDriftStartedAt>0&&at-nativeDriftStartedAt>4000&&offset>5;
+    if(shouldSeek&&at-lastNativeGuestSeekAt>(force?1000:12000)){
+      try{video.currentTime=target;lastNativeGuestSeekAt=at;nativeDriftStartedAt=0;}catch(_){}
+    }
     if(!room.is_playing||!room.host_online){if(!video.paused)video.pause();return;}
     if(video.paused&&!browserBlocked&&!playInFlight){
       playInFlight=true;const attempt=++applyAttempt;
@@ -334,61 +385,102 @@
       finally{playInFlight=false;}
     }
   }
-  function followFrame(force=false){
+  function followFrame(force=false,action=''){
     if(isHost||!frame||!frameReady||!isFrameControlled()||!latest||closed)return;
     if(['vidspark','vidscene','cinesrcst'].includes(room?.provider_id)&&!playerReady)return;
-    const at=Date.now(),target=sharedTime();
-    const offset=Number.isFinite(reportedTime)?Math.abs(target-reportedTime):Infinity;
-    const newTarget=!Number.isFinite(lastSeekTarget)||Math.abs(target-lastSeekTarget)>1.8;
-    if((force||offset>1.8)&&(at-lastSeekCommand>1200||(force&&newTarget))){
-      if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;}
-    }
-    if(force||at-lastControlCommand>1800){
-      let delivered=false;
-      if(!room.is_playing||!room.host_online){
-        if(force||reportedPlaying!==false)delivered=sendToFrame('pause');
-      }else if(force||reportedPlaying!==true){
-        delivered=sendToFrame('play');
-        $('enablePartyPlayback').hidden=Date.now()-lastTelemetryAt<13000&&reportedPlaying===true;
+    const at=Date.now(),target=sharedTime(),estimate=estimatedFrameTime();
+    const drift=Number.isFinite(estimate)?Math.abs(target-estimate):NaN;
+    const desired=Boolean(room.is_playing&&room.host_online);
+    const freshTelemetry=at-lastTelemetryAt<14000;
+    // Only deliberate host seek (or initial join/server load) receives an immediate seek.
+    // Progress snapshots every ~5s must not reset audio or video buffers.
+    const explicitSeek=force&&(action==='seek'||action==='initial');
+    if(explicitSeek){
+      driftStartedAt=0;
+      const needSeek=action==='seek'||!Number.isFinite(drift)||drift>2;
+      if(needSeek && (action==='seek'||at-lastSeekCommand>=2200)){
+        if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;}
       }
-      if(delivered)lastControlCommand=at;
+    }else if(desired&&reportedPlaying===true&&freshTelemetry&&Number.isFinite(drift)&&drift>15){
+      if(!driftStartedAt)driftStartedAt=at;
+      // Correct only sustained >15-second drifts, at most once a minute.
+      if(at-driftStartedAt>9000 && at-lastSeekCommand>60000){
+        if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;driftStartedAt=0;}
+      }
+    }else driftStartedAt=0;
+    if(lastGuestDesiredPlaying!==desired){
+      // The host actually changed state (or we joined late): send once.
+      lastGuestDesiredPlaying=desired;guestUnexpectedStateAt=0;
+      if(sendToFrame(desired?'play':'pause'))lastControlCommand=at;
+      return;
+    }
+    // On explicit actions, send once even if a previous player telemetry packet is stale.
+    if(force&&(action==='play'||action==='pause')){
+      if(sendToFrame(desired?'play':'pause'))lastControlCommand=at;
+      guestUnexpectedStateAt=0;
+      return;
+    }
+    // Do not continuously resend Play based on null/stale player telemetry.
+    // Re-sending Play every 3–5 seconds is what caused audible decoder resets.
+    if(!freshTelemetry||reportedPlaying===null||reportedPlaying===desired){guestUnexpectedStateAt=0;return;}
+    if(!guestUnexpectedStateAt)guestUnexpectedStateAt=at;
+    // Only repair a PROVEN prolonged wrong state. Do not fight ads/buffering.
+    if(at-guestUnexpectedStateAt>=12000 && at-lastGuestRepairAt>=30000){
+      if(sendToFrame(desired?'play':'pause')){
+        lastGuestRepairAt=at;lastControlCommand=at;guestUnexpectedStateAt=0;
+      }
     }
   }
   function updateMembers(list){
-    const root=$('partyPeople');root.replaceChildren();
-    for(const m of list||[]){
+    const members=list||[];
+    // Presence changes matter; identical member data does not need a DOM rebuild.
+    const signature=JSON.stringify(members.map(m=>[m.id,m.username,m.role,Boolean(m.online),Boolean(m.simulated)]));
+    if(signature===membersSignature)return;
+    membersSignature=signature;
+    const root=$('partyPeople');const fragment=document.createDocumentFragment();
+    for(const m of members){
       const row=make('div','person');const avatar=make('div','avatar',(m.username||'?').charAt(0).toUpperCase());
       const info=make('div','person-copy');
       const label=m.simulated?(m.role==='joined'?'Test bot · Joined (simulated)':'Test bot · Joining…'):
         m.role==='host'?'Host · '+(m.online?'Online':'Away'):
         m.role==='joined'?(m.online?'Watching':'Away'):m.role==='pending'?'Invited':'Left';
-      info.append(make('div','person-name','@'+(m.username||'Friend')),make('div','muted small',label));row.append(avatar,info);root.append(row);
+      info.append(make('div','person-name','@'+(m.username||'Friend')),make('div','muted small',label));row.append(avatar,info);fragment.append(row);
     }
-    $('memberCount').textContent=`${(list||[]).filter(m=>m.role==='joined'||m.role==='host').length} / 8 MEMBERS`;
+    root.replaceChildren(fragment);
+    setText('memberCount',`${members.filter(m=>m.role==='joined'||m.role==='host').length} / 8 MEMBERS`);
   }
   function updateRoom(data,requestAt){
     const p=data.party;if(!p||Number(p.state_version)<lastVersion)return;
     const previousProvider=room?.provider_id;
-    const originalVersion=lastVersion;
+    const previousRoom=room;
     lastVersion=Number(p.state_version);room=p;isHost=Boolean(data.viewer?.host);
     const elapsed=Math.min(1800,Math.max(0,performance.now()-requestAt));
     latest={party:p,seconds:Number(p.position_seconds)+(p.is_playing?Math.max(0,(Number(data.server_now)+elapsed/2-Number(p.state_at))/1000):0),arrived:performance.now()};
-    $('partyTitle').textContent=p.title;
-    $('partyHost').textContent='Hosted by @'+p.host_username;
-    $('partyMediaType').textContent=p.media_type==='movie'?'FEATURE FILM':`TV SERIES · S${p.season_number} E${p.episode_number}`;
-    $('partyDescription').textContent=`Watch together · ${p.provider_name} · ${isHost?'you control the room':'following the host'}`;
-    const poster=$('partyPoster');
-    if(/^\/[A-Za-z0-9_.-]+$/.test(p.poster_path||'')){poster.src='https://image.tmdb.org/t/p/w342'+p.poster_path;poster.hidden=false;}
-    $('originalTitle').href=(p.media_type==='movie'?'/movie/':'/series/')+p.media_id;
-    $('partyHostTools').hidden=!isHost;$('invitePanel').hidden=!isHost;
-    if(isHost)$('partyServerSelect').value=p.provider_id;
+    setText('partyTitle',p.title);
+    setText('partyHost','Hosted by @'+p.host_username);
+    setText('partyMediaType',p.media_type==='movie'?'FEATURE FILM':`TV SERIES · S${p.season_number} E${p.episode_number}`);
+    setText('partyDescription',`Watch together · ${p.provider_name} · ${isHost?'you control the room':'following the host'}`);
+    const posterPath=/^\/[A-Za-z0-9_.-]+$/.test(p.poster_path||'')?p.poster_path:'';
+    if(posterPath!==lastPosterPath){
+      const poster=$('partyPoster');
+      if(posterPath){poster.src='https://image.tmdb.org/t/p/w342'+posterPath;poster.hidden=false;}
+      else {poster.removeAttribute('src');poster.hidden=true;}
+      lastPosterPath=posterPath;
+    }
+    const titleUrl=(p.media_type==='movie'?'/movie/':'/series/')+p.media_id;
+    if($('originalTitle').getAttribute('href')!==titleUrl)$('originalTitle').setAttribute('href',titleUrl);
+    if($('partyHostTools').hidden===isHost)$('partyHostTools').hidden=!isHost;
+    if($('invitePanel').hidden===isHost)$('invitePanel').hidden=!isHost;
+    // Do not override a dropdown the host is actively touching when a poll arrives.
+    if(isHost && document.activeElement!==$('partyServerSelect') && $('partyServerSelect').value!==p.provider_id)$('partyServerSelect').value=p.provider_id;
     updateMembers(data.members);
     applyCinema();
     const newSource=[p.provider_id,p.source_kind,p.source_url].join('|')!==currentSourceKey;
     mountSource(p);
     if(!isHost&&supportsControl(p)){
-      if(video)void followNative(newSource||originalVersion!==lastVersion);
-      if(frame)followFrame(newSource||originalVersion!==lastVersion);
+      const hostCommand=isExplicitHostTransition(previousRoom,p,newSource);
+      if(video)void followNative(hostCommand);
+      if(frame)followFrame(hostCommand,hostCommand?(newSource||!previousRoom?'initial':p.control_action||''): '');
     }
     if(previousProvider&&previousProvider!==p.provider_id)status(`${p.provider_name} selected by host. Loading the same server for everyone.`);
     syncLabel();
@@ -400,7 +492,7 @@
     catch(e){status(e.message,true);if(/404|not found|ended|expired/i.test(e.message)){closeTimers();closed=true;}}
     finally{busy=false;}
   }
-  function closeTimers(){for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);removePlayer();}
+  function closeTimers(){for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);removePlayer();}
   async function populateFriends(){
     if(!isHost)return;
     const overview=await request('/api/social/overview');const dropdown=$('friendSelect');
@@ -418,12 +510,14 @@
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';status(e.message,true);return;}
     $('partyApplyServer').addEventListener('click',async()=>{
       if(!isHost)return;
-      const choice=$('partyServerSelect').value,button=$('partyApplyServer');button.disabled=true;
+      const choice=$('partyServerSelect').value,button=$('partyApplyServer');
+      const done=showPending(button,'Switching…');
+      setText('partyServerStatus','Changing the movie server for everyone…');
       try{await request(`/api/party/${roomId}/source`,{provider_id:choice},'POST');
-        $('partyServerStatus').textContent='Server changed for everyone. Playback paused at 0:00.';
+        setText('partyServerStatus','Server changed for everyone. Playback paused at 0:00.');
         await refresh(true);
-      }catch(e){$('partyServerStatus').textContent=e.message;}
-      finally{button.disabled=false;}
+      }catch(e){setText('partyServerStatus',e.message);}
+      finally{done();}
     });
     $('partyHostPlay').addEventListener('click',()=>hostControl('play'));
     $('partyHostPause').addEventListener('click',()=>hostControl('pause'));
@@ -434,16 +528,16 @@
     });
     $('partyCinemaEveryone').addEventListener('click',async()=>{
       if(!isHost||!room)return;
-      const button=$('partyCinemaEveryone');button.disabled=true;
+      const button=$('partyCinemaEveryone');const done=showPending(button,'Updating view…');
       try{await request(`/api/party/${roomId}/cinema`,{enabled:!Boolean(room.cinema_mode)},'POST');await refresh(true);}
       catch(e){status('Could not change cinema view: '+e.message,true);}
-      finally{button.disabled=false;}
+      finally{done();}
     });
     $('partyCinemaExit').addEventListener('click',exitCinema);
     $('partyResync').addEventListener('click',()=>{
       if(isHost){if(video)sendState('seek',video.currentTime);else if(frame){sendToFrame('getStatus');sendState('sync',hostPosition());}}
       else if(video){browserBlocked=false;void followNative(true);}
-      else if(frame)followFrame(true);
+      else if(frame)followFrame(true,'initial');
       void refresh(true);
     });
     $('enablePartyPlayback').addEventListener('click',async()=>{
@@ -467,9 +561,11 @@
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed)void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
-    ticker=setInterval(()=>{if(closed)return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
-    frameStatusTimer=setInterval(()=>{if(!closed&&frame&&['vidspark','vidscene','cinesrcst'].includes(room?.provider_id))sendToFrame('getStatus');
-      else if(!closed&&frame&&room?.sync_capability==='experimental')sendToFrame('getStatus');},5000);
+    ticker=setInterval(()=>{if(closed||document.visibilityState!=='visible')return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
+    frameStatusTimer=setInterval(()=>{if(closed||document.visibilityState!=='visible'||!frame)return;
+      if(Date.now()-lastTelemetryAt<18000)return; // Healthy players do not need a 5-second status interrogation.
+      if(['vidspark','vidscene','cinesrcst'].includes(room?.provider_id)||room?.sync_capability==='experimental')sendToFrame('getStatus');
+    },15000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});
     window.addEventListener('focus',()=>void refresh(true));
     window.addEventListener('pagehide',()=>{closed=true;closeTimers();},{once:true});

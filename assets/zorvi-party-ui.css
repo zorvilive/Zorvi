@@ -146,3 +146,11 @@ body.party-page.party-cinema .party-syncbar{flex:0 0 auto!important;border-radiu
 /* When actual browser fullscreen is allowed, the embedded player should fill it. */
 body.party-page #videoShell:fullscreen{width:100vw!important;height:100vh!important;max-width:none!important;aspect-ratio:auto!important;background:#000!important;border-radius:0!important}
 body.party-page #videoShell:fullscreen iframe,body.party-page #videoShell:fullscreen video{width:100%!important;height:100%!important;object-fit:contain}
+
+/* Mobile responsiveness: avoid costly GPU blur passes and delayed tap feedback. */
+@media(max-width:850px){
+  body.party-page .panel{backdrop-filter:none;-webkit-backdrop-filter:none}
+  body.party-page button, body.party-page .btn, body.party-page select, body.party-page input{touch-action:manipulation}
+}
+body.party-page button:active,body.party-page .btn:active{filter:brightness(1.09)}
+body.party-page button:disabled{cursor:progress;opacity:.78}

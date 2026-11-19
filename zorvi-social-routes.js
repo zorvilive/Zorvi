@@ -170,7 +170,8 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       media_type:row.media_type,media_id:Number(row.media_id),season_number:Number(row.season_number),
       episode_number:Number(row.episode_number),title:row.title,poster_path:row.poster_path,
       is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
-      state_version:Number(row.state_version),expires_at:Number(row.expires_at),cinema_mode:Boolean(row.cinema_mode),
+      state_version:Number(row.state_version),control_version:Number(row.control_version||0),control_action:row.control_action||'',
+      expires_at:Number(row.expires_at),cinema_mode:Boolean(row.cinema_mode),
       max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-40000,
       provider_id:row.provider_id||'vidspark',provider_name:source.name,source_url:source.url,
       source_kind:source.kind,sync_capability:source.sync};
@@ -214,6 +215,9 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     )`);
     await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS provider_id TEXT NOT NULL DEFAULT 'vidfast'");
     await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS cinema_mode BOOLEAN NOT NULL DEFAULT FALSE");
+    // Version ONLY discrete host controls, not routine media progress snapshots.
+    await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS control_version BIGINT NOT NULL DEFAULT 0");
+    await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS control_action TEXT NOT NULL DEFAULT ''");
     await query('CREATE INDEX IF NOT EXISTS zorvi_party_hosts ON zorvi_watch_parties(host_id,created_at DESC)');
     await query(`CREATE TABLE IF NOT EXISTS zorvi_party_invites (
       party_id TEXT NOT NULL REFERENCES zorvi_watch_parties(id) ON DELETE CASCADE,
@@ -496,9 +500,12 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const playing=kind==='play'?true:kind==='pause'?false:Boolean(p.is_playing);
     const now=since();
     const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
-      state_version=state_version+1,host_seen_at=$4
+      state_version=state_version+1,
+      control_version=control_version+CASE WHEN $6='sync' THEN 0 ELSE 1 END,
+      control_action=CASE WHEN $6='sync' THEN control_action ELSE $6 END,
+      host_seen_at=$4
       WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4`,
-      [p.id,playing,Math.round(position*10)/10,now,uid(req)]);
+      [p.id,playing,Math.round(position*10)/10,now,uid(req),kind]);
     if(!updated.rowCount)return fail(res,404,'Party not found.');
     res.json({success:true});
   }));

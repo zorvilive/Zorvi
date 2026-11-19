@@ -1,27 +1,149 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private Watch Party | Zorvi</title><meta name="theme-color" content="#10091e"><link rel="stylesheet" href="/assets/zorvi-social.css?v=4"><link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">  <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0816">
+  <title>Watch Together | Zorvi</title>
+  <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/zorvi-social.css?v=4">
+  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=1">
+  <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
+  <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
-
-<link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
-<script src="/assets/zorvi-invites.js?v=2" defer></script>
+  <script src="/assets/zorvi-invites.js?v=2" defer></script>
 </head>
-<body data-social-page="party"><div class="container"><header class="topbar"><a class="brand" href="/">ZORVI<em>✦</em></a><nav class="links" aria-label="Site navigation"><a href="/friends">Friends & Invites</a><a href="/profile">My Profile</a><a href="/">Home</a></nav></header>
-<section class="hero"><div><p class="kicker">PRIVATE WATCH PARTY</p><h1>Your cinema. <em>Your people.</em></h1><p id="partyDescription">Connecting to your private room…</p></div><span class="pill" id="memberCount">Connecting…</span></section>
-<div class="party-layout"><main><div class="party-title"><img class="poster" id="partyPoster" alt="Movie poster" hidden><div><p class="kicker" id="partyMediaType">WATCH TOGETHER</p><h1 id="partyTitle">Loading your watch party…</h1><p id="partyHost"></p></div></div>
-<div class="video-shell" id="videoShell"><div class="video-none"><span class="mark">✦</span><h2>Preparing your cinema</h2><p>Checking this room's video source and synchronization support.</p></div></div>
-<section class="party-host-tools" id="partyHostTools" hidden aria-label="Watch party server controls"><div class="party-host-source"><label for="partyServerSelect">Movie server</label><select id="partyServerSelect" aria-label="Host movie server"><option value="vidspark">VidSpark · Primary</option><option value="cinesrcst">CineSrc.st · Backup</option><option value="vidsrcsh">VidSrc.sh · First-click required</option><option value="my-server">My Media Server (if configured)</option></select><button class="btn alt small" id="partyApplyServer" type="button">Use this server</button></div><p class="muted small" id="partyServerStatus" role="status">Choose which server the room will watch.</p><div class="party-embed-controls" id="partyEmbedControls" hidden><button class="btn small" id="partyHostPlay" type="button">▶ Play for all</button><button class="btn alt small" id="partyHostPause" type="button">❚❚ Pause for all</button><label for="partyHostSeek">Timestamp</label><input id="partyHostSeek" type="text" inputmode="numeric" placeholder="0:00" aria-label="Seek timestamp, minutes and seconds" maxlength="12"><button class="btn alt small" type="button" id="partyHostSeekGo">Seek all</button></div></section><p class="party-provider-note" id="partyProviderNote" role="status">Waiting for the host to choose a server…</p><div class="party-syncbar" role="group" aria-label="Watch party synchronization">
- <span class="party-role" id="syncRole">CONNECTING</span>
- <span class="party-playing" id="syncState">❚❚ PAUSED</span>
- <strong class="party-clock" id="partyClock" aria-label="Shared playback position">0:00</strong>
- <span class="party-offset" id="syncOffset" role="status">Connecting to the host…</span>
- <button type="button" class="btn alt small" id="partyResync">↻ Sync now</button>
-</div>
-<div class="party-guest-actions" id="partyVideoActions" hidden>
- <button type="button" class="btn" id="enablePartyPlayback" hidden>▶ Enable playback</button>
- <button type="button" class="btn alt small" id="partyMute">Mute</button>
- <button type="button" class="btn alt small" id="partyFullscreen">Fullscreen</button>
-</div>
-<div class="movie-controls"><p class="status" id="partyStatus" role="status">Connecting…</p><div class="actions"><a class="btn alt" id="originalTitle" href="/" target="_blank" rel="noopener noreferrer">Open movie / episode in Zorvi ↗</a><button type="button" class="btn danger" id="leaveParty">Leave party</button></div></div>
-<p class="footnote">One host and up to seven friends can join. Every guest opens the host’s chosen server. Automatic syncing is available only when its player actually accepts commands; third-party players require real-browser verification. Browser autoplay may require each guest to press Enable playback once.</p></main>
-<aside class="stack"><section class="panel"><h2>Who's here</h2><p class="intro">One host and up to seven invited guests per private room. Online status updates while this page is open.</p><div id="partyPeople"><p class="empty">Loading members…</p></div></section>
-<section class="panel" id="invitePanel" hidden><h2>Invite a friend</h2><p class="intro">Send a private invitation to one of your accepted Zorvi friends.</p><form id="inviteForm" class="form"><select id="friendSelect" aria-label="Choose a friend" required><option value="">Choose friend</option></select><button class="btn" type="submit">Invite</button></form><p class="notice" id="inviteStatus" role="status"></p></section>
-<section class="panel"><h2>Room rules</h2><div class="inline-list"><p class="muted small">Only invited friends can enter.</p><p class="muted small">Only the host can change the synchronized playback position.</p><p class="muted small">Rooms expire after six hours or when the host ends them.</p></div></section></aside></div></div><script src="/assets/zorvi-party-sync.js?v=3" defer></script></body></html>
+<body data-social-page="party" class="party-page">
+  <div class="container party-container">
+    <header class="topbar party-topbar">
+      <a class="brand" href="/" aria-label="Zorvi home">ZORVI<em>✦</em></a>
+      <nav class="links party-links" aria-label="Site navigation">
+        <a href="/friends"><span aria-hidden="true">←</span> Friends</a>
+        <a href="/profile">Profile</a>
+        <a href="/">Home</a>
+      </nav>
+    </header>
+
+    <header class="party-page-heading">
+      <div class="party-heading-copy">
+        <div class="party-top-kicker"><span class="party-glow-dot" aria-hidden="true"></span> PRIVATE WATCH PARTY</div>
+        <h1>Watch <em>together.</em></h1>
+        <p id="partyDescription">Connecting to your private room…</p>
+      </div>
+      <span class="pill party-capacity" id="memberCount" aria-live="polite">Connecting…</span>
+    </header>
+
+    <div class="party-layout">
+      <main class="party-main" id="partyMain" aria-label="Watch-party movie and playback controls">
+        <section class="party-film-card" aria-label="Selected film">
+          <div class="party-title">
+            <img class="poster" id="partyPoster" alt="Movie poster" hidden>
+            <div class="party-film-copy">
+              <p class="kicker" id="partyMediaType">WATCH TOGETHER</p>
+              <h2 id="partyTitle">Loading your watch party…</h2>
+              <p id="partyHost">Preparing your room</p>
+            </div>
+          </div>
+          <div class="party-film-ambient" aria-hidden="true">✦</div>
+        </section>
+
+        <section class="party-screen-card" aria-label="Shared movie player">
+          <div class="party-screen-top">
+            <div class="party-screen-top-label"><span class="party-screen-dot" aria-hidden="true"></span><span>NOW SCREENING</span></div>
+            <span class="party-screen-side-label">ZORVI CINEMA</span>
+          </div>
+          <div class="video-shell" id="videoShell">
+            <div class="video-none"><span class="mark">✦</span><h2>Preparing your cinema</h2><p>Connecting the movie player to your room.</p></div>
+          </div>
+          <div class="party-syncbar" role="group" aria-label="Watch party synchronization">
+            <div class="party-sync-title"><span class="party-role" id="syncRole">CONNECTING</span><span class="party-playing" id="syncState">❚❚ PAUSED</span></div>
+            <strong class="party-clock" id="partyClock" aria-label="Shared playback position">0:00</strong>
+            <span class="party-offset" id="syncOffset" role="status">Connecting to the host…</span>
+            <button type="button" class="btn alt small" id="partyResync">↻ Sync</button>
+          </div>
+        </section>
+
+        <section class="party-control-card" id="partyHostTools" hidden aria-label="Host playback controls">
+          <div class="party-section-heading">
+            <span class="party-section-icon" aria-hidden="true">◈</span>
+            <div><h3>Host controls</h3><p>Only you control what everyone watches.</p></div>
+            <span class="party-host-chip">HOST</span>
+          </div>
+          <div class="party-host-source">
+            <label for="partyServerSelect">Movie server</label>
+            <div class="party-source-row">
+              <select id="partyServerSelect" aria-label="Host movie server">
+                <option value="vidspark">VidSpark · Primary</option>
+                <option value="cinesrcst">CineSrc.st · Backup</option>
+                <option value="vidsrcsh">VidSrc.sh · First-click required</option>
+                <option value="my-server">My Media Server (if configured)</option>
+              </select>
+              <button class="btn alt" id="partyApplyServer" type="button">Switch server</button>
+            </div>
+          </div>
+          <p class="muted small party-server-message" id="partyServerStatus" role="status">Choose which server the room will watch.</p>
+          <div class="party-embed-controls" id="partyEmbedControls" hidden>
+            <div class="party-control-buttons">
+              <button class="btn party-primary-control" id="partyHostPlay" type="button"><span aria-hidden="true">▶</span> Play for everyone</button>
+              <button class="btn alt" id="partyHostPause" type="button"><span aria-hidden="true">❚❚</span> Pause all</button>
+            </div>
+            <div class="party-seek-control">
+              <label for="partyHostSeek">Jump to timestamp</label>
+              <div class="party-seek-row"><input id="partyHostSeek" type="text" inputmode="numeric" placeholder="00:00" aria-label="Seek timestamp, minutes and seconds" maxlength="12"><button class="btn alt" type="button" id="partyHostSeekGo">Seek for all</button></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="party-guest-actions" id="partyVideoActions" hidden aria-label="Your video settings">
+          <button type="button" class="btn" id="enablePartyPlayback" hidden>▶ Enable playback</button>
+          <button type="button" class="btn alt small" id="partyMute">Mute</button>
+          <button type="button" class="btn alt small" id="partyFullscreen">⛶ Fullscreen</button>
+        </div>
+        <p class="party-provider-note" id="partyProviderNote" role="status">Waiting for the host to choose a server…</p>
+
+        <section class="party-room-footer" aria-label="Room options">
+          <p class="status" id="partyStatus" role="status">Connecting…</p>
+          <div class="actions">
+            <a class="btn alt" id="originalTitle" href="/" target="_blank" rel="noopener noreferrer">Open in Zorvi ↗</a>
+            <button type="button" class="btn danger" id="leaveParty">Leave party</button>
+          </div>
+        </section>
+        <p class="footnote">The host controls the room's shared timeline. Whether video starts automatically depends on the selected player's controls and browser permissions.</p>
+      </main>
+
+      <aside class="stack party-sidebar" aria-label="Party members and invitations">
+        <section class="panel party-people-panel">
+          <div class="party-side-heading"><div class="party-side-heading-title"><span class="party-side-symbol" aria-hidden="true">♙</span><h2>Watching together</h2></div><span class="party-online" aria-label="Members online"><span class="party-online-dot"></span> Room</span></div>
+          <p class="intro">Your private cinema crew.</p>
+          <div id="partyPeople" aria-live="polite"><p class="empty">Loading members…</p></div>
+        </section>
+        <section class="panel party-invite-panel" id="invitePanel" hidden>
+          <div class="party-side-heading"><div class="party-side-heading-title"><span class="party-side-symbol" aria-hidden="true">＋</span><h2>Invite a friend</h2></div></div>
+          <p class="intro">Bring someone into this room.</p>
+          <form id="inviteForm" class="form party-invite-form">
+            <label class="sr-only" for="friendSelect">Choose friend</label>
+            <select id="friendSelect" aria-label="Choose a friend" required><option value="">Choose friend</option></select>
+            <button class="btn" type="submit">Send invitation</button>
+          </form>
+          <p class="notice" id="inviteStatus" role="status"></p>
+        </section>
+        <section class="panel party-info-panel">
+          <div class="party-side-heading"><div class="party-side-heading-title"><span class="party-side-symbol" aria-hidden="true">✧</span><h2>Room details</h2></div></div>
+          <div class="party-facts">
+            <div><span>Capacity</span><strong>8 people</strong></div>
+            <div><span>Access</span><strong>Invite only</strong></div>
+            <div><span>Playback</span><strong>Host controlled</strong></div>
+          </div>
+          <details class="party-rules"><summary>How watch parties work <span aria-hidden="true">⌄</span></summary>
+            <p>Only invited friends can enter. The host controls shared playback and can switch the server. Rooms expire after six hours or when the host ends the party.</p>
+          </details>
+        </section>
+      </aside>
+    </div>
+  </div>
+  <script src="/assets/zorvi-party-sync.js?v=3" defer></script>
+</body>
+</html>

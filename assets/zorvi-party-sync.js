@@ -47,6 +47,12 @@
   const GUEST_SAMPLE_MAX_AGE_MS=12000;
   let driftStartedAt=0,nativeDriftStartedAt=0,lastNativeGuestSeekAt=0;
   let guestUnexpectedStateAt=0,lastGuestRepairAt=0,lastGuestDesiredPlaying=null;
+  // First-time embedded players sometimes emit no ready/status message until after
+  // playback begins. Do not deadlock guest Play on that same readiness signal.
+  // A few bounded startup attempts are allowed ONLY until playback is confirmed.
+  let guestStartFirstAt=0,guestStartLastAt=0,guestStartTries=0,guestStartNotice=false;
+  function resetGuestStart(){guestStartFirstAt=0;guestStartLastAt=0;guestStartTries=0;guestStartNotice=false;}
+  function sentGuestStart(now){if(!guestStartFirstAt)guestStartFirstAt=now;guestStartLastAt=now;guestStartTries++;}
   let lastSentProgress=0,lastSeekCommand=0,lastSeekTarget=NaN,lastControlCommand=0,lastNativeRestore=false;
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
   let hostRequest=null,hostCommandAt=0,localCinema=false,cinemaOptOut=false,lastSharedCinema=false;
@@ -121,7 +127,7 @@
     if(frame){frame.src='about:blank';frame.remove();}
     if(video){suppressNativeEvents=Date.now()+5000;video.pause();video.remove();}
     frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;lastTimeSampleAt=0;playerReady=false;driftStartedAt=0;nativeDriftStartedAt=0;lastNativeGuestSeekAt=0;
-    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;guestUnexpectedStateAt=0;lastGuestRepairAt=0;lastGuestDesiredPlaying=null;browserBlocked=false;hostRequest=null;hostCommandAt=0;
+    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;guestUnexpectedStateAt=0;lastGuestRepairAt=0;lastGuestDesiredPlaying=null;resetGuestStart();browserBlocked=false;hostRequest=null;hostCommandAt=0;
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
     $('partyEmbedControls').hidden=true;
@@ -328,7 +334,7 @@
     $('videoShell').replaceChildren(frame);
     $('partyVideoActions').hidden=false;
     $('enablePartyPlayback').hidden=isHost;
-    $('enablePartyPlayback').textContent=isHost?'▶ Retry my player':'▶ Enable playback';
+    $('enablePartyPlayback').textContent=isHost?'▶ Retry my player':'▶ Try to start my movie';
     $('partyEmbedControls').hidden=!isHost||!isFrameControlled();
     $('partyMute').disabled=p.sync_capability==='plain';
     attachedFrame.addEventListener('load',()=>{
@@ -431,8 +437,10 @@
       else if(['pause','paused','ended','completed'].includes(action))sendState('pause',reportedTime);
       else if(['seek','seeked'].includes(action))sendState('seek',reportedTime);
       else if(['timeupdate','progress'].includes(action)&&room.is_playing)sendState('sync',reportedTime);
-    }else if(action==='playing'||action==='play'){
-      browserBlocked=false;$('enablePartyPlayback').hidden=true;
+    }else if(reportedPlaying===true){
+      // Confirmed movie playback: stop startup retries immediately. Host commands
+      // after this point use the normal low-frequency sync path.
+      resetGuestStart();browserBlocked=false;$('enablePartyPlayback').hidden=true;
     }
     syncLabel();
   }
@@ -460,44 +468,62 @@
   }
   function followFrame(force=false,action=''){
     if(isHost||!frame||!frameReady||!isFrameControlled()||!latest||closed)return;
-    if(['vidspark','vidscene','cinesrcst'].includes(room?.provider_id)&&!playerReady)return;
+    // Sending a command does not require a playerstatus event. Some embeds only
+    // start returning telemetry *after* the first Play — waiting for ready here
+    // meant the guest never got the host's initial Play on mobile.
     const at=Date.now(),target=sharedTime(),estimate=estimatedFrameTime();
     const drift=Number.isFinite(estimate)?Math.abs(target-estimate):NaN;
     const desired=Boolean(room.is_playing&&room.host_online);
     const freshTelemetry=at-lastTelemetryAt<14000;
-    // Only deliberate host seek (or initial join/server load) receives an immediate seek.
-    // Progress snapshots every ~5s must not reset audio or video buffers.
     const explicitSeek=force&&(action==='seek'||action==='initial');
     if(explicitSeek){
       driftStartedAt=0;
       const needSeek=action==='seek'||!Number.isFinite(drift)||drift>2;
-      if(needSeek && (action==='seek'||at-lastSeekCommand>=2200)){
+      // An initial seek sent to an iframe before its own API has initialized
+      // might disappear. Re-issue it only when the player actually reports ready.
+      if(needSeek && (playerReady||action==='seek') && (action==='seek'||at-lastSeekCommand>=2200)){
         if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;}
       }
     }else if(desired&&reportedPlaying===true&&freshTelemetry&&Number.isFinite(drift)&&drift>15){
       if(!driftStartedAt)driftStartedAt=at;
-      // Correct only sustained >15-second drifts, at most once a minute.
       if(at-driftStartedAt>9000 && at-lastSeekCommand>60000){
         if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;driftStartedAt=0;}
       }
     }else driftStartedAt=0;
     if(lastGuestDesiredPlaying!==desired){
-      // The host actually changed state (or we joined late): send once.
-      lastGuestDesiredPlaying=desired;guestUnexpectedStateAt=0;
-      if(sendToFrame(desired?'play':'pause'))lastControlCommand=at;
+      lastGuestDesiredPlaying=desired;guestUnexpectedStateAt=0;resetGuestStart();
+      if(sendToFrame(desired?'play':'pause')){
+        lastControlCommand=at;
+        if(desired)sentGuestStart(at);
+      }
       return;
     }
-    // On explicit actions, send once even if a previous player telemetry packet is stale.
     if(force&&(action==='play'||action==='pause')){
-      if(sendToFrame(desired?'play':'pause'))lastControlCommand=at;
+      if(sendToFrame(desired?'play':'pause')){
+        lastControlCommand=at;
+        if(desired){resetGuestStart();sentGuestStart(at);}
+        else resetGuestStart();
+      }
       guestUnexpectedStateAt=0;
       return;
     }
-    // Do not continuously resend Play based on null/stale player telemetry.
-    // Re-sending Play every 3–5 seconds is what caused audible decoder resets.
+    // A bounded initial warmup: never keep calling Play every 5 seconds.
+    // Once the player reports 'playing', all startup retries stop.
+    if(desired&&guestStartTries>0&&reportedPlaying!==true){
+      if(guestStartTries<3 && at-guestStartLastAt>=3000 && at-guestStartFirstAt<11000){
+        if(sendToFrame('play')){sentGuestStart(at);lastControlCommand=at;}
+        return;
+      }
+      if(guestStartTries>=3 && at-guestStartLastAt>=3000 && !guestStartNotice){
+        guestStartNotice=true;
+        $('enablePartyPlayback').hidden=false;
+        $('enablePartyPlayback').textContent='▶ Try to start my movie';
+        status('Your embedded movie has not confirmed playback. On some mobile browsers, tap Play inside the movie once to enable sound. After that, the host controls Play and Pause.',true);
+      }
+    }
     if(!freshTelemetry||reportedPlaying===null||reportedPlaying===desired){guestUnexpectedStateAt=0;return;}
     if(!guestUnexpectedStateAt)guestUnexpectedStateAt=at;
-    // Only repair a PROVEN prolonged wrong state. Do not fight ads/buffering.
+    // Repair a confirmed prolonged wrong state, not a short ad/buffer pause.
     if(at-guestUnexpectedStateAt>=12000 && at-lastGuestRepairAt>=30000){
       if(sendToFrame(desired?'play':'pause')){
         lastGuestRepairAt=at;lastControlCommand=at;guestUnexpectedStateAt=0;

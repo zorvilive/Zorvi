@@ -154,3 +154,25 @@ body.party-page #videoShell:fullscreen iframe,body.party-page #videoShell:fullsc
 
 /* Sync is a host-only command. Keep the hidden attribute effective with custom button CSS. */
 body.party-page #partyResync[hidden]{display:none!important}
+
+/* Minimal guest UI — only the host can use the shared playback controls. */
+body.party-page:not(.party-host) .party-control-card,body.party-page:not(.party-host) .party-provider-note,
+body.party-page:not(.party-host) .party-info-panel,body.party-page:not(.party-host) .footnote,
+body.party-page:not(.party-host) #originalTitle{display:none!important}
+body.party-page .party-guest-actions #partyMute,body.party-page .party-guest-actions #partyFullscreen{display:none!important}
+body.party-page .party-host-sync{margin-top:13px;min-height:42px;width:100%}
+body.party-page .party-screen-card{position:relative}
+body.party-page .party-host-left[hidden]{display:none!important}
+body.party-page .party-host-left{position:absolute;inset:0;z-index:2147483100;background:rgba(7,5,13,.94);
+ display:flex;align-items:center;justify-content:center;padding:18px;color:#fff;text-align:center}
+body.party-page .party-host-left-inner{width:min(100%,400px);padding:24px 17px;border:1px solid rgba(203,165,244,.34);border-radius:19px;background:linear-gradient(135deg,#25163b,#130e24);box-shadow:0 14px 60px #0009}
+body.party-page .party-host-left-icon{display:grid;place-items:center;margin:0 auto 12px;width:48px;height:48px;border-radius:50%;background:#a56eed33;color:#e4baff;font-size:22px}
+body.party-page .party-host-left h2{font:800 clamp(20px,4vw,29px)/1.2 Outfit,sans-serif;margin:0 0 10px}
+body.party-page .party-host-left p{font-size:13px;line-height:1.5;color:#cbbfda;margin:0 0 12px}
+body.party-page .party-host-left-buttons{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+body.party-page .party-host-left-buttons .btn{min-height:44px;padding:10px 18px;min-width:130px}
+body.party-page.party-cinema .party-host-left{position:fixed;inset:0;z-index:2147483300}
+@media(max-width:520px){body.party-page .party-host-left{padding:10px}body.party-page .party-host-left-inner{padding:18px 12px}body.party-page .party-host-left-buttons{flex-direction:column}body.party-page .party-host-left-buttons .btn{width:100%}}
+
+/* No duplicated leave button underneath the host-departure dialog. */
+body.party-page.party-host-away .party-room-footer{display:none!important}

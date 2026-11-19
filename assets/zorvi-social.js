@@ -15,7 +15,7 @@
   async function friendsPage(){
     let state=null;
     let selectedFriend=null;
-    let selectedMovie=null;
+    let selectedMovie=null,selectedSeason=0,selectedEpisode=0,selectedEpisodeVerified=false,episodeLoadId=0;
     let searchSequence=0;
     let pickerBusy=false;
     const picker=$('moviePicker');
@@ -49,23 +49,92 @@
       lastPickerFocus?.focus({preventScroll:true});
     }
     function selectedMovieChanged(){
-      movieButton.disabled=!selectedMovie||pickerBusy;
-      movieLabel.textContent=selectedMovie?`${selectedMovie.title} · ${selectedMovie.year||'Film'}`:'No film selected yet';
+      const episodeReady=selectedMovie?.type!=='tv'||(selectedSeason>0&&selectedEpisode>0&&selectedEpisodeVerified);
+      movieButton.disabled=!selectedMovie||!episodeReady||pickerBusy;
+      const label=selectedMovie?(selectedMovie.type==='tv'
+        ? `${selectedMovie.title}${selectedEpisode>0?` · Season ${selectedSeason}, Episode ${selectedEpisode}`:' · Choose episode'}`
+        : `${selectedMovie.title} · ${selectedMovie.year||'Movie'}`):'Select a movie or episode';
+      movieLabel.textContent=label;
+      $('pickerEpisodes').hidden=!selectedMovie||selectedMovie.type!=='tv';
     }
-    function usableMovies(raw){
+    function usableTitles(raw){
       const seen=new Set();
       return (Array.isArray(raw)?raw:[]).filter(x=>{
-        if(!x||!Number.isSafeInteger(Number(x.id))||Number(x.id)<=0||!x.title||x.media_type==='tv'||x.media_type==='person')return false;
-        if(seen.has(String(x.id)))return false;
-        seen.add(String(x.id));return true;
-      }).map(x=>({id:Number(x.id),title:String(x.title).slice(0,160),
-        year:String(x.release_date||'').slice(0,4),poster: /^\/[A-Za-z0-9_.-]+$/.test(x.poster_path||'')?x.poster_path:''})).slice(0,24);
+        const type=x?.media_type==='tv'?'tv':'movie';
+        const id=Number(x?.id);
+        if(!x||!Number.isSafeInteger(id)||id<=0||!(x.title||x.name)||x.media_type==='person')return false;
+        const key=type+':'+id;
+        if(seen.has(key))return false;seen.add(key);return true;
+      }).map(x=>({id:Number(x.id),type:x.media_type==='tv'?'tv':'movie',
+        title:String(x.title||x.name).slice(0,160),
+        year:String(x.release_date||x.first_air_date||'').slice(0,4),
+        poster:/^\/[A-Za-z0-9_.-]+$/.test(x.poster_path||'')?x.poster_path:''})).slice(0,30);
     }
+    const chooseOption=(select,number,label)=>{
+      const option=el('option','',label);option.value=String(number);select.append(option);
+    };
+    function resetEpisodes(){
+      ++episodeLoadId;selectedSeason=0;selectedEpisode=0;selectedEpisodeVerified=false;
+      $('movieSeason').replaceChildren(el('option','','Choose season'));
+      $('movieEpisode').replaceChildren(el('option','','Choose episode'));
+      $('pickerEpisodeStatus').textContent='Choose a season and episode to continue.';
+      selectedMovieChanged();
+    }
+    async function chooseShow(show){
+      resetEpisodes();$('pickerEpisodeTitle').textContent='Choose episode · '+show.title;
+      const sequence=episodeLoadId;
+      $('pickerEpisodeStatus').textContent='Loading seasons…';
+      try{
+        const details=await api(`/api/media/tv/${show.id}`);
+        if(sequence!==episodeLoadId||selectedMovie!==show)return;
+        const seasons=(details?.seasons||[]).filter(s=>Number.isInteger(Number(s.season_number))&&Number(s.season_number)>=1&&Number(s.episode_count)>0&&Number(s.season_number)<=99);
+        for(const season of seasons)chooseOption($('movieSeason'),Number(season.season_number),`Season ${season.season_number}`);
+        $('pickerEpisodeStatus').textContent=seasons.length?'Select a season.':'No episodes found for this show.';
+      }catch(error){if(sequence===episodeLoadId)$('pickerEpisodeStatus').textContent='Could not load seasons: '+error.message;}
+    }
+    async function loadSeason(){
+      const show=selectedMovie;if(!show||show.type!=='tv')return;
+      const season=Number($('movieSeason').value);const seq=++episodeLoadId;
+      selectedSeason=season;selectedEpisode=0;selectedEpisodeVerified=false;
+      $('movieEpisode').replaceChildren(el('option','','Choose episode'));selectedMovieChanged();
+      if(!season)return;
+      $('pickerEpisodeStatus').textContent='Loading episodes…';
+      try{
+        const data=await api(`/api/media/tv/${show.id}/season/${season}`);
+        if(seq!==episodeLoadId||selectedMovie!==show)return;
+        const episodes=(data?.episodes||[]).filter(e=>Number(e.episode_number)>0&&Number(e.episode_number)<=999);
+        for(const episode of episodes)chooseOption($('movieEpisode'),Number(episode.episode_number),`Episode ${episode.episode_number}${episode.name?' · '+episode.name:''}`);
+        $('pickerEpisodeStatus').textContent=episodes.length?'Select the episode.':'No episodes listed for this season.';
+      }catch(error){if(seq===episodeLoadId)$('pickerEpisodeStatus').textContent='Could not load episodes: '+error.message;}
+    }
+    async function checkEpisode(){
+      const show=selectedMovie,season=selectedSeason,episode=Number($('movieEpisode').value),seq=++episodeLoadId;
+      selectedEpisode=episode;selectedEpisodeVerified=false;selectedMovieChanged();
+      if(!show||show.type!=='tv'||!season||!episode)return;
+      const provider=$('moviePickerServer').value;
+      if(provider==='cinesrcst'){
+        selectedEpisodeVerified=true;selectedMovieChanged();
+        $('pickerEpisodeStatus').textContent='Episode selected. CineSrc does not provide a reliable availability check; playback may still fail.';
+        return;
+      }
+      $('pickerEpisodeStatus').textContent='Checking episode availability…';
+      try{
+        const data=await api(`/api/party/available?provider=${encodeURIComponent(provider)}&type=tv&ids=${show.id}&season=${season}&episode=${episode}`);
+        if(seq!==episodeLoadId||selectedMovie!==show)return;
+        selectedEpisodeVerified=(data.available||[]).includes(show.id);
+        $('pickerEpisodeStatus').textContent=selectedEpisodeVerified
+          ? (provider==='vidspark'?'Show appears in the server catalog; episode playback still needs checking. Ready to invite.':'Episode is listed by this server. Ready to invite.')
+          : 'Episode is not listed by this server. Choose another episode or server.';
+      }catch(error){if(seq===episodeLoadId)$('pickerEpisodeStatus').textContent='Could not verify episode: '+error.message;}
+      selectedMovieChanged();
+    }
+    $('movieSeason').addEventListener('change',()=>void loadSeason());
+    $('movieEpisode').addEventListener('change',()=>void checkEpisode());
     function drawMovies(items){
       pickerResults.replaceChildren();
       if(!items.length){empty(pickerResults,'No matching movies found. Try a different title.');return;}
       for(const movie of items){
-        const option=el('button','movie-option');option.type='button';option.setAttribute('aria-pressed',String(selectedMovie?.id===movie.id));
+        const option=el('button','movie-option');option.type='button';option.setAttribute('aria-pressed',String(selectedMovie?.id===movie.id&&selectedMovie?.type===movie.type));
         const art=el('div','movie-art');
         if(movie.poster){
           const img=el('img');img.src=`https://image.tmdb.org/t/p/w342${movie.poster}`;
@@ -73,15 +142,16 @@
           img.addEventListener('error',()=>art.replaceChildren(el('div','movie-placeholder','✦')),{once:true});
           art.append(img);
         }else art.append(el('div','movie-placeholder','✦'));
-        const info=el('div','movie-info');info.append(el('strong','',movie.title),el('small','',movie.year||'Movie'));
+        const info=el('div','movie-info');info.append(el('strong','',movie.title),el('small','',`${movie.type==='tv'?'TV series':'Movie'}${movie.year?' · '+movie.year:''}`));
         option.title=movie.title;option.append(art,info);
-        if(selectedMovie?.id===movie.id)option.append(el('span','picked','✓ Selected'));
-        option.dataset.movieId=String(movie.id);
+        if(selectedMovie?.id===movie.id&&selectedMovie?.type===movie.type)option.append(el('span','picked','✓ Selected'));
+        option.dataset.movieId=movie.type+':'+movie.id;
         option.addEventListener('click',()=>{
           selectedMovie=movie;
+          if(movie.type==='tv')void chooseShow(movie);else resetEpisodes();
           // Updating only selection state preserves the scroll position and loaded posters.
           for(const card of pickerResults.querySelectorAll('.movie-option')){
-            const isSelected=card.dataset.movieId===String(movie.id);
+            const isSelected=card.dataset.movieId===movie.type+':'+movie.id;
             card.setAttribute('aria-pressed',String(isSelected));
             card.querySelector('.picked')?.remove();
             if(isSelected)card.append(el('span','picked','✓ Selected'));
@@ -93,47 +163,54 @@
     }
     async function listMovies(term=''){
       const serial=++searchSequence;
-      pickerStatus(term?'Searching movies…':'Finding popular films…');
-      pickerResults.replaceChildren(el('p','empty','Loading films…'));
+      pickerStatus(term?'Searching movies and shows…':'Finding movies and TV shows…');
+      pickerResults.replaceChildren(el('p','empty','Loading titles…'));
       try{
-        const data=await api(term?`/api/search?q=${encodeURIComponent(term)}`:'/api/movies');
+        const sources=term?[await api(`/api/search?q=${encodeURIComponent(term)}`)]:await Promise.all([
+          api('/api/movies'),api('/api/series')
+        ]);
         if(serial!==searchSequence||picker.hidden)return;
-        const candidates=usableMovies(data.results);
-        if(!candidates.length){
-          selectedMovie=null;drawMovies([]);selectedMovieChanged();pickerStatus('No movie matches that search.',true);return;
-        }
-        pickerStatus(`Checking which of ${candidates.length} movies are listed in this provider’s catalog…`);
+        const raw=term?sources[0].results:[...(sources[0].results||[]).map(x=>({...x,media_type:'movie'})),
+          ...(sources[1].results||[]).map(x=>({...x,media_type:'tv'}))];
+        const candidates=usableTitles(raw);
+        if(!candidates.length){selectedMovie=null;resetEpisodes();drawMovies([]);pickerStatus('No matching titles.',true);return;}
         const provider=$('moviePickerServer').value;
-        if(provider==='cinesrcst'){
-          drawMovies(candidates);selectedMovieChanged();
-          pickerStatus('Backup provider: playback controls are documented, but no per-title availability check exists. Test the film before inviting friends.');
-          return;
+        const movies=candidates.filter(x=>x.type==='movie');
+        let movieAllowed=new Set(movies.map(x=>x.id));
+        if(provider!=='cinesrcst'&&movies.length){
+          pickerStatus('Checking movie availability…');
+          try{
+            const data=await api('/api/party/available?provider='+encodeURIComponent(provider)+'&ids='+movies.map(x=>x.id).join(','));
+            movieAllowed=new Set(data.available||[]);
+          }catch(_){movieAllowed=new Set();}
         }
-        const check=await api('/api/party/available?provider='+encodeURIComponent(provider)+'&ids='+candidates.map(x=>x.id).join(','));
         if(serial!==searchSequence||picker.hidden)return;
-        const verified=new Set(check.available||[]);
-        const items=candidates.filter(x=>verified.has(x.id));
-        if(selectedMovie&&!items.some(x=>x.id===selectedMovie.id))selectedMovie=null;
+        const items=candidates.filter(x=>x.type==='tv'||movieAllowed.has(x.id));
+        if(selectedMovie&&!items.some(x=>x.id===selectedMovie.id&&x.type===selectedMovie.type)){
+          selectedMovie=null;resetEpisodes();
+        }
         drawMovies(items);selectedMovieChanged();
-        pickerStatus(items.length?
-          `${items.length} of ${candidates.length} movies listed by the provider · playback still requires verification.`:
-          `No titles listed in the provider catalog among these ${candidates.length} results. Try another search.`,!items.length);
-      }catch(e){if(serial!==searchSequence||picker.hidden)return;selectedMovie=null;selectedMovieChanged();empty(pickerResults,'Provider catalog verification is unavailable right now. Please retry.');pickerStatus(e.message,true);}
+        pickerStatus(items.length?`${items.length} movies and series found. Choose a series to select an episode.`:
+          'No titles available for this provider. Try another search.',!items.length);
+      }catch(e){
+        if(serial!==searchSequence||picker.hidden)return;
+        selectedMovie=null;resetEpisodes();empty(pickerResults,'Could not load titles. Please retry.');pickerStatus(e.message,true);
+      }
     }
     function openPicker(friend){
-      selectedFriend=friend;selectedMovie=null;
+      selectedFriend=friend;selectedMovie=null;resetEpisodes();
       lastPickerFocus=document.activeElement;
-      $('moviePickerSubtitle').textContent=`Pick a film to invite @${friend.username} to watch.`;
+      $('moviePickerSubtitle').textContent=`Choose a movie or episode to watch with @${friend.username}.`;
       $('movieQuery').value='';pickerStatus('');picker.hidden=false;
       document.body.style.overflow='hidden';selectedMovieChanged();
       $('movieQuery').focus();void listMovies();
     }
     async function sendMovieInvite(){
-      if(pickerBusy||!selectedFriend||!selectedMovie)return;
+      if(pickerBusy||!selectedFriend||!selectedMovie||(selectedMovie.type==='tv'&&!selectedEpisodeVerified))return;
       pickerBusy=true;selectedMovieChanged();
-      pickerStatus(`Creating a private movie room for ${selectedMovie.title}…`);
+      pickerStatus(`Creating a private room for ${selectedMovie.title}…`);
       try{
-        const room=await api('/api/party',{media_type:'movie',media_id:selectedMovie.id,season_number:0,episode_number:0,provider_id:$('moviePickerServer').value},'POST');
+        const room=await api('/api/party',{media_type:selectedMovie.type,media_id:selectedMovie.id,season_number:selectedMovie.type==='tv'?selectedSeason:0,episode_number:selectedMovie.type==='tv'?selectedEpisode:0,provider_id:$('moviePickerServer').value},'POST');
         if(!room?.id||!/^[a-f0-9]{32}$/.test(room.id))throw new Error('Could not create the watch room.');
         try{await api(`/api/party/${room.id}/invite`,{user_id:selectedFriend.id},'POST');}
         catch(e){await api(`/api/party/${room.id}/leave`,{},'POST').catch(()=>{});throw e;}
@@ -150,7 +227,7 @@
       if(picker.hidden)return;
       if(e.key==='Escape'){e.preventDefault();closePicker();}
       if(e.key==='Tab'){
-        const focusables=[...picker.querySelectorAll('button:not([disabled]),input:not([disabled])')].filter(x=>x.getClientRects().length);
+        const focusables=[...picker.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled])')].filter(x=>x.getClientRects().length);
         if(!focusables.length)return;
         const first=focusables[0],last=focusables[focusables.length-1];
         if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
@@ -158,7 +235,7 @@
       }
     });
     $('movieSearchForm').addEventListener('submit',e=>{e.preventDefault();void listMovies($('movieQuery').value.trim());});
-    $('moviePickerServer').addEventListener('change',()=>{selectedMovie=null;selectedMovieChanged();void listMovies($('movieQuery').value.trim());});
+    $('moviePickerServer').addEventListener('change',()=>{selectedMovie=null;resetEpisodes();void listMovies($('movieQuery').value.trim());});
     let movieSearchTimer=0;
     $('movieQuery').addEventListener('input',()=>{
       clearTimeout(movieSearchTimer);

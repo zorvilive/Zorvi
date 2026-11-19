@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/zorvi-social.css?v=4">
-  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=serieshandoff1">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
@@ -62,47 +62,61 @@
           <div class="video-shell" id="videoShell">
             <div class="video-none"><span class="mark">✦</span><h2>Preparing your cinema</h2><p>Connecting the movie player to your room.</p></div>
           </div>
+          <div class="party-host-left" id="partyHostLeft" role="alertdialog" aria-modal="true" aria-labelledby="partyHostLeftTitle" aria-describedby="partyHostLeftDescription" hidden>
+            <div class="party-host-left-inner">
+              <div class="party-host-left-icon" aria-hidden="true">◈</div>
+              <h2 id="partyHostLeftTitle">Host left</h2>
+              <p id="partyHostLeftDescription">The movie has been paused because the host left. You can leave or become the new host.</p>
+              <p id="partyHandoverStatus" role="status"></p>
+              <div class="party-host-left-buttons">
+                <button type="button" class="btn" id="partyTakeHost">Become host</button>
+                <button type="button" class="btn alt" id="partyLeaveOffline">Leave room</button>
+              </div>
+            </div>
+          </div>
           <div class="party-syncbar" role="group" aria-label="Watch party synchronization">
             <div class="party-sync-title"><span class="party-role" id="syncRole">CONNECTING</span><span class="party-playing" id="syncState">❚❚ PAUSED</span></div>
             <strong class="party-clock" id="partyClock" aria-label="Shared playback position">0:00</strong>
             <span class="party-offset" id="syncOffset" role="status">Connecting to the host…</span>
-            <button type="button" class="btn alt small" id="partyResync" aria-label="Host: sync everyone to my video position" hidden>↻ Sync everyone</button>
+          
           </div>
         </section>
 
         <section class="party-control-card" id="partyHostTools" hidden aria-label="Host playback controls">
           <div class="party-section-heading">
             <span class="party-section-icon" aria-hidden="true">◈</span>
-            <div><h3>Host controls</h3><p>Only you control what everyone watches.</p></div>
+            <div><h3>Control the movie</h3><p>Everyone follows your player.</p></div>
             <span class="party-host-chip">HOST</span>
           </div>
           <div class="party-host-source">
-            <label for="partyServerSelect">Movie server</label>
+            <label for="partyServerSelect">Video source</label>
             <div class="party-source-row">
               <select id="partyServerSelect" aria-label="Host movie server">
                 <option value="vidspark">VidSpark · Primary</option>
+                <option value="vidscene">VidScene · Lower-ad trial</option>
                 <option value="cinesrcst">CineSrc.st · Backup</option>
                 <option value="vidsrcsh">VidSrc.sh · First-click required</option>
                 <option value="my-server">My Media Server (if configured)</option>
               </select>
-              <button class="btn alt" id="partyApplyServer" type="button">Switch server</button>
+              <button class="btn alt" id="partyApplyServer" type="button">Change</button>
             </div>
           </div>
-          <p class="muted small party-server-message" id="partyServerStatus" role="status">Choose which server the room will watch.</p>
+          <p class="muted small party-server-message" id="partyServerStatus" role="status">Everyone watches from this source.</p>
           <div class="party-shared-view-row">
-            <button class="btn alt" id="partyCinemaEveryone" type="button" aria-pressed="false">⛶ Cinema view for everyone</button>
-            <p>Expands the player across everyone's Zorvi screen. Browser fullscreen needs each person's own tap.</p>
+            <button class="btn alt" id="partyCinemaEveryone" type="button" aria-pressed="false">⛶ Cinema for everyone</button>
+            <p>Give everyone a bigger movie screen.</p>
           </div>
           <div class="party-embed-controls" id="partyEmbedControls" hidden>
             <div class="party-control-buttons">
-              <button class="btn party-primary-control" id="partyHostPlay" type="button"><span aria-hidden="true">▶</span> Play for everyone</button>
-              <button class="btn alt" id="partyHostPause" type="button"><span aria-hidden="true">❚❚</span> Pause all</button>
+              <button class="btn party-primary-control" id="partyHostPlay" type="button"><span aria-hidden="true">▶</span> Play</button>
+              <button class="btn alt" id="partyHostPause" type="button"><span aria-hidden="true">❚❚</span> Pause</button>
             </div>
             <div class="party-seek-control">
-              <label for="partyHostSeek">Jump to timestamp</label>
-              <div class="party-seek-row"><input id="partyHostSeek" type="text" inputmode="numeric" placeholder="00:00" aria-label="Seek timestamp, minutes and seconds" maxlength="12"><button class="btn alt" type="button" id="partyHostSeekGo">Seek for all</button></div>
+              <label for="partyHostSeek">Go to time</label>
+              <div class="party-seek-row"><input id="partyHostSeek" type="text" inputmode="numeric" placeholder="00:00" aria-label="Seek timestamp, minutes and seconds" maxlength="12"><button class="btn alt" type="button" id="partyHostSeekGo">Jump</button></div>
             </div>
           </div>
+          <button class="btn alt party-host-sync" type="button" id="partyResync" title="Align everyone's video to your current time">↻ Sync everyone to my time</button>
         </section>
 
         <div class="party-guest-actions" id="partyVideoActions" hidden aria-label="Your video settings">
@@ -152,6 +166,6 @@
       </aside>
     </div>
   </div>
-  <script src="/assets/zorvi-party-sync.js?v=20261119-hostsync2" defer></script>
+  <script src="/assets/zorvi-party-sync.js?v=serieshandoff1" defer></script>
 </body>
 </html>

@@ -92,3 +92,12 @@ body:before{content:'✦  ·   ✧     ·   ✦           ·    ✧';position:fi
   .movie-option .movie-info { padding: 7px; }
   .movie-option .movie-info strong { font-size: 11px; }
 }
+
+/* Watch Together: season and episode selection, mobile-safe controls. */
+.movie-picker .picker-episodes{margin:12px 0;padding:13px;border:1px solid rgba(193,157,231,.25);border-radius:14px;background:rgba(27,17,47,.85)}
+.movie-picker .picker-episodes[hidden]{display:none!important}
+.movie-picker .picker-episode-title{font-size:13px;font-weight:800;color:#eee0ff;margin:0 0 10px}
+.movie-picker .picker-episode-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.movie-picker .picker-episode-fields label{min-width:0;display:grid;gap:6px;font-size:11px;font-weight:700;color:#c8b5dc}
+.movie-picker .picker-episode-fields select{width:100%;min-width:0;max-width:100%;background:#120d24;color:#f5ecff;border:1px solid rgba(194,159,234,.4);border-radius:10px;min-height:43px;padding:8px}
+@media(max-width:420px){.movie-picker .picker-episode-fields{grid-template-columns:1fr}.movie-picker .picker-episodes{padding:10px}}

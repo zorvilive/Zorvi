@@ -49,7 +49,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
         p.expires_at <= $1
         OR GREATEST(p.host_seen_at, COALESCE((
           SELECT MAX(i.last_seen_at) FROM zorvi_party_invites i
-          WHERE i.party_id=p.id AND i.status IN ('joined','left')
+          WHERE i.party_id=p.id AND i.status='joined'
         ), 0)) <= $2
       )`, [now,cutoff]);
       lastSweepAt = since();
@@ -85,7 +85,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     vidsrcsh:{label:'VidSrc.sh (Watch Together)',host:'vidsrc.sh',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=0`:`/embed/tv/${id}/${s}/${e}?autoplay=0`},
     vidspark:{label:'VidSpark · Watch Together',host:'vidspark.to',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?theme=8E6CFF&t=0`:`/tv/${id}/${s}/${e}?theme=8E6CFF&t=0`},
     vidscene:{label:'VidScene · Lower-ad trial',host:'player.vidscene.app',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`:`/tv/${id}/${s}/${e}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`},
-    cinesrcst:{label:'CineSrc.st · Backup',host:'cinesrc.st',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=true&continueprompt=false`:`/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&continueprompt=false`},
+    cinesrcst:{label:'CineSrc.st · Backup',host:'cinesrc.st',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=true&continueprompt=false`:`/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&continueprompt=false&autonext=false`},
     vixsrc:{label:'VixSrc',host:'vixsrc.to',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?autoplay=false`:`/tv/${id}/${s}/${e}?autoplay=false`},
     nontongo:{label:'NontonGo',host:'www.nontongo.win',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
     vidnest:{label:'VidNest',host:'vidnest.fun',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}`:`/tv/${id}/${s}/${e}`}
@@ -138,6 +138,10 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   };
   app.get('/api/party/available',requireUser,asyncHandler(async(req,res)=>{
     const raw=typeof req.query.ids==='string'?req.query.ids:'';
+    const type=req.query.type==='tv'?'tv':'movie';
+    const season=Number(req.query.season||0),episode=Number(req.query.episode||0);
+    if(type==='tv'&&(!Number.isInteger(season)||season<1||season>99||!Number.isInteger(episode)||episode<1||episode>999))
+      return fail(res,400,'Choose a valid season and episode.');
     const provider=typeof req.query.provider==='string'?req.query.provider:'vidspark';
     if (!['vidspark','vidscene','vidsrcsh'].includes(provider))return fail(res,400,'Provider has no verified catalog API.');
     if(!/^\d+(?:,\d+){0,23}$/.test(raw))return fail(res,400,'Supply 1–24 movie IDs.');
@@ -146,13 +150,13 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const states=[];
     const batchSize=provider==='vidscene'?4:8;
     for(let i=0;i<ids.length;i+=batchSize){
-      states.push(...await Promise.all(ids.slice(i,i+batchSize).map(id=>availability(id,'movie',0,0,provider))));
+      states.push(...await Promise.all(ids.slice(i,i+batchSize).map(id=>availability(id,type,season,episode,provider))));
     }
     const available=ids.filter((_,i)=>states[i]==='available');
     const unknown=ids.filter((_,i)=>states[i]==='unknown');
     const unavailable=ids.filter((_,i)=>states[i]==='unavailable');
-    res.status(unknown.length===ids.length?503:200).json({provider,available,unknown,unavailable,
-      checked:ids.length, message:unknown.length===ids.length?'Movie availability service is temporarily unreachable. No unverified titles are shown.':undefined});
+    res.status(unknown.length===ids.length?503:200).json({provider,type,season,episode,available,unknown,unavailable,
+      checked:ids.length, message:unknown.length===ids.length?'Availability service is temporarily unreachable. No unverified titles are shown.':undefined});
   }));
   const partySource = row => {
     const provider=row.provider_id||'vidspark';
@@ -183,7 +187,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
       state_version:Number(row.state_version),control_version:Number(row.control_version||0),control_action:row.control_action||'',
       expires_at:Number(row.expires_at),cinema_mode:Boolean(row.cinema_mode),
-      max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-40000,
+      max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-30000,
       provider_id:row.provider_id||'vidspark',provider_name:source.name,source_url:source.url,
       source_kind:source.kind,sync_capability:source.sync};
   };
@@ -383,6 +387,14 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const count=await query('SELECT COUNT(*)::int AS total FROM zorvi_watch_parties WHERE host_id=$1 AND ended_at IS NULL AND expires_at>$2',[me,since()]);
     if(Number(count.rows[0].total)>=3)return fail(res,429,'You already have three active parties. End one first.');
     const metadata=await tmdb(`/${type}/${id}`);
+    if(type==='tv') {
+      const seasons=Array.isArray(metadata?.seasons)?metadata.seasons:[];
+      if(!seasons.some(item=>Number(item.season_number)===season && Number(item.episode_count)>0))
+        return fail(res,400,'That season does not exist.');
+      const episodes=await tmdb(`/tv/${id}/season/${season}`);
+      if(!Array.isArray(episodes?.episodes)||!episodes.episodes.some(item=>Number(item.episode_number)===episode))
+        return fail(res,400,'That episode does not exist.');
+    }
     const title=String(metadata.title||metadata.name||'Untitled').slice(0,200);
     const poster=typeof metadata.poster_path==='string'&&/^\/[\w.-]+$/.test(metadata.poster_path)?metadata.poster_path:'';
     const token=crypto.randomBytes(16).toString('hex'),now=since();
@@ -432,9 +444,9 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     } else if(!validId(other)||other===me||!(await isFriend(me,other)))
       return fail(res,403,'Only accepted friends can be invited.');
     const count=await query(`SELECT (
-      (SELECT COUNT(*) FROM zorvi_party_invites WHERE party_id=$1 AND status IN ('pending','joined')) +
+      (SELECT COUNT(*) FROM zorvi_party_invites WHERE party_id=$1 AND user_id<>$2 AND status IN ('pending','joined')) +
       (SELECT COUNT(*) FROM zorvi_party_test_invites WHERE party_id=$1)
-      )::int AS total`,[p.id]);
+      )::int AS total`,[p.id,Number(p.host_id)]);
     if(Number(count.rows[0].total)>=PARTY_MAX_MEMBERS-1)return fail(res,409,`Watch party is full (${PARTY_MAX_MEMBERS} people maximum).`);
     if(toTestBot){
       // A server-side timestamp makes the fixture join automatically after three seconds,
@@ -453,7 +465,13 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const p=await authorizedParty(req,res,false);if(!p)return;
     const me=uid(req);
     if(me!==Number(p.host_id)){
-      if(!(await isFriend(me,Number(p.host_id))))return fail(res,403,'You must be friends with the host.');
+      // A previously joined participant keeps access after host handover, even
+      // if they are not friends with the newly promoted host.
+      const existing=await query(`SELECT status FROM zorvi_party_invites
+        WHERE party_id=$1 AND user_id=$2`,[p.id,me]);
+      if(!existing.rowCount)return fail(res,403,'No valid invitation.');
+      if(existing.rows[0].status==='pending'&&!(await isFriend(me,Number(p.host_id))))
+        return fail(res,403,'You must be friends with the host.');
       const r=await query(`UPDATE zorvi_party_invites SET status='joined',last_seen_at=$3
         WHERE party_id=$1 AND user_id=$2 AND status IN ('pending','joined')`,[p.id,me,since()]);
       if(!r.rowCount)return fail(res,403,'Your invitation is no longer valid.');
@@ -467,7 +485,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       LEFT JOIN zorvi_social_users su ON su.user_id=i.user_id
       WHERE i.party_id=$1 AND ($2::boolean OR i.status='joined') ORDER BY i.created_at ASC`,[p.id,isHost]);
     const list=[{id:Number(p.host_id),username:p.host_username||'Host',role:'host',online:Number(p.host_seen_at)>since()-30000}];
-    for(const row of members.rows)list.push({id:Number(row.user_id),username:row.username||'Friend',role:row.status,online:row.status==='joined'&&Number(row.last_seen_at)>since()-30000});
+    for(const row of members.rows){if(Number(row.user_id)===Number(p.host_id))continue;list.push({id:Number(row.user_id),username:row.username||'Friend',role:row.status,online:row.status==='joined'&&Number(row.last_seen_at)>since()-30000});}
     const testInvite=await query('SELECT created_at FROM zorvi_party_test_invites WHERE party_id=$1',[p.id]);
     if(testInvite.rowCount){
       const joined=since()-Number(testInvite.rows[0].created_at)>=3000;
@@ -499,6 +517,43 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET host_seen_at=$2 WHERE id=$1',[p.id,since()]);
     else await query('UPDATE zorvi_party_invites SET last_seen_at=$3 WHERE party_id=$1 AND user_id=$2',[p.id,uid(req),since()]);
     res.json({success:true});
+  }));
+  // A host navigating away is not the same as choosing End room. Mark the host
+  // offline and pause everyone, while preserving the room for a guest to take over.
+  // sendBeacon on pagehide calls this endpoint; the heartbeat timeout handles crashes.
+  app.post('/api/party/:id/host-away',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host can leave as host.');
+    const now=since();
+    const changed=await query(`UPDATE zorvi_watch_parties SET
+      position_seconds=LEAST(86400,position_seconds + CASE WHEN is_playing THEN GREATEST(0,$2-state_at)/1000.0 ELSE 0 END),
+      is_playing=FALSE,host_seen_at=0,state_at=$2,state_version=state_version+1,
+      control_version=control_version+1,control_action='pause'
+      WHERE id=$1 AND host_id=$3 AND ended_at IS NULL AND expires_at>$2`,[p.id,now,uid(req)]);
+    if(changed.rowCount)notifyRoom(p.id);
+    res.json({success:true});
+  }));
+  // Compare-and-swap takeover. Only a joined guest may become host when the
+  // previous host has been offline for at least 30s (or explicitly departed).
+  // This prevents two guests from claiming the room simultaneously.
+  app.post('/api/party/:id/take-host',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    const me=uid(req),now=since(),former=Number(p.host_id);
+    if(me===former)return fail(res,409,'You are already the host.');
+    if(Number(p.host_seen_at)>now-30000)return fail(res,409,'The host is still connected.');
+    const membership=await query(`SELECT 1 FROM zorvi_party_invites
+      WHERE party_id=$1 AND user_id=$2 AND status='joined' AND last_seen_at>$3`,
+      [p.id,me,now-45000]);
+    if(!membership.rowCount)return fail(res,403,'Join the room before becoming host.');
+    const changed=await query(`UPDATE zorvi_watch_parties SET host_id=$2,host_seen_at=$3,
+      is_playing=FALSE,state_at=$3,state_version=state_version+1,
+      control_version=control_version+1,control_action='pause'
+      WHERE id=$1 AND host_id=$4 AND host_seen_at<=$5 AND ended_at IS NULL AND expires_at>$3
+      RETURNING id`,[p.id,me,now,former,now-30000]);
+    if(!changed.rowCount)return fail(res,409,'Someone else already became host or the old host returned.');
+    // Keep the new host's original invite for audit, but exclude it from member counts.
+    notifyRoom(p.id);
+    res.json({success:true,host_id:me});
   }));
   // Host-selected source is authoritative for ALL guests. Changing source pauses the room
   // and resets its timeline, so old provider updates cannot look like a valid new stream.
@@ -551,7 +606,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       state_version=state_version+1,host_seen_at=$3 WHERE id=$1 AND host_id=$4
       AND ended_at IS NULL AND expires_at>$3`,[p.id,req.body.enabled,now,uid(req)]);
     if(!changed.rowCount)return fail(res,404,'Party not found.');
-    res.json({success:true,cinema_mode:req.body.enabled});
+    notifyRoom(p.id);res.json({success:true,cinema_mode:req.body.enabled});
   }));
   // Explicit room termination from Friends. Guests cannot end someone else's room.
   app.post('/api/party/:id/close',requireUser,asyncHandler(async(req,res)=>{
@@ -561,13 +616,13 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       WHERE id=$1 AND host_id=$3 AND ended_at IS NULL AND expires_at>$2`,
       [p.id,since(),uid(req)]);
     if(!updated.rowCount)return fail(res,404,'Room already closed.');
-    res.json({success:true,closed:true});
+    notifyRoom(p.id);res.json({success:true,closed:true});
   }));
   app.post('/api/party/:id/leave',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET ended_at=$2 WHERE id=$1',[p.id,since()]);
     else await query(`UPDATE zorvi_party_invites SET status='left',last_seen_at=$3 WHERE party_id=$1 AND user_id=$2`,[p.id,uid(req),since()]);
-    res.json({success:true});
+    notifyRoom(p.id);res.json({success:true});
   }));
   return {init};
 };

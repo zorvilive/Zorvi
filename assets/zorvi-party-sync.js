@@ -57,7 +57,7 @@
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
   let hostRequest=null,hostCommandAt=0,localCinema=false,cinemaOptOut=false,lastSharedCinema=false;
   let pendingHostStart=null,pendingHostStartTimeout=null;
-  const HOST_PLAY_LABEL='▶ Play for everyone';
+  const HOST_PLAY_LABEL='▶ Play';
   function resetHostPlayButton(){
     const button=$('partyHostPlay');if(button){button.disabled=false;button.textContent=HOST_PLAY_LABEL;}
   }
@@ -66,7 +66,8 @@
     resetHostPlayButton();
   }
   let polling=null,presence=null,ticker=null,frameStatusTimer=null,roomEvents=null,streamRefreshPending=false;
-  let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null;
+  let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null,lastHostOffline=false;
+  let roomWasHost=false;
   let slowConnectionTimer=null;
   function showPending(button,pendingLabel){
     const original=button.textContent;
@@ -74,6 +75,12 @@
     button.textContent=pendingLabel;
     slowConnectionTimer=setTimeout(()=>status('The server is taking longer than usual to respond. Your connection or Render may be slow.'),3500);
     return ()=>{clearTimeout(slowConnectionTimer);slowConnectionTimer=null;button.textContent=original;button.disabled=false;};
+  }
+  function showPlaybackHelp(message){
+    if(isHost)return;
+    $('partyVideoActions').hidden=false;
+    $('enablePartyPlayback').hidden=false;
+    $('enablePartyPlayback').textContent=message||'▶ Start my video';
   }
   const supportsControl = p => p?.source_kind==='video'||['documented','experimental'].includes(p?.sync_capability);
   function estimatedFrameTime(){
@@ -158,7 +165,11 @@
       const choices={getStatus:'getCurrentTime',play:'play',pause:'pause',seek:'seek',mute:'setMuted',unmute:'setMuted'};
       if(!choices[command])return false;
       const args=command==='seek'?[Math.max(0,Math.round(Number(time)*10)/10)]:command==='mute'?[true]:command==='unmute'?[false]:[];
-      try{frame.contentWindow?.postMessage({type:'cinesrc:command',command:choices[command],args},iframeOrigin);return true;}catch(_){return false;}
+      try{
+        frame.contentWindow?.postMessage({type:'cinesrc:command',command:choices[command],args},iframeOrigin);
+        if(command==='getStatus')frame.contentWindow?.postMessage({type:'cinesrc:command',command:'getPaused',args:[]},iframeOrigin);
+        return true;
+      }catch(_){return false;}
     }
     if(room.provider_id==='vidsrcsh'){
       if(!['play','pause','seek'].includes(command))return false;
@@ -212,7 +223,7 @@
     if(enabled!==lastSharedCinema){lastSharedCinema=enabled;cinemaOptOut=false;}
     const effective=localCinema||(enabled&&!cinemaOptOut);
     if(lastAppliedCinemaState!==effective){document.body.classList.toggle('party-cinema',effective);lastAppliedCinemaState=effective;}
-    setText('partyCinemaEveryone',enabled?'⛶ End cinema view for everyone':'⛶ Cinema view for everyone');
+    setText('partyCinemaEveryone',enabled?'⛶ End cinema for everyone':'⛶ Cinema for everyone');
     if($('partyCinemaEveryone').getAttribute('aria-pressed')!==String(enabled))$('partyCinemaEveryone').setAttribute('aria-pressed',String(enabled));
   }
   function exitCinema(){
@@ -245,7 +256,7 @@
     const now=Date.now();
     if(now-intent.lastAttemptAt<1100)return;
     intent.lastAttemptAt=now;
-    if(!playerReady)sendToFrame('getStatus');
+    if(!playerReady||room?.provider_id==='cinesrcst')sendToFrame('getStatus');
     // Sending the initial seek also initializes players that don't send a
     // playerstatus event until after receiving their first control message.
     // Do not repeatedly seek an already-playing player: that chops its audio.
@@ -312,7 +323,7 @@
     video=make('video'); video.src=src;video.playsInline=true;video.preload='auto';video.controls=isHost;
     video.setAttribute('aria-label',isHost?'Host video player':'Host-controlled group video');
     $('videoShell').replaceChildren(video);
-    $('partyVideoActions').hidden=isHost;
+    $('partyVideoActions').hidden=true;
     video.addEventListener('loadedmetadata',()=>{
       if(isHost&&!lastNativeRestore&&latest){
         lastNativeRestore=true;suppressNativeEvents=Date.now()+1500;
@@ -340,8 +351,8 @@
     frame.referrerPolicy='strict-origin-when-cross-origin';
     iframeOrigin=url.origin;frame.src=url.href;
     $('videoShell').replaceChildren(frame);
-    $('partyVideoActions').hidden=false;
-    $('enablePartyPlayback').hidden=isHost;
+    $('partyVideoActions').hidden=true;
+    $('enablePartyPlayback').hidden=true;
     $('enablePartyPlayback').textContent=isHost?'▶ Retry my player':'▶ Try to start my movie';
     $('partyEmbedControls').hidden=!isHost||!isFrameControlled();
     $('partyMute').disabled=p.sync_capability==='plain';
@@ -404,7 +415,7 @@
     }else if(room?.provider_id==='cinesrcst'){
       if(typeof root.type!=='string'||!root.type.startsWith('cinesrc:'))return;
       action=root.type.slice(8).toLowerCase();
-      if(action==='ready')playerReady=true;
+      if(['ready','loadedmetadata','timeupdate','play','pause'].includes(action))playerReady=true;
       if(action==='response'){
         if(root.command==='getCurrentTime'){rawTime=root.result;playerReady=true;}
         else if(root.command==='getPaused'&&typeof root.result==='boolean')reportedPlaying=!root.result;
@@ -423,7 +434,7 @@
     lastTelemetryAt=Date.now();
     if(!isHost&&playerReady&&!wasReady)followFrame(true,'initial');
     if(isHost&&pendingHostStart){
-      if(reportedPlaying===true&&(['playing','play'].includes(action)||(action==='playerstatus'&&root.paused===false))){
+      if(reportedPlaying===true&&(['playing','play'].includes(action)||(action==='playerstatus'&&root.paused===false)||(room?.provider_id==='cinesrcst'&&action==='response'&&root.command==='getPaused'&&root.result===false))){
         const startedAt=Number.isFinite(reportedTime)?reportedTime:pendingHostStart.time;
         clearPendingHostStart();$('enablePartyPlayback').hidden=true;
         status('Host player confirmed playing. Sharing playback with everyone.');
@@ -470,7 +481,7 @@
     if(video.paused&&!browserBlocked&&!playInFlight){
       playInFlight=true;const attempt=++applyAttempt;
       try{await video.play();if(attempt!==applyAttempt||!latest.party.is_playing)video.pause();else $('enablePartyPlayback').hidden=true;}
-      catch(_){browserBlocked=true;$('enablePartyPlayback').hidden=false;status('Your browser requires one tap on Enable playback.');}
+      catch(_){browserBlocked=true;showPlaybackHelp('▶ Start my video');status('Your browser requires one tap to start your video.');}
       finally{playInFlight=false;}
     }
   }
@@ -524,8 +535,7 @@
       }
       if(guestStartTries>=3 && at-guestStartLastAt>=3000 && !guestStartNotice){
         guestStartNotice=true;
-        $('enablePartyPlayback').hidden=false;
-        $('enablePartyPlayback').textContent='▶ Try to start my movie';
+        showPlaybackHelp('▶ Start my video');
         status('Your embedded movie has not confirmed playback. On some mobile browsers, tap Play inside the movie once to enable sound. After that, the host controls Play and Pause.',true);
       }
     }
@@ -556,11 +566,31 @@
     root.replaceChildren(fragment);
     setText('memberCount',`${members.filter(m=>m.role==='joined'||m.role==='host').length} / 8 MEMBERS`);
   }
+  function showHostLeft(){
+    const show=Boolean(room&&!isHost&&!room.host_online);
+    $('partyHostLeft').hidden=!show;
+    document.body.classList.toggle('party-host-away',show);
+    if(show){
+      document.body.classList.remove('party-host');
+      if(video&&!video.paused)video.pause();
+      if(frame&&frameReady&&lastHostOffline!==show)sendToFrame('pause');
+    }
+    lastHostOffline=show;
+  }
   function updateRoom(data,requestAt){
     const p=data.party;if(!p||Number(p.state_version)<lastVersion)return;
     const previousProvider=room?.provider_id;
     const previousRoom=room;
     lastVersion=Number(p.state_version);room=p;isHost=Boolean(data.viewer?.host);
+    document.body.classList.toggle('party-host',isHost);
+    if(isHost&&!roomWasHost){
+      roomWasHost=true;
+      $('partyVideoActions').hidden=true;
+      if(video){video.controls=true;video.setAttribute('aria-label','Host video player');}
+      if(frame&&isFrameControlled())$('partyEmbedControls').hidden=false;
+      void populateFriends().catch(()=>{});
+    }
+    if(!isHost)roomWasHost=false;
     const elapsed=Math.min(1800,Math.max(0,performance.now()-requestAt));
     latest={party:p,seconds:Number(p.position_seconds)+(p.is_playing?Math.max(0,(Number(data.server_now)+elapsed/2-Number(p.state_at))/1000):0),arrived:performance.now()};
     setText('partyTitle',p.title);
@@ -582,6 +612,7 @@
     // Do not override a dropdown the host is actively touching when a poll arrives.
     if(isHost && document.activeElement!==$('partyServerSelect') && $('partyServerSelect').value!==p.provider_id)$('partyServerSelect').value=p.provider_id;
     updateMembers(data.members);
+    showHostLeft();
     applyCinema();
     const newSource=[p.provider_id,p.source_kind,p.source_url].join('|')!==currentSourceKey;
     mountSource(p);
@@ -614,6 +645,16 @@
       void refresh(true);
     });
     // Native EventSource auto-reconnects. The 1.5s polling remains a fallback.
+  }
+  // Host navigation should release the controls without ending the entire room.
+  // A real End room action still closes it for all participants.
+  function markHostAway(){
+    if(closed||!isHost||!room)return;
+    const url=`/api/party/${roomId}/host-away`;
+    try{
+      if(navigator.sendBeacon){navigator.sendBeacon(url,new Blob(['{}'],{type:'application/json'}));return;}
+      void fetch(url,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:'{}'});
+    }catch(_){}
   }
   function closeTimers(){for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
   async function populateFriends(){
@@ -658,6 +699,22 @@
       finally{done();}
     });
     $('partyCinemaExit').addEventListener('click',exitCinema);
+    $('partyTakeHost').addEventListener('click',async()=>{
+      if(isHost||closed||room?.host_online)return;
+      const button=$('partyTakeHost');button.disabled=true;
+      setText('partyHandoverStatus','Making you the host…');
+      try{
+        await request(`/api/party/${roomId}/take-host`,{},'POST');
+        await refresh(true);
+        setText('partyHandoverStatus','');
+        status('You are now the host. Everyone follows your controls.');
+      }catch(e){setText('partyHandoverStatus',e.message);}
+      finally{button.disabled=false;}
+    });
+    $('partyLeaveOffline').addEventListener('click',async()=>{
+      await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});
+      closed=true;closeTimers();location.assign('/friends');
+    });
     $('partyResync').addEventListener('click',()=>{
       if(!isHost||closed||!room)return;
       // A deliberate, host-only synchronization event, not an ordinary progress
@@ -699,7 +756,7 @@
     },15000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});
     window.addEventListener('focus',()=>void refresh(true));
-    window.addEventListener('pagehide',()=>{closed=true;closeTimers();},{once:true});
+    window.addEventListener('pagehide',()=>{markHostAway();closed=true;closeTimers();},{once:true});
   }
   void boot();
 })();

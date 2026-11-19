@@ -1,5 +1,5 @@
 'use strict';
-/* Friends and private watch party screens. No third-party embed control or cross-origin circumvention. */
+/* Friends dashboard: username setup, invite flow, movie and host-server selection. */
 (() => {
   const $ = id => document.getElementById(id);
   const el = (tag, className, text) => {const x=document.createElement(tag);if(className)x.className=className;if(text!==undefined)x.textContent=String(text);return x;};
@@ -98,11 +98,21 @@
       try{
         const data=await api(term?`/api/search?q=${encodeURIComponent(term)}`:'/api/movies');
         if(serial!==searchSequence||picker.hidden)return;
-        const items=usableMovies(data.results);
+        const candidates=usableMovies(data.results);
+        if(!candidates.length){
+          selectedMovie=null;drawMovies([]);selectedMovieChanged();pickerStatus('No movie matches that search.',true);return;
+        }
+        pickerStatus(`Checking which of ${candidates.length} movies this synchronized server can play…`);
+        const check=await api('/api/party/available?ids='+candidates.map(x=>x.id).join(','));
+        if(serial!==searchSequence||picker.hidden)return;
+        const verified=new Set(check.available||[]);
+        const items=candidates.filter(x=>verified.has(x.id));
         if(selectedMovie&&!items.some(x=>x.id===selectedMovie.id))selectedMovie=null;
         drawMovies(items);selectedMovieChanged();
-        pickerStatus(items.length?'Choose a film, then send the invitation.':'');
-      }catch(e){if(serial!==searchSequence||picker.hidden)return;empty(pickerResults,'Film search is temporarily unavailable.');pickerStatus(e.message,true);}
+        pickerStatus(items.length?
+          `${items.length} of ${candidates.length} movies reported available · select one to invite your friend.`:
+          `No verified playable movies among these ${candidates.length} results. Try another search.`,!items.length);
+      }catch(e){if(serial!==searchSequence||picker.hidden)return;selectedMovie=null;selectedMovieChanged();empty(pickerResults,'Playable movie verification is unavailable right now. Please retry.');pickerStatus(e.message,true);}
     }
     function openPicker(friend){
       selectedFriend=friend;selectedMovie=null;
@@ -117,7 +127,7 @@
       pickerBusy=true;selectedMovieChanged();
       pickerStatus(`Creating a private movie room for ${selectedMovie.title}…`);
       try{
-        const room=await api('/api/party',{media_type:'movie',media_id:selectedMovie.id,season_number:0,episode_number:0},'POST');
+        const room=await api('/api/party',{media_type:'movie',media_id:selectedMovie.id,season_number:0,episode_number:0,provider_id:$('moviePickerServer').value},'POST');
         if(!room?.id||!/^[a-f0-9]{32}$/.test(room.id))throw new Error('Could not create the watch room.');
         try{await api(`/api/party/${room.id}/invite`,{user_id:selectedFriend.id},'POST');}
         catch(e){await api(`/api/party/${room.id}/leave`,{},'POST').catch(()=>{});throw e;}
@@ -208,238 +218,5 @@
       if(document.visibilityState==='visible'&&picker.hidden)void redraw().catch(()=>{});
     });
   }
-  async function partyPage(){
-    const roomId=/^\/party\/([a-f0-9]{32})$/.exec(location.pathname)?.[1];
-    if(!roomId){$('partyTitle').textContent='Invalid party address';return;}
-    const status=text=>notice('partyStatus',text);
-    let host=false,video=null,loaded=false,loop=false,closed=false,latest=null,hostRestored=false;
-    let lastSent=0,lastVersion=-1,lastAppliedState=-1,sendQueue=Promise.resolve(),playBlocked=false,autoplayAttempt=0,playInFlight=false;
-    let pollTimer=null,presenceTimer=null,clockTimer=null;
-    const clock=$('partyClock'), role=$('syncRole'), live=$('syncState'), delta=$('syncOffset');
-    const enable=$('enablePartyPlayback'), syncButton=$('partyResync');
-    const timeLabel=seconds=>{
-      const t=Math.max(0,Math.floor(Number(seconds)||0)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
-      return (h?String(h)+':':'')+String(m).padStart(h?2:1,'0')+':'+String(s).padStart(2,'0');
-    };
-    function hostTime(){
-      if(!latest)return 0;
-      const {party,baseSeconds,receivedAt}=latest;
-      let current=baseSeconds+(party.is_playing?Math.max(0,(performance.now()-receivedAt)/1000):0);
-      if(video&&Number.isFinite(video.duration)&&video.duration>0)current=Math.min(current,video.duration);
-      return Math.max(0,current);
-    }
-    function renderSync(){
-      if(!latest)return;
-      const {party}=latest;
-      const target=host?Number(video?.currentTime||0):hostTime();
-      const total=video&&Number.isFinite(video.duration)?' / '+timeLabel(video.duration):'';
-      clock.textContent=timeLabel(target)+total;
-      live.textContent=party.is_playing?'● PLAYING':'❚❚ PAUSED';
-      live.classList.toggle('playing',Boolean(party.is_playing));
-      if(!party.source_url){delta.textContent='Waiting for a compatible video source';return;}
-      if(host){delta.textContent='Your actions control the room';return;}
-      if(playBlocked){delta.textContent='Browser needs one tap to allow playback';return;}
-      if(video&&video.readyState>=1){
-        const drift=Math.abs((video.currentTime||0)-hostTime());
-        delta.textContent=drift<1.2?'In sync with host':'Resynchronizing · '+drift.toFixed(1)+'s difference';
-      }else delta.textContent='Loading the shared video…';
-    }
-    function send(action){
-      if(!host||!video||closed||!Number.isFinite(video.currentTime))return;
-      const now=Date.now();
-      if(action==='sync'&&now-lastSent<4500)return;
-      lastSent=now;
-      // Serialize writes to prevent a slow heartbeat from arriving after a pause or seek.
-      const position=Math.max(0,Math.min(86400,Number(video.currentTime)));
-      sendQueue=sendQueue.catch(()=>{}).then(()=>api(`/api/party/${roomId}/state`,{
-        action,position_seconds:position
-      },'POST')).catch(e=>status('Could not synchronize: '+e.message));
-    }
-    function prepareVideo(url){
-      if(loaded)return;
-      loaded=true;
-      const shell=$('videoShell');shell.replaceChildren();
-      video=el('video');
-      video.src=url;video.controls=host;video.preload='auto';video.playsInline=true;
-      video.setAttribute('aria-label',host?'Host video player':'Shared video (host controlled)');
-      shell.append(video);
-      video.addEventListener('loadedmetadata',()=>{
-        if(host&&!hostRestored&&latest){
-          hostRestored=true;
-          try{video.currentTime=Math.min(video.duration||Infinity,hostTime());}catch(_){}
-          // A returning host must explicitly resume playback; do not silently let
-          // a room continue playing while their player is paused or disconnected.
-          if(latest.party.is_playing)send('pause');
-        }else if(!host)void reconcile(true);
-        renderSync();
-      });
-      video.addEventListener('playing',()=>{if(host){send('play');status('Playing for everyone in the room.');}});
-      video.addEventListener('pause',()=>{if(host){send('pause');status('Paused for everyone in the room.');}});
-      video.addEventListener('seeked',()=>{if(host)send('seek');else void reconcile(true);});
-      video.addEventListener('timeupdate',()=>{if(host)send('sync');});
-      video.addEventListener('waiting',()=>{if(host&&!video.paused){send('pause');status('Host is buffering. Waiting together…');}});
-      video.addEventListener('ended',()=>{if(host)send('pause');});
-      video.addEventListener('ratechange',()=>{if(video.playbackRate!==1)video.playbackRate=1;});
-      video.addEventListener('error',()=>status('Unable to load this video source. Make sure the file is accessible to every guest.'));
-      $('partyVideoActions').hidden=host;
-      role.textContent=host?'HOST CONTROLS':'FOLLOWING HOST';
-      if(host)status('You are the host. Play, pause or seek using the video controls.');
-      else status('Following the host. If your browser blocks autoplay, press Enable playback.');
-    }
-    function showUnsupported(){
-      if(loaded)return;loaded=true;
-      const shell=$('videoShell');shell.replaceChildren();
-      const box=el('div','video-none');
-      box.append(el('span','mark','✦'),el('h2','','Friends are connected'),
-        el('p','','The selected movie uses an embedded player without a supported synchronization API. This room can invite up to eight friends, but automatic play, pause and timestamp matching require a shared supported video source. Open the title separately below to watch manually.'));
-      shell.append(box);
-      $('partyVideoActions').hidden=true;
-      role.textContent=host?'HOST':'GUEST';
-      status('Room ready · automatic video sync unavailable for this source.');
-    }
-    async function reconcile(force=false){
-      if(host||!video||!latest||video.readyState<1||closed)return;
-      const state=latest.party;
-      const target=hostTime();
-      const difference=target-video.currentTime;
-      // Immediate correction for late joins and host seeking; gentle tolerance for normal network jitter.
-      if(Math.abs(difference)>(force?0.35:1.15)){
-        try{video.currentTime=target;}catch(_){}
-      }
-      if(!state.is_playing||!state.host_online){
-        if(!video.paused)video.pause();
-        enable.hidden=!playBlocked;
-        renderSync();return;
-      }
-      if(video.paused&&!playBlocked&&!playInFlight){
-        playInFlight=true;
-        const attempt=++autoplayAttempt;
-        try{
-          await video.play();
-          if(attempt!==autoplayAttempt||!latest?.party.is_playing)video.pause();
-          else{enable.hidden=true;status('Synchronized with the host.');}
-        }catch(_){
-          if(latest?.party.is_playing){playBlocked=true;enable.hidden=false;status('Press Enable playback once to allow your browser to play the movie.');}
-        }finally{playInFlight=false;}
-      }
-      renderSync();
-    }
-    async function apply(data,requestStarted){
-      if(closed||!data?.party)return;
-      const p=data.party;
-      if(Number(p.state_version)<lastVersion)return;
-      lastVersion=Number(p.state_version);
-      host=Boolean(data.viewer?.host);
-      // The server's own clock avoids different users' device clock offsets.
-      const flightMs=Math.min(2000,Math.max(0,performance.now()-requestStarted));
-      const approxServerNow=Number(data.server_now)+flightMs/2;
-      const baseSeconds=Number(p.position_seconds)+(p.is_playing?Math.max(0,(approxServerNow-Number(p.state_at))/1000):0);
-      latest={party:p,baseSeconds,receivedAt:performance.now()};
-      $('partyTitle').textContent=p.title;
-      $('partyMediaType').textContent=p.media_type==='movie'?'FEATURE FILM':'TV SERIES · S'+p.season_number+' E'+p.episode_number;
-      $('partyHost').textContent='Hosted by @'+p.host_username;
-      $('partyDescription').textContent='Host-controlled movie night · everyone follows the same video timestamp when a supported source is available.';
-      const poster=$('partyPoster');
-      if(/^\/[A-Za-z0-9_.-]+$/.test(p.poster_path||'')){poster.hidden=false;poster.src='https://image.tmdb.org/t/p/w342'+p.poster_path;}
-      $('originalTitle').href=(p.media_type==='movie'?'/movie/':'/series/')+p.media_id;
-      const max=Number(p.max_members)||8;
-      $('memberCount').textContent=(data.members?.filter(x=>x.role==='host'||x.role==='joined').length||1)+' / '+max+' MEMBERS';
-      const people=$('partyPeople');people.replaceChildren();
-      for(const member of data.members||[]){
-        const caption=member.simulated?(member.role==='joined'?'TEST BOT · Auto-joined (simulation)':'TEST BOT · Joining shortly…'):
-          member.role==='host'?'Host · '+(member.online?'Online':'Away'):
-          member.role==='joined'?(member.online?'Watching':'Away'):
-          member.role==='pending'?'Invited':'Left or declined';
-        people.append(person('@'+member.username,caption));
-      }
-      $('invitePanel').hidden=!host;
-      if(p.source_url)prepareVideo(p.source_url);else showUnsupported();
-      if(video){video.controls=host;
-        if(!host)void reconcile(Number(p.state_version)!==lastAppliedState);
-      }
-      lastAppliedState=Number(p.state_version);
-      if(!host&&p.source_url&&!p.host_online)
-        status('Host is away. Playback will catch up when they return.');
-      renderSync();
-    }
-    async function refreshFriends(){
-      if(!host)return;
-      const d=await api('/api/social/overview');
-      const select=$('friendSelect'),selected=select.value;
-      select.replaceChildren(el('option','','Choose friend'));
-      for(const f of d.friends||[])if(f.direction==='friend'){
-        const option=el('option','', '@'+f.username);option.value=String(f.id);select.append(option);
-      }
-      if(selected&&select.querySelector(`option[value="${selected}"]`))select.value=selected;
-    }
-    async function refresh(force=false){
-      if(loop||closed||(!force&&document.visibilityState!=='visible'))return;
-      loop=true;const started=performance.now();
-      try{const response=await api(`/api/party/${roomId}`);await apply(response,started);}
-      catch(e){status(e.message);if(/expired|ended|not a member|403|404|not found/i.test(e.message)){
-        closed=true;clearInterval(pollTimer);clearInterval(presenceTimer);clearInterval(clockTimer);
-        if(video&&!video.paused)video.pause();
-      }}finally{loop=false;}
-    }
-    try{
-      await api(`/api/party/${roomId}/join`,{},'POST');
-      await api(`/api/party/${roomId}/presence`,{},'POST');
-      await refresh(true);
-      if(closed)return;
-      await refreshFriends();
-    }catch(e){$('partyTitle').textContent='Unable to enter watch party';$('partyDescription').textContent=e.message;status(e.message);return;}
-    $('inviteForm').addEventListener('submit',async e=>{
-      e.preventDefault();
-      const selection=$('friendSelect').value;
-      const other=selection==='test-bot'?'test-bot':Number(selection);
-      try{
-        await api(`/api/party/${roomId}/invite`,{user_id:other},'POST');
-        notice('inviteStatus',other==='test-bot'?'Test friend invited. It will auto-join in about 3 seconds.':'Friend invited.');
-        await refresh(true);
-      }
-      catch(x){notice('inviteStatus',x.message,true);}
-    });
-    $('leaveParty').addEventListener('click',async()=>{
-      if(host&&!confirm('End this party for everyone?'))return;
-      try{await api(`/api/party/${roomId}/leave`,{},'POST');}catch(_){}
-      closed=true;location.assign('/friends');
-    });
-    syncButton.addEventListener('click',()=>{
-      if(host&&video)send('seek');
-      else{playBlocked=false;void refresh(true).then(()=>reconcile(true));}
-    });
-    enable.addEventListener('click',async()=>{
-      if(host||!video||!latest)return;
-      playBlocked=false;
-      try{
-        const target=hostTime();
-        video.currentTime=target;
-        // The click is a user gesture: unlocks browser autoplay/audio permission.
-        await video.play();
-        if(!latest.party.is_playing)video.pause();
-        enable.hidden=true;
-        status('Playback enabled. Following the host.');
-        await reconcile(true);
-      }catch(_){playBlocked=true;enable.hidden=false;status('Your browser blocked playback. Tap Enable playback again after the movie loads.');}
-    });
-    $('partyFullscreen').addEventListener('click',()=>{if(video?.requestFullscreen)void video.requestFullscreen().catch(()=>{});});
-    $('partyMute').addEventListener('click',()=>{
-      if(!video)return;video.muted=!video.muted;
-      $('partyMute').textContent=video.muted?'Unmute':'Mute';
-    });
-    // Use database-backed polling, not per-instance in-memory sockets, so rooms survive Render restarts.
-    pollTimer=setInterval(()=>void refresh(),1800);
-    presenceTimer=setInterval(()=>{
-      if(!closed&&document.visibilityState==='visible')void api(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});
-    },12000);
-    clockTimer=setInterval(()=>{
-      if(closed)return;renderSync();
-      if(!host&&video&&latest&&latest.party.source_url&&!playBlocked)void reconcile();
-    },1000);
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});
-    window.addEventListener('focus',()=>void refresh(true));
-    window.addEventListener('pagehide',()=>{closed=true;clearInterval(pollTimer);clearInterval(presenceTimer);clearInterval(clockTimer);});
-  }
   if(document.body.dataset.socialPage==='friends')void friendsPage();
-  if(document.body.dataset.socialPage==='party')void partyPage();
 })();

@@ -1,7 +1,7 @@
 'use strict';
-/* Zorvi Friends + Watch Parties. Uses existing PostgreSQL sessions and authenticated user IDs.
-   No credentials or client-supplied user_id are trusted. No video is redistributed by this module.
-   Sync works only for video elements connected to a media source the operator is authorized to serve.
+/* Zorvi Friends + Watch Parties. Existing PostgreSQL sessions and authenticated user IDs.
+   Server selection is host-only, whitelisted and stored with each room. No streams are proxied.
+   Embedded player synchronization depends on the selected provider's actual supported API.
 */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -32,6 +32,70 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   let sourceMap = {};
   try { sourceMap = JSON.parse(process.env.ZORVI_PARTY_MEDIA_JSON || '{}'); } catch (_) { console.error('Invalid ZORVI_PARTY_MEDIA_JSON configuration'); }
   if (!sourceMap || Array.isArray(sourceMap) || typeof sourceMap !== 'object') sourceMap = {};
+  // Matches the ID/domain/URL mapping used by assets/zorvi-player.js. Never accept a user URL.
+  const PARTY_EMBEDS = Object.freeze({
+    vidlink:{label:'VidLink',host:'vidlink.pro',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}`:`/tv/${id}/${s}/${e}`},
+    embedwave:{label:'EmbedWave',host:'embedwave.cc',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
+    vidcore:{label:'VidCore',host:'vidcore.org',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
+    stellar:{label:'Stellar',host:'stellar.rip',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/en/watch/embed/movie/${id}?theme=9B8CFF&autoPlay=false`:`/en/watch/embed/tv/${id}-${s}-${e}?theme=9B8CFF&autoPlay=false`},
+    vidsrc:{label:'VidSrc.to',host:'vidsrc.to',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
+    vidfast:{label:'VidFast',host:'vidfast.vc',kind:'experimental',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?autoPlay=false`:`/tv/${id}/${s}/${e}?autoPlay=false`},
+    vidsrcsh:{label:'VidSrc.sh (Watch Together)',host:'vidsrc.sh',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=0`:`/embed/tv/${id}/${s}/${e}?autoplay=0`},
+    vixsrc:{label:'VixSrc',host:'vixsrc.to',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?autoplay=false`:`/tv/${id}/${s}/${e}?autoplay=false`},
+    nontongo:{label:'NontonGo',host:'www.nontongo.win',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
+    vidnest:{label:'VidNest',host:'vidnest.fun',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}`:`/tv/${id}/${s}/${e}`}
+  });
+  // Only source families with documented two-way controls can be selected for NEW watch rooms.
+  // Existing rooms retain their old provider so a deployment does not forcibly change a live room.
+  const validProvider = id => id==='vidsrcsh' || id==='my-server';
+  const providerAvailabilityCache = new Map();
+  const AVAILABILITY_TTL = 10 * 60 * 1000;
+  const availability = async (id, type='movie', season=0, episode=0) => {
+    if (!validId(id) || (type!=='movie' && type!=='tv')) return 'unavailable';
+    const key = `${type}:${id}:${season}:${episode}`;
+    const cached = providerAvailabilityCache.get(key);
+    if (cached && cached.expires > Date.now()) return cached.result;
+    const endpoint = type==='movie' ? `https://vidsrc.sh/info/movie/${Number(id)}.json` :
+      `https://vidsrc.sh/info/tv/${Number(id)}/${Number(season)}/${Number(episode)}.json`;
+    let result='unknown';
+    try {
+      const response = await fetch(endpoint, {signal:AbortSignal.timeout(4500),redirect:'error',
+        headers:{'Accept':'application/json'}});
+      if (response.status===404) result='unavailable';
+      else if (response.ok && /json/i.test(response.headers.get('content-type')||'')) {
+        const data=await response.json();
+        if(data && typeof data==='object' && !Array.isArray(data) && data.available!==false &&
+          data.error!==true && data.status!=='error') result='available';
+      }
+    } catch (_) { /* A network error is unknown, never a false positive. */ }
+    providerAvailabilityCache.set(key,{result,expires:Date.now() +
+      (result==='available'?AVAILABILITY_TTL:result==='unavailable'?90*1000:20*1000)});
+    if (providerAvailabilityCache.size>1500) providerAvailabilityCache.clear();
+    return result;
+  };
+  app.get('/api/party/available',requireUser,asyncHandler(async(req,res)=>{
+    const raw=typeof req.query.ids==='string'?req.query.ids:'';
+    if(!/^\d+(?:,\d+){0,23}$/.test(raw))return fail(res,400,'Supply 1–24 movie IDs.');
+    const ids=[...new Set(raw.split(',').map(Number))];
+    if(ids.some(id=>!validId(id)))return fail(res,400,'Invalid movie ID.');
+    const states=[];
+    for(let i=0;i<ids.length;i+=8){
+      states.push(...await Promise.all(ids.slice(i,i+8).map(id=>availability(id))));
+    }
+    const available=ids.filter((_,i)=>states[i]==='available');
+    const unknown=ids.filter((_,i)=>states[i]==='unknown');
+    const unavailable=ids.filter((_,i)=>states[i]==='unavailable');
+    res.status(unknown.length===ids.length?503:200).json({provider:'vidsrcsh',available,unknown,unavailable,
+      checked:ids.length, message:unknown.length===ids.length?'Movie availability service is temporarily unreachable. No unverified titles are shown.':undefined});
+  }));
+  const partySource = row => {
+    const provider=row.provider_id||'vidsrcsh';
+    if(provider==='my-server')return {url:videoSource(row),kind:'video',sync:'native',name:'My Media Server'};
+    const entry=PARTY_EMBEDS[provider];
+    if(!entry)return {url:null,kind:'none',sync:'none',name:'Unknown server'};
+    const uri=new URL(entry.path(row.media_type,Number(row.media_id),Number(row.season_number),Number(row.episode_number)),`https://${entry.host}`);
+    return {url:uri.href,kind:'embed',sync:entry.kind,name:entry.label};
+  };
   const videoSource = row => {
     const key = mediaKey(row);
     const raw = sourceMap[key];
@@ -45,12 +109,17 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     }
     return null;
   };
-  const safeRoom = row => ({id:row.id, host_id:Number(row.host_id),host_username:row.host_username||'Host',
-    media_type:row.media_type,media_id:Number(row.media_id),season_number:row.season_number,
-    episode_number:row.episode_number,title:row.title,poster_path:row.poster_path,
-    is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
-    state_version:Number(row.state_version),expires_at:Number(row.expires_at),
-    max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-40000,source_url:videoSource(row)});
+  const safeRoom = row => {
+    const source=partySource(row);
+    return {id:row.id,host_id:Number(row.host_id),host_username:row.host_username||'Host',
+      media_type:row.media_type,media_id:Number(row.media_id),season_number:Number(row.season_number),
+      episode_number:Number(row.episode_number),title:row.title,poster_path:row.poster_path,
+      is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
+      state_version:Number(row.state_version),expires_at:Number(row.expires_at),
+      max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-40000,
+      provider_id:row.provider_id||'vidsrcsh',provider_name:source.name,source_url:source.url,
+      source_kind:source.kind,sync_capability:source.sync};
+  };
   const validUsername = () => 'Choose a username starting with a letter (3–20 letters, numbers or underscores).';
 
   async function init() {
@@ -88,6 +157,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       expires_at BIGINT NOT NULL,
       ended_at BIGINT
     )`);
+    await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS provider_id TEXT NOT NULL DEFAULT 'vidfast'");
     await query('CREATE INDEX IF NOT EXISTS zorvi_party_hosts ON zorvi_watch_parties(host_id,created_at DESC)');
     await query(`CREATE TABLE IF NOT EXISTS zorvi_party_invites (
       party_id TEXT NOT NULL REFERENCES zorvi_watch_parties(id) ON DELETE CASCADE,
@@ -217,6 +287,15 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const me=uid(req), type=req.body?.media_type, id=Number(req.body?.media_id),season=Number(req.body?.season_number||0),episode=Number(req.body?.episode_number||0);
     if(!['movie','tv'].includes(type)||!validId(id)||!Number.isInteger(season)||!Number.isInteger(episode)||
       (type==='movie'&&(season!==0||episode!==0))||(type==='tv'&&(season<1||episode<1||season>99||episode>999)))return fail(res,400,'Choose a valid movie or episode.');
+    const provider=req.body?.provider_id||'vidsrcsh';
+    if(typeof provider!=='string'||!validProvider(provider))return fail(res,400,'Choose a valid movie server.');
+    if(provider==='my-server'&&!videoSource({media_type:type,media_id:id,season_number:season,episode_number:episode}))
+      return fail(res,400,'No media file is configured for this movie. Choose another server.');
+    if(provider==='vidsrcsh'){
+      const result=await availability(id,type,season,episode);
+      if(result!=='available')return fail(res,result==='unknown'?503:409,
+        result==='unknown'?'Movie provider availability could not be verified. Please retry.':'This title is not currently available for Watch Together.');
+    }
     const meRow=await user(me);if(!meRow?.username)return fail(res,400,'Choose a username on Friends before hosting.');
     const count=await query('SELECT COUNT(*)::int AS total FROM zorvi_watch_parties WHERE host_id=$1 AND ended_at IS NULL AND expires_at>$2',[me,since()]);
     if(Number(count.rows[0].total)>=3)return fail(res,429,'You already have three active parties. End one first.');
@@ -225,10 +304,10 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const poster=typeof metadata.poster_path==='string'&&/^\/[\w.-]+$/.test(metadata.poster_path)?metadata.poster_path:'';
     const token=crypto.randomBytes(16).toString('hex'),now=since();
     await query(`INSERT INTO zorvi_watch_parties
-      (id,host_id,media_type,media_id,season_number,episode_number,title,poster_path,
+      (id,host_id,media_type,media_id,season_number,episode_number,title,poster_path,provider_id,
        is_playing,position_seconds,state_at,state_version,host_seen_at,created_at,expires_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,FALSE,0,$9,0,$9,$9,$10)`,
-      [token,me,type,id,season,episode,title,poster,now,now+6*3600000]);
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,FALSE,0,$10,0,$10,$10,$11)`,
+      [token,me,type,id,season,episode,title,poster,provider,now,now+6*3600000]);
     res.status(201).json({success:true,id:token,url:`/party/${token}`});
   }));
   app.get('/api/party/invites',requireUser,asyncHandler(async(req,res)=>{
@@ -318,13 +397,32 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     else await query('UPDATE zorvi_party_invites SET last_seen_at=$3 WHERE party_id=$1 AND user_id=$2',[p.id,uid(req),since()]);
     res.json({success:true});
   }));
+  // Host-selected source is authoritative for ALL guests. Changing source pauses the room
+  // and resets its timeline, so old provider updates cannot look like a valid new stream.
+  app.post('/api/party/:id/source',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host can change servers.');
+    const provider=req.body?.provider_id;
+    if(typeof provider!=='string'||!validProvider(provider))return fail(res,400,'Invalid movie server.');
+    if(provider==='my-server'&&!videoSource(p))return fail(res,400,'No media file is configured for this title.');
+    if(provider==='vidsrcsh'){
+      const result=await availability(p.media_id,p.media_type,p.season_number,p.episode_number);
+      if(result!=='available')return fail(res,result==='unknown'?503:409,'This title is not currently verified for the synchronized server.');
+    }
+    const now=since();
+    await query(`UPDATE zorvi_watch_parties SET provider_id=$2,is_playing=FALSE,
+      position_seconds=0,state_at=$3,state_version=state_version+1,host_seen_at=$3
+      WHERE id=$1 AND host_id=$4 AND ended_at IS NULL AND expires_at>$3`,
+      [p.id,provider,now,uid(req)]);
+    res.json({success:true,provider_id:provider});
+  }));
   app.post('/api/party/:id/state',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host controls playback.');
     const kind=req.body?.action,position=req.body?.position_seconds;
     if(!['play','pause','seek','sync'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
       return fail(res,400,'Invalid playback state.');
-    // Only a native player reports this position. No external-iframe state is accepted.
+    // Only the authenticated host may set this shared time, including from a documented player event.
     const playing=kind==='play'?true:kind==='pause'?false:Boolean(p.is_playing);
     const now=since();
     const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,

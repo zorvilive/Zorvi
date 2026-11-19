@@ -681,10 +681,11 @@
       frame.title = `External provider player — ${source.name || source.provider}`;
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
       frame.src = frameUrl;
-      // NOTE: iframe sandbox is intentionally omitted for compatibility with
-      // external players that reject sandboxed embeds. An unsandboxed iframe
-      // can open popups and navigate visitors; keep this for local testing
-      // only until each provider's security and distribution rights are vetted.
+      // External players must never navigate Zorvi's top-level document or
+      // open ad popups. Preserve scripts, forms, playback APIs and fullscreen.
+      // Some third-party players may not support sandboxing: offer another
+      // provider instead of allowing an embedded ad to replace the site.
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock');
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
       // Restore the browser's normal cross-origin referrer policy. Some embedded
       // players reject anonymous embed requests, especially in TV WebViews.

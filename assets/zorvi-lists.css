@@ -4,3 +4,18 @@
 @media(max-width:750px){.zl-container{width:calc(100% - 28px)}.zl-nav{height:67px;gap:10px}.zl-nav-links{display:none}.zl-nav-actions{gap:12px}.zl-hero{grid-template-columns:1fr}.zl-hero-copy{padding:35px 27px 12px}.zl-hero-art{min-height:220px}.zl-art-card{transform-origin:center;width:126px;height:166px}.zl-art-card-a{transform:translate(-85px,10px) rotate(-17deg)}.zl-art-card-b{transform:translate(4px,-3px) rotate(-2deg)}.zl-art-card-c{transform:translate(90px,12px) rotate(16deg)}.zl-art-card b{font-size:9px}.zl-art-card small{font-size:8px}.zl-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:45px}.zl-metrics>div{padding:12px 9px;flex-direction:column;align-items:flex-start;gap:5px}.zl-metrics strong{font-size:22px}.zl-metrics span{font-size:10px}.zl-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zl-builder{grid-template-columns:1fr;padding:22px;gap:20px}.zl-builder-intro{padding:0}.zl-public-hero{flex-direction:column;align-items:stretch;padding:22px;gap:18px}.zl-public-hero .zl-covers{flex:initial;width:100%;height:185px}.zl-public-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.zl-footer{flex-wrap:wrap}.zl-section{margin-bottom:55px}.zl-section-heading{align-items:start}.zl-dialog .zl-choice-scroll{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.zl-brand{font-size:17px}.zl-brand-emblem{height:27px;width:27px}.zl-hero h1{font-size:46px}.zl-hero-copy>p{font-size:13px}.zl-hero-actions{gap:9px}.zl-hero-actions .zl-btn{flex:1}.zl-collection-grid{grid-template-columns:1fr}.zl-template-grid{gap:10px}.zl-template .zl-covers{height:120px}.zl-template .zl-cover{height:140px}.zl-template .zl-cover:nth-child(2){height:154px}.zl-template-text{padding:12px}.zl-template-text h3{font-size:15px}.zl-template-text p{font-size:10px;min-height:58px}.zl-template-meta{font-size:10px}.zl-template-meta span:last-child{font-size:14px}.zl-curated-tag{display:none}.zl-section-heading{gap:7px}.zl-section-heading .zl-text-link{font-size:10px}.zl-builder{padding:17px}.zl-builder-card{padding:15px}.zl-choice-scroll{grid-template-columns:1fr}.zl-public-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.zl-dialog-inner{padding:24px 15px}.zl-dialog .zl-choice-scroll{grid-template-columns:1fr}.zl-footer>div:nth-child(2){width:100%}.zl-nav-actions .zl-help{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Shared watchlist dialogs on narrow phones and virtual-keyboard-sized viewports. */
+@media (max-width: 560px) {
+  .zl-dialog { box-sizing: border-box; width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); margin: auto; overscroll-behavior: contain; }
+  .zl-dialog-inner { min-width: 0; padding: 17px 14px 20px; }
+  .zl-dialog h2 { overflow-wrap: anywhere; font-size: clamp(22px,7vw,30px); }
+  .zl-dialog .zl-choice-scroll { min-width: 0; max-height: min(36dvh,280px); }
+  .zl-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .zl-dialog-actions .zl-btn { flex: 1 1 128px; min-width: 0; min-height: 44px; }
+  .zl-builder-card,.zl-builder,.zl-container { min-width: 0; }
+  .zl-builder-card :is(input,select,button) { max-width: 100%; min-width: 0; }
+  .zl-nav-actions { min-width: 0; }
+  .zl-user { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+}

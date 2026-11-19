@@ -61,3 +61,34 @@ body:before{content:'✦  ·   ✧     ·   ✦           ·    ✧';position:fi
 .admin-test-panel .test-label{font-size:10px;color:#e2c5ff;border:1px solid #ac83db80;background:#5c408b65;padding:5px 8px;border-radius:99px;white-space:nowrap;font-weight:800;letter-spacing:.06em}
 .admin-test-panel .test-disclaimer{margin-top:14px;font-size:12px}
 @media(max-width:520px){.movie-results{max-height:calc(94dvh - 280px);gap:10px}.movie-option .movie-info{padding:9px 9px 11px;min-height:68px}.movie-option .movie-info strong{font-size:12px}.admin-test-panel .form .btn{flex:1 1 150px}}
+
+
+/* Small-screen Friends dialogs: prevent unreachable selection and action buttons. */
+@media (max-width: 560px) {
+  .movie-picker-backdrop {
+    box-sizing: border-box;
+    padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    align-items: center;
+  }
+  .movie-picker { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; max-height: min(94dvh,840px); overflow: hidden; padding: 14px; gap: 11px; }
+  .picker-head { min-width: 0; }
+  .picker-head h2 { overflow-wrap: anywhere; }
+  .picker-search { display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; }
+  .picker-search input { flex: 1 1 160px; width: auto; max-width: 100%; min-width: 0; }
+  .picker-search button { flex: 1 0 auto; min-height: 44px; }
+  .movie-results { min-width: 0; max-height: min(49dvh,440px); overscroll-behavior: contain; }
+  .picker-footer { gap: 8px; }
+  .picker-footer > span { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
+  .picker-footer .btn { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 10px; }
+  .friends-summary { min-width: 0; flex-wrap: wrap; }
+  .friends-count { margin-left: auto; }
+  .panel,.welcome-panel,.person,.person .actions { min-width: 0; }
+  .person .actions { padding-left: 0; flex-wrap: wrap; }
+  .admin-test-panel .form { flex-wrap: wrap; }
+  .admin-test-panel :is(input,select,button) { max-width: 100%; }
+}
+@media (max-width: 350px) {
+  .movie-results { gap: 7px; }
+  .movie-option .movie-info { padding: 7px; }
+  .movie-option .movie-info strong { font-size: 11px; }
+}

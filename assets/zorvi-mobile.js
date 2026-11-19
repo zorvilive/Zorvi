@@ -56,7 +56,6 @@
       <a href="/help">Help Center</a>
     </div>`;
 
-
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
   moreToggle.addEventListener('click', () => {
@@ -81,4 +80,54 @@
   compact.addEventListener('change', () => {
     if (!compact.matches && more.open) more.close();
   });
+})();
+
+
+/* Compact profile navigation: collapsible account sections on small screens.
+   Moves existing elements only; login, routes and logout handlers stay intact. */
+(() => {
+  const nav = document.getElementById('profileNavigation');
+  const sidebar = nav?.closest('.sidebar');
+  if (!sidebar || !nav) return;
+  const logout = sidebar.querySelector('#logout');
+  const panel = document.createElement('div');
+  panel.id = 'zorvi-profile-menu-panel';
+  panel.className = 'zorvi-profile-menu-body';
+  sidebar.insertBefore(panel, nav);
+  panel.append(nav);
+  if (logout) panel.append(logout);
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.id = 'zorvi-profile-menu-toggle';
+  toggle.className = 'zorvi-profile-menu-toggle';
+  toggle.setAttribute('aria-controls', panel.id);
+  toggle.setAttribute('aria-expanded', 'false');
+  const current = nav.querySelector('[aria-current="page"], .active');
+  const label = document.createElement('span');
+  label.textContent = current?.textContent?.trim() || 'Profile sections';
+  const caret = document.createElement('span');
+  caret.className = 'zorvi-profile-menu-caret';
+  caret.setAttribute('aria-hidden','true');
+  caret.textContent = '⌄';
+  toggle.append(label, caret);
+  sidebar.insertBefore(toggle, panel);
+  const small = window.matchMedia('(max-width: 760px)');
+  function setOpen(open) {
+    const show = small.matches && !!open;
+    panel.classList.toggle('is-open', show);
+    toggle.setAttribute('aria-expanded', String(show));
+    if (small.matches && !show) panel.setAttribute('inert', '');
+    else panel.removeAttribute('inert');
+  }
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  nav.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && small.matches && panel.classList.contains('is-open')) {
+      setOpen(false); toggle.focus();
+    }
+  });
+  if (small.addEventListener) small.addEventListener('change', () => setOpen(false));
+  else small.addListener(() => setOpen(false));
+  setOpen(false);
 })();

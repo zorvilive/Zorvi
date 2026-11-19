@@ -618,3 +618,145 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* Zorvi mobile profile + multi-page viewport fit — 2026-11 */
+.zorvi-profile-menu-toggle { display: none; }
+.zorvi-profile-menu-body { display: contents; }
+@media (max-width: 760px) {
+  html { -webkit-text-size-adjust: 100%; }
+  .zorvi-mobile-ready,
+  .zorvi-mobile-ready .layout,
+  .zorvi-mobile-ready .main,
+  .zorvi-mobile-ready .z-header,
+  .zorvi-mobile-ready #routeContent {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .zorvi-mobile-ready .layout {
+    width: 100%;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0,1fr);
+    gap: 14px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  .zorvi-mobile-ready .sidebar {
+    min-width: 0;
+    border-radius: 18px;
+    padding: 8px;
+    position: relative;
+    top: auto;
+    z-index: 9;
+  }
+  .zorvi-profile-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    color: #f6e9ff;
+    border: 1px solid rgba(216,173,255,.32);
+    border-radius: 13px;
+    background: linear-gradient(115deg, rgba(125,71,174,.26),rgba(31,20,51,.78));
+    font-size: 14px;
+    font-weight: 750;
+    text-align: left;
+  }
+  .zorvi-profile-menu-toggle .zorvi-profile-menu-caret { font-size: 20px; transition: transform .2s ease; }
+  .zorvi-profile-menu-toggle[aria-expanded="true"] .zorvi-profile-menu-caret { transform: rotate(180deg); }
+  .zorvi-profile-menu-body { display: none; }
+  .zorvi-profile-menu-body.is-open { display: block; padding: 8px 2px 3px; }
+  .zorvi-mobile-ready .profile-nav {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    overflow: visible;
+    gap: 5px;
+  }
+  .zorvi-mobile-ready .profile-nav a,
+  .zorvi-mobile-ready .sidebar .logout {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 12px 13px;
+    margin: 0;
+    border-radius: 10px;
+  }
+  .zorvi-mobile-ready .sidebar .logout { margin-top: 8px; border-top: 1px solid rgba(214,168,255,.19); }
+  .zorvi-mobile-ready .profile-hero {
+    display: grid;
+    grid-template-columns: 62px minmax(0,1fr);
+    align-items: center;
+    column-gap: 13px;
+    row-gap: 13px;
+    padding: 17px;
+    border-radius: 19px;
+  }
+  .zorvi-mobile-ready .profile-hero > .avatar {
+    width: 62px;
+    height: 62px;
+    border-radius: 16px;
+    font-size: 25px;
+  }
+  .zorvi-mobile-ready .profile-hero > div:not(.avatar) { min-width: 0; }
+  .zorvi-mobile-ready .profile-hero h1 { font-size: clamp(23px, 6.7vw, 34px); line-height: 1.12; overflow-wrap: anywhere; }
+  .zorvi-mobile-ready .profile-hero p { margin: 5px 0; font-size: 12px; overflow-wrap: anywhere; }
+  .zorvi-mobile-ready .profile-hero .profile-settings-link { grid-column: 1/-1; margin: 0; width: 100%; min-height: 44px; }
+  .zorvi-mobile-ready .route-heading { margin: 23px 0 14px; }
+  .zorvi-mobile-ready .route-heading h2 { font-size: clamp(22px,6vw,28px); overflow-wrap: anywhere; }
+  .zorvi-mobile-ready .section { margin: 22px 0; min-width: 0; }
+  .zorvi-mobile-ready .section-title { flex-wrap: wrap; }
+  .zorvi-mobile-ready .stat-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .zorvi-mobile-ready .stat { min-width: 0; padding: 14px 13px; border-radius: 14px; }
+  .zorvi-mobile-ready .stat b { font-size: 24px; overflow-wrap: anywhere; }
+  .zorvi-mobile-ready .stat span { overflow-wrap: anywhere; line-height: 1.35; }
+  .zorvi-mobile-ready .stat-grid > .stat:last-child:nth-child(odd) { grid-column: 1/-1; }
+  .zorvi-mobile-ready .media-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .zorvi-mobile-ready .media-card { min-width: 0; padding: 9px; border-radius: 13px; }
+  .zorvi-mobile-ready .media-card h3 { overflow-wrap: anywhere; }
+  .zorvi-mobile-ready .settings-form,
+  .zorvi-mobile-ready .appearance-settings { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: 16px; border-radius: 16px; }
+  .zorvi-mobile-ready .settings-form :is(input,select,button),
+  .zorvi-mobile-ready .appearance-settings :is(input,select,button) { max-width: 100%; min-width: 0; }
+  .zorvi-mobile-ready .appearance-settings .layout-choices { grid-template-columns: minmax(0,1fr); }
+  .zorvi-mobile-ready .appearance-settings .layout-choice { min-width: 0; }
+  .zorvi-mobile-ready .z-header { padding: 16px 12px 10px; gap: 11px; }
+  .zorvi-mobile-ready .z-header nav { max-width: 100%; min-width: 0; overflow-x: auto; gap: 13px; padding-bottom: 5px; }
+  .zorvi-mobile-ready .z-header nav a { flex: none; white-space: nowrap; }
+  .zorvi-mobile-ready .zorvi-mobile-more { max-width: calc(100vw - 24px); }
+  .zorvi-browse-page .zpv-overlay .zpv-shell { max-width: 100%; min-width: 0; }
+  .zorvi-browse-page .zpv-overlay .zpv-controls { flex-wrap: wrap; }
+  .zorvi-browse-page .zpv-overlay .zpv-actions { min-width: 0; }
+  .zorvi-browse-page .zpv-overlay .zpv-source-menu { max-height: min(66dvh,540px); overflow-y: auto; }
+}
+@media (max-width: 360px) {
+  .zorvi-mobile-ready .stat-grid { grid-template-columns: minmax(0,1fr); }
+  .zorvi-mobile-ready .stat-grid > .stat:last-child:nth-child(odd) { grid-column: auto; }
+  .zorvi-mobile-ready .media-grid { gap: 7px; }
+  .zorvi-mobile-ready .media-card { padding: 7px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .zorvi-profile-menu-caret { transition: none!important; }
+}
+
+
+/* Tablet profile: keep the older horizontal account nav contained within its card. */
+@media (min-width: 761px) and (max-width: 950px) {
+  .zorvi-mobile-ready .layout,
+  .zorvi-mobile-ready .layout > *,
+  .zorvi-mobile-ready .sidebar { min-width: 0; max-width: 100%; }
+  .zorvi-mobile-ready .layout { grid-template-columns: minmax(0,1fr); }
+  .zorvi-mobile-ready .sidebar { overflow: hidden; }
+  .zorvi-mobile-ready .profile-nav { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+  .zorvi-mobile-ready .profile-nav a { flex: none; }
+}
+@media (max-width: 360px) {
+  .zorvi-browse-page .header-actions .z-friends-link,
+  .zorvi-browse-page .header-actions .z-profile-link { display:none!important; }
+}

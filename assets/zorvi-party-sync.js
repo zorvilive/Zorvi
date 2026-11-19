@@ -328,6 +328,8 @@
   function setupFrame(p){
     const url=verifiedEmbed(p);if(!url)return false;
     frame=make('iframe');const attachedFrame=frame;frame.title=`${p.provider_name} watch-party movie player`;
+    // Block advertising popups and top-frame redirects without interfering with Zorvi's postMessage adapter.
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock');
     frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;
     frame.referrerPolicy='strict-origin-when-cross-origin';
     iframeOrigin=url.origin;frame.src=url.href;

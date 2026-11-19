@@ -1,140 +1,78 @@
-/* ZORVI GALAXY V2 — animated website background. No video overlays. */
-body.zorvi-browse-page { isolation:isolate; }
-.galaxy-atmosphere {
-  /* Previously -2: hidden below the opaque body background. */
-  z-index:0;
-  overflow:hidden;
+/* Zorvi — visible, animated galaxy background (V4). This is the actual page backing,
+   not a filter over movie art. Inactive on TV-player routes and in Christmas mode. */
+html {background-color:#080612;}
+body.zorvi-browse-page {isolation:isolate;}
+body.zorvi-browse-page .galaxy-atmosphere {
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
   isolation:isolate;
+  overflow:hidden;
+  pointer-events:none;
   background:
-    radial-gradient(ellipse 48% 50% at 96% 13%,rgba(125,62,210,.29),transparent 82%),
-    radial-gradient(ellipse 45% 51% at 1% 53%,rgba(68,66,170,.30),transparent 85%),
-    radial-gradient(ellipse 55% 40% at 60% 105%,rgba(78,26,130,.28),transparent 90%),
+    radial-gradient(ellipse 65% 72% at -7% 37%,rgba(114,69,223,.48) 0%,rgba(85,38,152,.26) 35%,transparent 78%),
+    radial-gradient(ellipse 56% 68% at 108% 22%,rgba(77,124,246,.40) 0%,rgba(107,62,205,.20) 42%,transparent 83%),
+    radial-gradient(ellipse 55% 48% at 47% 99%,rgba(215,76,178,.24),transparent 86%),
     #080612;
 }
-.galaxy-atmosphere::before {
-  opacity:.72;
-  z-index:0;
-}
-.galaxy-atmosphere .galaxy-vignette {
+/* There is no opaque layer between the galaxy canvas and the page. */
+body.zorvi-browse-page .galaxy-atmosphere::before {
   z-index:1;
-  opacity:.7;
+  opacity:.8;
+  animation:zg4-twinkle-sky 15s ease-in-out infinite alternate;
 }
-/* The content must sit over the backdrop without changing the nav or player UI. */
-body.zorvi-browse-page .main-stage { position:relative; z-index:1; }
-body.zorvi-browse-page .mobile-categories { position:relative; z-index:2; }
-body.zorvi-browse-page .topbar { z-index:10; }
-body.zorvi-browse-page .sidebar { z-index:9; }
-
-.zgalaxy-nebula,
-.zgalaxy-starfield,
-.zgalaxy-meteors {
-  position:absolute;
-  inset:0;
-  pointer-events:none;
+body.zorvi-browse-page .galaxy-vignette {
   z-index:2;
+  opacity:.20;
+  background:linear-gradient(to bottom,rgba(6,3,18,.14),transparent 50%,rgba(4,3,12,.40));
 }
-.zgalaxy-nebula {
-  inset:-26%;
-  background:
-    radial-gradient(ellipse 24% 35% at 8% 46%,rgba(106,85,255,.46) 0%,rgba(116,62,211,.22) 38%,transparent 75%),
-    radial-gradient(ellipse 27% 31% at 93% 24%,rgba(123,67,248,.43) 0%,rgba(76,144,247,.16) 44%,transparent 78%),
-    radial-gradient(ellipse 24% 30% at 72% 76%,rgba(215,74,196,.28) 0%,transparent 77%),
-    radial-gradient(ellipse 34% 27% at 20% 87%,rgba(74,135,245,.22) 0%,transparent 85%);
-  mix-blend-mode:screen;
-  filter:blur(26px);
-  opacity:.9;
-  transform-origin:center;
-  animation:zgalaxy-breathe 26s ease-in-out infinite alternate;
-}
-.zgalaxy-nebula::after {
+body.zorvi-browse-page .galaxy-atmosphere::after {
   content:"";
+  position:absolute;
+  z-index:2;
+  inset:-12%;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 29% 46% at 16% 48%,rgba(188,94,255,.22),transparent 80%),
+    radial-gradient(ellipse 38% 35% at 84% 32%,rgba(99,198,250,.15),transparent 82%);
+  mix-blend-mode:screen;
+  filter:blur(27px);
+  animation:zg4-cloud-shift 22s ease-in-out infinite alternate;
+}
+body.zorvi-browse-page .galaxy-atmosphere .zorvi-galaxy-canvas {
   position:absolute;
   inset:0;
-  background:
-    radial-gradient(ellipse 17% 23% at 30% 16%,rgba(218,124,245,.25),transparent 82%),
-    radial-gradient(ellipse 20% 33% at 82% 78%,rgba(73,206,251,.26),transparent 78%);
-  animation:zgalaxy-aurora 32s ease-in-out infinite alternate;
+  z-index:3;
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  opacity:1;
 }
-.zgalaxy-starfield { z-index:3; }
-.zgalaxy-star {
-  position:absolute;
-  left:var(--galaxy-x);
-  top:var(--galaxy-y);
-  width:var(--galaxy-size);
-  height:var(--galaxy-size);
-  background:var(--galaxy-color,#fff);
-  border-radius:50%;
-  opacity:var(--galaxy-opacity,.75);
-  box-shadow:0 0 5px 1px var(--galaxy-color,#fff),0 0 15px var(--galaxy-color,#fff);
-  animation:
-    zgalaxy-twinkle var(--galaxy-twinkle,4.4s) ease-in-out var(--galaxy-delay,0s) infinite,
-    zgalaxy-float var(--galaxy-float,22s) ease-in-out var(--galaxy-delay,0s) infinite alternate;
-  will-change:opacity,transform;
+/* Existing content stays on top: the background cannot block clicks or change layouts. */
+body.zorvi-browse-page .main-stage,
+body.zorvi-browse-page .footer,
+body.zorvi-browse-page .mobile-categories {position:relative;z-index:1;}
+body.zorvi-browse-page .topbar {z-index:20;}
+body.zorvi-browse-page .sidebar {z-index:10;}
+/* The actual movie artwork should remain rich and legible. */
+body.zorvi-browse-page .hero {isolation:isolate;}
+@keyframes zg4-cloud-shift {from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(2%,2%,0) scale(1.1)}}
+@keyframes zg4-twinkle-sky {from{opacity:.47}to{opacity:.9}}
+/* Christmas theme remains an independent user-selected mode. */
+html.zchristmas-on body.zorvi-browse-page .galaxy-atmosphere {
+  background:radial-gradient(ellipse 54% 48% at 85% 8%,rgba(16,89,80,.65),transparent 82%),radial-gradient(ellipse 48% 44% at 6% 82%,rgba(126,22,53,.34),transparent 84%),#090e19;
 }
-.zgalaxy-star.is-bright::after {
-  content:"";
-  position:absolute;
-  left:50%; top:50%;
-  width:var(--galaxy-cross,11px);height:1px;
-  transform:translate(-50%,-50%);
-  background:linear-gradient(90deg,transparent,var(--galaxy-color,#fff),transparent);
-  opacity:.55;
+html.zchristmas-on .galaxy-atmosphere .zorvi-galaxy-canvas,
+html.zchristmas-on .galaxy-atmosphere::after {display:none!important;}
+html.zchristmas-on body.zorvi-browse-page .galaxy-atmosphere::before {animation:none;}
+/* Keep long-form playback free of drifting/shooting effects. */
+body:has(.zpv-overlay) .galaxy-atmosphere .zorvi-galaxy-canvas {display:none;}
+@media(max-width:680px){
+  body.zorvi-browse-page .galaxy-atmosphere {background:radial-gradient(ellipse 115% 55% at -42% 28%,rgba(119,68,218,.44),transparent 80%),radial-gradient(ellipse 80% 65% at 140% 60%,rgba(70,109,220,.3),transparent 85%),#080612;}
+  body.zorvi-browse-page .galaxy-atmosphere::after {filter:blur(14px)}
 }
-.zgalaxy-meteors { z-index:4; overflow:hidden; }
-.zgalaxy-meteor {
-  position:absolute;
-  top:var(--meteor-y);
-  left:var(--meteor-x);
-  height:2px;width:clamp(65px,12vw,180px);
-  border-radius:999px;
-  opacity:0;
-  transform:rotate(-24deg) translate3d(0,0,0);
-  background:linear-gradient(90deg,transparent 0%,rgba(180,155,255,.07) 10%,rgba(189,208,255,.45) 68%,rgba(255,255,255,.98) 100%);
-  filter:drop-shadow(0 0 5px rgba(139,172,255,.85));
-  animation:zgalaxy-shoot 19s linear var(--meteor-delay,0s) infinite;
-}
-.zgalaxy-meteor:nth-child(2) { width:clamp(50px,9vw,130px); }
-@keyframes zgalaxy-breathe {
-  0% {transform:translate3d(-2%,-1%,0) scale(1)}
-  100% {transform:translate3d(2%,2%,0) scale(1.11) rotate(3deg)}
-}
-@keyframes zgalaxy-aurora {
-  0% {opacity:.64;transform:translate3d(-3%,1%,0)}
-  100% {opacity:1;transform:translate3d(3%,-2%,0)}
-}
-@keyframes zgalaxy-twinkle {
-  0%,100% {opacity:calc(var(--galaxy-opacity,.75) * .45)}
-  48% {opacity:var(--galaxy-opacity,.75)}
-}
-@keyframes zgalaxy-float {
-  0% {transform:translate3d(-2px,3px,0) scale(.8)}
-  100% {transform:translate3d(4px,-9px,0) scale(1.18)}
-}
-@keyframes zgalaxy-shoot {
-  0%,62%,100% {opacity:0;transform:translate3d(0,0,0) rotate(-24deg)}
-  63% {opacity:0;transform:translate3d(0,0,0) rotate(-24deg)}
-  65% {opacity:.9}
-  70% {opacity:0;transform:translate3d(-44vw,23vw,0) rotate(-24deg)}
-  71% {opacity:0;transform:translate3d(-44vw,23vw,0) rotate(-24deg)}
-}
-/* Small sparkle on the film art, but no new opaque tint covering the artwork. */
-.hero:not([hidden]) .hero-galaxy { z-index:0; opacity:.65; }
-.hero:not([hidden]) .hero-galaxy::after { opacity:.75; }
-/* Respect existing Christmas mode and keep the player distraction-free. */
-.zchristmas-on .zgalaxy-nebula,
-.zchristmas-on .zgalaxy-starfield,
-.zchristmas-on .zgalaxy-meteors {display:none!important;}
-body:has(.zpv-overlay) .zgalaxy-meteors {display:none;}
-.zgalaxy-paused .zgalaxy-star,
-.zgalaxy-paused .zgalaxy-nebula,
-.zgalaxy-paused .zgalaxy-nebula::after,
-.zgalaxy-paused .zgalaxy-meteor {animation-play-state:paused!important;}
-@media(max-width:680px) {
-  .zgalaxy-nebula {filter:blur(18px);opacity:.85;}
-  .zgalaxy-star {box-shadow:0 0 4px var(--galaxy-color,#fff),0 0 9px var(--galaxy-color,#fff);}
-  .zgalaxy-meteors {display:none;}
-}
-@media(prefers-reduced-motion:reduce) {
-  .zgalaxy-nebula,.zgalaxy-nebula::after,.zgalaxy-star,.zgalaxy-meteor {animation:none!important;}
-  .zgalaxy-meteors{display:none!important;}
+@media(prefers-reduced-motion:reduce){
+  body.zorvi-browse-page .galaxy-atmosphere::before,
+  body.zorvi-browse-page .galaxy-atmosphere::after {animation:none!important;}
 }

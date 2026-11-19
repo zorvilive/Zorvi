@@ -50,6 +50,15 @@
   let lastSentProgress=0,lastSeekCommand=0,lastSeekTarget=NaN,lastControlCommand=0,lastNativeRestore=false;
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
   let hostRequest=null,hostCommandAt=0,localCinema=false,cinemaOptOut=false,lastSharedCinema=false;
+  let pendingHostStart=null,pendingHostStartTimeout=null;
+  const HOST_PLAY_LABEL='▶ Play for everyone';
+  function resetHostPlayButton(){
+    const button=$('partyHostPlay');if(button){button.disabled=false;button.textContent=HOST_PLAY_LABEL;}
+  }
+  function clearPendingHostStart(){
+    pendingHostStart=null;clearTimeout(pendingHostStartTimeout);pendingHostStartTimeout=null;
+    resetHostPlayButton();
+  }
   let polling=null,presence=null,ticker=null,frameStatusTimer=null;
   let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null;
   let slowConnectionTimer=null;
@@ -108,6 +117,7 @@
     if(provider.textContent!==label)provider.textContent=label;
   }
   function removePlayer(){
+    clearPendingHostStart();
     if(frame){frame.src='about:blank';frame.remove();}
     if(video){suppressNativeEvents=Date.now()+5000;video.pause();video.remove();}
     frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;lastTimeSampleAt=0;playerReady=false;driftStartedAt=0;nativeDriftStartedAt=0;lastNativeGuestSeekAt=0;
@@ -214,24 +224,73 @@
     // iPhone Safari and other restricted browsers: a real, working full-viewport UI.
     localCinema=true;applyCinema();status('Cinema view enabled. Use Exit cinema to return to the room.');
   }
+  // One host click should request the same source preparation as the old
+  // separate Enable Playback button. We only publish PLAY to the room when
+  // the host's embedded player actually reports that it started.
+  function attemptPendingHostStart(){
+    const intent=pendingHostStart;
+    if(!intent||!isHost||closed||!room||intent.source!==currentSourceKey||!frame||!frameReady)return;
+    const now=Date.now();
+    if(now-intent.lastAttemptAt<1100)return;
+    intent.lastAttemptAt=now;
+    if(!playerReady)sendToFrame('getStatus');
+    // Sending the initial seek also initializes players that don't send a
+    // playerstatus event until after receiving their first control message.
+    // Do not repeatedly seek an already-playing player: that chops its audio.
+    const measured=estimatedFrameTime();
+    if(intent.attempts===0 && (!Number.isFinite(measured)||Math.abs(measured-intent.time)>2))
+      sendToFrame('seek',intent.time);
+    sendToFrame('play');
+    intent.attempts++;
+  }
+  function startHostWithOneClick(time){
+    if(!frame||!isFrameControlled()){status('This server does not support external Play commands.',true);return;}
+    clearPendingHostStart();
+    pendingHostStart={time,source:currentSourceKey,createdAt:Date.now(),lastAttemptAt:0,attempts:0};
+    const button=$('partyHostPlay');button.textContent='▶ Starting…';
+    status('Starting your player, then everyone else. No separate Enable Playback or timestamp step is needed.');
+    attemptPendingHostStart();
+    pendingHostStartTimeout=setTimeout(()=>{
+      if(!pendingHostStart)return;
+      // A cross-origin movie player's ad or first-click overlay cannot be
+      // dismissed by the host website. Never claim a stream started here.
+      clearPendingHostStart();
+      $('enablePartyPlayback').hidden=false;
+      $('enablePartyPlayback').textContent='▶ Retry my player';
+      status('The embedded movie has not confirmed Play. Tap Play inside the movie once if the server requests it; Zorvi will automatically share that playback with the room.',true);
+    },9000);
+  }
   function hostControl(action,seconds){
     if(!isHost||!room)return;
-    if(room.sync_capability==='documented' && !playerReady){
-      status('Waiting for the embedded player to confirm it is ready. If it stays here, its API is not responding.',true);return;
-    }
     const time=Number.isFinite(seconds)?seconds:hostPosition();
+    if(action==='play'){
+      if(room.source_kind==='video'&&video){
+        // A direct-video play is activated by this actual host click.
+        void video.play().then(()=>sendState('play',video.currentTime))
+          .catch(()=>status('Your browser blocked playback. Press Play on the video to activate it.',true));
+        return;
+      }
+      if(isFrameControlled()){
+        // Unlike the old handler, don't refuse a click while the player is
+        // still warming up: queue it and retry when the iframe becomes ready.
+        startHostWithOneClick(time);return;
+      }
+      status('This movie server does not support host-controlled Play.',true);return;
+    }
+    if(action==='pause')clearPendingHostStart();
     if(room.source_kind==='video'&&video){
       if(action==='seek')video.currentTime=time;
-      else if(action==='play')void video.play().catch(()=>status('Press Play on the video first.'));
       else if(action==='pause')video.pause();
     }else if(isFrameControlled()){
-      if(!sendToFrame(action, time)){status('Could not send the control command to this player.',true);return;}
-      // Include the host itself in the same control loop used to drive guests.
+      if(!frame||!frameReady){
+        if(action==='pause'){sendState('pause',time);status('Room paused. The embedded player is still loading.');}
+        else status('The video player is still loading. Try the timestamp once the player is ready.',true);
+        return;
+      }
+      if(!sendToFrame(action,time)){status('Could not send the control command to this player.',true);return;}
       hostRequest={action,time,createdAt:Date.now(),provider:room.provider_id};
       hostCommandAt=Date.now();
     }else return;
-    // Only publish a requested state if the player accepted a message; guest telemetry
-    // still determines whether the requested action actually took effect.
     sendState(action,time);
     if(room.source_kind==='embed'&&isFrameControlled())
       status('Sent '+action+' to the room. Waiting for the embedded player to confirm.');
@@ -268,7 +327,8 @@
     iframeOrigin=url.origin;frame.src=url.href;
     $('videoShell').replaceChildren(frame);
     $('partyVideoActions').hidden=false;
-    $('enablePartyPlayback').hidden=false;
+    $('enablePartyPlayback').hidden=isHost;
+    $('enablePartyPlayback').textContent=isHost?'▶ Retry my player':'▶ Enable playback';
     $('partyEmbedControls').hidden=!isHost||!isFrameControlled();
     $('partyMute').disabled=p.sync_capability==='plain';
     attachedFrame.addEventListener('load',()=>{
@@ -276,6 +336,7 @@
       frameReady=true;
       if(['documented','experimental'].includes(p.sync_capability)){
         if(['vidspark','vidscene','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
+        if(isHost&&pendingHostStart)attemptPendingHostStart();
         if(!isHost){setTimeout(()=>{if(!closed&&frame)followFrame(true,'initial');},750);}
       }
     });
@@ -347,6 +408,18 @@
     if(['pause','paused','ended','completed'].includes(action))reportedPlaying=false;
     lastTelemetryAt=Date.now();
     if(!isHost&&playerReady&&!wasReady)followFrame(true,'initial');
+    if(isHost&&pendingHostStart){
+      if(reportedPlaying===true&&(['playing','play'].includes(action)||(action==='playerstatus'&&root.paused===false))){
+        const startedAt=Number.isFinite(reportedTime)?reportedTime:pendingHostStart.time;
+        clearPendingHostStart();$('enablePartyPlayback').hidden=true;
+        status('Host player confirmed playing. Sharing playback with everyone.');
+        sendState('play',startedAt);
+        syncLabel();return;
+      }
+      // A readiness/status reply is the right time to try a previously
+      // queued Play click, not to silently discard the user's intent.
+      if(playerReady)attemptPendingHostStart();
+    }
     if(isHost&&hostRequest)reconcileHost();
     if(isHost){
       if(!Number.isFinite(reportedTime))return;
@@ -543,7 +616,10 @@
     $('enablePartyPlayback').addEventListener('click',async()=>{
       browserBlocked=false;
       if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
-      else if(frame){sendToFrame('seek',sharedTime());sendToFrame(room.is_playing?'play':'pause');status('If video does not start, press Play inside the embedded movie once to activate playback.');}
+      else if(frame){
+        if(isHost)startHostWithOneClick(hostPosition());
+        else{sendToFrame('seek',sharedTime());sendToFrame(room.is_playing?'play':'pause');status('If this external player requires a first click, tap Play inside the movie once.');}
+      }
     });
     $('partyFullscreen').addEventListener('click',requestLocalFullscreen);
     $('partyMute').addEventListener('click',()=>{
@@ -561,7 +637,7 @@
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed)void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
-    ticker=setInterval(()=>{if(closed||document.visibilityState!=='visible')return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
+    ticker=setInterval(()=>{if(closed||document.visibilityState!=='visible')return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(isHost&&pendingHostStart&&Date.now()-pendingHostStart.lastAttemptAt>2400)attemptPendingHostStart();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
     frameStatusTimer=setInterval(()=>{if(closed||document.visibilityState!=='visible'||!frame)return;
       if(Date.now()-lastTelemetryAt<18000)return; // Healthy players do not need a 5-second status interrogation.
       if(['vidspark','vidscene','cinesrcst'].includes(room?.provider_id)||room?.sync_capability==='experimental')sendToFrame('getStatus');

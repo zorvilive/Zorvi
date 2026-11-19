@@ -267,8 +267,8 @@
     dismiss.setAttribute('aria-label', 'Close content not found bar');
     dismiss.title = 'Dismiss this message';
     strip.append(label, actions, dismiss);
-    // Insert a normal-flow row BELOW the video. Never cover provider playback controls.
-    screen.insertAdjacentElement('afterend', strip);
+    // A dismissible, floating overlay inside the media; the player is unchanged.
+    screen.append(strip);
   }
   function scheduleIframeHelp(source, frame) {
     // Visible immediately, no 20-second wait; does not interrupt the iframe.
@@ -414,23 +414,25 @@
     .zpv-binge-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}
     .zpv-binge-primary{background:#762be6;border-color:#a17bf7}
     .zpv-btn[hidden]{display:none!important}
-  /* Responsive non-overlay helper: stays inside the player's frame on laptops and phones. */
-  .zpv-finder-strip{position:relative;box-sizing:border-box;width:100%;min-width:0;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 40px;align-items:center;gap:10px;margin:0;padding:10px 12px;background:rgba(16,10,31,.97);border-top:1px solid rgba(215,170,255,.4);color:#f6edff;box-shadow:0 5px 18px rgba(0,0,0,.22)}
-  .zpv-finder-text{min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.45;color:#f6edff}
-  .zpv-finder-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0}
-  .zpv-finder-strip .zpv-btn{min-height:38px;white-space:normal;padding:8px 12px;font-size:12px;line-height:1.25}
-  .zpv-finder-strip .zpv-finder-close{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;background:rgba(224,185,255,.11);font-size:24px;line-height:1;flex:none}
-  .zpv-finder-close:hover{background:rgba(205,127,255,.28)}
-  @media(max-width:870px){
-    .zpv-finder-strip{grid-template-columns:minmax(0,1fr) 40px;gap:8px;padding:9px 10px}
-    .zpv-finder-text{grid-column:1;grid-row:1}
-    .zpv-finder-actions{grid-column:1 / -1;grid-row:2;justify-content:flex-start}
+  /* Dismissible floating source recovery help. */
+  .zpv-finder-strip{position:absolute;z-index:6;left:clamp(8px,2%,20px);right:clamp(8px,2%,20px);bottom:clamp(8px,2%,20px);box-sizing:border-box;max-width:calc(100% - 16px);min-width:0;margin:0 auto;padding:10px 13px;display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:center;column-gap:12px;row-gap:8px;background:rgba(16,10,31,.89);border:1px solid rgba(215,170,255,.56);border-radius:15px;color:#f6edff;box-shadow:0 12px 38px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.035);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  .zpv-finder-text{min-width:0;overflow-wrap:break-word;font-size:12px;line-height:1.4;color:#f6edff;text-align:center}
+  .zpv-finder-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;min-width:0}
+  .zpv-finder-strip .zpv-btn{min-height:38px;padding:8px 11px;font-size:12px;line-height:1.2;white-space:normal}
+  .zpv-finder-strip .zpv-finder-close{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;line-height:1;font-size:23px;font-weight:400;border-radius:10px;flex:none;background:rgba(222,185,255,.12);border-color:rgba(219,185,255,.25);color:#fff;cursor:pointer}
+  .zpv-finder-strip .zpv-finder-close:hover,.zpv-finder-strip .zpv-finder-close:focus-visible{background:rgba(185,114,250,.34);border-color:rgba(222,184,255,.7)}
+  @media(max-width:820px){
+    .zpv-finder-strip{grid-template-columns:minmax(0,1fr) 36px;gap:7px;padding:8px 10px;left:8px;right:8px;bottom:8px;border-radius:12px}
+    .zpv-finder-text{grid-column:1;grid-row:1;text-align:left;font-size:11px}
+    .zpv-finder-actions{grid-column:1 / -1;grid-row:2;justify-content:center}
     .zpv-finder-close{grid-column:2;grid-row:1}
+    .zpv-finder-strip .zpv-btn{min-height:34px;padding:7px 9px;font-size:11px}
   }
-  @media(max-width:440px){
-    .zpv-finder-strip{gap:7px;padding:8px}
-    .zpv-finder-text{font-size:11px}
-    .zpv-finder-actions .zpv-btn{flex:1 1 auto;padding:8px 9px;font-size:11px}
+  @media(max-width:430px){
+    .zpv-finder-strip{left:5px;right:5px;bottom:5px;gap:5px;padding:6px 8px;border-radius:10px}
+    .zpv-finder-text{font-size:10px;line-height:1.3}
+    .zpv-finder-strip .zpv-finder-close{width:30px;min-width:30px;height:30px;min-height:30px;font-size:21px}
+    .zpv-finder-strip .zpv-btn{min-height:30px;padding:6px 7px;font-size:10px}
   }
   .zpv-frame{overflow:visible}
   .zpv-screen{overflow:hidden;border-top-left-radius:inherit;border-top-right-radius:inherit}

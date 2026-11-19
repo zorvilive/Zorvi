@@ -202,8 +202,15 @@
         btn('Join',async()=>{await api(`/api/party/${invite.id}/join`,{},'POST');location.assign(`/party/${invite.id}`);},''),
         btn('Ignore',async()=>{await api(`/api/party/${invite.id}/decline`,{},'POST');await redraw();})]));
       const rooms=$('myParties');rooms.replaceChildren();if(!(parties.results||[]).length)empty(rooms,'No active rooms. Invite a friend from the Friends list.');
-      for(const room of parties.results||[])rooms.append(person(room.title,room.is_host?'Your private room':'Hosted by @'+room.host,[
-        btn('Open room',async()=>location.assign(`/party/${room.id}`),'') ]));
+      for(const room of parties.results||[]){
+        const actions=[btn('Open room',async()=>location.assign(`/party/${room.id}`),'')];
+        if(room.is_host)actions.push(btn('Close room',async()=>{
+          if(!confirm(`Close the watch room for ${room.title}? Everyone will be disconnected.`))return;
+          await api(`/api/party/${room.id}/close`,{},'POST');
+          await redraw();
+        },'danger'));
+        rooms.append(person(room.title,room.is_host?'Your private room':'Hosted by @'+room.host,actions));
+      }
     };
     $('usernameForm').addEventListener('submit',async e=>{
       e.preventDefault();const button=$('usernameForm').querySelector('button');button.disabled=true;

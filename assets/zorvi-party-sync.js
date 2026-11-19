@@ -445,7 +445,7 @@
       await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});closed=true;closeTimers();location.assign('/friends');
     });
     polling=setInterval(()=>void refresh(),1500);
-    presence=setInterval(()=>{if(!closed&&document.visibilityState==='visible')void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
+    presence=setInterval(()=>{if(!closed)void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
     ticker=setInterval(()=>{if(closed)return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
     frameStatusTimer=setInterval(()=>{if(!closed&&frame&&['vidspark','cinesrcst'].includes(room?.provider_id))sendToFrame('getStatus');
       else if(!closed&&frame&&room?.sync_capability==='experimental')sendToFrame('getStatus');},5000);

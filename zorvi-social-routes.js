@@ -15,6 +15,37 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   const roomId = id => typeof id==='string' && /^[a-f0-9]{32}$/.test(id);
   const since = () => Date.now();
   const PARTY_MAX_MEMBERS = 8; // One host and up to seven invited friends.
+  const ROOM_EMPTY_TIMEOUT_MS = 5 * 60 * 1000;
+  // Presence is reported every 12 seconds. Allow for a short network/background grace
+  // period before treating the last known participant as disconnected.
+  const ROOM_PRESENCE_GRACE_MS = 45 * 1000;
+  const ROOM_SWEEP_INTERVAL_MS = 30 * 1000;
+  let roomSweep = null;
+  let lastSweepAt = 0;
+  let sweepInFlight = null;
+  async function closeInactiveRooms() {
+    if (sweepInFlight) return sweepInFlight;
+    const now = since();
+    if (now - lastSweepAt < 10000) return;
+    sweepInFlight = (async () => {
+    const cutoff = now - ROOM_EMPTY_TIMEOUT_MS - ROOM_PRESENCE_GRACE_MS;
+    // Persist cleanup in PostgreSQL so the result is consistent across Render restarts
+    // and multiple server instances. Only real guests count as room participants;
+    // pending invitations and the admin test bot do not keep an empty room open.
+    await query(`UPDATE zorvi_watch_parties p
+      SET ended_at=$1, is_playing=FALSE
+      WHERE p.ended_at IS NULL AND (
+        p.expires_at <= $1
+        OR GREATEST(p.host_seen_at, COALESCE((
+          SELECT MAX(i.last_seen_at) FROM zorvi_party_invites i
+          WHERE i.party_id=p.id AND i.status IN ('joined','left')
+        ), 0)) <= $2
+      )`, [now,cutoff]);
+      lastSweepAt = since();
+    })();
+    try { await sweepInFlight; }
+    finally { sweepInFlight = null; }
+  }
   // Admin test participant: a virtual fixture, NEVER a login-enabled user account.
   const TEST_FRIEND_ID = 'test-bot';
   const TEST_FRIEND_NAME = 'ZorviTestBot';
@@ -193,6 +224,15 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       invited_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       created_at BIGINT NOT NULL
     )`);
+    // Lazy sweep also runs on room requests, so inactive parties are removed even
+    // after Render sleeps or restarts. The timer covers periods with no requests.
+    await closeInactiveRooms();
+    if (!roomSweep) {
+      roomSweep=setInterval(() => {
+        void closeInactiveRooms().catch(err => console.error('Zorvi room cleanup:', err.message));
+      }, ROOM_SWEEP_INTERVAL_MS);
+      roomSweep.unref?.();
+    }
   }
   const friendRows = async me => (await query(`SELECT f.user_a,f.user_b,f.requested_by,f.status,f.created_at,
       su.username, u.id AS friend_id FROM zorvi_friendships f
@@ -204,6 +244,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       direction:r.status==='accepted'?'friend':Number(r.requested_by)===me?'outgoing':'incoming',created_at:Number(r.created_at)}));
   }
   app.get('/api/social/overview', requireUser, asyncHandler(async (req,res)=> {
+    await closeInactiveRooms();
     const me=uid(req), myself=await user(me), people=publicFriends(await friendRows(me),me);
     const partyInvites=(await query(`SELECT i.party_id,i.status,p.title,p.media_type,p.media_id,p.expires_at,
        su.username AS host_username FROM zorvi_party_invites i
@@ -287,6 +328,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   async function partyFor(id){return (await query(`SELECT p.*,su.username AS host_username FROM zorvi_watch_parties p
     LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id WHERE p.id=$1`,[id])).rows[0]||null;}
   async function authorizedParty(req,res,requireJoined=true){
+    await closeInactiveRooms();
     if(!roomId(req.params.id)) {fail(res,404,'Party not found.');return null;}
     const party=await partyFor(req.params.id);
     if(!party||party.ended_at||Number(party.expires_at)<=since()){fail(res,404,'Party not found.');return null;}
@@ -299,6 +341,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     return party;
   }
   app.post('/api/party',requireUser,asyncHandler(async(req,res)=>{
+    await closeInactiveRooms();
     const me=uid(req), type=req.body?.media_type, id=Number(req.body?.media_id),season=Number(req.body?.season_number||0),episode=Number(req.body?.episode_number||0);
     if(!['movie','tv'].includes(type)||!validId(id)||!Number.isInteger(season)||!Number.isInteger(episode)||
       (type==='movie'&&(season!==0||episode!==0))||(type==='tv'&&(season<1||episode<1||season>99||episode>999)))return fail(res,400,'Choose a valid movie or episode.');
@@ -326,6 +369,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     res.status(201).json({success:true,id:token,url:`/party/${token}`});
   }));
   app.get('/api/party/invites',requireUser,asyncHandler(async(req,res)=>{
+    await closeInactiveRooms();
     const me=uid(req),rows=await query(`SELECT i.party_id,i.status,p.title,p.expires_at,su.username AS host
       FROM zorvi_party_invites i JOIN zorvi_watch_parties p ON p.id=i.party_id
       LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id
@@ -334,6 +378,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     res.json({results:rows.rows.map(r=>({id:r.party_id,title:r.title,host:r.host||'Host'}))});
   }));
   app.get('/api/party/mine',requireUser,asyncHandler(async(req,res)=>{
+    await closeInactiveRooms();
     const me=uid(req),now=since();
     const result=await query(`SELECT p.id,p.title,p.media_type,p.media_id,p.host_id,p.expires_at,
        su.username AS host_username,COALESCE(i.status,'host') AS status
@@ -460,10 +505,20 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     if(!changed.rowCount)return fail(res,404,'Party not found.');
     res.json({success:true,cinema_mode:req.body.enabled});
   }));
+  // Explicit room termination from Friends. Guests cannot end someone else's room.
+  app.post('/api/party/:id/close',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host can close the room.');
+    const updated=await query(`UPDATE zorvi_watch_parties SET ended_at=$2,is_playing=FALSE
+      WHERE id=$1 AND host_id=$3 AND ended_at IS NULL AND expires_at>$2`,
+      [p.id,since(),uid(req)]);
+    if(!updated.rowCount)return fail(res,404,'Room already closed.');
+    res.json({success:true,closed:true});
+  }));
   app.post('/api/party/:id/leave',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET ended_at=$2 WHERE id=$1',[p.id,since()]);
-    else await query(`UPDATE zorvi_party_invites SET status='left' WHERE party_id=$1 AND user_id=$2`,[p.id,uid(req)]);
+    else await query(`UPDATE zorvi_party_invites SET status='left',last_seen_at=$3 WHERE party_id=$1 AND user_id=$2`,[p.id,uid(req),since()]);
     res.json({success:true});
   }));
   return {init};

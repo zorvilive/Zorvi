@@ -23,6 +23,22 @@
     const movieButton=$('moviePickerSend');
     const pickerResults=$('movieSearchResults');
     const movieLabel=$('moviePickerSelected');
+    let lastOwnRoom=null;
+    $('testFriendToggle').addEventListener('click',async()=>{
+      const button=$('testFriendToggle');button.disabled=true;
+      try{
+        const remove=button.dataset.enabled==='true';
+        await api('/api/social/test-friend',remove?undefined:{},remove?'DELETE':'POST');
+        notice('testFriendStatus',remove?'Test friend removed.':'Test friend added. Choose Watch together beside @ZorviTestBot.');
+        await redraw();
+      }catch(e){notice('testFriendStatus',e.message,true);}finally{button.disabled=false;}
+    });
+    $('previewInvite').addEventListener('click',()=>{
+      if(!window.ZorviInvitePreview?.show){notice('testFriendStatus','Invitation preview is unavailable. Refresh the page.',true);return;}
+      window.ZorviInvitePreview.show({host:state?.username||'Your username',
+        title:lastOwnRoom?.title||'Zorvi movie night',roomId:lastOwnRoom?.id||null});
+      notice('testFriendStatus','Previewing the corner popup your guest would see. This preview does not send a real invite.');
+    });
     let lastPickerFocus=null;
 
     function closePicker(){
@@ -50,11 +66,28 @@
       if(!items.length){empty(pickerResults,'No matching movies found. Try a different title.');return;}
       for(const movie of items){
         const option=el('button','movie-option');option.type='button';option.setAttribute('aria-pressed',String(selectedMovie?.id===movie.id));
-        if(movie.poster){const img=el('img');img.src=`https://image.tmdb.org/t/p/w342${movie.poster}`;img.alt='';img.loading='lazy';option.append(img);}
-        else {const img=el('div','movie-placeholder','✦');img.style.cssText='aspect-ratio:2/3;display:grid;place-content:center;font-size:36px;color:#d4b4f0;background:linear-gradient(140deg,#40205a,#201a40)';option.append(img);}
-        option.append(el('strong','',movie.title),el('small','',movie.year||'Movie'));
+        const art=el('div','movie-art');
+        if(movie.poster){
+          const img=el('img');img.src=`https://image.tmdb.org/t/p/w342${movie.poster}`;
+          img.alt='';img.loading='lazy';img.decoding='async';
+          img.addEventListener('error',()=>art.replaceChildren(el('div','movie-placeholder','✦')),{once:true});
+          art.append(img);
+        }else art.append(el('div','movie-placeholder','✦'));
+        const info=el('div','movie-info');info.append(el('strong','',movie.title),el('small','',movie.year||'Movie'));
+        option.title=movie.title;option.append(art,info);
         if(selectedMovie?.id===movie.id)option.append(el('span','picked','✓ Selected'));
-        option.addEventListener('click',()=>{selectedMovie=movie;drawMovies(items);selectedMovieChanged();});
+        option.dataset.movieId=String(movie.id);
+        option.addEventListener('click',()=>{
+          selectedMovie=movie;
+          // Updating only selection state preserves the scroll position and loaded posters.
+          for(const card of pickerResults.querySelectorAll('.movie-option')){
+            const isSelected=card.dataset.movieId===String(movie.id);
+            card.setAttribute('aria-pressed',String(isSelected));
+            card.querySelector('.picked')?.remove();
+            if(isSelected)card.append(el('span','picked','✓ Selected'));
+          }
+          selectedMovieChanged();
+        });
         pickerResults.append(option);
       }
     }
@@ -118,6 +151,13 @@
     const redraw=async()=>{
       const [response,parties]=await Promise.all([api('/api/social/overview'),api('/api/party/mine')]);
       state=response;
+      lastOwnRoom=(parties.results||[]).find(x=>x.is_host)||null;
+      const adminTest=response.admin_test;
+      $('testFriendPanel').hidden=!adminTest;
+      if(adminTest){
+        const toggle=$('testFriendToggle');toggle.dataset.enabled=String(Boolean(adminTest.enabled));
+        toggle.textContent=adminTest.enabled?'Remove test friend':'Add test friend';
+      }
       $('setupCard').hidden=Boolean(response.username);
       $('friendsDashboard').hidden=!response.username;
       if(!response.username)return;
@@ -125,9 +165,14 @@
       const all=response.friends||[],friends=all.filter(x=>x.direction==='friend'),incoming=all.filter(x=>x.direction==='incoming'),outgoing=all.filter(x=>x.direction==='outgoing');
       $('friendsCount').textContent=String(friends.length);
       const list=$('friendsList');list.replaceChildren();if(!friends.length)empty(list,'No friends yet. Send someone a request using their Zorvi username.');
-      for(const f of friends)list.append(person('@'+f.username,'Ready for your next movie night',[
+      for(const f of friends)list.append(person('@'+f.username,
+        f.test_bot?'ADMIN TEST · Simulated guest, auto-joins rooms':'Ready for your next movie night',[
         btn('Watch together ✦',async()=>openPicker(f),'invite-button'),
-        btn('Remove',async()=>{if(!confirm(`Remove @${f.username} from friends?`))return;await api(`/api/social/friends/${f.id}`,undefined,'DELETE');await redraw();},'danger')
+        btn('Remove',async()=>{
+          if(f.test_bot){await api('/api/social/test-friend',undefined,'DELETE');await redraw();return;}
+          if(!confirm(`Remove @${f.username} from friends?`))return;
+          await api(`/api/social/friends/${f.id}`,undefined,'DELETE');await redraw();
+        },'danger')
       ]));
       const a=$('incomingList');a.replaceChildren();if(!incoming.length)empty(a,'No new friend requests.');
       for(const f of incoming)a.append(person('@'+f.username,'Wants to add you',[
@@ -301,7 +346,8 @@
       $('memberCount').textContent=(data.members?.filter(x=>x.role==='host'||x.role==='joined').length||1)+' / '+max+' MEMBERS';
       const people=$('partyPeople');people.replaceChildren();
       for(const member of data.members||[]){
-        const caption=member.role==='host'?'Host · '+(member.online?'Online':'Away'):
+        const caption=member.simulated?(member.role==='joined'?'TEST BOT · Auto-joined (simulation)':'TEST BOT · Joining shortly…'):
+          member.role==='host'?'Host · '+(member.online?'Online':'Away'):
           member.role==='joined'?(member.online?'Watching':'Away'):
           member.role==='pending'?'Invited':'Left or declined';
         people.append(person('@'+member.username,caption));
@@ -344,8 +390,13 @@
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';$('partyDescription').textContent=e.message;status(e.message);return;}
     $('inviteForm').addEventListener('submit',async e=>{
       e.preventDefault();
-      const other=Number($('friendSelect').value);
-      try{await api(`/api/party/${roomId}/invite`,{user_id:other},'POST');notice('inviteStatus','Friend invited.');await refresh(true);}
+      const selection=$('friendSelect').value;
+      const other=selection==='test-bot'?'test-bot':Number(selection);
+      try{
+        await api(`/api/party/${roomId}/invite`,{user_id:other},'POST');
+        notice('inviteStatus',other==='test-bot'?'Test friend invited. It will auto-join in about 3 seconds.':'Friend invited.');
+        await refresh(true);
+      }
       catch(x){notice('inviteStatus',x.message,true);}
     });
     $('leaveParty').addEventListener('click',async()=>{

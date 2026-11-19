@@ -15,6 +15,19 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   const roomId = id => typeof id==='string' && /^[a-f0-9]{32}$/.test(id);
   const since = () => Date.now();
   const PARTY_MAX_MEMBERS = 8; // One host and up to seven invited friends.
+  // Admin test participant: a virtual fixture, NEVER a login-enabled user account.
+  const TEST_FRIEND_ID = 'test-bot';
+  const TEST_FRIEND_NAME = 'ZorviTestBot';
+  const rawAdminId = String(process.env.ZORVI_ADMIN_USER_ID || '').trim();
+  const adminId = /^\d{1,15}$/.test(rawAdminId) ? Number(rawAdminId) : NaN;
+  const adminEmail = String(process.env.ZORVI_ADMIN_EMAIL || '').trim().toLowerCase();
+  // Identical fail-closed email + immutable user-id check to zorvi-admin-routes.js.
+  const isAdmin = req => Number.isSafeInteger(adminId) && adminId > 0 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) &&
+    Number(req.user?.id) === adminId && String(req.user?.email || '').trim().toLowerCase() === adminEmail;
+  const testFriendEnabled = async me => Boolean((await query(
+    'SELECT 1 FROM zorvi_admin_test_friends WHERE admin_id=$1',[me])).rowCount);
+
   const mediaKey = row => row.media_type === 'movie' ? `movie-${row.media_id}` : `tv-${row.media_id}-s${row.season_number}-e${row.episode_number}`;
   let sourceMap = {};
   try { sourceMap = JSON.parse(process.env.ZORVI_PARTY_MEDIA_JSON || '{}'); } catch (_) { console.error('Invalid ZORVI_PARTY_MEDIA_JSON configuration'); }
@@ -86,6 +99,15 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       PRIMARY KEY(party_id,user_id)
     )`);
     await query('CREATE INDEX IF NOT EXISTS zorvi_party_inbox ON zorvi_party_invites(user_id,status,created_at DESC)');
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_admin_test_friends (
+      admin_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      created_at BIGINT NOT NULL
+    )`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_party_test_invites (
+      party_id TEXT PRIMARY KEY REFERENCES zorvi_watch_parties(id) ON DELETE CASCADE,
+      invited_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at BIGINT NOT NULL
+    )`);
   }
   const friendRows = async me => (await query(`SELECT f.user_a,f.user_b,f.requested_by,f.status,f.created_at,
       su.username, u.id AS friend_id FROM zorvi_friendships f
@@ -104,7 +126,27 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
        LEFT JOIN zorvi_social_users su ON su.user_id=p.host_id
        WHERE i.user_id=$1 AND i.status='pending' AND p.ended_at IS NULL AND p.expires_at>$2
        ORDER BY i.created_at DESC LIMIT 30`,[me,since()])).rows.map(r=>({id:r.party_id,title:r.title,host:r.host_username||'Friend',media_type:r.media_type,expires_at:Number(r.expires_at)}));
-    res.json({username:myself?.username||null,friends:people,party_invites:partyInvites});
+    // Never expose the fixture, its controls, or its state to non-admin accounts.
+    const admin = isAdmin(req);
+    const fixtureEnabled = admin && await testFriendEnabled(me);
+    if(fixtureEnabled)people.unshift({id:TEST_FRIEND_ID,username:TEST_FRIEND_NAME,
+      status:'accepted',direction:'friend',test_bot:true,created_at:0});
+    res.json({username:myself?.username||null,friends:people,party_invites:partyInvites,
+      ...(admin?{admin_test:{enabled:fixtureEnabled}}:{})});
+  }));
+  // Admin-only simulated friend; cannot be used to create sessions, send email, or watch real media.
+  app.post('/api/social/test-friend', requireUser, asyncHandler(async(req,res)=>{
+    if(!isAdmin(req))return fail(res,403,'Admin access required.');
+    if(!(await user(uid(req)))?.username)return fail(res,400,'Set your Friends username first.');
+    await query(`INSERT INTO zorvi_admin_test_friends(admin_id,created_at) VALUES($1,$2)
+      ON CONFLICT(admin_id) DO NOTHING`,[uid(req),since()]);
+    res.json({success:true,username:TEST_FRIEND_NAME,test_bot:true});
+  }));
+  app.delete('/api/social/test-friend', requireUser, asyncHandler(async(req,res)=>{
+    if(!isAdmin(req))return fail(res,403,'Admin access required.');
+    await query('DELETE FROM zorvi_party_test_invites WHERE invited_by=$1',[uid(req)]);
+    await query('DELETE FROM zorvi_admin_test_friends WHERE admin_id=$1',[uid(req)]);
+    res.json({success:true});
   }));
   app.put('/api/social/username', requireUser, asyncHandler(async (req,res)=> {
     const name=req.body?.username,me=uid(req);
@@ -218,11 +260,26 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   }));
   app.post('/api/party/:id/invite',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
-    const me=uid(req),other=Number(req.body?.user_id);
+    const me=uid(req),other=req.body?.user_id===TEST_FRIEND_ID?TEST_FRIEND_ID:Number(req.body?.user_id);
+    const toTestBot = other===TEST_FRIEND_ID;
     if(me!==Number(p.host_id))return fail(res,403,'Only the host can invite.');
-    if(!validId(other)||other===me||!(await isFriend(me,other)))return fail(res,403,'Only accepted friends can be invited.');
-    const count=await query('SELECT COUNT(*)::int AS total FROM zorvi_party_invites WHERE party_id=$1 AND status IN ($2,$3)',[p.id,'pending','joined']);
+    if(toTestBot){
+      if(!isAdmin(req)||!(await testFriendEnabled(me)))return fail(res,403,'Admin test friend is not enabled.');
+    } else if(!validId(other)||other===me||!(await isFriend(me,other)))
+      return fail(res,403,'Only accepted friends can be invited.');
+    const count=await query(`SELECT (
+      (SELECT COUNT(*) FROM zorvi_party_invites WHERE party_id=$1 AND status IN ('pending','joined')) +
+      (SELECT COUNT(*) FROM zorvi_party_test_invites WHERE party_id=$1)
+      )::int AS total`,[p.id]);
     if(Number(count.rows[0].total)>=PARTY_MAX_MEMBERS-1)return fail(res,409,`Watch party is full (${PARTY_MAX_MEMBERS} people maximum).`);
+    if(toTestBot){
+      // A server-side timestamp makes the fixture join automatically after three seconds,
+      // including across Render restarts and without a background worker.
+      const r=await query(`INSERT INTO zorvi_party_test_invites(party_id,invited_by,created_at)
+        VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,[p.id,me,since()]);
+      if(!r.rowCount)return fail(res,409,'Your test friend is already invited.');
+      return res.status(201).json({success:true,test_bot:true,auto_join_seconds:3});
+    }
     const r=await query(`INSERT INTO zorvi_party_invites(party_id,user_id,invited_by,status,created_at)
       VALUES($1,$2,$3,'pending',$4) ON CONFLICT DO NOTHING`,[p.id,other,me,since()]);
     if(!r.rowCount)return fail(res,409,'That friend has already been invited.');
@@ -247,6 +304,12 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       WHERE i.party_id=$1 AND ($2::boolean OR i.status='joined') ORDER BY i.created_at ASC`,[p.id,isHost]);
     const list=[{id:Number(p.host_id),username:p.host_username||'Host',role:'host',online:Number(p.host_seen_at)>since()-30000}];
     for(const row of members.rows)list.push({id:Number(row.user_id),username:row.username||'Friend',role:row.status,online:row.status==='joined'&&Number(row.last_seen_at)>since()-30000});
+    const testInvite=await query('SELECT created_at FROM zorvi_party_test_invites WHERE party_id=$1',[p.id]);
+    if(testInvite.rowCount){
+      const joined=since()-Number(testInvite.rows[0].created_at)>=3000;
+      list.push({id:TEST_FRIEND_ID,username:TEST_FRIEND_NAME,
+        role:joined?'joined':'pending',online:joined,simulated:true});
+    }
     res.json({party:safeRoom(p),members:list,viewer:{id:uid(req),host:isHost},server_now:since()});
   }));
   app.post('/api/party/:id/presence',requireUser,asyncHandler(async(req,res)=>{

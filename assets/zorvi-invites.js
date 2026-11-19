@@ -34,6 +34,16 @@
   async function respond(kind){
     if(busy||!active)return;
     const id=active.id;
+    if(active.preview){
+      const room=active.roomId;
+      if(kind==='join' && ID_RE.test(room||'')){
+        active=null;shell?.remove();shell=null;location.assign(`/party/${room}`);
+      }else if(kind==='join'){
+        const status=shell?.querySelector('.zi-message');
+        if(status)status.textContent='This is a preview. Invite @ZorviTestBot to a film to create a real test room.';
+      }else {active=null;shell?.remove();shell=null;void check(true);}
+      return;
+    }
     busy=true;
     if(shell){shell.querySelectorAll('button').forEach(b=>{b.disabled=true;});}
     const status=shell?.querySelector('.zi-message');
@@ -52,7 +62,7 @@
   function render(invite,extra){
     if(busy)return;
     if(!invite){active=null;shell?.remove();shell=null;return;}
-    if(!ID_RE.test(invite.id))return;
+    if(!invite.preview&&!ID_RE.test(invite.id))return;
     if(active?.id===invite.id&&shell)return;
     active=invite;
     shell?.remove();
@@ -61,11 +71,12 @@
     shell.setAttribute('aria-label','New private movie invitation');
     shell.setAttribute('aria-live','polite');
     const kicker=make('div','zi-kicker');
-    kicker.append(make('span','zi-orb','✦'),make('span','','ZORVI · WATCH TOGETHER'),make('span','zi-live','NEW INVITE'));
+    kicker.append(make('span','zi-orb','✦'),make('span','','ZORVI · WATCH TOGETHER'),make('span','zi-live',invite.preview?'TEST PREVIEW':'NEW INVITE'));
     const title=make('h2','zi-title','You’re invited to a movie night');
     const text=make('p','zi-copy',`@${String(invite.host||'Friend').slice(0,40)} invited you to watch`);
     const film=make('strong','zi-film',String(invite.title||'a movie').slice(0,140));
-    const message=make('p','zi-message',extra?`+${extra} more invite${extra===1?'':'s'} waiting in Friends`:'Choose Join or Ignore.');
+    const message=make('p','zi-message',invite.preview?'Admin preview — no invitation was sent. Try Join or Ignore.':
+      extra?`+${extra} more invite${extra===1?'':'s'} waiting in Friends`:'Choose Join or Ignore.');
     const actions=make('div','zi-actions');
     const ignore=make('button','zi-btn zi-ignore','Ignore');ignore.type='button';ignore.addEventListener('click',()=>void respond('ignore'));
     const join=make('button','zi-btn zi-join','Join ✦');join.type='button';join.addEventListener('click',()=>void respond('join'));
@@ -74,6 +85,8 @@
     document.body.append(shell);
   }
   async function check(force=false){
+    // Keep admin previews visible until Join/Ignore; a background poll must not erase them.
+    if(active?.preview)return;
     if(inFlight||!enabled||busy||document.visibilityState==='hidden')return;
     inFlight=true;
     try{
@@ -89,6 +102,13 @@
     }catch(_){/* Network failure should never interrupt browsing or the player. */}
     finally{inFlight=false;}
   }
+  // Visual preview uses the EXACT same toast markup as genuine invitations, but
+  // cannot join or decline a real invitation unless a valid host room is supplied.
+  window.ZorviInvitePreview=Object.freeze({show(options={}){
+    render({id:'demo-invite',preview:true,roomId:ID_RE.test(options.roomId||'')?options.roomId:null,
+      host:String(options.host||'Your friend').slice(0,40),
+      title:String(options.title||'Movie night').slice(0,140)},0);
+  }});
   function init(){
     if(!document.body)return;
     void check(true);

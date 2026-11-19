@@ -514,7 +514,7 @@ if (!process.env.DATABASE_URL) {
   const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
   // Restore persistent Friends, username requests, and private watch-party invitations.
-  const social = require('./zorvi-social-routes')({ app, query, requireUser, asyncHandler, tmdb });
+  const social = require('./zorvi-social-routes')({ app, query, transaction, requireUser, userFromRequest, asyncHandler, tmdb });
 
   const page = name => path.join(__dirname, name);
   app.get('/zorvi-sw.js', (req, res) => {
@@ -531,7 +531,8 @@ if (!process.env.DATABASE_URL) {
   }));
   app.get('/party/:id', asyncHandler(async (req, res) => {
     if (!/^[a-f0-9]{32}$/.test(req.params.id)) return res.status(404).end();
-    if (!await userFromRequest(req)) return res.redirect(302, '/login?return=' + encodeURIComponent(req.path));
+    // The page is safe to load anonymously. All room content and playback URLs
+    // remain behind authenticated member or room-scoped guest API access.
     res.set('Cache-Control', 'private, no-store');
     res.sendFile(page('zorvi-party.html'));
   }));

@@ -200,3 +200,31 @@ body.party-page .party-guide-card li:before{content:counter(guide);flex:none;wid
 body.party-page .party-guide-card #partyGuideHint{font-size:12px;margin-bottom:18px}
 body.party-page .party-guide-card #partyGuideClose{width:100%;min-height:46px}
 @media(max-width:620px){body.party-page .party-help-trigger{font-size:10px;padding:6px 10px}body.party-page .party-top-actions{width:100%;justify-content:space-between}body.party-page .party-guide-card{padding:23px 20px}}
+
+/* Watch Together: simple host-only participant readiness indicator. */
+body.party-page .party-readiness{margin:14px 0 0;padding:10px 12px;border-radius:11px;border:1px solid #b58cec53;background:#291b3b;color:#e3cafd;font-size:12px;font-weight:700;line-height:1.5}
+body.party-page .party-readiness[hidden],body.party-page:not(.party-host) .party-readiness{display:none!important}
+body.party-page #partyHostPlay:disabled{opacity:.52;cursor:not-allowed;box-shadow:none}
+
+/* Shareable guest rooms: same dark-purple system as Zorvi Watch Together. */
+body.party-page .party-link-panel[hidden],body.party-page .party-guest-join-backdrop[hidden]{display:none!important}
+body.party-page .party-share-toggle{display:flex;align-items:center;gap:11px;margin:14px 0;padding:12px 13px;border-radius:13px;background:rgba(98,62,145,.17);border:1px solid rgba(181,128,226,.22);font-size:13px;font-weight:700;cursor:pointer}
+body.party-page .party-share-toggle input{width:19px;height:19px;accent-color:#bb7fe9;cursor:pointer;flex:none}
+body.party-page .party-share-actions{display:flex;gap:9px;flex-wrap:wrap;margin:9px 0}
+body.party-page .party-share-actions .btn{flex:1;min-height:42px}
+body.party-page .party-share-actions .btn:disabled{opacity:.5;cursor:not-allowed}
+body.party-page .party-link-panel .notice{min-height:1em;margin:8px 0;overflow-wrap:anywhere;font-size:12px}
+body.party-page .party-guest-join-backdrop{position:fixed;inset:0;z-index:2147483645;display:grid;place-items:center;padding:20px;background:rgba(5,3,14,.88);backdrop-filter:blur(16px)}
+body.party-page .party-guest-join-card{width:min(440px,100%);max-height:95dvh;overflow:auto;padding:clamp(22px,5vw,36px);border:1px solid rgba(193,148,241,.5);border-radius:23px;background:linear-gradient(150deg,#291940,#140e26 73%);box-shadow:0 28px 100px rgba(0,0,0,.7)}
+body.party-page .party-guest-join-mark{display:grid;place-items:center;font-size:26px;width:48px;height:48px;border-radius:14px;color:#efcaff;background:rgba(191,132,248,.16);margin-bottom:15px}
+body.party-page .party-guest-join-card h2{font:800 clamp(24px,5vw,30px)/1.2 Outfit,sans-serif;margin:7px 0 10px;overflow-wrap:anywhere}
+body.party-page .party-guest-join-card p{color:#c8b8d9;font-size:13px;line-height:1.5}
+body.party-page .party-guest-join-form{display:grid;gap:9px;margin:21px 0 12px}
+body.party-page .party-guest-join-form label{font-size:12px;font-weight:700;color:#e7d7ff}
+body.party-page .party-guest-join-form input{width:100%;min-width:0;padding:12px 14px;border:1px solid rgba(185,147,238,.55);border-radius:12px;color:#f9f3ff;background:rgba(10,6,24,.8);outline-offset:3px}
+body.party-page .party-guest-join-form .btn{min-height:45px;margin-top:4px}
+body.party-page .party-guest-join-card .notice{color:#ffb3bb;margin:8px 0;overflow-wrap:anywhere}
+body.party-page .party-guest-signin{display:inline-block;margin-top:12px;font-size:12px;color:#e5c2ff;text-decoration:underline;text-underline-offset:3px}
+body.party-page.party-visitor .party-links a[href="/profile"],body.party-page.party-visitor .party-links a[href="/friends"]{display:none}
+body.party-page.party-visitor #originalTitle[hidden],body.party-page #partyTakeHost[hidden]{display:none!important}
+@media(max-width:620px){body.party-page .party-share-actions .btn{width:100%}body.party-page .party-guest-join-backdrop{padding:12px}}

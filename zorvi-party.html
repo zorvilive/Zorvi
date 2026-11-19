@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/zorvi-social.css?v=4">
-  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=readiness-20261119">
+  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=guest-lobbies-20261119">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
@@ -143,6 +143,14 @@
           <p class="intro">Your private cinema crew.</p>
           <div id="partyPeople" aria-live="polite"><p class="empty">Loading members…</p></div>
         </section>
+        <section class="panel party-link-panel" id="partySharePanel" hidden>
+          <div class="party-side-heading"><div class="party-side-heading-title"><span class="party-side-symbol" aria-hidden="true">↗</span><h2>Share your lobby</h2></div></div>
+          <p class="intro">Guests can join with a nickname. No Zorvi account needed.</p>
+          <label class="party-share-toggle"><input id="partyGuestLinkEnabled" type="checkbox"><span>Allow guests with a link</span></label>
+          <div class="party-share-actions"><button type="button" class="btn" id="partyCopyGuestLink">Copy guest link</button></div>
+          <p class="notice" id="partyShareStatus" role="status" aria-live="polite"></p>
+          <p class="muted small">Only share this link with people you trust. Up to 8 viewers including you.</p>
+        </section>
         <section class="panel party-invite-panel" id="invitePanel" hidden>
           <div class="party-side-heading"><div class="party-side-heading-title"><span class="party-side-symbol" aria-hidden="true">＋</span><h2>Invite a friend</h2></div></div>
           <p class="intro">Bring someone into this room.</p>
@@ -155,6 +163,22 @@
         </section>
 
       </aside>
+    </div>
+  </div>
+  <div class="party-guest-join-backdrop" id="partyGuestJoin" role="dialog" aria-modal="true" aria-labelledby="partyGuestJoinTitle" hidden>
+    <div class="party-guest-join-card">
+      <span class="party-guest-join-mark" aria-hidden="true">✦</span>
+      <p class="kicker">YOU'RE INVITED</p>
+      <h2 id="partyGuestJoinTitle">Join the watch party</h2>
+      <p id="partyGuestJoinInfo">Join this private cinema without creating an account.</p>
+      <form id="partyGuestJoinForm" class="party-guest-join-form">
+        <label for="partyGuestName">Your nickname</label>
+        <input id="partyGuestName" name="guestName" type="text" minlength="2" maxlength="24" autocomplete="nickname" placeholder="Choose a nickname" required>
+        <button class="btn" type="submit" id="partyGuestJoinSubmit">Join as guest</button>
+      </form>
+      <p id="partyGuestJoinError" class="notice" role="alert"></p>
+      <p class="muted small">The host controls playback. You can leave at any time.</p>
+      <a href="/login" class="party-guest-signin">Already have Zorvi? Sign in</a>
     </div>
   </div>
   <div class="party-guide-backdrop" id="partyGuide" role="dialog" aria-modal="true" aria-labelledby="partyGuideTitle" aria-describedby="partyGuideIntro" hidden>
@@ -171,6 +195,6 @@
   <script src="/assets/zorvi-source-choices.js?v=1" defer></script>
   <script src="/assets/zorvi-activity.js?v=activity-20261119b" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
-  <script src="/assets/zorvi-party-sync.js?v=watchtime-party-20261119" defer></script>
+  <script src="/assets/zorvi-party-sync.js?v=guest-lobbies-20261119" defer></script>
 </body>
 </html>

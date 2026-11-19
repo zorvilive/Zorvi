@@ -200,26 +200,30 @@
     function openPicker(friend){
       selectedFriend=friend;selectedMovie=null;resetEpisodes();
       lastPickerFocus=document.activeElement;
-      $('moviePickerSubtitle').textContent=`Choose a movie or episode to watch with @${friend.username}.`;
+      $('moviePickerSubtitle').textContent=friend?`Choose a movie or episode to watch with @${friend.username}.`:'Choose a movie or episode, then share your guest link.';
+      movieButton.textContent=friend?'Send invitation ✦':'Create lobby ✦';
       $('movieQuery').value='';pickerStatus('');picker.hidden=false;
       document.body.style.overflow='hidden';selectedMovieChanged();
       $('movieQuery').focus();void listMovies();
     }
     async function sendMovieInvite(){
-      if(pickerBusy||!selectedFriend||!selectedMovie||(selectedMovie.type==='tv'&&!selectedEpisodeVerified))return;
+      if(pickerBusy||!selectedMovie||(selectedMovie.type==='tv'&&!selectedEpisodeVerified))return;
       pickerBusy=true;selectedMovieChanged();
       pickerStatus(`Creating a private room for ${selectedMovie.title}…`);
       try{
         const room=await api('/api/party',{media_type:selectedMovie.type,media_id:selectedMovie.id,season_number:selectedMovie.type==='tv'?selectedSeason:0,episode_number:selectedMovie.type==='tv'?selectedEpisode:0,provider_id:$('moviePickerServer').value},'POST');
         if(!room?.id||!/^[a-f0-9]{32}$/.test(room.id))throw new Error('Could not create the watch room.');
-        try{await api(`/api/party/${room.id}/invite`,{user_id:selectedFriend.id},'POST');}
-        catch(e){await api(`/api/party/${room.id}/leave`,{},'POST').catch(()=>{});throw e;}
-        pickerStatus(`Invitation sent to @${selectedFriend.username}. Opening your room…`);
+        try{
+          if(selectedFriend)await api(`/api/party/${room.id}/invite`,{user_id:selectedFriend.id},'POST');
+          else await api(`/api/party/${room.id}/guest-access`,{enabled:true},'POST');
+        }catch(e){await api(`/api/party/${room.id}/leave`,{},'POST').catch(()=>{});throw e;}
+        pickerStatus(selectedFriend?`Invitation sent to @${selectedFriend.username}. Opening your room…`:'Your guest lobby is ready. Opening room…');
         location.assign(`/party/${room.id}`);
       }catch(e){pickerStatus(e.message,true);}
       finally{pickerBusy=false;selectedMovieChanged();}
     }
     movieButton.addEventListener('click',()=>void sendMovieInvite());
+    $('createLinkRoom').addEventListener('click',()=>openPicker(null));
     $('moviePickerClose').addEventListener('click',closePicker);
     $('moviePickerCancel').addEventListener('click',closePicker);
     picker.addEventListener('click',e=>{if(e.target===picker)closePicker();});
@@ -278,7 +282,7 @@
       for(const invite of response.party_invites||[])invitations.append(person(invite.title,'Invited by @'+invite.host,[
         btn('Join',async()=>{await api(`/api/party/${invite.id}/join`,{},'POST');location.assign(`/party/${invite.id}`);},''),
         btn('Ignore',async()=>{await api(`/api/party/${invite.id}/decline`,{},'POST');await redraw();})]));
-      const rooms=$('myParties');rooms.replaceChildren();if(!(parties.results||[]).length)empty(rooms,'No active rooms. Invite a friend from the Friends list.');
+      const rooms=$('myParties');rooms.replaceChildren();if(!(parties.results||[]).length)empty(rooms,'No rooms yet. Click Create lobby to share a link with guests.');
       for(const room of parties.results||[]){
         const actions=[btn('Open room',async()=>location.assign(`/party/${room.id}`),'')];
         if(room.is_host)actions.push(btn('Close room',async()=>{

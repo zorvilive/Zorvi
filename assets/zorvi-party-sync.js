@@ -28,13 +28,76 @@
   const request = async (path, body, method='GET') => {
     const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     const data=await response.json().catch(()=>({}));
-    if(response.status===401){location.assign('/login');throw new Error('Please sign in to join the party.');}
+    // An invited visitor may not have a Zorvi account. The guest join dialog handles 401.
+    if(response.status===401)throw new Error(data.error||'Join this room first.');
     if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);
     return data;
   };
   if(!roomId){$('partyTitle').textContent='Invalid watch-party address';return;}
 
   let room=null, currentSourceKey='', isHost=false, closed=false, busy=false;
+  let viewerIsGuest=false;
+  let guestJoinInProgress=false;
+  async function requestGuestEntry(){
+    const preview=await request(`/api/party/${roomId}/public`);
+    if(!preview.guest_join_enabled)throw new Error('Guest link is not available.');
+    const dialog=$('partyGuestJoin');
+    setText('partyGuestJoinTitle',`Join ${preview.title||'Watch Together'}`);
+    setText('partyGuestJoinInfo',`Hosted by ${preview.host}. Join without a Zorvi account.`);
+    setText('partyGuestJoinError','');
+    dialog.querySelector('.party-guest-signin').href='/login?return='+encodeURIComponent(location.pathname+location.search);
+    dialog.hidden=false;
+    document.body.classList.add('party-guest-joining');
+    $('partyGuestName').focus({preventScroll:true});
+    await new Promise(resolve=>{
+      const form=$('partyGuestJoinForm');
+      const handle=async event=>{
+        event.preventDefault();if(guestJoinInProgress)return;
+        guestJoinInProgress=true;
+        const button=$('partyGuestJoinSubmit');button.disabled=true;
+        setText('partyGuestJoinError','');
+        try{
+          await request(`/api/party/${roomId}/guest-join`,{name:$('partyGuestName').value.trim()},'POST');
+          form.removeEventListener('submit',handle);
+          dialog.hidden=true;document.body.classList.remove('party-guest-joining');
+          resolve();
+        }catch(error){setText('partyGuestJoinError',error.message);}
+        finally{guestJoinInProgress=false;button.disabled=false;}
+      };
+      form.addEventListener('submit',handle);
+    });
+  }
+  async function joinRoom(){
+    try{await request(`/api/party/${roomId}/join`,{},'POST');}
+    catch(error){
+      try{
+        await requestGuestEntry();
+        await request(`/api/party/${roomId}/join`,{},'POST');
+      }catch(guestError){
+        // Preserve the original signed-in Friends invitation behavior, while
+        // avoiding a login redirect for links explicitly shared with visitors.
+        if(!new URLSearchParams(location.search).has('guest')){
+          try{
+            const auth=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+            if(auth.status===401){
+              location.assign('/login?return='+encodeURIComponent(location.pathname+location.search));
+              return;
+            }
+          }catch(_){}
+        }
+        throw new Error(guestError.message||error.message);
+      }
+    }
+  }
+  async function copyRoomLink(){
+    const link=`${location.origin}/party/${roomId}?guest=1`;
+    try{await navigator.clipboard.writeText(link);setText('partyShareStatus','Guest link copied. Send it to your friends.');}
+    catch(_){
+      // Clipboard permission may be unavailable on an older browser.
+      const promptText=$('partyShareStatus');
+      promptText.textContent=`Copy this link: ${link}`;
+    }
+  }
   // The watch-page time tracker is loaded on this route but does not know
   // which title the party is watching until this controller emits the usual
   // Zorvi watch-page lifecycle events. Do this for BOTH host and guests;
@@ -763,7 +826,7 @@
     readyMembers=members.filter(m=>m.online&&!m.simulated&&m.role==='joined');
     readinessKnown=true;
     refreshHostReadiness();
-    const signature=JSON.stringify(members.map(m=>[m.id,m.username,m.role,Boolean(m.online),Boolean(m.simulated),m.player_status]));
+    const signature=JSON.stringify(members.map(m=>[m.id,m.username,m.role,Boolean(m.online),Boolean(m.simulated),Boolean(m.guest),m.player_status]));
     if(signature===membersSignature)return;
     membersSignature=signature;
     const root=$('partyPeople');const fragment=document.createDocumentFragment();
@@ -773,7 +836,7 @@
       const label=m.simulated?(m.role==='joined'?'Test bot · Joined (simulated)':'Test bot · Joining…'):
         m.role==='host'?'Host · '+(m.online?'Online':'Away'):
         m.role==='joined'?(m.online?(m.player_status==='playing'?'Watching':m.player_status==='ready'?'Ready':m.player_status==='opened'?'Player opened':m.player_status==='needs_tap'?'Needs a tap':m.player_status==='error'?'Player error':'Loading player…'):'Away'):m.role==='pending'?'Invited':'Left';
-      info.append(make('div','person-name','@'+(m.username||'Friend')),make('div','muted small',label));row.append(avatar,info);fragment.append(row);
+      info.append(make('div','person-name',(m.guest?'':'@')+(m.username||'Friend')+(m.guest?' · Guest':'')),make('div','muted small',label));row.append(avatar,info);fragment.append(row);
     }
     root.replaceChildren(fragment);
     setText('memberCount',`${members.filter(m=>m.role==='joined'||m.role==='host').length} / 8 MEMBERS`);
@@ -781,6 +844,8 @@
   function showHostLeft(){
     const show=Boolean(room&&!isHost&&!room.host_online);
     $('partyHostLeft').hidden=!show;
+    $('partyTakeHost').hidden=viewerIsGuest;
+    if(viewerIsGuest)setText('partyHostLeftDescription','The host has left and the movie is paused. You can leave the room.');
     document.body.classList.toggle('party-host-away',show);
     if(show){
       document.body.classList.remove('party-host');
@@ -824,8 +889,9 @@
     const p=data.party;if(!p||Number(p.state_version)<lastVersion)return;
     const previousProvider=room?.provider_id;
     const previousRoom=room;
-    lastVersion=Number(p.state_version);room=p;isHost=Boolean(data.viewer?.host);
-    reportWatchPage(p);
+    lastVersion=Number(p.state_version);room=p;isHost=Boolean(data.viewer?.host);viewerIsGuest=Boolean(data.viewer?.guest);
+    if(!viewerIsGuest)reportWatchPage(p);
+    document.body.classList.toggle('party-visitor',viewerIsGuest);
     document.body.classList.toggle('party-host',isHost);
     if(isHost&&!roomWasHost){
       roomWasHost=true;
@@ -853,6 +919,10 @@
     if($('partyHostTools').hidden===isHost)$('partyHostTools').hidden=!isHost;
     $('partyResync').hidden=!isHost;
     if($('invitePanel').hidden===isHost)$('invitePanel').hidden=!isHost;
+    $('partySharePanel').hidden=!isHost;
+    $('partyGuestLinkEnabled').checked=Boolean(isHost&&p.guest_access_enabled);
+    $('partyCopyGuestLink').disabled=!Boolean(isHost&&p.guest_access_enabled);
+    $('originalTitle').hidden=viewerIsGuest;
     // Do not override a dropdown the host is actively touching when a poll arrives.
     if(isHost && document.activeElement!==$('partyServerSelect') && $('partyServerSelect').value!==p.provider_id)$('partyServerSelect').value=p.provider_id;
     updateMembers(data.members);
@@ -913,13 +983,26 @@
   }
   async function boot(){
     try{
-      await request(`/api/party/${roomId}/join`,{},'POST');
+      await joinRoom();
       await request(`/api/party/${roomId}/presence`,{},'POST');
       await refresh(true);if(!room)return;
       openRoomEvents();
       await populateFriends();
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';status(e.message,true);return;}
     $('partyHelp').addEventListener('click',()=>showGuide(isHost?'host':'guest'));
+    $('partyGuestLinkEnabled').addEventListener('change',async()=>{
+      if(!isHost)return;
+      const check=$('partyGuestLinkEnabled');const enabled=check.checked;
+      check.disabled=true;
+      setText('partyShareStatus','Updating guest access…');
+      try{
+        await request(`/api/party/${roomId}/guest-access`,{enabled},'POST');
+        setText('partyShareStatus',enabled?'Guest link enabled. Share it with anyone you want to invite.':'Guest link closed to new visitors.');
+        await refresh(true);
+      }catch(error){check.checked=!enabled;setText('partyShareStatus',error.message);}
+      finally{check.disabled=false;}
+    });
+    $('partyCopyGuestLink').addEventListener('click',()=>{if(isHost&&room?.guest_access_enabled)void copyRoomLink();});
     $('partyGuideClose').addEventListener('click',hideGuide);
     $('partyGuide').addEventListener('click',event=>{if(event.target===$('partyGuide'))hideGuide();});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('partyGuide').hidden){event.preventDefault();hideGuide();}});
@@ -964,7 +1047,7 @@
     });
     $('partyLeaveOffline').addEventListener('click',async()=>{
       await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});
-      closed=true;closeTimers();location.assign('/friends');
+      closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');
     });
     $('partyResync').addEventListener('click',()=>{
       if(!isHost||closed||!room)return;
@@ -1009,7 +1092,7 @@
     });
     $('leaveParty').addEventListener('click',async()=>{
       if(isHost&&!confirm('End this party for everyone?'))return;
-      await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});closed=true;closeTimers();location.assign('/friends');
+      await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed){void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});reportPlayerStatus(localPlayerStatus,true);}},12000);

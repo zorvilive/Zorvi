@@ -7,10 +7,10 @@
   <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/zorvi-social.css?v=tvparty1">
+  <link rel="stylesheet" href="/assets/zorvi-social.css?v=guest-lobbies-20261119">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1"><script src="/assets/zorvi-christmas.js?v=1" defer></script>
   <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1"><script src="/assets/zorvi-invites.js?v=2" defer></script>
-  <script src="/assets/zorvi-social.js?v=tvparty1" defer></script>
+  <script src="/assets/zorvi-social.js?v=guest-lobbies-20261119" defer></script>
 </head>
 <body data-social-page="friends">
   <div class="container">
@@ -36,12 +36,12 @@
             <p class="notice" id="testFriendStatus" role="status"></p>
             <p class="muted small test-disclaimer">Simulated participant for admin testing only. It is not a logged-in viewer and does not play video.</p>
           </section>
-          <section class="panel"><h2>Your watch rooms</h2><p class="intro">Rejoin a room you've created or joined while it's still active.</p><div id="myParties"><p class="empty">Looking for active rooms…</p></div></section>
+          <section class="panel"><div class="panel-heading"><div><h2>Your watch rooms</h2><p class="intro">Create a link room or rejoin a room you already opened.</p></div><button class="btn small" type="button" id="createLinkRoom">＋ Create lobby</button></div><div id="myParties"><p class="empty">Looking for active rooms…</p></div></section>
         </div>
         <div class="stack">
           <section class="panel"><h2>Friend requests</h2><p class="intro">Only accepted friends can invite each other to a movie.</p><div id="incomingList"><p class="empty">Checking requests…</p></div><h3 class="small-label" style="margin:20px 0 8px">SENT REQUESTS</h3><div id="outgoingList"></div></section>
           <section class="panel"><h2>Movie invitations</h2><p class="intro">Click Join or Ignore. Invitations also pop up in the corner across Zorvi.</p><div id="partyInvites"><p class="empty">Checking invitations…</p></div></section>
-          <section class="panel friends-info"><div class="info-symbol" aria-hidden="true">✧</div><h2>Private by design</h2><p>Your email isn't shown to friends. Only invited people can enter your watch room. Synchronized playback is supported only when the source provides approved playback controls.</p></section>
+          <section class="panel friends-info"><div class="info-symbol" aria-hidden="true">✧</div><h2>Private by design</h2><p>Your email isn't shown to friends. Only invited friends can enter by default. Hosts can enable a guest link for viewers without an account. Synchronized playback depends on the video provider.</p></section>
         </div>
       </div>
     </div>
@@ -69,6 +69,5 @@
   </div>
   <link rel="stylesheet" href="/assets/zorvi-source-choices.css?v=1">
   <script src="/assets/zorvi-source-choices.js?v=1" defer></script>
-  <script src="/assets/zorvi-activity.js?v=activity-20261119b" defer></script>
 </body>
 </html>

@@ -101,3 +101,7 @@ body:before{content:'✦  ·   ✧     ·   ✦           ·    ✧';position:fi
 .movie-picker .picker-episode-fields label{min-width:0;display:grid;gap:6px;font-size:11px;font-weight:700;color:#c8b5dc}
 .movie-picker .picker-episode-fields select{width:100%;min-width:0;max-width:100%;background:#120d24;color:#f5ecff;border:1px solid rgba(194,159,234,.4);border-radius:10px;min-height:43px;padding:8px}
 @media(max-width:420px){.movie-picker .picker-episode-fields{grid-template-columns:1fr}.movie-picker .picker-episodes{padding:10px}}
+
+/* Guest lobby creation fits the existing Friends heading. */
+#friendsDashboard .panel-heading #createLinkRoom{flex:none;min-height:39px;white-space:nowrap}
+@media(max-width:540px){#friendsDashboard .panel-heading:has(#createLinkRoom){flex-wrap:wrap;align-items:flex-start}#friendsDashboard .panel-heading #createLinkRoom{width:100%}}

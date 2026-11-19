@@ -79,6 +79,22 @@
   <link rel="stylesheet" href="/assets/zorvi-personal-rails.css?v=1">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
+  <!-- Featured film cards may have longer titles; keep all actions inside the banner. -->
+  <style id="zorvi-featured-hero-fit">
+    @media (min-width: 761px) {
+      .zorvi-browse-page:not(.zorvi-mobile-ready) .hero {
+        height: auto;
+        min-height: clamp(465px, 59vh, 585px);
+      }
+      .zorvi-browse-page:not(.zorvi-mobile-ready) .hero-content {
+        padding-bottom: 72px;
+      }
+      .zorvi-browse-page.is-detail-page:not(.zorvi-mobile-ready) .hero {
+        height: auto;
+        min-height: clamp(500px, 69vh, 710px);
+      }
+    }
+  </style>
 </head>
 <body class="zorvi-browse-page">
   <section id="zorvi-load-error" role="alert">

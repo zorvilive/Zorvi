@@ -68,7 +68,7 @@
   function episodePlayerFailed(reason){
     if(!room||room.media_type!=='tv')return;
     const message=reason||'This episode has not started. Try another server.';
-    episodeFailureAt=Date.now();episodeFailureSource=currentSourceKey;
+    episodeFailureAt=Date.now();episodeFailureSource=currentSourceKey;reportPlayerStatus('error');
     if(isHost){
       if(pendingHostStart){clearPendingHostStart();sendState('pause',hostPosition());}
       $('partyVideoActions').hidden=false;
@@ -83,11 +83,56 @@
   }
   function clearPendingHostStart(){
     pendingHostStart=null;clearTimeout(pendingHostStartTimeout);pendingHostStartTimeout=null;
-    resetHostPlayButton();
+    resetHostPlayButton();refreshHostReadiness();
   }
   let polling=null,presence=null,ticker=null,frameStatusTimer=null,roomEvents=null,streamRefreshPending=false;
   let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null,lastHostOffline=false;
   let roomWasHost=false;
+  let localPlayerStatus='loading',lastPostedPlayerStatus='',lastPostedPlayerAt=0,frameOpenedAt=0;
+  let playerReportPending=false,pendingPlayerReport='',readyMembers=[],readinessKnown=false;
+  const acceptablePlayerStatuses=new Set(['opened','ready','playing']);
+  // A loaded iframe alone is only "opened". A provider event is needed for "ready".
+  function reportPlayerStatus(next,force=false){
+    if(!room||closed||!['loading','opened','ready','playing','needs_tap','error'].includes(next))return;
+    localPlayerStatus=next;
+    const now=Date.now();
+    if(playerReportPending){pendingPlayerReport=next;return;}
+    if(!force&&next===lastPostedPlayerStatus&&now-lastPostedPlayerAt<10500)return;
+    lastPostedPlayerAt=now;const previous=lastPostedPlayerStatus;lastPostedPlayerStatus=next;
+    playerReportPending=true;
+    void request(`/api/party/${roomId}/player-status`,{provider_id:room.provider_id,status:next,previous_status:previous},'POST')
+      .catch(()=>{lastPostedPlayerStatus='';}).finally(()=>{
+        playerReportPending=false;
+        const queued=pendingPlayerReport;pendingPlayerReport='';
+        if(queued&&queued!==lastPostedPlayerStatus)reportPlayerStatus(queued,true);
+      });
+  }
+  function playerReadyForHost(){
+    if(!room||!isHost)return true;
+    return readyMembers.every(m=>acceptablePlayerStatuses.has(m.player_status||'loading'));
+  }
+  function refreshHostReadiness(){
+    const label=$('partyReadiness');if(!label)return;
+    if(!isHost){label.hidden=true;return;}
+    label.hidden=false;
+    const waiting=readyMembers.filter(m=>!acceptablePlayerStatuses.has(m.player_status||'loading'));
+    const available=readyMembers.length-waiting.length;
+    if(!readinessKnown){label.textContent='Checking viewers…';}
+    else if(!readyMembers.length){label.textContent='No guests waiting · Ready to start';}
+    else if(waiting.length){
+      const names=waiting.map(m=>'@'+m.username).slice(0,2).join(', ');
+      const needsTap=waiting.some(m=>m.player_status==='needs_tap');
+      label.textContent=`${available}/${readyMembers.length} viewers loaded · ${names} ${needsTap?'needs to start their player':'is still loading'}`;
+    }else if(readyMembers.some(m=>m.player_status==='opened')){
+      label.textContent=`${available}/${readyMembers.length} players opened · Checking video readiness`;
+    }else{
+      label.textContent=`${available}/${readyMembers.length} viewers ready · You can press Play`;
+    }
+    const play=$('partyHostPlay');
+    if(play&&!pendingHostStart){play.disabled=readinessKnown&&!playerReadyForHost();
+      play.title=play.disabled?'Wait until connected viewers open their player':
+        readyMembers.some(m=>m.player_status==='opened')?'Player opened; video readiness is not yet confirmed':'';}
+  }
   let slowConnectionTimer=null;
   function showPending(button,pendingLabel){
     const original=button.textContent;
@@ -145,6 +190,7 @@
     frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;lastTimeSampleAt=0;playerReady=false;driftStartedAt=0;nativeDriftStartedAt=0;lastNativeGuestSeekAt=0;
     lastHostPlayPressedAt=0;lastHostRearmAt=0;lastGuestMediaReadyKickAt=0;
     guestEpisodePendingAt=0;episodeFailureAt=0;episodeFailureSource='';
+    localPlayerStatus='loading';lastPostedPlayerStatus='';lastPostedPlayerAt=0;frameOpenedAt=0;
     lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;guestUnexpectedStateAt=0;lastGuestRepairAt=0;lastGuestDesiredPlaying=null;resetGuestStart();browserBlocked=false;hostRequest=null;hostCommandAt=0;
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
@@ -173,7 +219,7 @@
       try{frame.contentWindow?.postMessage(message,iframeOrigin);return true;}catch(_){return false;}
     }
     if(room.provider_id==='cinesrcst'){
-      const choices={getStatus:'getCurrentTime',play:'play',pause:'pause',seek:'seek',mute:'setMuted',unmute:'setMuted'};
+      const choices={getStatus:'getCurrentTime',getDuration:'getDuration',play:'play',pause:'pause',seek:'seek',mute:'setMuted',unmute:'setMuted'};
       if(!choices[command])return false;
       const args=command==='seek'?[Math.max(0,Math.round(Number(time)*10)/10)]:command==='mute'?[true]:command==='unmute'?[false]:[];
       try{
@@ -278,6 +324,9 @@
     intent.attempts++;
   }
   function startHostWithOneClick(time){
+    if(!playerReadyForHost()){
+      refreshHostReadiness();status('Waiting for your friends to load their players.');return;
+    }
     if(!frame||!isFrameControlled()){status('This server cannot be played for everyone automatically.',true);return;}
     clearPendingHostStart();
     pendingHostStart={time,source:currentSourceKey,createdAt:Date.now(),lastAttemptAt:0,attempts:0};
@@ -311,6 +360,9 @@
     if(!isHost||!room)return;
     const time=Number.isFinite(seconds)?seconds:hostPosition();
     if(action==='play'){
+      if(!playerReadyForHost()){
+        refreshHostReadiness();status('Waiting for your friends to load their players.');return;
+      }
       if(room.source_kind==='video'&&video){
         // A direct-video play is activated by this actual host click.
         void video.play().then(()=>sendState('play',video.currentTime))
@@ -348,20 +400,22 @@
     video.setAttribute('aria-label',isHost?'Host video player':'Host-controlled group video');
     $('videoShell').replaceChildren(video);
     $('partyVideoActions').hidden=true;
+    reportPlayerStatus('loading',true);
     video.addEventListener('loadedmetadata',()=>{
+      reportPlayerStatus('ready');
       if(isHost&&!lastNativeRestore&&latest){
         lastNativeRestore=true;suppressNativeEvents=Date.now()+1500;
         try{video.currentTime=sharedTime();}catch(_){}
         if(room.is_playing)sendState('pause',video.currentTime);
       }else if(!isHost)void followNative(true);
     });
-    video.addEventListener('playing',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('play',video.currentTime);});
-    video.addEventListener('pause',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('pause',video.currentTime);});
+    video.addEventListener('playing',()=>{reportPlayerStatus('playing');if(isHost&&Date.now()>suppressNativeEvents)sendState('play',video.currentTime);});
+    video.addEventListener('pause',()=>{if(video.readyState>=1)reportPlayerStatus('ready');if(isHost&&Date.now()>suppressNativeEvents)sendState('pause',video.currentTime);});
     video.addEventListener('seeked',()=>{if(isHost&&Date.now()>suppressNativeEvents)sendState('seek',video.currentTime);else if(!isHost)void followNative();});
     video.addEventListener('timeupdate',()=>{if(isHost&&Date.now()>suppressNativeEvents&&room.is_playing)sendState('sync',video.currentTime);});
     video.addEventListener('waiting',()=>{if(isHost&&!video.paused)sendState('pause',video.currentTime);});
     video.addEventListener('ended',()=>{if(isHost)sendState('pause',video.currentTime);});
-    video.addEventListener('error',()=>status('Video file could not load for this room.',true));
+    video.addEventListener('error',()=>{reportPlayerStatus('error');status('Video file could not load for this room.',true);});
     video.addEventListener('ratechange',()=>{if(video.playbackRate!==1)video.playbackRate=1;});
     status(isHost?'You control playback for everyone.':'Ready to watch.');
     return true;
@@ -374,6 +428,7 @@
     frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;
     frame.referrerPolicy='strict-origin-when-cross-origin';
     iframeOrigin=url.origin;frame.src=url.href;
+    reportPlayerStatus('loading',true);
     $('videoShell').replaceChildren(frame);
     $('partyVideoActions').hidden=true;
     $('enablePartyPlayback').hidden=true;
@@ -382,9 +437,12 @@
     $('partyMute').disabled=p.sync_capability==='plain';
     attachedFrame.addEventListener('load',()=>{
       if(frame!==attachedFrame)return;
-      frameReady=true;
+      frameReady=true;frameOpenedAt=Date.now();
+      // Loading the iframe shell is observable, but is NOT evidence of usable media.
+      reportPlayerStatus('opened');
       if(['documented','experimental'].includes(p.sync_capability)){
         if(['vidspark','vidscene','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
+        if(p.provider_id==='cinesrcst')sendToFrame('getDuration');
         if(p.provider_id==='cinesrcst' && latest){
           // New rooms begin at zero; guests joining an active room seek to its clock.
           // This avoids carrying a previous session's player position when the API obeys seek.
@@ -414,6 +472,7 @@
     if(p.source_kind==='video'&&p.source_url)okay=setupVideo(p.source_url);
     else if(p.source_kind==='embed'&&p.source_url)okay=setupFrame(p);
     if(!okay){
+      reportPlayerStatus('error');
       $('videoShell').replaceChildren(make('div','video-none','This server has no usable media source for the selected title.'));
       status('Host: select another server to start the party.',true);
     }
@@ -462,6 +521,7 @@
       if(['ready','loadedmetadata','timeupdate','play','pause','playing','seeked'].includes(action))playerReady=true;
       if(action==='response'){
         if(root.command==='getCurrentTime'){rawTime=root.result;playerReady=true;}
+        else if(root.command==='getDuration'&&Number(root.result)>0)playerReady=true;
         else if(root.command==='getPaused'&&typeof root.result==='boolean')reportedPlaying=!root.result;
       } else rawTime=root.currentTime;
     }else{
@@ -474,7 +534,31 @@
     const t=rawTime===undefined||rawTime===null?NaN:Number(rawTime);
     if(Number.isFinite(t)&&t>=0&&t<=86400){reportedTime=t;lastTimeSampleAt=Date.now();}
     if(['play','playing'].includes(action))reportedPlaying=true;
-    if(['pause','paused','ended','completed'].includes(action))reportedPlaying=false;
+    // Provider-originated events distinguish usable players from a loaded iframe shell.
+    // A mere "pause" on page load is not enough; playerstatus must include a real duration.
+    const duration=Number(payload?.duration??root?.duration);
+    const mediaConfirmed=['ready','loadedmetadata','timeupdate','playing','play','seeked'].includes(action)||
+      (action==='playerstatus'&&Number.isFinite(duration)&&duration>0)||
+      (room.provider_id==='cinesrcst'&&action==='response'&&root.command==='getDuration'&&Number(root.result)>0);
+    if(mediaConfirmed&&localPlayerStatus!=='playing')reportPlayerStatus('ready');
+    if(['play','playing'].includes(action)){
+      reportPlayerStatus('playing');
+      if(browserBlocked&&room.provider_id==='cinesrcst'&&!isHost){
+        $('partyVideoActions').hidden=false;$('partyMute').textContent='Unmute';
+        status('Playback started muted. Tap Unmute for sound.');
+      }
+    }
+    if(['pause','paused','ended','completed'].includes(action)){
+      reportedPlaying=false;
+      if(playerReady&&localPlayerStatus==='playing')reportPlayerStatus('ready');
+    }
+    // A user-initiated seek inside a guest iframe is never authoritative.
+    // Return to the host immediately, subject to a short anti-loop safeguard.
+    if(!isHost&&['seeked','seeking'].includes(action)&&Number.isFinite(reportedTime)&&latest&&
+       Math.abs(reportedTime-sharedTime())>2 && Date.now()-lastSeekCommand>1800){
+      const position=sharedTime();
+      if(sendToFrame('seek',position)){lastSeekCommand=Date.now();lastSeekTarget=position;}
+    }
     lastTelemetryAt=Date.now();
     if(!isHost&&playerReady&&!wasReady)followFrame(true,'initial');
     // The FIRST host Play must align + start each guest automatically, without
@@ -536,7 +620,7 @@
     }else if(reportedPlaying===true){
       // Confirmed movie playback: stop startup retries immediately. Host commands
       // after this point use the normal low-frequency sync path.
-      resetGuestStart();browserBlocked=false;$('enablePartyPlayback').hidden=true;
+      resetGuestStart();$('enablePartyPlayback').hidden=true;
     }
     syncLabel();
   }
@@ -581,9 +665,12 @@
       if(needSeek && (playerReady||action==='seek'||explicitStart||(action==='initial'&&room.media_type==='tv')) && (action==='seek'||explicitStart||at-lastSeekCommand>=2200)){
         if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;}
       }
-    }else if(desired&&reportedPlaying===true&&freshTelemetry&&Number.isFinite(drift)&&drift>15){
+    }else if(freshTelemetry&&Number.isFinite(drift)&&drift>3.5&&(reportedPlaying===true||!desired)){
       if(!driftStartedAt)driftStartedAt=at;
-      if(at-driftStartedAt>9000 && at-lastSeekCommand>60000){
+      // Large independent seeks revert within ~1 second; smaller natural drift
+      // is corrected more gently to avoid buffering/repeated seek loops.
+      const sustained=drift>12?1100:3500;
+      if(at-driftStartedAt>sustained && at-lastSeekCommand>4500){
         if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;driftStartedAt=0;}
       }
     }else driftStartedAt=0;
@@ -607,22 +694,30 @@
     // A bounded initial warmup: never keep calling Play every 5 seconds.
     // Once the player reports 'playing', all startup retries stop.
     if(desired&&guestStartTries>0&&reportedPlaying!==true){
+      // On CineSrc, try an explicitly supported muted start once if audible autoplay
+      // was rejected. This may work under browser policy, but cannot be guaranteed.
+      if(room.provider_id==='cinesrcst'&&guestStartTries===2&&at-guestStartLastAt>=2000&&!browserBlocked){
+        sendToFrame('mute');browserBlocked=true;
+        if(sendToFrame('play')){sentGuestStart(at);lastControlCommand=at;}
+      }
       if(guestStartTries<3 && at-guestStartLastAt>=3000 && at-guestStartFirstAt<11000){
         if(sendToFrame('play')){sentGuestStart(at);lastControlCommand=at;}
         return;
       }
       if(guestStartTries>=3 && at-guestStartLastAt>=3000 && !guestStartNotice){
         guestStartNotice=true;
+        reportPlayerStatus('needs_tap');
         showPlaybackHelp(room.media_type==='tv'?'▶ Enable episode playback':'▶ Enable playback');
-        status('If your video has not started, tap Enable playback once.',true);
+        status('Tap Play inside the video once if your player is still waiting.',true);
       }
     }
     if(episodePreparing()&&reportedPlaying!==true){
       if(!guestEpisodePendingAt)guestEpisodePendingAt=at;
       if(at-guestEpisodePendingAt>12500&&!guestStartNotice){
         guestStartNotice=true;
+        reportPlayerStatus('needs_tap');
         showPlaybackHelp('▶ Enable episode playback');
-        status('Episode not playing? Tap Enable episode playback once or ask the host to switch servers.');
+        status('Episode not playing? Tap Play inside the video once or ask the host to switch servers.');
       }
     }else guestEpisodePendingAt=0;
     if(!freshTelemetry||reportedPlaying===null||reportedPlaying===desired){guestUnexpectedStateAt=0;return;}
@@ -637,7 +732,10 @@
   function updateMembers(list){
     const members=list||[];
     // Presence changes matter; identical member data does not need a DOM rebuild.
-    const signature=JSON.stringify(members.map(m=>[m.id,m.username,m.role,Boolean(m.online),Boolean(m.simulated)]));
+    readyMembers=members.filter(m=>m.online&&!m.simulated&&m.role==='joined');
+    readinessKnown=true;
+    refreshHostReadiness();
+    const signature=JSON.stringify(members.map(m=>[m.id,m.username,m.role,Boolean(m.online),Boolean(m.simulated),m.player_status]));
     if(signature===membersSignature)return;
     membersSignature=signature;
     const root=$('partyPeople');const fragment=document.createDocumentFragment();
@@ -646,7 +744,7 @@
       const info=make('div','person-copy');
       const label=m.simulated?(m.role==='joined'?'Test bot · Joined (simulated)':'Test bot · Joining…'):
         m.role==='host'?'Host · '+(m.online?'Online':'Away'):
-        m.role==='joined'?(m.online?'Watching':'Away'):m.role==='pending'?'Invited':'Left';
+        m.role==='joined'?(m.online?(m.player_status==='playing'?'Watching':m.player_status==='ready'?'Ready':m.player_status==='opened'?'Player opened':m.player_status==='needs_tap'?'Needs a tap':m.player_status==='error'?'Player error':'Loading player…'):'Away'):m.role==='pending'?'Invited':'Left';
       info.append(make('div','person-name','@'+(m.username||'Friend')),make('div','muted small',label));row.append(avatar,info);fragment.append(row);
     }
     root.replaceChildren(fragment);
@@ -694,11 +792,37 @@
     try{if(sessionStorage.getItem(`zorvi-guide-${roomId}-${role}`)==='seen')return;}catch(_){}
     showGuide(role,true);
   }
+  // Same watch-page analytics used by the main player. A party counts only when
+  // the participant is signed in and its page is visible; no IP-based tracking.
+  let trackedPartyMediaKey = '';
+  function updatePartyWatchPage(p) {
+    if (!p || !['movie', 'tv'].includes(p.media_type)) return;
+    const id = Number(p.media_id);
+    const season = p.media_type === 'tv' ? Number(p.season_number) : 0;
+    const episode = p.media_type === 'tv' ? Number(p.episode_number) : 0;
+    if (!Number.isSafeInteger(id) || id <= 0 || !Number.isInteger(season) ||
+        !Number.isInteger(episode) || (p.media_type === 'tv' && (!season || !episode))) return;
+    const key = [p.media_type, id, season, episode].join(':');
+    if (key === trackedPartyMediaKey) return;
+    const eventName = trackedPartyMediaKey ? 'zorvi:watch-page-changed' : 'zorvi:watch-page-opened';
+    trackedPartyMediaKey = key;
+    document.dispatchEvent(new CustomEvent(eventName, { detail: {
+      media_type: p.media_type, media_id: id, season_number: season,
+      episode_number: episode, title: String(p.title || '').slice(0, 250)
+    }}));
+  }
+  function closePartyWatchPage() {
+    if (!trackedPartyMediaKey) return;
+    trackedPartyMediaKey = '';
+    document.dispatchEvent(new Event('zorvi:watch-page-closed'));
+  }
+
   function updateRoom(data,requestAt){
     const p=data.party;if(!p||Number(p.state_version)<lastVersion)return;
     const previousProvider=room?.provider_id;
     const previousRoom=room;
     lastVersion=Number(p.state_version);room=p;isHost=Boolean(data.viewer?.host);
+    updatePartyWatchPage(p);
     document.body.classList.toggle('party-host',isHost);
     if(isHost&&!roomWasHost){
       roomWasHost=true;
@@ -734,6 +858,7 @@
     applyCinema();
     const newSource=[p.provider_id,p.source_kind,p.source_url].join('|')!==currentSourceKey;
     mountSource(p);
+    if(!newSource&&Date.now()-lastPostedPlayerAt>10000)reportPlayerStatus(localPlayerStatus,true);
     if(!isHost&&supportsControl(p)){
       const hostCommand=isExplicitHostTransition(previousRoom,p,newSource);
       if(video)void followNative(hostCommand);
@@ -774,7 +899,7 @@
       void fetch(url,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:'{}'});
     }catch(_){}
   }
-  function closeTimers(){for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
+  function closeTimers(){closePartyWatchPage();for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
   async function populateFriends(){
     if(!isHost)return;
     const overview=await request('/api/social/overview');const dropdown=$('friendSelect');
@@ -860,14 +985,19 @@
           const startNow=Boolean((room.is_playing||episodePreparing())&&room.host_online);
           sendToFrame(startNow?'play':'pause');
           if(startNow)sentGuestStart(Date.now());
-          status('Trying to start your video. If it stays paused, press Play inside the video once.');
+          status('Trying to start your video. If it stays paused, tap Play inside the video once.');
         }
       }
     });
     $('partyFullscreen').addEventListener('click',requestLocalFullscreen);
     $('partyMute').addEventListener('click',()=>{
       if(video){video.muted=!video.muted;$('partyMute').textContent=video.muted?'Unmute':'Mute';}
-      else if(frame&&frameReady&&iframeOrigin&&room?.provider_id==='vidsrcsh'){frame.contentWindow?.postMessage({player:true,action:'mute'},iframeOrigin);$('partyMute').textContent='Muted';}
+      else if(frame&&frameReady&&iframeOrigin&&room?.provider_id==='cinesrcst'){
+        sendToFrame(browserBlocked?'unmute':'mute');browserBlocked=!browserBlocked;
+        $('partyMute').textContent=browserBlocked?'Unmute':'Mute';
+      }else if(frame&&frameReady&&iframeOrigin&&room?.provider_id==='vidsrcsh'){
+        frame.contentWindow?.postMessage({player:true,action:'mute'},iframeOrigin);$('partyMute').textContent='Muted';
+      }
     });
     $('inviteForm').addEventListener('submit',async event=>{
       event.preventDefault();const selected=$('friendSelect').value,other=selected==='test-bot'?'test-bot':Number(selected);
@@ -879,8 +1009,14 @@
       await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});closed=true;closeTimers();location.assign('/friends');
     });
     polling=setInterval(()=>void refresh(),1500);
-    presence=setInterval(()=>{if(!closed)void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
+    presence=setInterval(()=>{if(!closed){void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});reportPlayerStatus(localPlayerStatus,true);}},12000);
     ticker=setInterval(()=>{if(closed||document.visibilityState!=='visible')return;syncLabel();
+      if(!isHost&&frame&&frameReady&&frameOpenedAt&&localPlayerStatus==='opened'&&
+         Date.now()-frameOpenedAt>9500){
+        reportPlayerStatus('needs_tap');
+        showPlaybackHelp('▶ Enable playback');
+        status('Your player may need one tap inside the video before the host can start.');
+      }
       if(isHost&&episodePreparing()&&!pendingHostStart&&reportedPlaying!==true&&Date.now()-Number(room.state_at)>13000&&episodeFailureSource!==currentSourceKey){
         episodePlayerFailed('Episode did not start. Try Play inside the video once or change servers.');
       }if(isHost&&hostRequest)reconcileHost();if(isHost&&pendingHostStart&&Date.now()-pendingHostStart.lastAttemptAt>2400)attemptPendingHostStart();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);

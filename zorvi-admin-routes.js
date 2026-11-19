@@ -57,10 +57,11 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     )`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_page_time_user
       ON zorvi_watch_page_time(user_id)`);
-    // One active watch page per signed-in account prevents multiple tabs from
-    // simultaneously adding time. Sessions are identified by browser-generated UUIDs.
+    // Track every device/tab session independently. Keeping the account id on
+    // every row attributes all sessions to the same signed-in account without
+    // allowing a second device to overwrite the first.
     await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_page_sessions (
-      user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       session_id TEXT NOT NULL,
       media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
       media_id BIGINT NOT NULL,
@@ -68,8 +69,31 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       episode_number INTEGER NOT NULL,
       title TEXT NOT NULL DEFAULT '',
       last_ping_at BIGINT NOT NULL,
-      credited_seconds DOUBLE PRECISION NOT NULL DEFAULT 0
+      credited_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+      PRIMARY KEY(user_id, session_id)
     )`);
+    // Upgrade existing production tables in place: the old one-row-per-user
+    // primary key must become (user_id, session_id). Existing rows are retained.
+    // One DO statement keeps the transition atomic and safe to repeat at boot.
+    await query(`DO $migration$
+      DECLARE existing_key TEXT;
+      BEGIN
+        -- Serialize first-boot upgrades if multiple Render instances start together.
+        PERFORM pg_advisory_xact_lock(hashtext('zorvi_watch_page_sessions_pk_migration'));
+        SELECT conname INTO existing_key FROM pg_constraint
+        WHERE conrelid = 'zorvi_watch_page_sessions'::regclass
+          AND contype = 'p'
+          AND pg_get_constraintdef(oid) = 'PRIMARY KEY (user_id)';
+        IF existing_key IS NOT NULL THEN
+          EXECUTE format('ALTER TABLE zorvi_watch_page_sessions DROP CONSTRAINT %I', existing_key);
+          ALTER TABLE zorvi_watch_page_sessions
+            ADD CONSTRAINT zorvi_watch_page_sessions_pkey
+            PRIMARY KEY(user_id, session_id);
+        END IF;
+      END
+    $migration$`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_watch_page_sessions_last_ping
+      ON zorvi_watch_page_sessions(last_ping_at)`);
   }
 
   // A signed-in browser reports visibility once a minute, no IP addresses and
@@ -107,41 +131,49 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     const title = (body.title || '').replaceAll('\u0000', '').trim().slice(0, 250) || 'Untitled';
     const values = [req.user.id, sessionId, type, mediaId, season, episode, now];
     if (action === 'start') {
+      // Bound abandoned rows left by crashed browsers without touching active
+      // sessions. Fresh starts are independent for every browser/device.
+      await query(`DELETE FROM zorvi_watch_page_sessions
+        WHERE last_ping_at < $1`, [now - 30 * 60 * 1000]);
       await query(`INSERT INTO zorvi_watch_page_sessions
         (user_id,session_id,media_type,media_id,season_number,episode_number,title,last_ping_at)
         VALUES($1,$2,$3,$4,$5,$6,$8,$7)
-        ON CONFLICT(user_id) DO UPDATE SET session_id=EXCLUDED.session_id,
-          media_type=EXCLUDED.media_type,media_id=EXCLUDED.media_id,
-          season_number=EXCLUDED.season_number,episode_number=EXCLUDED.episode_number,
-          title=EXCLUDED.title,last_ping_at=EXCLUDED.last_ping_at,credited_seconds=0`,
-        [...values, title]);
+        ON CONFLICT(user_id,session_id) DO NOTHING`, [...values, title]);
       return res.status(204).end();
     }
 
-    // Atomic conditional update prevents stale tabs from crediting time after
-    // another watch page has become the active session. Cap gaps from sleeping
-    // devices or background throttling to 30 seconds per heartbeat.
-    const updated = await query(`UPDATE zorvi_watch_page_sessions SET
-      credited_seconds=LEAST(30.0,GREATEST(0.0,($7-last_ping_at)/1000.0)),
-      last_ping_at=$7
-      WHERE user_id=$1 AND session_id=$2 AND media_type=$3 AND media_id=$4
-        AND season_number=$5 AND episode_number=$6
-      RETURNING credited_seconds,title`, values);
-    if (updated.rows.length) {
-      const seconds = Number(updated.rows[0].credited_seconds);
-      if (seconds > 0) {
-        await query(`INSERT INTO zorvi_watch_page_time
-          (user_id,media_type,media_id,season_number,episode_number,title,page_seconds,last_seen_at)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-          ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
-          DO UPDATE SET page_seconds=zorvi_watch_page_time.page_seconds+EXCLUDED.page_seconds,
-            title=EXCLUDED.title,last_seen_at=EXCLUDED.last_seen_at`,
-          [req.user.id,type,mediaId,season,episode,updated.rows[0].title,seconds,now]);
+    // A single PostgreSQL statement updates the right browser session AND
+    // credits watch time atomically. Failure cannot advance last_ping_at while
+    // silently losing the corresponding watch-time increment. The elapsed
+    // credit remains capped at 30 seconds for suspended/background devices.
+    const recorded = await query(`WITH measured AS (
+      UPDATE zorvi_watch_page_sessions s SET
+        credited_seconds=LEAST(30.0,GREATEST(0.0,($7-s.last_ping_at)/1000.0)),
+        last_ping_at=$7
+      WHERE s.user_id=$1 AND s.session_id=$2 AND s.media_type=$3 AND s.media_id=$4
+        AND s.season_number=$5 AND s.episode_number=$6
+      RETURNING s.credited_seconds, s.title
+    ), credited AS (
+      INSERT INTO zorvi_watch_page_time
+        (user_id,media_type,media_id,season_number,episode_number,title,page_seconds,last_seen_at)
+      SELECT $1,$3,$4,$5,$6,measured.title,measured.credited_seconds,$7
+      FROM measured WHERE measured.credited_seconds > 0
+      ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
+      DO UPDATE SET page_seconds=zorvi_watch_page_time.page_seconds+EXCLUDED.page_seconds,
+        title=EXCLUDED.title,last_seen_at=EXCLUDED.last_seen_at
+      RETURNING 1
+    ) SELECT (SELECT COUNT(*) FROM measured)::integer AS matched`, values);
+    if (!Number(recorded.rows[0]?.matched)) {
+      if (action === 'heartbeat') {
+        // The client can recover after stale-session cleanup, a restart, or a
+        // missed start; don't falsely acknowledge an unrecorded heartbeat.
+        return res.status(409).json({ error: 'Watch session needs restarting', code: 'WATCH_SESSION_MISSING' });
       }
-      if (action === 'stop') {
-        await query(`DELETE FROM zorvi_watch_page_sessions
-          WHERE user_id=$1 AND session_id=$2`, [req.user.id,sessionId]);
-      }
+      return res.status(204).end(); // A repeated stop is harmless.
+    }
+    if (action === 'stop') {
+      await query(`DELETE FROM zorvi_watch_page_sessions
+        WHERE user_id=$1 AND session_id=$2`, [req.user.id,sessionId]);
     }
     return res.status(204).end();
   }));

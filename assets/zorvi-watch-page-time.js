@@ -1,78 +1,136 @@
 'use strict';
-/* Signed-in watch-page dwell analytics. Counts visible overlay time only.
- * This is NOT video playback time and does not change Continue Watching. */
+/* Signed-in time on visible movie/episode pages, including Watch Together.
+ * Measures page presence, NOT actual playback, and never changes Continue Watching. */
 (() => {
   const API = '/api/watch-page/ping';
   const PERIOD = 15000;
+  const RETRY = 15000;
   let active = null;
+  let currentIdentity = null;
+  const visible = () => document.visibilityState !== 'hidden';
   const valid = d => d && ['movie','tv'].includes(d.media_type) &&
     Number.isSafeInteger(d.media_id) && d.media_id > 0 &&
     Number.isInteger(d.season_number) && Number.isInteger(d.episode_number) &&
     (d.media_type !== 'tv' || (d.season_number > 0 && d.episode_number > 0));
+  const identityKey = d => `${d.media_type}/${d.media_id}/${d.season_number}/${d.episode_number}`;
 
-  async function send(item, action, final = false) {
-    if (!item.authorized) return;
-    const body = JSON.stringify({ ...item.identity, session_id: item.id, action });
-    // Serialize start, heartbeats, and stop for each session to avoid races.
-    const request = () => fetch(API, {
-      method: 'POST', credentials: 'same-origin', keepalive: final, cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' }, body
-    }).then(response => {
-      if (response.status === 401) item.authorized = false;
-      if (!response.ok) throw new Error('Watch-page tracking unavailable');
-    });
-    item.queue = item.queue.catch(() => {}).then(request);
-    try { await item.queue; } catch (_) { /* Best effort, no impact on video. */ }
+  function newId() {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    // Secure UUID v4 fallback for older mobile browsers and television webviews.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const h = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+  }
+  const payload = (item, action) => JSON.stringify({
+    ...item.identity, session_id: item.id, action
+  });
+  async function request(item, action, final = false) {
+    const body = payload(item, action);
+    const send = async () => {
+      const controller = !final && typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
+      try {
+        const response = await fetch(API, {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          keepalive: final, headers: { 'Content-Type': 'application/json' },
+          body, ...(controller ? { signal: controller.signal } : {})
+        });
+        if (response.status === 401) {
+          item.authorized = false; item.started = false;
+          item.retryAt = Date.now() + RETRY;
+        } else if (response.status === 409 && action === 'heartbeat') {
+          // The server cleaned up this browser's previous session (or its
+          // initial start was lost). Restore it automatically; other devices
+          // on this account are completely independent.
+          item.started = false;
+          item.retryAt = Date.now() + 1000;
+        }
+        return response.ok;
+      } catch (_) { return false; }
+      finally { if (timer) clearTimeout(timer); }
+    };
+    // Serialize this browser's start, heartbeat and stop, even on slow mobile networks.
+    item.queue = item.queue.catch(() => {}).then(send);
+    return item.queue;
   }
   function end(final = false) {
     if (!active) return;
-    const previous = active;
+    const item = active;
     active = null;
-    if (previous.authorized) void send(previous, 'stop', final);
+    if (!item.authorized) return;
+    if (final && navigator.sendBeacon && item.started) {
+      // On mobile backgrounding/pagehide, a beacon survives page teardown.
+      try {
+        const body = new Blob([payload(item, 'stop')], { type: 'application/json' });
+        if (navigator.sendBeacon(API, body)) return;
+      } catch (_) { /* Fall back to the request queue. */ }
+    }
+    void request(item, 'stop', final);
   }
-  async function begin(identity) {
-    if (!valid(identity) || document.visibilityState !== 'visible') return;
+  async function start(item) {
+    if (item.checking || active !== item || !visible() || Date.now() < item.retryAt) return;
+    item.checking = true;
+    try {
+      const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('Authentication unavailable');
+      const data = await response.json();
+      if (active !== item || !visible()) return;
+      if (!data.user) { item.retryAt = Date.now() + 60000; return; }
+      item.authorized = true;
+      if (await request(item, 'start')) {
+        item.started = true;
+        // A page may close during a slow first start; don't leave that session open.
+        if (active !== item || !visible()) void request(item, 'stop', true);
+      } else {
+        item.started = false;
+        item.retryAt = Date.now() + RETRY;
+      }
+    } catch (_) { item.retryAt = Date.now() + RETRY; }
+    finally { item.checking = false; }
+  }
+  function begin(identity) {
+    if (!valid(identity) || !visible()) return;
+    if (active && identityKey(active.identity) === identityKey(identity)) return;
     end();
     const item = {
-      id: crypto.randomUUID(),
-      identity: { media_type: identity.media_type, media_id: identity.media_id,
+      id: newId(), identity: {
+        media_type: identity.media_type, media_id: identity.media_id,
         season_number: identity.season_number, episode_number: identity.episode_number,
-        title: String(identity.title || '').slice(0, 250) },
-      authorized: false, queue: Promise.resolve()
+        title: String(identity.title || '').slice(0, 250)
+      },
+      authorized: false, started: false, checking: false, retryAt: 0,
+      queue: Promise.resolve()
     };
     active = item;
-    try {
-      const response = await fetch('/api/auth/me', { credentials:'same-origin', cache:'no-store' });
-      if (!response.ok) return;
-      const data = await response.json();
-      if (active !== item || document.visibilityState !== 'visible' || !data.user) return;
-      item.authorized = true;
-      void send(item, 'start');
-    } catch (_) { /* Signed-out and offline visitors are not tracked. */ }
+    void start(item);
   }
-  let currentIdentity = null;
-  document.addEventListener('zorvi:watch-page-opened', event => {
+  function onOpen(event) {
     if (!valid(event.detail)) return;
     currentIdentity = event.detail;
-    void begin(currentIdentity);
-  });
-  document.addEventListener('zorvi:watch-page-changed', event => {
-    if (!valid(event.detail)) return;
-    currentIdentity = event.detail;
-    void begin(currentIdentity);
-  });
+    begin(currentIdentity);
+  }
+  document.addEventListener('zorvi:watch-page-opened', onOpen);
+  document.addEventListener('zorvi:watch-page-changed', onOpen);
   document.addEventListener('zorvi:watch-page-closed', () => {
     currentIdentity = null;
     end();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') end(true);
-    else if (currentIdentity) void begin(currentIdentity);
+    if (!visible()) end(true);
+    else if (currentIdentity) begin(currentIdentity);
   });
   window.addEventListener('pagehide', () => end(true));
+  window.addEventListener('pageshow', () => { if (visible() && currentIdentity) begin(currentIdentity); });
+  window.addEventListener('online', () => { if (active && !active.started) void start(active); });
   setInterval(() => {
-    if (active?.authorized && document.visibilityState === 'visible') {
-      void send(active, 'heartbeat');
-    }
+    if (!visible() || !active) return;
+    if (!active.started) { void start(active); return; }
+    const item = active;
+    void request(item, 'heartbeat').then(ok => {
+      // A temporary network failure must not permanently disable another user.
+      if (!ok && active === item && item.started) item.retryAt = Date.now() + RETRY;
+    });
   }, PERIOD);
 })();

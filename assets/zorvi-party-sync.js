@@ -65,7 +65,7 @@
     pendingHostStart=null;clearTimeout(pendingHostStartTimeout);pendingHostStartTimeout=null;
     resetHostPlayButton();
   }
-  let polling=null,presence=null,ticker=null,frameStatusTimer=null;
+  let polling=null,presence=null,ticker=null,frameStatusTimer=null,roomEvents=null,streamRefreshPending=false;
   let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null;
   let slowConnectionTimer=null;
   function showPending(button,pendingLabel){
@@ -170,17 +170,23 @@
     try{frame.contentWindow?.postMessage(message,iframeOrigin);return true;}catch(_){return false;}
   }
   function sendState(action,seconds){
-    if(!isHost||closed||!room||!['play','pause','seek','sync'].includes(action))return;
+    if(!isHost||closed||!room||!['play','pause','seek','sync','resync'].includes(action))return;
     if(!Number.isFinite(seconds)||seconds<0||seconds>86400)return;
     const at=Date.now();
     if(action==='sync'&&at-lastSentProgress<4500)return;
     if(action==='sync')lastSentProgress=at;
     // Serialized writes keep delayed progress reports from overtaking a host pause.
     sendQueue=sendQueue.catch(()=>{}).then(()=>request(`/api/party/${roomId}/state`,{
-      action,position_seconds:Math.round(seconds*10)/10
+      action,position_seconds:Math.round(seconds*10)/10,
+      ...(action==='resync'?{is_playing:video?!video.paused:reportedPlaying===null?Boolean(room.is_playing):reportedPlaying}:{})
     },'POST')).then(()=>{if(action!=='sync')void refresh(true);}).catch(e=>status('Could not share playback state: '+e.message,true));
   }
-  function hostPosition(){return video?video.currentTime:Number.isFinite(reportedTime)?reportedTime:sharedTime();}
+  function hostPosition(){
+    if(video)return video.currentTime;
+    // Use the iframe's current estimated playhead instead of its last stale sample.
+    const estimated=estimatedFrameTime();
+    return Number.isFinite(estimated)?estimated:Number.isFinite(reportedTime)?reportedTime:sharedTime();
+  }
   // Unlike the guest, the original host implementation never reconciled its own
   // embedded player after sending a room action. Retry its command while waiting
   // for actual player telemetry, but never override manual controls indefinitely.
@@ -571,6 +577,7 @@
     const titleUrl=(p.media_type==='movie'?'/movie/':'/series/')+p.media_id;
     if($('originalTitle').getAttribute('href')!==titleUrl)$('originalTitle').setAttribute('href',titleUrl);
     if($('partyHostTools').hidden===isHost)$('partyHostTools').hidden=!isHost;
+    $('partyResync').hidden=!isHost;
     if($('invitePanel').hidden===isHost)$('invitePanel').hidden=!isHost;
     // Do not override a dropdown the host is actively touching when a poll arrives.
     if(isHost && document.activeElement!==$('partyServerSelect') && $('partyServerSelect').value!==p.provider_id)$('partyServerSelect').value=p.provider_id;
@@ -591,9 +598,24 @@
     busy=true;const started=performance.now();
     try{const data=await request(`/api/party/${roomId}`);updateRoom(data,started);}
     catch(e){status(e.message,true);if(/404|not found|ended|expired/i.test(e.message)){closeTimers();closed=true;}}
-    finally{busy=false;}
+    finally{busy=false;
+      if(streamRefreshPending&&!closed){streamRefreshPending=false;queueMicrotask(()=>void refresh(true));}
+    }
   }
-  function closeTimers(){for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);removePlayer();}
+  function openRoomEvents(){
+    if(!('EventSource' in window)||roomEvents||closed)return;
+    const stream=new EventSource(`/api/party/${roomId}/events`);
+    roomEvents=stream;
+    stream.addEventListener('room-update',()=>{
+      if(closed||document.visibilityState!=='visible')return;
+      // Server notifications bypass the normal polling interval. If a request
+      // is already running, schedule a follow-up so the command isn't missed.
+      if(busy){streamRefreshPending=true;return;}
+      void refresh(true);
+    });
+    // Native EventSource auto-reconnects. The 1.5s polling remains a fallback.
+  }
+  function closeTimers(){for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
   async function populateFriends(){
     if(!isHost)return;
     const overview=await request('/api/social/overview');const dropdown=$('friendSelect');
@@ -607,6 +629,7 @@
       await request(`/api/party/${roomId}/join`,{},'POST');
       await request(`/api/party/${roomId}/presence`,{},'POST');
       await refresh(true);if(!room)return;
+      openRoomEvents();
       await populateFriends();
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';status(e.message,true);return;}
     $('partyApplyServer').addEventListener('click',async()=>{
@@ -636,10 +659,14 @@
     });
     $('partyCinemaExit').addEventListener('click',exitCinema);
     $('partyResync').addEventListener('click',()=>{
-      if(isHost){if(video)sendState('seek',video.currentTime);else if(frame){sendToFrame('getStatus');sendState('sync',hostPosition());}}
-      else if(video){browserBlocked=false;void followNative(true);}
-      else if(frame)followFrame(true,'initial');
-      void refresh(true);
+      if(!isHost||closed||!room)return;
+      // A deliberate, host-only synchronization event, not an ordinary progress
+      // snapshot. The backend increments control_version and guests are forced
+      // to seek to this position regardless of their normal drift tolerance.
+      if(frame)sendToFrame('getStatus');
+      const position=Math.max(0,Math.min(86400,hostPosition()));
+      sendState('resync',position);
+      status('Syncing everyone to the host at '+toClock(position)+'…');
     });
     $('enablePartyPlayback').addEventListener('click',async()=>{
       browserBlocked=false;

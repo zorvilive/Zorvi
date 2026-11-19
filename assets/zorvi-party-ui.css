@@ -151,3 +151,6 @@ body.party-page.party-cinema .party-syncbar{display:none!important}
 /* When actual browser fullscreen is allowed, the embedded player should fill it. */
 body.party-page #videoShell:fullscreen{width:100vw!important;height:100vh!important;max-width:none!important;aspect-ratio:auto!important;background:#000!important;border-radius:0!important}
 body.party-page #videoShell:fullscreen iframe,body.party-page #videoShell:fullscreen video{width:100%!important;height:100%!important;object-fit:contain}
+
+/* Sync is a host-only command. Keep the hidden attribute effective with custom button CSS. */
+body.party-page #partyResync[hidden]{display:none!important}

@@ -14,6 +14,17 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   const validName = name => typeof name==='string' && /^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(name);
   const roomId = id => typeof id==='string' && /^[a-f0-9]{32}$/.test(id);
   const since = () => Date.now();
+  // Authenticated room-change notifications avoid waiting up to 1.5 seconds
+  // for the next status poll. No playback URLs are sent over this channel.
+  const roomSubscribers=new Map();
+  function notifyRoom(id){
+    const subscribers=roomSubscribers.get(id);if(!subscribers)return;
+    for(const response of subscribers){
+      try{response.write('event: room-update\ndata: {}\n\n');}
+      catch(_){subscribers.delete(response);}
+    }
+    if(!subscribers.size)roomSubscribers.delete(id);
+  }
   const PARTY_MAX_MEMBERS = 8; // One host and up to seven invited friends.
   const ROOM_EMPTY_TIMEOUT_MS = 5 * 60 * 1000;
   // Presence is reported every 12 seconds. Allow for a short network/background grace
@@ -465,6 +476,24 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     }
     res.json({party:safeRoom(p),members:list,viewer:{id:uid(req),host:isHost},server_now:since()});
   }));
+  app.get('/api/party/:id/events',requireUser,asyncHandler(async(req,res)=>{
+    const party=await authorizedParty(req,res);if(!party)return;
+    let listeners=roomSubscribers.get(party.id);
+    if(!listeners){listeners=new Set();roomSubscribers.set(party.id,listeners);}
+    if(listeners.size>=32)return fail(res,429,'Too many room connections.');
+    res.status(200);
+    res.set({'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform',
+      'Connection':'keep-alive','X-Accel-Buffering':'no'});
+    res.flushHeaders?.();
+    res.write('retry: 2500\n\n');
+    listeners.add(res);
+    const heartbeat=setInterval(()=>{try{res.write(': keepalive\n\n');}catch(_){res.end();}},20000);
+    heartbeat.unref?.();
+    res.on('close',()=>{
+      clearInterval(heartbeat);listeners.delete(res);
+      if(!listeners.size)roomSubscribers.delete(party.id);
+    });
+  }));
   app.post('/api/party/:id/presence',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET host_seen_at=$2 WHERE id=$1',[p.id,since()]);
@@ -488,25 +517,27 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       position_seconds=0,state_at=$3,state_version=state_version+1,host_seen_at=$3
       WHERE id=$1 AND host_id=$4 AND ended_at IS NULL AND expires_at>$3`,
       [p.id,provider,now,uid(req)]);
+    notifyRoom(p.id);
     res.json({success:true,provider_id:provider});
   }));
   app.post('/api/party/:id/state',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host controls playback.');
     const kind=req.body?.action,position=req.body?.position_seconds;
-    if(!['play','pause','seek','sync'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
+    if(!['play','pause','seek','sync','resync'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
       return fail(res,400,'Invalid playback state.');
     // Only the authenticated host may set this shared time, including from a documented player event.
-    const playing=kind==='play'?true:kind==='pause'?false:Boolean(p.is_playing);
+    const playing=kind==='play'?true:kind==='pause'?false:kind==='resync'&&typeof req.body?.is_playing==='boolean'?req.body.is_playing:Boolean(p.is_playing);
     const now=since();
     const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
       state_version=state_version+1,
       control_version=control_version+CASE WHEN $6='sync' THEN 0 ELSE 1 END,
-      control_action=CASE WHEN $6='sync' THEN control_action ELSE $6 END,
+      control_action=CASE WHEN $6='sync' THEN control_action WHEN $6='resync' THEN 'seek' ELSE $6 END,
       host_seen_at=$4
       WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4`,
       [p.id,playing,Math.round(position*10)/10,now,uid(req),kind]);
     if(!updated.rowCount)return fail(res,404,'Party not found.');
+    if(kind!=='sync')notifyRoom(p.id);
     res.json({success:true});
   }));
   // Cinema mode fills the Zorvi viewing area on all joined screens. Native OS/browser

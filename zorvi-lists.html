@@ -2,31 +2,69 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0817">
   <meta name="color-scheme" content="dark">
-  <title>Shared Watchlists | Zorvi</title>
-  <link rel="stylesheet" href="/assets/zorvi-retention.css">
-  <script src="/assets/zorvi-retention.js" defer></script>
-<meta name="theme-color" content="#090714">
-<link rel="manifest" href="/assets/zorvi.webmanifest">
-<link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Zorvi">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="/assets/zorvi-install.css">
-<script src="/assets/zorvi-install.js" defer></script>
-<link rel="stylesheet" href="/assets/zorvi-mobile.css?v=1">
-<script src="/assets/zorvi-mobile.js?v=1" defer></script>
+  <meta name="description" content="Create movie-night playlists, share watchlists, and discover curated collections on Zorvi.">
+  <title>Shared Watchlists & Movie Playlists | Zorvi</title>
+  <link rel="manifest" href="/assets/zorvi.webmanifest">
+  <link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
+  <link rel="stylesheet" href="/assets/zorvi-lists.css?v=2">
+  <script src="/assets/zorvi-lists.js?v=2" defer></script>
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
 </head>
-<body class="zret-page">
-  <main id="sharedLists" class="zret-main">
-    <a href="/">← Back to Zorvi</a>
-    <h1>Shared Watchlists</h1>
-    <p role="status" id="sharedStatus">Loading lists…</p>
-    <div id="sharedContent"></div>
+<body class="zlists-page">
+  <div class="zl-backdrop" aria-hidden="true"></div>
+  <header class="zl-header">
+    <nav class="zl-nav zl-container" aria-label="Main navigation">
+      <a class="zl-brand" href="/" aria-label="Zorvi home"><span class="zl-brand-emblem" aria-hidden="true">✦</span>ZORVI<span class="zl-brand-dot">.</span></a>
+      <div class="zl-nav-links"><a href="/">Discover</a><a href="/my-list">My List</a><a href="/lists" aria-current="page">Shared Lists</a></div>
+      <div class="zl-nav-actions"><a class="zl-help" href="/help">Help</a><a class="zl-user" id="zlAccountLink" href="/login?return=%2Flists">Sign in <span aria-hidden="true">↗</span></a></div>
+    </nav>
+  </header>
+  <main id="sharedLists" class="zl-container">
+    <div id="zlHome">
+      <section class="zl-hero" aria-labelledby="zlHeroTitle">
+        <div class="zl-hero-copy">
+          <div class="zl-kicker"><span aria-hidden="true">✦</span> THE COLLECTION CLUB</div>
+          <h1 id="zlHeroTitle">Good stories.<br><em>Better together.</em></h1>
+          <p>Make a playlist for any mood, collect your favorites, and send someone the perfect movie night.</p>
+          <div class="zl-hero-actions"><a class="zl-btn zl-btn-main" href="#zlCreate">+ Create a playlist</a><a class="zl-btn zl-btn-muted" href="#zlInspiration">Explore playlists <span aria-hidden="true">↗</span></a></div>
+          <div class="zl-hero-proof"><span class="zl-avatar-icons" aria-hidden="true">★ ✦ ♥</span><span>Pick the films. Set the mood. Share the magic.</span></div>
+        </div>
+        <div class="zl-hero-art" aria-hidden="true">
+          <div class="zl-orbit zl-orbit-one"></div><div class="zl-orbit zl-orbit-two"></div>
+          <div class="zl-art-card zl-art-card-a"><span>✧</span><b>MOVIE NIGHT</b><small>Make it memorable</small></div>
+          <div class="zl-art-card zl-art-card-b"><span>★</span><b>YOUR FAVORITES</b><small>All in one place</small></div>
+          <div class="zl-art-card zl-art-card-c"><span>♥</span><b>SHARE THE STORY</b><small>With your people</small></div>
+          <span class="zl-sparkle s1">✦</span><span class="zl-sparkle s2">✧</span><span class="zl-sparkle s3">✦</span>
+        </div>
+      </section>
+      <section class="zl-metrics" aria-label="Your collections overview">
+        <div><strong id="zlCountOwned">—</strong><span>Playlists published</span></div>
+        <div><strong id="zlCountSaved">—</strong><span>Lists saved</span></div>
+        <div><strong id="zlCountMovies">—</strong><span>Titles in My List</span></div>
+        <div class="zl-metric-note"><span aria-hidden="true">✦</span> A great watchlist is meant to be shared.</div>
+      </section>
+      <section id="zlCollections" class="zl-section" aria-labelledby="zlCollectionsTitle">
+        <div class="zl-section-heading"><div><div class="zl-eyebrow">YOUR SPACE</div><h2 id="zlCollectionsTitle">Your collections<span class="zl-dot">.</span></h2><p>Published by you and playlists you've saved.</p></div><a href="#zlCreate" class="zl-text-link">Create new list <span aria-hidden="true">↗</span></a></div>
+        <div id="zlCollectionGrid" class="zl-collection-grid" aria-live="polite"><div class="zl-skeleton">Loading your lists…</div></div>
+      </section>
+      <section id="zlInspiration" class="zl-section" aria-labelledby="zlInspirationTitle">
+        <div class="zl-section-heading"><div><div class="zl-eyebrow">HAND-PICKED MOODS</div><h2 id="zlInspirationTitle">Find your next <em>movie night.</em></h2><p>Browse themed movie picks, customize a playlist, then share it in one click.</p></div><span class="zl-curated-tag">✧ 8 MOVIE MOODS</span></div>
+        <div id="zlTemplateGrid" class="zl-template-grid"></div>
+        <p class="zl-disclaimer">Playlists use movie information from TMDB. Listing a film does not guarantee a playable streaming source.</p>
+      </section>
+      <section id="zlCreate" class="zl-section zl-builder" aria-labelledby="zlBuilderTitle">
+        <div class="zl-builder-intro"><div class="zl-eyebrow">MAKE IT YOURS</div><h2 id="zlBuilderTitle">Build a playlist <em>from scratch.</em></h2><p>Choose films from your personal list, give your collection a name, and publish a shareable link.</p><div class="zl-builder-points"><span>✧ Your own title</span><span>✧ Up to 50 picks</span><span>✧ Shareable link</span></div></div>
+        <div class="zl-builder-card" id="zlBuilderCard"><div class="zl-skeleton">Loading your saved movies…</div></div>
+      </section>
+    </div>
+    <section id="zlPublicPage" class="zl-public-page" hidden aria-live="polite"></section>
+    <p id="sharedStatus" class="zl-global-status" role="status" aria-live="polite"></p>
   </main>
+  <footer class="zl-footer zl-container"><div><a class="zl-brand" href="/">ZORVI<span class="zl-brand-dot">.</span></a><p>Good stories are better shared.</p></div><div><a href="/">Discover</a><a href="/my-list">My List</a><a href="/help">Help Center</a></div><small>Movie discovery powered by TMDB metadata.</small></footer>
+  <dialog id="zlPreview" class="zl-dialog" aria-labelledby="zlDialogTitle"><div class="zl-dialog-inner"><button id="zlCloseDialog" class="zl-close" type="button" aria-label="Close playlist preview">×</button><div id="zlDialogContent"></div></div></dialog>
 </body>
 </html>

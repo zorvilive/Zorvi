@@ -163,7 +163,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
   });
 
   route('get', '/api/shared-lists', async (req, res) => {
-    const { rows } = await query('SELECT l.id,l.title,l.user_id=$1 AS owned FROM zorvi_shared_lists l LEFT JOIN zorvi_saved_lists s ON s.list_id=l.id AND s.user_id=$1 WHERE l.user_id=$1 OR s.user_id=$1 ORDER BY l.created_at DESC', [req.user.id]);
+    const { rows } = await query(`SELECT l.id,l.title,l.user_id=$1 AS owned,l.created_at,jsonb_array_length(l.items) AS item_count,l.items->0->>'image' AS cover_image,l.items->1->>'image' AS cover_image_2,l.items->2->>'image' AS cover_image_3 FROM zorvi_shared_lists l LEFT JOIN zorvi_saved_lists s ON s.list_id=l.id AND s.user_id=$1 WHERE l.user_id=$1 OR s.user_id=$1 ORDER BY l.created_at DESC`, [req.user.id]);
     res.json({ results: rows });
   });
 
@@ -184,8 +184,55 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
     res.status(201).json({ id });
   });
 
+  // Publish a curated movie playlist without modifying the user's personal My List.
+  // Every submitted TMDB ID is revalidated on the server; client poster/title data
+  // is never accepted as authoritative. Auth and 30-list cap match the normal route.
+  route('post', '/api/shared-lists/suggested', async (req, res) => {
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const ids = req.body?.ids;
+    if (!title || title.length > 80 || title.includes('\u0000') || !Array.isArray(ids) ||
+        ids.length < 1 || ids.length > 10 || !ids.every(id => typeof id === 'string' && /^movie-[1-9]\d{0,9}$/.test(id)) ||
+        new Set(ids).size !== ids.length) {
+      return res.status(400).json({ error: 'Choose 1–10 movies and give your playlist a name.' });
+    }
+    const movies = [];
+    try {
+      for (let offset = 0; offset < ids.length; offset += 4) {
+        const batch = await Promise.all(ids.slice(offset, offset + 4).map(id => tmdb('/movie/' + id.slice(6))));
+        for (let i = 0; i < batch.length; i++) {
+          const movie = batch[i];
+          const id = ids[offset + i];
+          if (!movie || movie.adult === true || !movie.title || !validShow(movie.id) ||
+              'movie-' + movie.id !== id) {
+            return res.status(400).json({ error: 'One of these movies could not be verified.' });
+          }
+          const date = String(movie.release_date || '');
+          const safePath = value => /^\/[A-Za-z0-9_.-]+$/.test(value || '') ? value : '';
+          movies.push({
+            id, title: String(movie.title).slice(0, 250), type: 'Movie',
+            genres: (movie.genres || []).map(g => String(g.name || '')).filter(Boolean).join(', ').slice(0, 250),
+            year: /^\d{4}/.test(date) ? date.slice(0, 4) : 'TBA', duration: 'Movie',
+            rating: Number(movie.vote_average || 0).toFixed(1) + '/10',
+            description: String(movie.overview || 'No description').slice(0, 3000),
+            badge: 'PLAYLIST',
+            image: safePath(movie.poster_path) ? 'https://image.tmdb.org/t/p/w500' + movie.poster_path : '',
+            backdrop: safePath(movie.backdrop_path) ? 'https://image.tmdb.org/t/p/w1280' + movie.backdrop_path : ''
+          });
+        }
+      }
+    } catch (error) {
+      console.warn('Could not verify playlist movies:', error.message);
+      return res.status(503).json({ error: 'Movie information is temporarily unavailable. Try again.' });
+    }
+    const id = randomUUID();
+    const result = await query('INSERT INTO zorvi_shared_lists SELECT $1,$2,$3,$4,$5 WHERE (SELECT count(*) FROM zorvi_shared_lists WHERE user_id=$2)<30',
+      [id, req.user.id, title, JSON.stringify(movies), Date.now()]);
+    if (!result.rowCount) return res.status(409).json({ error: 'You can publish up to 30 lists.' });
+    res.status(201).json({ id });
+  });
+
   app.get('/api/shared-lists/:id', asyncHandler(async (req, res) => {
-    const { rows } = await query('SELECT id,title,items FROM zorvi_shared_lists WHERE id=$1', [req.params.id]);
+    const { rows } = await query('SELECT id,title,items,created_at FROM zorvi_shared_lists WHERE id=$1', [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: 'List unavailable' });
     res.json(rows[0]);
   }));

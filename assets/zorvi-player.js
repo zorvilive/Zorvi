@@ -374,8 +374,8 @@
   .zpv-source-menu{position:absolute;bottom:calc(100% + 12px);left:0;width:min(330px,calc(100vw - 48px));max-height:min(390px,62vh);overflow:auto;z-index:4;border:1px solid rgba(226,186,255,.37);border-radius:17px;padding:13px;background:rgba(16,11,32,.98);box-shadow:0 25px 70px rgba(0,0,0,.65);backdrop-filter:blur(28px)}
   .zpv-source-menu[hidden]{display:none}
   .zpv-source-heading{font-size:10px;text-transform:uppercase;letter-spacing:.2em;font-weight:800;color:#d5b3f4;margin:11px 6px 9px}
-  .zpv-source{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;margin:5px 0;border-radius:10px;border:1px solid transparent;background:rgba(64,45,86,.42);color:#f1e8fa;cursor:pointer;font-size:13px;text-align:left}
-  .zpv-source:hover,.zpv-source[aria-pressed=true]{border-color:rgba(218,151,254,.7);background:rgba(117,76,160,.33)}
+  .zpv-source{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;margin:6px 0;border-radius:12px;border:1px solid rgba(179,137,213,.29);background:linear-gradient(120deg,rgba(70,42,103,.55),rgba(40,27,61,.78));color:#f5eaff;cursor:pointer;font-size:13px;font-weight:750;text-align:left}
+  .zpv-source:hover{border-color:rgba(230,181,255,.8);background:#493064}.zpv-source[aria-pressed=true]{border-color:#dfb3ff;background:linear-gradient(115deg,#7953d4,#b36cc7);color:#fff;box-shadow:0 0 0 1px #ffffff24 inset}
   .zpv-source small{font-size:10px;color:#af9abe}.zpv-source:disabled{opacity:.5;cursor:not-allowed}
   .zpv-source-locked{opacity:.48!important;filter:grayscale(.75);border:1px dashed rgba(180,165,204,.32)!important;cursor:pointer!important}
   .zpv-source-locked:hover,.zpv-source-locked:focus-visible{opacity:.8!important;filter:grayscale(.3)}
@@ -681,11 +681,10 @@
       frame.title = `External provider player — ${source.name || source.provider}`;
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
       frame.src = frameUrl;
-      // External players must never navigate Zorvi's top-level document or
-      // open ad popups. Preserve scripts, forms, playback APIs and fullscreen.
-      // Some third-party players may not support sandboxing: offer another
-      // provider instead of allowing an embedded ad to replace the site.
-      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock');
+      // NOTE: iframe sandbox is intentionally omitted for compatibility with
+      // external players that reject sandboxed embeds. An unsandboxed iframe
+      // can open popups and navigate visitors; keep this for local testing
+      // only until each provider's security and distribution rights are vetted.
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
       // Restore the browser's normal cross-origin referrer policy. Some embedded
       // players reject anonymous embed requests, especially in TV WebViews.
@@ -775,7 +774,7 @@
       const choices = sources.filter(source => PROVIDERS.find(provider => provider.id === source.provider)?.group === group);
       if (group === 'Beta / Testing') choices.push(DEMO);
       if (!choices.length) continue;
-      host.append(make('div', 'zpv-source-heading', group === 'Premium' && !tvPlayback && !premiumSignedIn ? 'Premium · Free account required' : group));
+      host.append(make('div', 'zpv-source-heading', group === 'Premium' && !tvPlayback && !premiumSignedIn ? 'Sign in to unlock' : group));
       for (const source of choices) {
         const name = source.demo ? 'Demo video' : source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
         const option = make('button', 'zpv-source', name);
@@ -918,21 +917,6 @@
     return panel;
   }
 
-
-  // Report watch-page dwell separately from actual video progress. This event
-  // starts as soon as the viewer opens, without depending on a stream source.
-  function emitWatchPage(eventName) {
-    if (!overlay) return;
-    const match = /^(movie|tv)-([1-9]\d{0,9})$/.exec(mediaId || '');
-    if (!match) return;
-    overlay.dispatchEvent(new CustomEvent(eventName, { bubbles: true, detail: {
-      media_type: match[1], media_id: Number(match[2]),
-      season_number: match[1] === 'tv' ? season : 0,
-      episode_number: match[1] === 'tv' ? episode : 0,
-      title: mediaTitle
-    }}));
-  }
-
   function switchEpisode(nextSeason, nextEpisode, preferredProvider = currentSource?.provider) {
     const newSeason = episodeNumber(nextSeason);
     const newEpisode = episodeNumber(nextEpisode);
@@ -948,14 +932,12 @@
     overlay.querySelector('[data-episode=season]').value = String(season);
     overlay.querySelector('[data-episode=episode]').value = String(episode);
     overlay.querySelector('.zpv-episode-caption').textContent = `Season ${season} · Episode ${episode}`;
-    emitWatchPage('zorvi:watch-page-changed');
     loadPreferredServer(preferredProvider);
     syncEpisodePicker?.();
   }
 
   function close() {
     if (!overlay) return;
-    emitWatchPage('zorvi:watch-page-closed');
     stopMedia();
     overlay.remove();
     overlay = null;
@@ -1118,7 +1100,6 @@
     shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
-    emitWatchPage('zorvi:watch-page-opened');
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.

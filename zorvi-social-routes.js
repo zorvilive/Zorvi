@@ -44,7 +44,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     // and multiple server instances. Only real guests count as room participants;
     // pending invitations and the admin test bot do not keep an empty room open.
     await query(`UPDATE zorvi_watch_parties p
-      SET ended_at=$1, is_playing=FALSE
+      SET ended_at=$1, is_playing=FALSE, position_seconds=0, state_at=$1
       WHERE p.ended_at IS NULL AND (
         p.expires_at <= $1
         OR GREATEST(p.host_seen_at, COALESCE((
@@ -612,7 +612,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   app.post('/api/party/:id/close',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host can close the room.');
-    const updated=await query(`UPDATE zorvi_watch_parties SET ended_at=$2,is_playing=FALSE
+    const updated=await query(`UPDATE zorvi_watch_parties SET ended_at=$2,is_playing=FALSE,position_seconds=0,state_at=$2
       WHERE id=$1 AND host_id=$3 AND ended_at IS NULL AND expires_at>$2`,
       [p.id,since(),uid(req)]);
     if(!updated.rowCount)return fail(res,404,'Room already closed.');
@@ -620,7 +620,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   }));
   app.post('/api/party/:id/leave',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;
-    if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET ended_at=$2 WHERE id=$1',[p.id,since()]);
+    if(uid(req)===Number(p.host_id))await query('UPDATE zorvi_watch_parties SET ended_at=$2,is_playing=FALSE,position_seconds=0,state_at=$2 WHERE id=$1',[p.id,since()]);
     else await query(`UPDATE zorvi_party_invites SET status='left',last_seen_at=$3 WHERE party_id=$1 AND user_id=$2`,[p.id,uid(req),since()]);
     notifyRoom(p.id);res.json({success:true});
   }));

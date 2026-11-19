@@ -114,7 +114,7 @@
       const provider=$('moviePickerServer').value;
       if(provider==='cinesrcst'){
         selectedEpisodeVerified=true;selectedMovieChanged();
-        $('pickerEpisodeStatus').textContent='Episode selected. CineSrc does not provide a reliable availability check; playback may still fail.';
+        $('pickerEpisodeStatus').textContent='Episode selected.';
         return;
       }
       $('pickerEpisodeStatus').textContent='Checking episode availability…';
@@ -123,7 +123,7 @@
         if(seq!==episodeLoadId||selectedMovie!==show)return;
         selectedEpisodeVerified=(data.available||[]).includes(show.id);
         $('pickerEpisodeStatus').textContent=selectedEpisodeVerified
-          ? (provider==='vidspark'?'Show appears in the server catalog; episode playback still needs checking. Ready to invite.':'Episode is listed by this server. Ready to invite.')
+          ? 'Episode selected. Ready to invite.'
           : 'Episode is not listed by this server. Choose another episode or server.';
       }catch(error){if(seq===episodeLoadId)$('pickerEpisodeStatus').textContent='Could not verify episode: '+error.message;}
       selectedMovieChanged();
@@ -190,7 +190,7 @@
           selectedMovie=null;resetEpisodes();
         }
         drawMovies(items);selectedMovieChanged();
-        pickerStatus(items.length?`${items.length} movies and series found. Choose a series to select an episode.`:
+        pickerStatus(items.length?`${items.length} results. Choose a show to pick an episode.`:
           'No titles available for this provider. Try another search.',!items.length);
       }catch(e){
         if(serial!==searchSequence||picker.hidden)return;

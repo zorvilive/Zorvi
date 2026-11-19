@@ -1,0 +1,10 @@
+/* Zorvi simplified, responsive server selection buttons. */
+select[data-zorvi-choices="ready"]{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;border:0!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important;overflow:hidden!important}
+.zorvi-source-choices{display:flex;align-items:stretch;flex-wrap:wrap;gap:9px;margin-top:9px;min-width:0}
+.zorvi-source-choices[hidden]{display:none!important}
+.zorvi-source-choice{font-family:Outfit,'DM Sans',system-ui,sans-serif;font-size:12px;line-height:1.3;font-weight:750;min-height:43px;min-width:92px;flex:1 0 auto;padding:11px 14px;text-align:center;border:1px solid #71558d9c;border-radius:12px;background:linear-gradient(145deg,#2b1e40,#201631);color:#e9d9f8;box-shadow:inset 0 1px 0 #ffffff0a;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
+.zorvi-source-choice:hover{border-color:#d0a2ff;background:#3e2758;color:#fff}
+.zorvi-source-choice[aria-pressed="true"]{border-color:#e2b1ff;background:linear-gradient(115deg,#7954d8,#b364cc);color:white;box-shadow:0 0 0 2px #b17fee33,0 7px 20px #a36ac027}
+.zorvi-source-choice:focus-visible{outline:3px solid #e5c0ff;outline-offset:2px}
+.zorvi-source-choice:disabled{opacity:.46;cursor:not-allowed}
+@media(max-width:520px){.zorvi-source-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.zorvi-source-choice{min-width:0;padding:11px 8px;font-size:12px}}

@@ -176,3 +176,27 @@ body.party-page.party-cinema .party-host-left{position:fixed;inset:0;z-index:214
 
 /* No duplicated leave button underneath the host-departure dialog. */
 body.party-page.party-host-away .party-room-footer{display:none!important}
+
+/* Clean end-user view: keep connection telemetry out of the cinema UI. */
+body.party-page .party-offset,body.party-page .party-provider-note,body.party-page .party-info-panel,
+body.party-page .party-server-message,body.party-page .footnote{display:none!important}
+body.party-page .party-top-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+body.party-page .party-help-trigger{background:#251735;border:1px solid #8662a7;border-radius:999px;color:#e8d4fb;padding:7px 13px;font-size:11px;font-weight:800;cursor:pointer}
+body.party-page .party-help-trigger:hover,body.party-page .party-help-trigger:focus-visible{border-color:#deb1ff;background:#3c2554}
+body.party-page .party-source-row{display:block}
+body.party-page .party-source-row #partyApplyServer{display:none!important}
+body.party-page .party-shared-view-row p{display:none}
+body.party-page .party-control-buttons{gap:10px}
+body.party-page .party-control-buttons .btn{white-space:normal;line-height:1.35;min-height:46px}
+body.party-page .party-guide-backdrop[hidden]{display:none!important}
+body.party-page .party-guide-backdrop{position:fixed;inset:0;z-index:2147483643;display:grid;place-items:center;padding:18px;background:rgba(5,3,13,.83);backdrop-filter:blur(12px)}
+body.party-page .party-guide-card{width:min(435px,100%);padding:clamp(24px,5vw,35px);border-radius:23px;border:1px solid #b88adf69;background:linear-gradient(145deg,#291a41,#130d24);box-shadow:0 28px 100px #0009;text-align:left;color:#f8f2ff}
+body.party-page .party-guide-icon{display:grid;place-items:center;width:49px;height:49px;border-radius:14px;background:#b171e72d;color:#eec3ff;font-size:27px;margin-bottom:16px}
+body.party-page .party-guide-card h2{font:800 clamp(23px,5vw,30px)/1.16 Outfit,sans-serif;margin:0 0 8px;letter-spacing:-.03em}
+body.party-page .party-guide-card p{margin:0;color:#c9b8d8;line-height:1.6;font-size:13px}
+body.party-page .party-guide-card ol{list-style:none;counter-reset:guide;display:grid;gap:13px;margin:20px 0;padding:0}
+body.party-page .party-guide-card li{counter-increment:guide;display:flex;gap:12px;font-size:13px;line-height:1.45;align-items:start}
+body.party-page .party-guide-card li:before{content:counter(guide);flex:none;width:25px;height:25px;display:grid;place-items:center;border:1px solid #ba87df6b;border-radius:50%;background:#7c4db34a;color:#f1dbff;font-weight:800;font-size:11px}
+body.party-page .party-guide-card #partyGuideHint{font-size:12px;margin-bottom:18px}
+body.party-page .party-guide-card #partyGuideClose{width:100%;min-height:46px}
+@media(max-width:620px){body.party-page .party-help-trigger{font-size:10px;padding:6px 10px}body.party-page .party-top-actions{width:100%;justify-content:space-between}body.party-page .party-guide-card{padding:23px 20px}}

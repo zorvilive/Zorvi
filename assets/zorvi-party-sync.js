@@ -57,7 +57,7 @@
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
   let hostRequest=null,hostCommandAt=0,localCinema=false,cinemaOptOut=false,lastSharedCinema=false;
   let pendingHostStart=null,pendingHostStartTimeout=null;
-  const HOST_PLAY_LABEL='▶ Play';
+  const HOST_PLAY_LABEL='▶ Play for everyone';
   function resetHostPlayButton(){
     const button=$('partyHostPlay');if(button){button.disabled=false;button.textContent=HOST_PLAY_LABEL;}
   }
@@ -109,25 +109,11 @@
     if(!room)return;
     setText('partyClock',toClock(isHost&&video?video.currentTime:isHost&&Number.isFinite(reportedTime)?reportedTime:sharedTime())+
       (video&&Number.isFinite(video.duration)?' / '+toClock(video.duration):''));
-    setText('syncRole',isHost?'HOST CONTROLS':'FOLLOWING HOST');
-    setText('syncState',room.is_playing?'● PLAYING':'❚❚ PAUSED');
+    setText('syncRole',isHost?'HOST':'WATCH TOGETHER');
+    setText('syncState',room.is_playing?'● Playing':'❚❚ Paused');
     $('syncState').classList.toggle('playing',room.is_playing);
-    const provider=$('syncOffset');
-    if(!room.source_url){provider.textContent=provider.textContent==='No playable source configured'?provider.textContent:'No playable source configured';return;}
-    if(room.source_kind==='video'){
-      const drift=video&&!isHost?Math.abs(video.currentTime-sharedTime()):0;
-      const label=isHost?'Your video controls the group':browserBlocked?'Press Enable playback to follow host':drift>1.2?`Correcting ${drift.toFixed(1)}s difference`:'Synchronized video';
-      if(provider.textContent!==label)provider.textContent=label;
-      return;
-    }
-    if(!isFrameControlled()){
-      if(provider.textContent!=='Shared server · remote playback unavailable')provider.textContent='Shared server · remote playback unavailable';return;
-    }
-    const responded=Date.now()-lastTelemetryAt<14000;
-    const label=responded?
-      (isHost?'Player is responding · sharing host actions':room.is_playing&&reportedPlaying===false?'Guest player is paused while host is playing':`Player reports ${reportedPlaying===true?'playing':reportedPlaying===false?'paused':'ready'} · following host`):
-      'No confirmed player response yet · playback synchronization not verified';
-    if(provider.textContent!==label)provider.textContent=label;
+    // Raw provider messages, measured drift, iframe telemetry, and API details
+    // are intentionally never surfaced in the customer-facing movie screen.
   }
   function removePlayer(){
     clearPendingHostStart();
@@ -204,12 +190,12 @@
   function reconcileHost(force=false){
     if(!isHost||!hostRequest||!room||closed)return;
     const wanted=hostRequest,now=Date.now();
-    if(now-wanted.createdAt>10000){hostRequest=null;status('The room received your command, but your player did not confirm it. Try the embedded player controls.',true);return;}
+    if(now-wanted.createdAt>10000){hostRequest=null;status('If the movie did not respond, try Play inside the movie.',true);return;}
     if(wanted.provider!==room.provider_id){hostRequest=null;return;}
     const timeOk=Number.isFinite(reportedTime)&&Math.abs(reportedTime-wanted.time)<2.25;
     const playOk=wanted.action==='seek'||(wanted.action==='play'?reportedPlaying===true:reportedPlaying===false);
     if(playOk&&(wanted.action!=='seek'||timeOk)){
-      hostRequest=null;status('Host player confirmed '+wanted.action+'.');return;
+      hostRequest=null;status(wanted.action==='pause'?'Paused for everyone.':'Updated for everyone.');return;
     }
     if(!frame||!frameReady||!playerReady||!isFrameControlled()||now-hostCommandAt<(force?700:2200))return;
     if(wanted.action==='seek' && !timeOk)
@@ -267,11 +253,15 @@
     intent.attempts++;
   }
   function startHostWithOneClick(time){
-    if(!frame||!isFrameControlled()){status('This server does not support external Play commands.',true);return;}
+    if(!frame||!isFrameControlled()){status('This server cannot be played for everyone automatically.',true);return;}
     clearPendingHostStart();
     pendingHostStart={time,source:currentSourceKey,createdAt:Date.now(),lastAttemptAt:0,attempts:0};
     const button=$('partyHostPlay');button.textContent='▶ Starting…';
-    status('Starting your player, then everyone else. No separate Enable Playback or timestamp step is needed.');
+    // Publish the room command immediately: do not wait for the host iframe to acknowledge
+    // Play before guests even receive a start instruction. Provider response can
+    // confirm the local stream later, but is not a precondition for room playback.
+    sendState('play',time);
+    status('Playing for everyone…');
     attemptPendingHostStart();
     pendingHostStartTimeout=setTimeout(()=>{
       if(!pendingHostStart)return;
@@ -279,8 +269,8 @@
       // dismissed by the host website. Never claim a stream started here.
       clearPendingHostStart();
       $('enablePartyPlayback').hidden=false;
-      $('enablePartyPlayback').textContent='▶ Retry my player';
-      status('The embedded movie has not confirmed Play. Tap Play inside the movie once if the server requests it; Zorvi will automatically share that playback with the room.',true);
+      $('enablePartyPlayback').textContent='▶ Try playing again';
+      status('If your movie is not playing yet, press Play inside the video once.',true);
     },9000);
   }
   function hostControl(action,seconds){
@@ -316,7 +306,7 @@
     }else return;
     sendState(action,time);
     if(room.source_kind==='embed'&&isFrameControlled())
-      status('Sent '+action+' to the room. Waiting for the embedded player to confirm.');
+      status(action==='pause'?'Paused for everyone.':'Updated for everyone.');
   }
   function setupVideo(src){
     if(!/^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(src)||src.includes('..'))return false;
@@ -339,7 +329,7 @@
     video.addEventListener('ended',()=>{if(isHost)sendState('pause',video.currentTime);});
     video.addEventListener('error',()=>status('Video file could not load for this room.',true));
     video.addEventListener('ratechange',()=>{if(video.playbackRate!==1)video.playbackRate=1;});
-    status(isHost?'Your playback controls everyone in this room.':'Video loaded. Following host position.');
+    status(isHost?'You control playback for everyone.':'Ready to watch.');
     return true;
   }
   function setupFrame(p){
@@ -361,15 +351,20 @@
       frameReady=true;
       if(['documented','experimental'].includes(p.sync_capability)){
         if(['vidspark','vidscene','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
+        if(p.provider_id==='cinesrcst' && latest){
+          // New rooms begin at zero; guests joining an active room seek to its clock.
+          // This avoids carrying a previous session's player position when the API obeys seek.
+          sendToFrame('seek',sharedTime());
+        }
         if(isHost&&pendingHostStart)attemptPendingHostStart();
         if(!isHost){setTimeout(()=>{if(!closed&&frame)followFrame(true,'initial');},750);}
       }
     });
     // Iframe's load event alone is NOT proof the movie is playable or that playback commands worked.
     status(p.sync_capability==='documented'?
-      'Player frame loaded; waiting for a readiness signal. Host controls need a valid player response.':
-      p.sync_capability==='experimental'?`${p.provider_name} loaded. Playback commands are experimental until confirmed by player events.`:
-      `Everyone has the same ${p.provider_name} server. Its embedded player doesn't expose verified remote controls.`);
+      'Movie player is loading…':
+      p.sync_capability==='experimental'?'Movie player is loading…':
+      `Server ready. Use the controls inside the movie.`);
     return true;
   }
   function mountSource(p){
@@ -415,7 +410,7 @@
     }else if(room?.provider_id==='cinesrcst'){
       if(typeof root.type!=='string'||!root.type.startsWith('cinesrc:'))return;
       action=root.type.slice(8).toLowerCase();
-      if(['ready','loadedmetadata','timeupdate','play','pause'].includes(action))playerReady=true;
+      if(['ready','loadedmetadata','timeupdate','play','pause','playing','seeked'].includes(action))playerReady=true;
       if(action==='response'){
         if(root.command==='getCurrentTime'){rawTime=root.result;playerReady=true;}
         else if(root.command==='getPaused'&&typeof root.result==='boolean')reportedPlaying=!root.result;
@@ -437,7 +432,7 @@
       if(reportedPlaying===true&&(['playing','play'].includes(action)||(action==='playerstatus'&&root.paused===false)||(room?.provider_id==='cinesrcst'&&action==='response'&&root.command==='getPaused'&&root.result===false))){
         const startedAt=Number.isFinite(reportedTime)?reportedTime:pendingHostStart.time;
         clearPendingHostStart();$('enablePartyPlayback').hidden=true;
-        status('Host player confirmed playing. Sharing playback with everyone.');
+        status('Playing for everyone.');
         sendState('play',startedAt);
         syncLabel();return;
       }
@@ -481,7 +476,7 @@
     if(video.paused&&!browserBlocked&&!playInFlight){
       playInFlight=true;const attempt=++applyAttempt;
       try{await video.play();if(attempt!==applyAttempt||!latest.party.is_playing)video.pause();else $('enablePartyPlayback').hidden=true;}
-      catch(_){browserBlocked=true;showPlaybackHelp('▶ Start my video');status('Your browser requires one tap to start your video.');}
+      catch(_){browserBlocked=true;showPlaybackHelp('▶ Start my video');status('Tap Start my video once to join playback.');}
       finally{playInFlight=false;}
     }
   }
@@ -536,7 +531,7 @@
       if(guestStartTries>=3 && at-guestStartLastAt>=3000 && !guestStartNotice){
         guestStartNotice=true;
         showPlaybackHelp('▶ Start my video');
-        status('Your embedded movie has not confirmed playback. On some mobile browsers, tap Play inside the movie once to enable sound. After that, the host controls Play and Pause.',true);
+        status('If the movie has not started, tap Play inside the movie once.',true);
       }
     }
     if(!freshTelemetry||reportedPlaying===null||reportedPlaying===desired){guestUnexpectedStateAt=0;return;}
@@ -577,6 +572,37 @@
     }
     lastHostOffline=show;
   }
+  let guideRole=null;
+  function hideGuide(){
+    const guide=$('partyGuide');if(guide.hidden)return;
+    guide.hidden=true;document.body.classList.remove('party-guide-open');
+    $('partyHelp').focus({preventScroll:true});
+  }
+  function showGuide(role,firstVisit=false){
+    if(closed)return;
+    const title=role==='host'?'You control the movie':'Watch movies together';
+    const lines=role==='host' ? [
+      'Invite your friends to the room.',
+      'Press Play for everyone to start the movie.',
+      'Use Pause or Match everyone to my time when needed.'
+    ]:[
+      'The host starts, pauses, and changes the movie time.',
+      'Your movie follows the host automatically.',
+      'If the movie asks you to, tap Play inside it once.'
+    ];
+    setText('partyGuideTitle',title);
+    setText('partyGuideIntro',role==='host'?'Everyone in this room watches together.':'You are watching with your friends.');
+    const list=$('partyGuideSteps');list.replaceChildren(...lines.map(line=>make('li','',line)));
+    setText('partyGuideHint',role==='host'?'New rooms always start at the beginning.':'You can leave whenever you want.');
+    $('partyGuide').hidden=false;document.body.classList.add('party-guide-open');
+    $('partyGuideClose').focus({preventScroll:true});
+    if(firstVisit){try{sessionStorage.setItem(`zorvi-guide-${roomId}-${role}`,'seen');}catch(_){}}
+  }
+  function checkFirstGuide(){
+    const role=isHost?'host':'guest';if(guideRole===role)return;guideRole=role;
+    try{if(sessionStorage.getItem(`zorvi-guide-${roomId}-${role}`)==='seen')return;}catch(_){}
+    showGuide(role,true);
+  }
   function updateRoom(data,requestAt){
     const p=data.party;if(!p||Number(p.state_version)<lastVersion)return;
     const previousProvider=room?.provider_id;
@@ -612,6 +638,7 @@
     // Do not override a dropdown the host is actively touching when a poll arrives.
     if(isHost && document.activeElement!==$('partyServerSelect') && $('partyServerSelect').value!==p.provider_id)$('partyServerSelect').value=p.provider_id;
     updateMembers(data.members);
+    checkFirstGuide();
     showHostLeft();
     applyCinema();
     const newSource=[p.provider_id,p.source_kind,p.source_url].join('|')!==currentSourceKey;
@@ -673,15 +700,20 @@
       openRoomEvents();
       await populateFriends();
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';status(e.message,true);return;}
+    $('partyHelp').addEventListener('click',()=>showGuide(isHost?'host':'guest'));
+    $('partyGuideClose').addEventListener('click',hideGuide);
+    $('partyGuide').addEventListener('click',event=>{if(event.target===$('partyGuide'))hideGuide();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('partyGuide').hidden){event.preventDefault();hideGuide();}});
+    $('partyServerSelect').addEventListener('change',()=>{if(isHost&&!closed)$('partyApplyServer').click();});
     $('partyApplyServer').addEventListener('click',async()=>{
-      if(!isHost)return;
+      if(!isHost||$('partyApplyServer').disabled)return;
       const choice=$('partyServerSelect').value,button=$('partyApplyServer');
       const done=showPending(button,'Switching…');
-      setText('partyServerStatus','Changing the movie server for everyone…');
+      status('Changing server for everyone…');
       try{await request(`/api/party/${roomId}/source`,{provider_id:choice},'POST');
-        setText('partyServerStatus','Server changed for everyone. Playback paused at 0:00.');
+        status('Server changed. Ready to play from the beginning.');
         await refresh(true);
-      }catch(e){setText('partyServerStatus',e.message);}
+      }catch(e){status(e.message,true);}
       finally{done();}
     });
     $('partyHostPlay').addEventListener('click',()=>hostControl('play'));
@@ -730,7 +762,7 @@
       if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
       else if(frame){
         if(isHost)startHostWithOneClick(hostPosition());
-        else{sendToFrame('seek',sharedTime());sendToFrame(room.is_playing?'play':'pause');status('If this external player requires a first click, tap Play inside the movie once.');}
+        else{sendToFrame('seek',sharedTime());sendToFrame(room.is_playing?'play':'pause');status('If needed, tap Play inside the movie once.');}
       }
     });
     $('partyFullscreen').addEventListener('click',requestLocalFullscreen);

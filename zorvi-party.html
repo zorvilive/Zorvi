@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/zorvi-social.css?v=4">
-  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=1">
+  <link rel="stylesheet" href="/assets/zorvi-party-ui.css?v=2">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
@@ -55,6 +55,10 @@
             <div class="party-screen-top-label"><span class="party-screen-dot" aria-hidden="true"></span><span>NOW SCREENING</span></div>
             <span class="party-screen-side-label">ZORVI CINEMA</span>
           </div>
+          <div class="party-cinema-top-actions" id="partyCinemaTopActions">
+            <span class="party-cinema-badge">ZORVI CINEMA</span>
+            <button class="btn alt" type="button" id="partyCinemaExit" aria-label="Exit cinema mode">✕ Exit cinema</button>
+          </div>
           <div class="video-shell" id="videoShell">
             <div class="video-none"><span class="mark">✦</span><h2>Preparing your cinema</h2><p>Connecting the movie player to your room.</p></div>
           </div>
@@ -85,6 +89,10 @@
             </div>
           </div>
           <p class="muted small party-server-message" id="partyServerStatus" role="status">Choose which server the room will watch.</p>
+          <div class="party-shared-view-row">
+            <button class="btn alt" id="partyCinemaEveryone" type="button" aria-pressed="false">⛶ Cinema view for everyone</button>
+            <p>Expands the player across everyone's Zorvi screen. Browser fullscreen needs each person's own tap.</p>
+          </div>
           <div class="party-embed-controls" id="partyEmbedControls" hidden>
             <div class="party-control-buttons">
               <button class="btn party-primary-control" id="partyHostPlay" type="button"><span aria-hidden="true">▶</span> Play for everyone</button>
@@ -100,7 +108,7 @@
         <div class="party-guest-actions" id="partyVideoActions" hidden aria-label="Your video settings">
           <button type="button" class="btn" id="enablePartyPlayback" hidden>▶ Enable playback</button>
           <button type="button" class="btn alt small" id="partyMute">Mute</button>
-          <button type="button" class="btn alt small" id="partyFullscreen">⛶ Fullscreen</button>
+          <button type="button" class="btn alt small" id="partyFullscreen">⛶ Fullscreen / Cinema</button>
         </div>
         <p class="party-provider-note" id="partyProviderNote" role="status">Waiting for the host to choose a server…</p>
 
@@ -144,6 +152,6 @@
       </aside>
     </div>
   </div>
-  <script src="/assets/zorvi-party-sync.js?v=3" defer></script>
+  <script src="/assets/zorvi-party-sync.js?v=4" defer></script>
 </body>
 </html>

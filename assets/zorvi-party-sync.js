@@ -34,6 +34,7 @@
   let reportedTime=NaN,reportedPlaying=null,lastTelemetryAt=0,playerReady=false;
   let lastSentProgress=0,lastSeekCommand=0,lastSeekTarget=NaN,lastControlCommand=0,lastNativeRestore=false;
   let browserBlocked=false, playInFlight=false, applyAttempt=0, suppressNativeEvents=0;
+  let hostRequest=null,hostCommandAt=0,localCinema=false,cinemaOptOut=false,lastSharedCinema=false;
   let polling=null,presence=null,ticker=null,frameStatusTimer=null;
   const supportsControl = p => p?.source_kind==='video'||['documented','experimental'].includes(p?.sync_capability);
   const isFrameControlled = () => ['documented','experimental'].includes(room?.sync_capability);
@@ -69,7 +70,7 @@
     if(frame){frame.src='about:blank';frame.remove();}
     if(video){suppressNativeEvents=Date.now()+5000;video.pause();video.remove();}
     frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;playerReady=false;
-    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;browserBlocked=false;
+    lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;browserBlocked=false;hostRequest=null;hostCommandAt=0;
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
     $('partyEmbedControls').hidden=true;
@@ -112,6 +113,54 @@
     },'POST')).then(()=>{if(action!=='sync')void refresh(true);}).catch(e=>status('Could not share playback state: '+e.message,true));
   }
   function hostPosition(){return video?video.currentTime:Number.isFinite(reportedTime)?reportedTime:sharedTime();}
+  // Unlike the guest, the original host implementation never reconciled its own
+  // embedded player after sending a room action. Retry its command while waiting
+  // for actual player telemetry, but never override manual controls indefinitely.
+  function reconcileHost(force=false){
+    if(!isHost||!hostRequest||!room||closed)return;
+    const wanted=hostRequest,now=Date.now();
+    if(now-wanted.createdAt>10000){hostRequest=null;status('The room received your command, but your player did not confirm it. Try the embedded player controls.',true);return;}
+    if(wanted.provider!==room.provider_id){hostRequest=null;return;}
+    const timeOk=Number.isFinite(reportedTime)&&Math.abs(reportedTime-wanted.time)<2.25;
+    const playOk=wanted.action==='seek'||(wanted.action==='play'?reportedPlaying===true:reportedPlaying===false);
+    if(playOk&&(wanted.action!=='seek'||timeOk)){
+      hostRequest=null;status('Host player confirmed '+wanted.action+'.');return;
+    }
+    if(!frame||!frameReady||!playerReady||!isFrameControlled()||now-hostCommandAt<(force?300:1050))return;
+    if(wanted.action==='seek'||!timeOk&&Number.isFinite(reportedTime)&&Math.abs(reportedTime-wanted.time)>2.25)
+      sendToFrame('seek',wanted.action==='seek'?wanted.time:Math.max(0,wanted.time+(wanted.action==='play'?(now-wanted.createdAt)/1000:0)));
+    if(wanted.action!=='seek')sendToFrame(wanted.action);
+    hostCommandAt=now;
+  }
+  function applyCinema(){
+    if(!room)return;
+    const enabled=Boolean(room.cinema_mode);
+    if(enabled!==lastSharedCinema){lastSharedCinema=enabled;cinemaOptOut=false;}
+    document.body.classList.toggle('party-cinema',localCinema||(enabled&&!cinemaOptOut));
+    $('partyCinemaEveryone').textContent=enabled?'⛶ End cinema view for everyone':'⛶ Cinema view for everyone';
+    $('partyCinemaEveryone').setAttribute('aria-pressed',String(enabled));
+  }
+  function exitCinema(){
+    localCinema=false;if(room?.cinema_mode)cinemaOptOut=true;
+    document.body.classList.remove('party-cinema');
+    if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+  }
+  function requestLocalFullscreen(){
+    const target=video||$('videoShell');
+    if(document.fullscreenElement){exitCinema();return;}
+    // Native video fullscreen is the only option exposed on some iOS builds.
+    if(video&&typeof video.webkitEnterFullscreen==='function'&&!target.requestFullscreen){
+      try{video.webkitEnterFullscreen();return;}catch(_){}
+    }
+    if(document.fullscreenEnabled&&typeof target?.requestFullscreen==='function'){
+      try{const result=target.requestFullscreen();
+        if(result&&typeof result.catch==='function')result.catch(()=>{localCinema=true;applyCinema();status('Cinema view enabled. Your browser does not allow native fullscreen for this embed.');});
+        return;
+      }catch(_){}
+    }
+    // iPhone Safari and other restricted browsers: a real, working full-viewport UI.
+    localCinema=true;applyCinema();status('Cinema view enabled. Use Exit cinema to return to the room.');
+  }
   function hostControl(action,seconds){
     if(!isHost||!room)return;
     if(room.sync_capability==='documented' && !playerReady){
@@ -123,7 +172,10 @@
       else if(action==='play')void video.play().catch(()=>status('Press Play on the video first.'));
       else if(action==='pause')video.pause();
     }else if(isFrameControlled()){
-      if(!sendToFrame(action, time)){status('The player did not accept a control command.',true);return;}
+      if(!sendToFrame(action, time)){status('Could not send the control command to this player.',true);return;}
+      // Include the host itself in the same control loop used to drive guests.
+      hostRequest={action,time,createdAt:Date.now(),provider:room.provider_id};
+      hostCommandAt=Date.now();
     }else return;
     // Only publish a requested state if the player accepted a message; guest telemetry
     // still determines whether the requested action actually took effect.
@@ -232,8 +284,13 @@
     if(['pause','paused','ended','completed'].includes(action))reportedPlaying=false;
     lastTelemetryAt=Date.now();
     if(!isHost&&playerReady&&!wasReady)followFrame(true);
+    if(isHost&&hostRequest)reconcileHost();
     if(isHost){
       if(!Number.isFinite(reportedTime))return;
+      // A stale pause/play callback can otherwise undo a new host button press.
+      if(hostRequest&&Date.now()-hostRequest.createdAt<10000 &&
+        ((hostRequest.action==='play'&&['pause','paused'].includes(action))||
+         (hostRequest.action==='pause'&&['play','playing'].includes(action))))return;
       if(['play','playing'].includes(action))sendState('play',reportedTime);
       else if(['pause','paused','ended','completed'].includes(action))sendState('pause',reportedTime);
       else if(['seek','seeked'].includes(action))sendState('seek',reportedTime);
@@ -305,6 +362,7 @@
     $('partyHostTools').hidden=!isHost;$('invitePanel').hidden=!isHost;
     if(isHost)$('partyServerSelect').value=p.provider_id;
     updateMembers(data.members);
+    applyCinema();
     const newSource=[p.provider_id,p.source_kind,p.source_url].join('|')!==currentSourceKey;
     mountSource(p);
     if(!isHost&&supportsControl(p)){
@@ -353,6 +411,14 @@
       if(!Number.isFinite(time)||time>86400){status('Enter a timestamp such as 42:15.',true);return;}
       hostControl('seek',time);
     });
+    $('partyCinemaEveryone').addEventListener('click',async()=>{
+      if(!isHost||!room)return;
+      const button=$('partyCinemaEveryone');button.disabled=true;
+      try{await request(`/api/party/${roomId}/cinema`,{enabled:!Boolean(room.cinema_mode)},'POST');await refresh(true);}
+      catch(e){status('Could not change cinema view: '+e.message,true);}
+      finally{button.disabled=false;}
+    });
+    $('partyCinemaExit').addEventListener('click',exitCinema);
     $('partyResync').addEventListener('click',()=>{
       if(isHost){if(video)sendState('seek',video.currentTime);else if(frame){sendToFrame('getStatus');sendState('sync',hostPosition());}}
       else if(video){browserBlocked=false;void followNative(true);}
@@ -364,7 +430,7 @@
       if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
       else if(frame){sendToFrame('seek',sharedTime());sendToFrame(room.is_playing?'play':'pause');status('If video does not start, press Play inside the embedded movie once to activate playback.');}
     });
-    $('partyFullscreen').addEventListener('click',()=>{const target=video||frame;target?.requestFullscreen?.().catch(()=>{});});
+    $('partyFullscreen').addEventListener('click',requestLocalFullscreen);
     $('partyMute').addEventListener('click',()=>{
       if(video){video.muted=!video.muted;$('partyMute').textContent=video.muted?'Unmute':'Mute';}
       else if(frame&&frameReady&&iframeOrigin&&room?.provider_id==='vidsrcsh'){frame.contentWindow?.postMessage({player:true,action:'mute'},iframeOrigin);$('partyMute').textContent='Muted';}
@@ -380,7 +446,7 @@
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed&&document.visibilityState==='visible')void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
-    ticker=setInterval(()=>{if(closed)return;syncLabel();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
+    ticker=setInterval(()=>{if(closed)return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
     frameStatusTimer=setInterval(()=>{if(!closed&&frame&&['vidspark','cinesrcst'].includes(room?.provider_id))sendToFrame('getStatus');
       else if(!closed&&frame&&room?.sync_capability==='experimental')sendToFrame('getStatus');},5000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});

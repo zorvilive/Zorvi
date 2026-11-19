@@ -109,3 +109,40 @@ body.party-page .party-rules p{font-size:11px;color:#a89bb8;line-height:1.6;marg
 /* Prevent intrinsic-width form controls from pushing the 320px layout sideways. */
 body.party-page .party-embed-controls,body.party-page .party-control-buttons,body.party-page .party-seek-control,body.party-page .party-seek-row{min-width:0;max-width:100%}
 @media(max-width:620px){body.party-page .party-embed-controls{grid-template-columns:minmax(0,1fr)}body.party-page .party-seek-row input{width:0;min-width:0;flex:1 1 0}}
+
+/* Shared cinema view: fills the viewport on phones, tablets and desktop without
+   pretending to activate browser-level fullscreen on someone else's device. */
+body.party-page .party-shared-view-row{display:flex;align-items:center;gap:12px;margin-top:13px;padding:12px 0 0;border-top:1px solid rgba(210,171,247,.13)}
+body.party-page .party-shared-view-row .btn{flex:none;min-height:40px}
+body.party-page .party-shared-view-row p{font-size:11px;line-height:1.45;color:#a99ab8;max-width:470px;margin:0}
+body.party-page .party-cinema-top-actions{display:none}
+body.party-page.party-cinema{overflow:hidden!important}
+body.party-page.party-cinema .party-screen-card{
+  position:fixed!important;inset:0!important;z-index:2147483000!important;
+  height:100vh!important;height:100dvh!important;width:100vw!important;max-width:none!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:#000!important;display:flex!important;flex-direction:column!important;
+}
+body.party-page.party-cinema .party-screen-top{display:none!important}
+body.party-page.party-cinema .party-cinema-top-actions{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));
+  background:#090610;color:#e9d5f7;
+}
+body.party-page .party-cinema-badge{font-size:11px;font-weight:800;letter-spacing:.13em}
+body.party-page.party-cinema #partyCinemaExit{min-height:36px;font-size:12px}
+body.party-page.party-cinema .video-shell{
+  flex:1 1 auto!important;min-height:0!important;height:auto!important;width:100%!important;
+  aspect-ratio:auto!important;max-height:none!important;border-radius:0!important;
+}
+body.party-page.party-cinema #videoShell iframe,body.party-page.party-cinema #videoShell video{
+  display:block;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain;
+}
+body.party-page.party-cinema .party-syncbar{flex:0 0 auto!important;border-radius:0!important;
+  padding:9px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));}
+@media(max-width:620px){body.party-page .party-shared-view-row{flex-direction:column;align-items:stretch;gap:7px}
+  body.party-page .party-shared-view-row .btn{width:100%}
+  body.party-page.party-cinema .party-syncbar .party-offset{display:none}}
+/* When actual browser fullscreen is allowed, the embedded player should fill it. */
+body.party-page #videoShell:fullscreen{width:100vw!important;height:100vh!important;max-width:none!important;aspect-ratio:auto!important;background:#000!important;border-radius:0!important}
+body.party-page #videoShell:fullscreen iframe,body.party-page #videoShell:fullscreen video{width:100%!important;height:100%!important;object-fit:contain}

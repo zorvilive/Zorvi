@@ -129,7 +129,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       media_type:row.media_type,media_id:Number(row.media_id),season_number:Number(row.season_number),
       episode_number:Number(row.episode_number),title:row.title,poster_path:row.poster_path,
       is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
-      state_version:Number(row.state_version),expires_at:Number(row.expires_at),
+      state_version:Number(row.state_version),expires_at:Number(row.expires_at),cinema_mode:Boolean(row.cinema_mode),
       max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-40000,
       provider_id:row.provider_id||'vidspark',provider_name:source.name,source_url:source.url,
       source_kind:source.kind,sync_capability:source.sync};
@@ -172,6 +172,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       ended_at BIGINT
     )`);
     await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS provider_id TEXT NOT NULL DEFAULT 'vidfast'");
+    await query("ALTER TABLE zorvi_watch_parties ADD COLUMN IF NOT EXISTS cinema_mode BOOLEAN NOT NULL DEFAULT FALSE");
     await query('CREATE INDEX IF NOT EXISTS zorvi_party_hosts ON zorvi_watch_parties(host_id,created_at DESC)');
     await query(`CREATE TABLE IF NOT EXISTS zorvi_party_invites (
       party_id TEXT NOT NULL REFERENCES zorvi_watch_parties(id) ON DELETE CASCADE,
@@ -445,6 +446,19 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
       [p.id,playing,Math.round(position*10)/10,now,uid(req)]);
     if(!updated.rowCount)return fail(res,404,'Party not found.');
     res.json({success:true});
+  }));
+  // Cinema mode fills the Zorvi viewing area on all joined screens. Native OS/browser
+  // fullscreen is deliberately not requested remotely: browsers require a local gesture.
+  app.post('/api/party/:id/cinema',requireUser,asyncHandler(async(req,res)=>{
+    const p=await authorizedParty(req,res);if(!p)return;
+    if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host controls cinema mode.');
+    if(typeof req.body?.enabled!=='boolean')return fail(res,400,'Invalid cinema mode.');
+    const now=since();
+    const changed=await query(`UPDATE zorvi_watch_parties SET cinema_mode=$2,
+      state_version=state_version+1,host_seen_at=$3 WHERE id=$1 AND host_id=$4
+      AND ended_at IS NULL AND expires_at>$3`,[p.id,req.body.enabled,now,uid(req)]);
+    if(!changed.rowCount)return fail(res,404,'Party not found.');
+    res.json({success:true,cinema_mode:req.body.enabled});
   }));
   app.post('/api/party/:id/leave',requireUser,asyncHandler(async(req,res)=>{
     const p=await authorizedParty(req,res);if(!p)return;

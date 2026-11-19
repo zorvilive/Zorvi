@@ -60,7 +60,23 @@
   // Embedded episode players may become controllable only after their actual
   // media has loaded. The host's first Play must survive that delay.
   let lastHostPlayPressedAt=0,lastHostRearmAt=0;
-  let lastCineSrcGuestReadyAt=0;
+  let lastGuestMediaReadyKickAt=0;
+  // TV episodes need a separate PREPARING state. The shared playhead must not
+  // advance while the host iframe is still black at 0:00.
+  let episodeFailureAt=0,episodeFailureSource='',guestEpisodePendingAt=0;
+  const episodePreparing = () => room?.media_type==='tv' && Boolean(room?.play_requested);
+  function episodePlayerFailed(reason){
+    if(!room||room.media_type!=='tv')return;
+    const message=reason||'This episode has not started. Try another server.';
+    episodeFailureAt=Date.now();episodeFailureSource=currentSourceKey;
+    if(isHost){
+      if(pendingHostStart){clearPendingHostStart();sendState('pause',hostPosition());}
+      $('partyVideoActions').hidden=false;
+      $('enablePartyPlayback').hidden=false;
+      $('enablePartyPlayback').textContent='▶ Try episode again';
+    }else showPlaybackHelp('▶ Enable episode playback');
+    status(message,true);
+  }
   const HOST_PLAY_LABEL='▶ Play for everyone';
   function resetHostPlayButton(){
     const button=$('partyHostPlay');if(button){button.disabled=false;button.textContent=HOST_PLAY_LABEL;}
@@ -117,7 +133,7 @@
     // The room's desired state can be PLAYING while a TV episode is still
     // initializing or blocked by a provider check. Do not claim it is playing.
     const waitingForEmbed=room.is_playing&&room.source_kind==='embed'&&isFrameControlled()&&reportedPlaying!==true;
-    setText('syncState',!room.is_playing?'❚❚ Paused':waitingForEmbed?'● Starting…':'● Playing');
+    setText('syncState',episodePreparing()||Boolean(isHost&&pendingHostStart&&room.media_type==='tv')?'● Starting…':!room.is_playing?'❚❚ Paused':waitingForEmbed?'● Starting…':'● Playing');
     $('syncState').classList.toggle('playing',room.is_playing&&!waitingForEmbed);
     // Raw provider messages, measured drift, iframe telemetry, and API details
     // are intentionally never surfaced in the customer-facing movie screen.
@@ -127,7 +143,8 @@
     if(frame){frame.src='about:blank';frame.remove();}
     if(video){suppressNativeEvents=Date.now()+5000;video.pause();video.remove();}
     frame=null;video=null;frameReady=false;iframeOrigin='';reportedTime=NaN;reportedPlaying=null;lastTelemetryAt=0;lastTimeSampleAt=0;playerReady=false;driftStartedAt=0;nativeDriftStartedAt=0;lastNativeGuestSeekAt=0;
-    lastHostPlayPressedAt=0;lastHostRearmAt=0;lastCineSrcGuestReadyAt=0;
+    lastHostPlayPressedAt=0;lastHostRearmAt=0;lastGuestMediaReadyKickAt=0;
+    guestEpisodePendingAt=0;episodeFailureAt=0;episodeFailureSource='';
     lastAppliedVersion=-1;lastNativeRestore=false;lastSeekCommand=0;lastSeekTarget=NaN;lastControlCommand=0;guestUnexpectedStateAt=0;lastGuestRepairAt=0;lastGuestDesiredPlaying=null;resetGuestStart();browserBlocked=false;hostRequest=null;hostCommandAt=0;
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
@@ -175,7 +192,7 @@
     try{frame.contentWindow?.postMessage(message,iframeOrigin);return true;}catch(_){return false;}
   }
   function sendState(action,seconds){
-    if(!isHost||closed||!room||!['play','pause','seek','sync','resync'].includes(action))return;
+    if(!isHost||closed||!room||!['play','pause','seek','sync','resync','prepare'].includes(action))return;
     if(!Number.isFinite(seconds)||seconds<0||seconds>86400)return;
     const at=Date.now();
     if(action==='sync'&&at-lastSentProgress<4500)return;
@@ -269,19 +286,25 @@
     // Publish the room command immediately: do not wait for the host iframe to acknowledge
     // Play before guests even receive a start instruction. Provider response can
     // confirm the local stream later, but is not a precondition for room playback.
-    sendState('play',time);
-    status('Playing for everyone…');
+    // Movie playback remains unchanged. For TV, share a PREPARE command so
+    // guests start initializing immediately, but the shared clock stays at 0:00
+    // until the host actually reports playback.
+    sendState(room.media_type==='tv'?'prepare':'play',time);
+    status(room.media_type==='tv'?'Starting the episode for everyone…':'Playing for everyone…');
     attemptPendingHostStart();
     pendingHostStartTimeout=setTimeout(()=>{
       if(!pendingHostStart)return;
       // A cross-origin movie player's ad or first-click overlay cannot be
       // dismissed by the host website. Never claim a stream started here.
-      clearPendingHostStart();
-      $('enablePartyPlayback').hidden=false;
-      $('enablePartyPlayback').textContent='▶ Try playing again';
-      status(room?.media_type==='tv'
-        ? 'Episode still loading? Complete any player check, or try another server.'
-        : 'Video not started? Complete any player check, or try another server.',true);
+      if(room?.media_type==='tv'){
+        episodePlayerFailed('Episode could not start. Try Play inside the video once or choose another server.');
+      }else{
+        clearPendingHostStart();
+        $('partyVideoActions').hidden=false;
+        $('enablePartyPlayback').hidden=false;
+        $('enablePartyPlayback').textContent='▶ Try playing again';
+        status('Video not started? Complete any player check, or try another server.',true);
+      }
     },22000);
   }
   function hostControl(action,seconds){
@@ -345,7 +368,7 @@
   }
   function setupFrame(p){
     const url=verifiedEmbed(p);if(!url)return false;
-    frame=make('iframe');const attachedFrame=frame;frame.title=`${p.provider_name} watch-party movie player`;
+    frame=make('iframe');const attachedFrame=frame;frame.title=`${p.provider_name} watch-party ${p.media_type==='tv'?'episode':'movie'} player`;
     // Block advertising popups and top-frame redirects without interfering with Zorvi's postMessage adapter.
     frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock');
     frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;
@@ -378,8 +401,8 @@
     });
     // Iframe's load event alone is NOT proof the movie is playable or that playback commands worked.
     status(p.sync_capability==='documented'?
-      'Movie player is loading…':
-      p.sync_capability==='experimental'?'Movie player is loading…':
+      (p.media_type==='tv'?'Episode player is loading…':'Movie player is loading…'):
+      p.sync_capability==='experimental'?(p.media_type==='tv'?'Episode player is loading…':'Movie player is loading…'):
       `Server ready. Use the controls inside the movie.`);
     return true;
   }
@@ -413,6 +436,7 @@
     if(room?.provider_id==='vidspark'){
       if(root.source!=='vidspark-player'||typeof root.event!=='string')return;
       action=root.event.toLowerCase();rawTime=root.currentTime;
+      if(action==='error'&&room.media_type==='tv'){episodePlayerFailed('This episode could not load on VidSpark. Choose another server.');return;}
       if(action==='playerstatus')reportedPlaying=typeof root.paused==='boolean'?!root.paused:reportedPlaying;
       playerReady=true;
     }else if(room?.provider_id==='vidscene'){
@@ -422,10 +446,19 @@
       action=payload.event.toLowerCase();rawTime=payload.currentTime;
       if(typeof payload.paused==='boolean')reportedPlaying=!payload.paused;
       if(['loadedmetadata','status','timeupdate','play','pause','seeked','sourcechange'].includes(action))playerReady=true;
-      if(action==='error')status('VidScene player error: '+String(payload.message||'Video unavailable').slice(0,180)+'. Try switching back to VidSpark.',true);
+      if(action==='error'){
+        if(room.media_type==='tv')episodePlayerFailed('Episode unavailable on VidScene. Choose another server.');
+        else status('VidScene player could not load. Try another server.',true);
+        return;
+      }
     }else if(room?.provider_id==='cinesrcst'){
       if(typeof root.type!=='string'||!root.type.startsWith('cinesrc:'))return;
       action=root.type.slice(8).toLowerCase();
+      if(action==='error'){
+        if(room.media_type==='tv')episodePlayerFailed('CineSrc could not load this episode. Choose another server.');
+        else status('CineSrc could not load this video. Try another server.',true);
+        return;
+      }
       if(['ready','loadedmetadata','timeupdate','play','pause','playing','seeked'].includes(action))playerReady=true;
       if(action==='response'){
         if(root.command==='getCurrentTime'){rawTime=root.result;playerReady=true;}
@@ -444,21 +477,34 @@
     if(['pause','paused','ended','completed'].includes(action))reportedPlaying=false;
     lastTelemetryAt=Date.now();
     if(!isHost&&playerReady&&!wasReady)followFrame(true,'initial');
-    // CineSrc TV episodes can report iframe READY before they have loaded media.
-    // An earlier Play command is then discarded. Re-apply the host's latest
-    // command when the real media-ready event arrives (also covers late joins).
-    if(!isHost&&room?.provider_id==='cinesrcst'&&['ready','loadedmetadata'].includes(action)&&latest&&
-       (action==='loadedmetadata'||!wasReady)&&Date.now()-lastCineSrcGuestReadyAt>600){
-      lastCineSrcGuestReadyAt=Date.now();
-      const playNow=Boolean(room.is_playing&&room.host_online);
-      // Seek to the shared timeline, never a previous personal resume point.
-      sendToFrame('seek',sharedTime());
-      sendToFrame(playNow?'play':'pause');
-      if(playNow){resetGuestStart();sentGuestStart(Date.now());}
+    // The FIRST host Play must align + start each guest automatically, without
+    // requiring a separate Sync press. All supported embeds can discard commands
+    // before their inner media player is ready. Replay a seek + Play after actual
+    // readiness, even if the guest already received the initial room command.
+    // Never send PAUSE here while a TV episode's preparation is in progress.
+    if(!isHost&&latest&&(room.media_type==='tv'||room.provider_id==='cinesrcst')&&room.host_online&&(room.is_playing||episodePreparing())&&
+       reportedPlaying!==true && playerReady &&
+       (action==='loadedmetadata'||action==='ready'||(!wasReady&&playerReady))&&
+       Date.now()-lastGuestMediaReadyKickAt>1200){
+      lastGuestMediaReadyKickAt=Date.now();
+      const target=sharedTime();
+      if(sendToFrame('seek',target)){lastSeekCommand=Date.now();lastSeekTarget=target;}
+      if(sendToFrame('play')){lastControlCommand=Date.now();sentGuestStart(Date.now());}
     }
     if(isHost&&room?.is_playing&&['ready','loadedmetadata'].includes(action)&&!pendingHostStart&&
        Date.now()-lastHostPlayPressedAt<45000&&Date.now()-lastHostRearmAt>1800){
       lastHostRearmAt=Date.now();sendToFrame('play');
+    }
+    if(isHost&&pendingHostStart&&playerReady&&reportedPlaying!==true&&
+       (action==='loadedmetadata'||(!wasReady&&playerReady))){
+      // First seek may have reached the outer iframe before its video existed.
+      // Repeat the seek and Play once media readiness is observed.
+      const intent=pendingHostStart;
+      if(!intent.lastMediaReadyKickAt||Date.now()-intent.lastMediaReadyKickAt>1600){
+        intent.lastMediaReadyKickAt=Date.now();
+        sendToFrame('seek',intent.time);
+        sendToFrame('play');
+      }
     }
     if(isHost&&pendingHostStart){
       if(reportedPlaying===true&&(['playing','play'].includes(action)||(action==='playerstatus'&&root.paused===false)||(room?.provider_id==='cinesrcst'&&action==='response'&&root.command==='getPaused'&&root.result===false))){
@@ -523,15 +569,16 @@
     // meant the guest never got the host's initial Play on mobile.
     const at=Date.now(),target=sharedTime(),estimate=estimatedFrameTime();
     const drift=Number.isFinite(estimate)?Math.abs(target-estimate):NaN;
-    const desired=Boolean(room.is_playing&&room.host_online);
+    const desired=Boolean((room.is_playing||episodePreparing())&&room.host_online);
     const freshTelemetry=at-lastTelemetryAt<14000;
-    const explicitSeek=force&&(action==='seek'||action==='initial');
+    const explicitStart=force&&room?.media_type==='tv'&&(action==='play'||action==='prepare');
+    const explicitSeek=force&&(action==='seek'||action==='initial'||explicitStart);
     if(explicitSeek){
       driftStartedAt=0;
-      const needSeek=action==='seek'||!Number.isFinite(drift)||drift>2;
+      const needSeek=action==='seek'||explicitStart||!Number.isFinite(drift)||drift>2;
       // An initial seek sent to an iframe before its own API has initialized
       // might disappear. Re-issue it only when the player actually reports ready.
-      if(needSeek && (playerReady||action==='seek') && (action==='seek'||at-lastSeekCommand>=2200)){
+      if(needSeek && (playerReady||action==='seek'||explicitStart||(action==='initial'&&room.media_type==='tv')) && (action==='seek'||explicitStart||at-lastSeekCommand>=2200)){
         if(sendToFrame('seek',target)){lastSeekCommand=at;lastSeekTarget=target;}
       }
     }else if(desired&&reportedPlaying===true&&freshTelemetry&&Number.isFinite(drift)&&drift>15){
@@ -570,6 +617,14 @@
         status('If your video has not started, tap Enable playback once.',true);
       }
     }
+    if(episodePreparing()&&reportedPlaying!==true){
+      if(!guestEpisodePendingAt)guestEpisodePendingAt=at;
+      if(at-guestEpisodePendingAt>12500&&!guestStartNotice){
+        guestStartNotice=true;
+        showPlaybackHelp('▶ Enable episode playback');
+        status('Episode not playing? Tap Enable episode playback once or ask the host to switch servers.');
+      }
+    }else guestEpisodePendingAt=0;
     if(!freshTelemetry||reportedPlaying===null||reportedPlaying===desired){guestUnexpectedStateAt=0;return;}
     if(!guestUnexpectedStateAt)guestUnexpectedStateAt=at;
     // Repair a confirmed prolonged wrong state, not a short ad/buffer pause.
@@ -788,6 +843,7 @@
       // A deliberate, host-only synchronization event, not an ordinary progress
       // snapshot. The backend increments control_version and guests are forced
       // to seek to this position regardless of their normal drift tolerance.
+      if(episodePreparing()){status('Start the episode before matching playback times.');return;}
       if(frame)sendToFrame('getStatus');
       const position=Math.max(0,Math.min(86400,hostPosition()));
       sendState('resync',position);
@@ -801,8 +857,9 @@
         else{
           resetGuestStart();
           sendToFrame('seek',sharedTime());
-          sendToFrame(room.is_playing?'play':'pause');
-          if(room.is_playing)sentGuestStart(Date.now());
+          const startNow=Boolean((room.is_playing||episodePreparing())&&room.host_online);
+          sendToFrame(startNow?'play':'pause');
+          if(startNow)sentGuestStart(Date.now());
           status('Trying to start your video. If it stays paused, press Play inside the video once.');
         }
       }
@@ -823,7 +880,10 @@
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed)void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
-    ticker=setInterval(()=>{if(closed||document.visibilityState!=='visible')return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(isHost&&pendingHostStart&&Date.now()-pendingHostStart.lastAttemptAt>2400)attemptPendingHostStart();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
+    ticker=setInterval(()=>{if(closed||document.visibilityState!=='visible')return;syncLabel();
+      if(isHost&&episodePreparing()&&!pendingHostStart&&reportedPlaying!==true&&Date.now()-Number(room.state_at)>13000&&episodeFailureSource!==currentSourceKey){
+        episodePlayerFailed('Episode did not start. Try Play inside the video once or change servers.');
+      }if(isHost&&hostRequest)reconcileHost();if(isHost&&pendingHostStart&&Date.now()-pendingHostStart.lastAttemptAt>2400)attemptPendingHostStart();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
     frameStatusTimer=setInterval(()=>{if(closed||document.visibilityState!=='visible'||!frame)return;
       if(Date.now()-lastTelemetryAt<18000)return; // Healthy players do not need a 5-second status interrogation.
       if(['vidspark','vidscene','cinesrcst'].includes(room?.provider_id)||room?.sync_capability==='experimental')sendToFrame('getStatus');

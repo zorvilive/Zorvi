@@ -184,7 +184,10 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     return {id:row.id,host_id:Number(row.host_id),host_username:row.host_username||'Host',
       media_type:row.media_type,media_id:Number(row.media_id),season_number:Number(row.season_number),
       episode_number:Number(row.episode_number),title:row.title,poster_path:row.poster_path,
-      is_playing:Boolean(row.is_playing),position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
+      is_playing:Boolean(row.is_playing),
+      // 'prepare' requests episode startup without advancing the synchronized clock.
+      play_requested:row.media_type==='tv'&&row.control_action==='prepare'&&!row.is_playing,
+      position_seconds:Number(row.position_seconds),state_at:Number(row.state_at),
       state_version:Number(row.state_version),control_version:Number(row.control_version||0),control_action:row.control_action||'',
       expires_at:Number(row.expires_at),cinema_mode:Boolean(row.cinema_mode),
       max_members:PARTY_MAX_MEMBERS,host_online:Number(row.host_seen_at)>since()-30000,
@@ -569,7 +572,8 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     }
     const now=since();
     await query(`UPDATE zorvi_watch_parties SET provider_id=$2,is_playing=FALSE,
-      position_seconds=0,state_at=$3,state_version=state_version+1,host_seen_at=$3
+      position_seconds=0,state_at=$3,state_version=state_version+1,
+      control_version=control_version+1,control_action='pause',host_seen_at=$3
       WHERE id=$1 AND host_id=$4 AND ended_at IS NULL AND expires_at>$3`,
       [p.id,provider,now,uid(req)]);
     notifyRoom(p.id);
@@ -579,10 +583,15 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host controls playback.');
     const kind=req.body?.action,position=req.body?.position_seconds;
-    if(!['play','pause','seek','sync','resync'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
+    if(!['play','pause','seek','sync','resync','prepare'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
       return fail(res,400,'Invalid playback state.');
+    // Prepare is only used by TV rooms: do not touch the working movie path.
+    if(kind==='prepare'&&p.media_type!=='tv')return fail(res,400,'Playback preparation is only supported for episodes.');
     // Only the authenticated host may set this shared time, including from a documented player event.
-    const playing=kind==='play'?true:kind==='pause'?false:kind==='resync'&&typeof req.body?.is_playing==='boolean'?req.body.is_playing:Boolean(p.is_playing);
+    const playing=kind==='play'?true:(kind==='pause'||kind==='prepare')?false:kind==='resync'&&typeof req.body?.is_playing==='boolean'?req.body.is_playing:Boolean(p.is_playing);
+    // Do not let a stale progress snapshot turn an in-progress episode start
+    // into a playing room before the host iframe confirms playback.
+    if(kind==='sync'&&p.media_type==='tv'&&p.control_action==='prepare')return res.json({success:true,ignored:true});
     const now=since();
     const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
       state_version=state_version+1,

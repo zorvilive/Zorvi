@@ -329,6 +329,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at,
         COALESCE(p.display_name, '') AS display_name,
         (SELECT MAX(s.last_ping_at) FROM zorvi_watch_page_sessions s WHERE s.user_id=u.id) AS watch_heartbeat_at,
+        (SELECT MAX(w.last_seen_at) FROM zorvi_watch_page_time w WHERE w.user_id=u.id) AS watch_last_credited_at,
         COALESCE((SELECT ROUND(SUM(w.page_seconds)::numeric, 1) FROM zorvi_watch_page_time w
           WHERE w.user_id=u.id), 0) AS page_seconds
         FROM users u
@@ -353,6 +354,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
         id: String(row.id), email: row.email,
         display_name: row.display_name || '',
         watch_heartbeat_at: row.watch_heartbeat_at == null ? null : Number(row.watch_heartbeat_at),
+        watch_last_credited_at: row.watch_last_credited_at == null ? null : Number(row.watch_last_credited_at),
         created_at: Number(row.created_at),
         last_seen_at: statsUnavailable ? null :
           (row.last_seen_at == null ? null : Number(row.last_seen_at)),

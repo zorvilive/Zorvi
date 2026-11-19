@@ -133,6 +133,25 @@
     currentIdentity = event.detail;
     begin(currentIdentity);
   }
+  // Some mobile/deep-link launches can open the viewer before its custom
+  // event listener is ready. A visible Zorvi player AND a /watch/ route are
+  // required: browsing a movie's details must not count as watching.
+  function recoverViewerFromRoute() {
+    const overlay = document.querySelector('.zpv-overlay');
+    if (!overlay || !overlay.isConnected) return;
+    const route = /^\/watch\/(movie|tv)\/([1-9]\d{0,9})\/?$/.exec(location.pathname);
+    if (!route) return;
+    const type = route[1];
+    const season = type === 'tv' ? Number(overlay.querySelector('[data-episode="season"]')?.value || 1) : 0;
+    const episode = type === 'tv' ? Number(overlay.querySelector('[data-episode="episode"]')?.value || 1) : 0;
+    const identity = {
+      media_type: type, media_id: Number(route[2]),
+      season_number: season, episode_number: episode,
+      title: document.querySelector('#detailTitle')?.textContent?.trim() || 'Untitled'
+    };
+    if (!valid(identity)) return;
+    if (!currentIdentity || identityKey(currentIdentity) !== identityKey(identity)) onOpen({detail: identity});
+  }
   document.addEventListener('zorvi:watch-page-opened', onOpen);
   document.addEventListener('zorvi:watch-page-changed', onOpen);
   document.addEventListener('zorvi:watch-page-closed', () => {
@@ -146,7 +165,9 @@
   window.addEventListener('pagehide', () => end(true));
   window.addEventListener('pageshow', () => { if (visible() && currentIdentity) begin(currentIdentity); });
   window.addEventListener('online', () => { if (active && !active.started) void start(active); });
+  // Re-check low-frequency only; never poll the third-party player/iframe.
   setInterval(() => {
+    if (visible()) recoverViewerFromRoute();
     if (!visible() || !active) return;
     if (!active.started) { void start(active); return; }
     const item = active;

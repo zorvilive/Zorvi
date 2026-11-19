@@ -123,8 +123,11 @@
       const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
       seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active now':lastSeen(row.last_seen_at)));
       const heartbeat=Number(row.watch_heartbeat_at)||0;
-      const trackerStatus=heartbeat && Date.now()-heartbeat < 45000 ? 'Receiving updates'
-        : heartbeat ? `Last update ${lastSeen(heartbeat)}` : 'No watch update yet';
+      const creditedAt=Number(row.watch_last_credited_at)||0;
+      const trackerStatus=row.stats_unavailable ? 'Unavailable' :
+        heartbeat && Date.now()-heartbeat < 45000 ? 'Receiving updates' :
+        creditedAt ? `Last watch ${lastSeen(creditedAt)}` :
+        heartbeat ? `Last update ${lastSeen(heartbeat)}` : 'No watch session yet';
       tr.append(account,seen,el('td','',watchTime(row.page_seconds)),
         el('td','',trackerStatus),el('td','',dateText(row.created_at)));
       tbody.append(tr);

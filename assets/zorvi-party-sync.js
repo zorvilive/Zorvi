@@ -35,6 +35,34 @@
   if(!roomId){$('partyTitle').textContent='Invalid watch-party address';return;}
 
   let room=null, currentSourceKey='', isHost=false, closed=false, busy=false;
+  // The watch-page time tracker is loaded on this route but does not know
+  // which title the party is watching until this controller emits the usual
+  // Zorvi watch-page lifecycle events. Do this for BOTH host and guests;
+  // party membership, not playback ability, identifies the watch page.
+  let trackedWatchIdentity = '';
+  function reportWatchPage(p){
+    if(!p || !['movie','tv'].includes(p.media_type))return;
+    const mediaId=Number(p.media_id);
+    const season=p.media_type==='tv'?Number(p.season_number):0;
+    const episode=p.media_type==='tv'?Number(p.episode_number):0;
+    if(!Number.isSafeInteger(mediaId)||mediaId<=0 ||
+       !Number.isInteger(season)||!Number.isInteger(episode)||
+       (p.media_type==='tv'&&(season<1||episode<1)))return;
+    const key=[p.media_type,mediaId,season,episode].join('/');
+    if(trackedWatchIdentity===key)return; // Polls must not restart sessions.
+    const event=trackedWatchIdentity?'zorvi:watch-page-changed':'zorvi:watch-page-opened';
+    trackedWatchIdentity=key;
+    document.dispatchEvent(new CustomEvent(event,{detail:{
+      media_type:p.media_type,media_id:mediaId,
+      season_number:season,episode_number:episode,
+      title:String(p.title||'').slice(0,250)
+    }}));
+  }
+  function stopWatchPage(){
+    if(!trackedWatchIdentity)return;
+    trackedWatchIdentity='';
+    document.dispatchEvent(new Event('zorvi:watch-page-closed'));
+  }
   let latest=null, lastVersion=-1, lastAppliedVersion=-1, sendQueue=Promise.resolve();
   let frame=null, video=null, frameReady=false, iframeOrigin='';
   let reportedTime=NaN,reportedPlaying=null,lastTelemetryAt=0,lastTimeSampleAt=0,playerReady=false;
@@ -792,37 +820,12 @@
     try{if(sessionStorage.getItem(`zorvi-guide-${roomId}-${role}`)==='seen')return;}catch(_){}
     showGuide(role,true);
   }
-  // Same watch-page analytics used by the main player. A party counts only when
-  // the participant is signed in and its page is visible; no IP-based tracking.
-  let trackedPartyMediaKey = '';
-  function updatePartyWatchPage(p) {
-    if (!p || !['movie', 'tv'].includes(p.media_type)) return;
-    const id = Number(p.media_id);
-    const season = p.media_type === 'tv' ? Number(p.season_number) : 0;
-    const episode = p.media_type === 'tv' ? Number(p.episode_number) : 0;
-    if (!Number.isSafeInteger(id) || id <= 0 || !Number.isInteger(season) ||
-        !Number.isInteger(episode) || (p.media_type === 'tv' && (!season || !episode))) return;
-    const key = [p.media_type, id, season, episode].join(':');
-    if (key === trackedPartyMediaKey) return;
-    const eventName = trackedPartyMediaKey ? 'zorvi:watch-page-changed' : 'zorvi:watch-page-opened';
-    trackedPartyMediaKey = key;
-    document.dispatchEvent(new CustomEvent(eventName, { detail: {
-      media_type: p.media_type, media_id: id, season_number: season,
-      episode_number: episode, title: String(p.title || '').slice(0, 250)
-    }}));
-  }
-  function closePartyWatchPage() {
-    if (!trackedPartyMediaKey) return;
-    trackedPartyMediaKey = '';
-    document.dispatchEvent(new Event('zorvi:watch-page-closed'));
-  }
-
   function updateRoom(data,requestAt){
     const p=data.party;if(!p||Number(p.state_version)<lastVersion)return;
     const previousProvider=room?.provider_id;
     const previousRoom=room;
     lastVersion=Number(p.state_version);room=p;isHost=Boolean(data.viewer?.host);
-    updatePartyWatchPage(p);
+    reportWatchPage(p);
     document.body.classList.toggle('party-host',isHost);
     if(isHost&&!roomWasHost){
       roomWasHost=true;
@@ -899,7 +902,7 @@
       void fetch(url,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:'{}'});
     }catch(_){}
   }
-  function closeTimers(){closePartyWatchPage();for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
+  function closeTimers(){stopWatchPage();for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
   async function populateFriends(){
     if(!isHost)return;
     const overview=await request('/api/social/overview');const dropdown=$('friendSelect');

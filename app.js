@@ -33,6 +33,121 @@ async function syncWatchlist(){const data=await api('/api/watchlist');saved.clea
 async function toggleSaved(){if(!featured||savedBusy)return;if(!authReady){notify('Checking your session. Try again shortly.');return}savedBusy=true;updateSaves();const item=featured;const existed=saved.has(item.id);try{if(currentUser){if(existed){await api(`/api/watchlist/${encodeURIComponent(item.id)}`,{method:'DELETE'});saved.delete(item.id)}else{const data=await api('/api/watchlist',{method:'POST',body:JSON.stringify({id:item.id})});const clean=cleanSaved(data.item);if(!clean)throw new Error('Invalid saved-title response');saved.set(item.id,clean)}}else{if(existed)saved.delete(item.id);else saved.set(item.id,item);localStorage.setItem(GUEST_KEY,JSON.stringify([...saved.values()]))}notify(existed?'Removed from My List':'Added to My List')}catch(e){notify(`Could not update watchlist: ${e.message}`)}finally{savedBusy=false;updateSaves()}}
 function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(safeImage(landscape?(item.backdrop||item.image):item.image))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(item.badge||'DISCOVER')}</span><span class="poster-play">${icon(item.upcomingDate?'info':'play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.upcomingDate||item.year)} · ${escapeHTML(item.type)}</span></span>${item.upcomingDate?'':`<span class="poster-rating">${escapeHTML(item.rating)} ★</span>`}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
 
+/* Personalized rails: real account watch history, not generic category-only sorting.
+   Recommendations are metadata suggestions, not promises of stream availability. */
+const recommendationState = {
+  accountId:null, watched:new Set(), genres:new Map(), similar:new Map(), candidates:[],
+  active:false, loadedAt:0, generation:0
+};
+const CATEGORY_GENRES={space:[878],thrillers:[53,9648],comedy:[35],family:[10751],action:[28],
+  fantasy:[14],drama:[18]};
+function clearRecommendations(){
+  recommendationState.generation++;
+  recommendationState.accountId=null;
+  recommendationState.watched=new Set();
+  recommendationState.genres=new Map();
+  recommendationState.similar=new Map();
+  recommendationState.candidates=[];
+  recommendationState.active=false;
+  recommendationState.loadedAt=0;
+  if($('rails')?.querySelector('.rail'))renderRails();
+}
+function personalScore(item){
+  const similar=recommendationState.similar.get(item.id)||0;
+  const matches=(item.genreIds||[]).reduce((sum,id)=>sum+(recommendationState.genres.get(id)||0),0);
+  const rating=Math.min(10,Math.max(0,Number(item.rating)||0));
+  return similar*4.5+matches*1.9+rating*.17;
+}
+function canSuggestInRail(item,row){
+  if(!item?.image || !item?.backdrop)return false;
+  if(recommendationState.watched.has(item.id))return false;
+  if(row.id==='popular')return item.media==='movie';
+  if(row.id==='series')return item.media==='tv';
+  if(row.id==='anime')return item.type==='Anime';
+  const theme=CATEGORY_GENRES[row.id];
+  if(theme)return (row.items?.[0]?.media ? item.media===row.items[0].media : true) && theme.some(id=>item.genreIds?.includes(id));
+  // Trending must still be trending; Just Released must still be newly released.
+  // Christmas, critics' selections and classics must keep editorial eligibility.
+  return false;
+}
+function personalizedRailItems(row){
+  if(!recommendationState.active)return row.items;
+  const existing=new Map(row.items.map((item,i)=>[item.id,{item,index:i,origin:true}]));
+  for(const item of recommendationState.candidates){
+    if(!existing.has(item.id)&&canSuggestInRail(item,row)){
+      existing.set(item.id,{item,index:row.items.length+existing.size,origin:false});
+    }
+  }
+  const results=[...existing.values()].sort((a,b)=>{
+    const watchedA=recommendationState.watched.has(a.item.id)?1:0;
+    const watchedB=recommendationState.watched.has(b.item.id)?1:0;
+    if(watchedA!==watchedB)return watchedA-watchedB;
+    const scoreA=personalScore(a.item)+(a.origin?.9:0)-a.index*.014;
+    const scoreB=personalScore(b.item)+(b.origin?.9:0)-b.index*.014;
+    return scoreB-scoreA;
+  });
+  return results.map(entry=>entry.item);
+}
+async function loadPersonalRecommendations(force=false){
+  const account=currentUser?.id;
+  if(!account){clearRecommendations();return;}
+  if(!force&&recommendationState.accountId===account&&Date.now()-recommendationState.loadedAt<4*60*1000)return;
+  const generation=++recommendationState.generation;
+  recommendationState.accountId=account;
+  try{
+    const data=await api('/api/progress');
+    if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+    const observed=new Set();
+    const historyRows=(data.results||[]).filter(row=>{
+      if(!['movie','tv'].includes(row.media_type)||!Number.isSafeInteger(Number(row.media_id))||Number(row.media_id)<1)return false;
+      const key=`${row.media_type}-${row.media_id}`;
+      if(observed.has(key))return false;
+      observed.add(key);return true;
+    });
+    const recent=historyRows.slice(0,10);
+    if(!recent.length){clearRecommendations();return;}
+    const history=observed;
+    const genreWeights=new Map(),similar=new Map(),suggestions=new Map();
+    // Cap requests and run small batches so an account with long history cannot flood TMDB.
+    const seed=recent.slice(0,8);
+    for(let offset=0;offset<seed.length;offset+=3){
+      const batch=await Promise.allSettled(seed.slice(offset,offset+3).map(row=>api(`/api/media/${row.media_type}/${row.media_id}`)));
+      if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+      batch.forEach((result,index)=>{
+        if(result.status!=='fulfilled')return;
+        const details=result.value;
+        const row=seed[offset+index];
+        const rowWeight=Math.max(1.1,3.1-(offset+index)*.21);
+        const depth=Number(row.position_seconds)>0?1.15:1;
+        for(const g of (details.genres||[]))if(Number.isSafeInteger(g.id)){
+          genreWeights.set(g.id,(genreWeights.get(g.id)||0)+rowWeight*depth);
+        }
+        const similarRows=Array.isArray(details.similar?.results)?details.similar.results:[];
+        similarRows.slice(0,18).forEach(raw=>{
+          const item=normalize({...raw,media_type:row.media_type},row.media_type==='movie'?'movies':'series');
+          if(!item||history.has(item.id)||!item.image)return;
+          similar.set(item.id,(similar.get(item.id)||0)+rowWeight);
+          suggestions.set(item.id,item);
+        });
+      });
+    }
+    if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+    recommendationState.watched=history;
+    recommendationState.genres=genreWeights;
+    recommendationState.similar=similar;
+    recommendationState.candidates=[...suggestions.values()];
+    recommendationState.active=genreWeights.size>0||suggestions.size>0;
+    recommendationState.loadedAt=Date.now();
+    renderRails();
+  }catch(error){
+    if(generation!==recommendationState.generation)return;
+    console.warn('Personal recommendations temporarily unavailable:',error.message);
+    recommendationState.active=false;
+    recommendationState.loadedAt=Date.now();
+    renderRails();
+  }
+}
+
 function renderRails(){
   const defaults=[
     {id:'just-released',title:'JUST RELEASED',description:'Fresh movie and series premieres · playback depends on your sources',items:catalog.justReleased},
@@ -48,12 +163,21 @@ function renderRails(){
   const rails=$('rails');rails.replaceChildren();
   for(const row of list){
     if(!row.items?.length)continue;
-    const {id,title,description,items}=row;
+    const {id,title,description}=row;
+    const items=personalizedRailItems(row);
     const section=document.createElement('section');section.className='rail';
     section.id='rail-'+id;section.dataset.rail=id;
     if(row.seasonal)section.classList.add('rail-seasonal');
+    if(recommendationState.active)section.classList.add('rail-personalized');
     const head=document.createElement('div');head.className='rail-head';
     head.innerHTML=`<div><h3 class="rail-title">${escapeHTML(title)}</h3><span class="rail-description">${escapeHTML(description)}</span></div><div class="rail-arrows"><button class="rail-arrow prev" aria-label="Scroll ${escapeHTML(title)} left">${icon('chevron')}</button><button class="rail-arrow next" aria-label="Scroll ${escapeHTML(title)} right">${icon('chevron')}</button></div>`;
+    if(recommendationState.active){
+      const tip=document.createElement('span');
+      tip.className='zorvi-personal-label';
+      tip.textContent='✦ Picked for you';
+      tip.title='Recommendations based on titles opened in your Zorvi watch history';
+      head.querySelector('.rail-head > div')?.append(tip);
+    }
     const track=document.createElement('div');track.className='rail-track';
     const landscape=layoutChoice!=='gallery';
     const max=layoutChoice==='showcase'?7:layoutChoice==='gallery'?12:14;
@@ -74,7 +198,7 @@ function renderSeasonFeature(){
   box.hidden=!group||!seasonIsHere;
   if(box.hidden)return;
   const images=$('seasonPosters');images.replaceChildren();
-  group.items.slice(0,3).forEach(item=>{
+  personalizedRailItems(group).slice(0,3).forEach(item=>{
     const b=document.createElement('button');b.type='button';b.className='season-poster';
     b.setAttribute('aria-label',`Open ${item.title}`);
     const img=document.createElement('img');img.src=safeImage(item.image);img.alt='';img.loading='lazy';errorImage(img);b.append(img);
@@ -503,9 +627,9 @@ function closeOverlay(id){$(id).hidden=true;if($('searchOverlay').hidden&&$('acc
 function updateAccountView(){document.dispatchEvent(new Event('zorvi:account'));const logged=Boolean(currentUser);$('accountGuest').hidden=logged;$('accountSignedIn').hidden=!logged;$('accountEmail').textContent=currentUser?.email||'';$('openAccount').title=logged?currentUser.email:'Sign in';$('accountHeading').textContent=logged?'Your Zorvi account':'Welcome back.'}
 function openAccount(){returnFocus=document.activeElement;updateAccountView();$('accountOverlay').hidden=false;document.body.classList.add('modal-open');(currentUser?$('logoutButton'):$('emailInput')).focus()}
 function switchLogin(mode){loginMode=mode;const login=mode==='login';$('tabLogin').setAttribute('aria-selected',String(login));$('tabRegister').setAttribute('aria-selected',String(!login));$('accountSubmit').textContent=login?'Sign in':'Create account';$('passwordInput').setAttribute('autocomplete',login?'current-password':'new-password');$('accountStatus').textContent=''}
-async function submitLogin(event){event.preventDefault();if(accountBusy)return;const email=$('emailInput').value.trim(),password=$('passwordInput').value;accountBusy=true;$('accountSubmit').disabled=true;$('accountStatus').textContent='Connecting…';try{const data=await api(`/api/auth/${loginMode}`,{method:'POST',body:JSON.stringify({email,password})});if(!data.user?.email)throw new Error('Unexpected account response');currentUser=data.user;await syncWatchlist();authReady=true;applyLayout();updateAccountView();$('passwordInput').value='';$('accountStatus').textContent='';closeOverlay('accountOverlay');notify(loginMode==='login'?'Signed in successfully':'Account created successfully')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false;$('accountSubmit').disabled=false}}
-async function logout(){if(accountBusy)return;accountBusy=true;try{await api('/api/auth/logout',{method:'POST'});currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();applyLayout();updateAccountView();closeOverlay('accountOverlay');notify('Signed out')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false}}
-async function initSession(){try{const result=await api('/api/auth/me');if(result.user?.email){currentUser=result.user;await syncWatchlist()}else{currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i))}authReady=true;updateAccountView();updateSaves();applyLayout()}catch(e){authReady=false;notify('Account connection unavailable. Check your local server.');console.warn(e)}}
+async function submitLogin(event){event.preventDefault();if(accountBusy)return;const email=$('emailInput').value.trim(),password=$('passwordInput').value;accountBusy=true;$('accountSubmit').disabled=true;$('accountStatus').textContent='Connecting…';try{const data=await api(`/api/auth/${loginMode}`,{method:'POST',body:JSON.stringify({email,password})});if(!data.user?.email)throw new Error('Unexpected account response');currentUser=data.user;await syncWatchlist();authReady=true;applyLayout();void loadPersonalRecommendations(true);updateAccountView();$('passwordInput').value='';$('accountStatus').textContent='';closeOverlay('accountOverlay');notify(loginMode==='login'?'Signed in successfully':'Account created successfully')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false;$('accountSubmit').disabled=false}}
+async function logout(){if(accountBusy)return;accountBusy=true;try{await api('/api/auth/logout',{method:'POST'});currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();applyLayout();clearRecommendations();updateAccountView();closeOverlay('accountOverlay');notify('Signed out')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false}}
+async function initSession(){try{const result=await api('/api/auth/me');if(result.user?.email){currentUser=result.user;await syncWatchlist()}else{currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i))}authReady=true;updateAccountView();updateSaves();applyLayout();void loadPersonalRecommendations(true)}catch(e){authReady=false;notify('Account connection unavailable. Check your local server.');console.warn(e)}}
 async function loadCatalog(){const names=['trending','movies','series','anime'];const results=await Promise.allSettled(names.map(async name=>{const json=await api(`/api/${name}`);return (json.results||[]).map(raw=>normalize(raw,name)).filter(Boolean)}));let count=0;results.forEach((result,i)=>{if(result.status==='fulfilled'){catalog[names[i]]=result.value;count++}else console.warn('Catalog',names[i],result.reason)});if(count){renderRails();void loadCollections();const featuredCandidates=[...catalog.trending,...catalog.movies]
   .filter(x=>x.type==='Movie' && x.backdrop && x.image && ![10767,10764,10763].some(g=>x.genreIds?.includes(g)) && Number(x.rating)>=6.5);
 const first=featuredCandidates[0] || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first&&!featured&&!detailMode)displayHero(first);const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
@@ -564,4 +688,7 @@ function boot(){populateYears();syncView();applyLayout();wire();guestSaved().for
   }
 }
 window.addEventListener('storage',event=>{if(event.key===layoutStorageKey(currentUser))applyLayout();});
+window.addEventListener('focus',()=>{
+  if(currentUser&&Date.now()-recommendationState.loadedAt>4*60*1000)void loadPersonalRecommendations(true);
+});
 boot();

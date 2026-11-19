@@ -77,3 +77,8 @@ body:has(.zpv-overlay) .zhelp-widget, .tv-playing .zhelp-widget { display: none;
 .zhelp-result li + li { margin-top: 4px; }
 .zhelp-privacy { margin: 12px 0 6px; color: #c5b5d6; font-size: 12px; }
 .zhelp-center-link { display: inline-block; margin-top: 3px; }
+
+.zhelp-more {display:block;margin:10px 0 0;padding:7px 12px;min-height:38px;border-radius:10px;border:1px solid #b88cde;background:#2a1b43;color:#f7eaff;font-size:12px;font-weight:700;cursor:pointer}
+.zhelp-topics button[hidden] {display:none}
+.zhelp-more:hover {filter:brightness(1.18)}
+.zhelp-more:focus-visible {outline:2px solid #f4cbff;outline-offset:2px}

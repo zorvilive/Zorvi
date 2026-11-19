@@ -1,0 +1,53 @@
+/* Zorvi Christmas Mode — optional full-site theme, not a replacement skin. */
+.zchristmas-has-toggle, .zchristmas-controls {
+  display:flex; align-items:center; gap:8px;
+}
+.zchristmas-controls {
+  position:fixed; right:max(16px,env(safe-area-inset-right));
+  bottom:max(16px,env(safe-area-inset-bottom)); z-index:8990;
+}
+.zchristmas-toggle, .zchristmas-help-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px; padding:8px 14px; border-radius:999px;
+  border:1px solid rgba(227,194,245,.66);background:#291d40;
+  box-shadow:0 5px 22px #0b091b99;color:#f9efff;
+  font:750 13px/1.25 "DM Sans",system-ui,sans-serif;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+}
+.zchristmas-toggle:hover,.zchristmas-help-link:hover{filter:brightness(1.14)}
+.zchristmas-toggle:focus-visible,.zchristmas-help-link:focus-visible{outline:2px solid #f9db9d;outline-offset:3px}
+.zchristmas-on .zchristmas-toggle {border-color:#f3d99b;color:#fff5dc;background:linear-gradient(125deg,#174d48,#124c3b 55%,#244e43);box-shadow:0 0 21px #6eb9a14d,inset 0 1px #ffffff30}
+.zchristmas-snow {position:fixed;z-index:75;inset:0;overflow:hidden;pointer-events:none;contain:layout paint;isolation:isolate}
+.zchristmas-flake {position:absolute;top:-32px;left:0;color:#e8fbff;opacity:var(--flake-opacity);font-size:var(--flake-size);text-shadow:0 0 8px #d2f4ff99;line-height:1;will-change:transform;animation:zchristmas-fall var(--fall-time) linear infinite;animation-delay:var(--fall-delay)}
+@keyframes zchristmas-fall {from{transform:translate3d(var(--start-x),-35px,0) rotate(0deg)}to{transform:translate3d(calc(var(--start-x) + var(--drift)),calc(100dvh + 65px),0) rotate(260deg)}}
+.zchristmas-garland {position:fixed;top:0;left:0;right:0;height:18px;z-index:76;pointer-events:none;background:linear-gradient(180deg,#0c392c 0 4px,transparent 4px),repeating-linear-gradient(90deg,transparent 0 21px,#b0e3ce70 22px 23px,transparent 24px 46px)}
+.zchristmas-garland::after{content:"";position:absolute;inset:3px 0 0;background:radial-gradient(circle at 8px 7px,#ffdd92 0 3px,transparent 4px),radial-gradient(circle at 30px 7px,#ff766d 0 3px,transparent 4px),radial-gradient(circle at 52px 7px,#97e1d7 0 3px,transparent 4px);background-size:66px 17px;filter:drop-shadow(0 0 3px #ffe8b8)}
+.zchristmas-on {--accent:#b6e3d5;--gold:#f7dca5;--pink:#ffacb3;--line:rgba(188,235,218,.3);--lineBright:rgba(239,220,156,.64)}
+.zchristmas-on body {background:radial-gradient(ellipse at 85% 0%,#15423b 0%,transparent 43%),radial-gradient(ellipse at 5% 100%,#3c1528 0%,transparent 49%),#0c0d17;color:#f9f7f4}
+.zchristmas-on .galaxy-atmosphere {background:radial-gradient(ellipse 54% 48% at 85% 8%,rgba(16,89,80,.65),transparent 82%),radial-gradient(ellipse 48% 44% at 6% 82%,rgba(126,22,53,.34),transparent 84%),#090e19}
+.zchristmas-on .galaxy-atmosphere:before{opacity:.85;filter:hue-rotate(110deg)}
+.zchristmas-on .topbar,.zchristmas-on .zhelp-card,.zchristmas-on .glass {border-color:rgba(236,212,153,.28)}
+.zchristmas-on .topnav,.zchristmas-on .sidebar {background:linear-gradient(140deg,#16332cdb,#211527d9);border:1px solid #e3d09a42}
+.zchristmas-on .topnav-item.is-active,.zchristmas-on .side-link.is-active {background:linear-gradient(110deg,#226750bc,#9e36425e);border-color:#f3db9e80}
+.zchristmas-on .brand-name,.zchristmas-on .kicker,.zchristmas-on .rail-title {color:#f8e6b7;text-shadow:0 0 18px #f2cf8855}
+.zchristmas-on .brand-planet::before{background:radial-gradient(circle at 32% 24%,#c4ffea,#24836b 43%,#08302a 80%)}
+.zchristmas-on .brand-planet::after{border-color:#e3cc94;border-left-color:#a78f5085}
+.zchristmas-on .hero {border:1px solid #ecce927a;box-shadow:0 0 0 1px #275e4c55,0 16px 50px #081e1a88}
+.zchristmas-on .hero-shade{background:linear-gradient(90deg,#071914f0 0%,#061818dd 24%,#071c1b9c 51%,#09170b35 100%),linear-gradient(0deg,#0b1718de,transparent 40%)}
+.zchristmas-on .btn-primary {background:linear-gradient(105deg,#176d52,#8e323d 68%,#b78243);border-color:#f5d8a2;box-shadow:0 0 19px #efcd8552;color:#fff9e9}
+.zchristmas-on .rail-seasonal {background:linear-gradient(160deg,#143e3154,#4b1d3157);border:1px solid #e4cb9450;border-radius:20px;padding:15px}
+.zchristmas-on .poster-card,.zchristmas-on .glass-panel,.zchristmas-on .account-dialog,.zchristmas-on .search-dialog {border-color:#bba27070;background-color:#171f26}
+.zchristmas-on .poster-card:hover {box-shadow:0 0 0 1px #f7d8a8a0,0 12px 28px #377a5f6b}
+.zchristmas-on .poster-badge {background:#1b554abf;border-color:#f6dca788;color:#fff6d5}
+.zchristmas-on .footer {border-top:1px solid #dbbd8750}
+.zchristmas-on .zhelp-page,.zchristmas-on.zhelp-page {background:radial-gradient(ellipse at top,#145046 0%,transparent 58%),#0d1019}
+.zchristmas-on .zhelp-card {background:#16332f;border-color:#d8c08c80}
+.zchristmas-on .zhelp-toggle {background:#f6dca7;color:#183d35}
+body:has(.zpv-overlay) .zchristmas-controls,.tv-playing .zchristmas-controls{display:none}
+@media (max-width:600px){.zchristmas-toggle,.zchristmas-help-link{font-size:11px;padding:7px 9px}.zchristmas-has-toggle{gap:6px}.zchristmas-has-toggle .zhelp-toggle{padding:5px 10px}}
+@media (prefers-reduced-motion:reduce){.zchristmas-snow{display:none}.zchristmas-flake{animation:none}}
+/* Keep movie playback distraction-free, regardless of holiday preference. */
+body:has(.zpv-overlay) .zchristmas-snow,body:has(.zpv-overlay) .zchristmas-garland {display:none}
+.zchristmas-on .rail-seasonal .rail-title::before{content:'❄';padding-right:8px;color:#deeff1;text-shadow:0 0 13px #c8f5ff}
+.zchristmas-on .rail:not(.rail-seasonal) .rail-title::before{content:'✦';padding-right:8px;color:#f8ce8d}
+.zchristmas-on .poster-card:focus-visible{outline:2px solid #ffe2a3;outline-offset:3px}

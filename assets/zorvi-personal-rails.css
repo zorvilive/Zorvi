@@ -1,0 +1,6 @@
+/* Small, informational marker only: category titles and layouts are unchanged. */
+.zorvi-personal-label {display:inline-flex;margin-top:6px;align-items:center;gap:6px;
+ color:#e7caff;font-size:10px;font-weight:750;letter-spacing:.045em;
+ border:1px solid #c89de55b;background:#6b3e9642;border-radius:999px;
+ padding:4px 9px;line-height:1.15}
+.zchristmas-on .zorvi-personal-label {color:#f7e3b3;border-color:#eddfad7a;background:#17614991}

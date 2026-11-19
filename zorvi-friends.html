@@ -1,11 +1,54 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Friends & Watch Together | Zorvi</title><meta name="theme-color" content="#10091e"><link rel="stylesheet" href="/assets/zorvi-social.css"><link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">  <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
-  <script src="/assets/zorvi-christmas.js?v=1" defer></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c0819"><meta name="description" content="Zorvi Friends — find friends, share your favourite films and watch together.">
+  <title>Friends & Watch Together | Zorvi</title>
+  <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/zorvi-social.css?v=2">
+  <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1"><script src="/assets/zorvi-christmas.js?v=1" defer></script>
+  <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1"><script src="/assets/zorvi-invites.js?v=1" defer></script>
+  <script src="/assets/zorvi-social.js?v=2" defer></script>
 </head>
-<body data-social-page="friends"><div class="container"><header class="topbar"><a class="brand" href="/">ZORVI<em>✦</em></a><nav class="links" aria-label="Site navigation"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">Series</a><a href="/profile">My Profile</a></nav></header>
-<section class="hero"><div><p class="kicker">ZORVI SOCIAL</p><h1>Stories are better <em>together.</em></h1><p>Find your people, accept friend requests and invite them into private movie nights. Each person signs in to their own Zorvi account.</p></div><span class="pill">✦ Friends & Private Parties</span></section>
-<div class="grid"><div class="stack"><section class="panel"><h2>Your username</h2><p class="intro">Your public username is how people find you. It is separate from your email address.</p><div id="myUsername" class="small-label"></div><form class="form" id="usernameForm"><input name="username" id="usernameInput" autocomplete="off" maxlength="20" placeholder="Choose a username" aria-label="Your new username" required><button class="btn" type="submit">Set username</button></form><p class="notice" id="usernameStatus" role="status"></p></section>
-<section class="panel"><h2>Add a friend</h2><p class="intro">Enter the exact username of another Zorvi member.</p><form class="form" id="friendForm"><input id="friendInput" autocomplete="off" maxlength="20" placeholder="Friend's username" required aria-label="Friend's username"><button class="btn" type="submit">Send request</button></form><p class="notice" id="friendStatus" role="status"></p></section>
-<section class="panel"><h2>Your friends</h2><p class="intro">Friends can be invited into the same private Watch Party.</p><div id="friendsList"><p class="empty">Loading friends…</p></div></section></div>
-<div class="stack"><section class="panel"><h2>Friend requests</h2><p class="intro">Accept an invitation before someone can add you to a watch party.</p><div id="incomingList"><p class="empty">Checking requests…</p></div><h3 class="small-label" style="margin:20px 0 8px">SENT REQUESTS</h3><div id="outgoingList"></div></section>
-<section class="panel"><h2>Watch Party invites</h2><p class="intro">Only invited friends can join. The party host controls synchronized playback when supported.</p><div id="partyInvites"><p class="empty">Checking invites…</p></div></section><section class="panel"><h2>Your rooms</h2><p class="intro">You can return to a party here while it's active.</p><div id="myParties"><p class="empty">Checking rooms…</p></div></section></div></div>
-<p class="footnote">Zorvi never shares your account password or email address with friends. Synchronized playback needs an authorized video source with supported play, pause and seeking APIs. Unsupported third-party embeds cannot be synchronized automatically.</p></div><script src="/assets/zorvi-social.js" defer></script></body></html>
+<body data-social-page="friends">
+  <div class="container">
+    <header class="topbar"><a class="brand" href="/">ZORVI<em>✦</em></a><nav class="links" aria-label="Site navigation"><a href="/">Discover</a><a href="/movies">Movies</a><a href="/lists">Lists</a><a href="/sports">Live</a><a href="/profile">Profile</a></nav></header>
+    <section class="hero social-hero"><div><p class="kicker">ZORVI · SOCIAL SPACE</p><h1>Great movies. <em>Better together.</em></h1><p>Build your circle, choose a film and send a private watch invitation. Your friends can join straight from whatever page they're browsing.</p></div><span class="pill">✦ Friends & Movie Nights</span></section>
+
+    <section class="panel welcome-panel" id="setupCard">
+      <div class="setup-orb" aria-hidden="true">✦</div>
+      <div class="setup-copy"><p class="kicker">WELCOME TO FRIENDS</p><h2>First, choose your username</h2><p class="intro">Your friends will find you by this name. Choose something unique, 3–20 characters, starting with a letter. It won't reveal your email address.</p>
+        <form class="form" id="usernameForm"><label class="sr-only" for="usernameInput">Your username</label><input name="username" id="usernameInput" autocomplete="off" minlength="3" maxlength="20" pattern="[A-Za-z][A-Za-z0-9_]{2,19}" placeholder="e.g. GalaxyFan27" required><button class="btn" type="submit">Create username</button></form><p class="notice" id="usernameStatus" role="status"></p></div>
+    </section>
+
+    <div id="friendsDashboard" hidden>
+      <div class="friends-summary"><div><p class="kicker">YOUR ZORVI CIRCLE</p><h2 id="myUsername">@username</h2><p>Invite a friend to watch a film together in a private room.</p></div><div class="friends-count"><strong id="friendsCount">0</strong><span>Friends</span></div></div>
+      <div class="grid friends-grid">
+        <div class="stack">
+          <section class="panel"><div class="panel-heading"><div><h2>Friends</h2><p class="intro">Choose <strong>Watch together</strong> beside a friend to pick a movie and invite them.</p></div><span class="panel-icon" aria-hidden="true">✦</span></div><div id="friendsList"><p class="empty">Loading friends…</p></div></section>
+          <section class="panel"><h2>Add someone</h2><p class="intro">Send a request using their exact Zorvi username.</p><form class="form" id="friendForm"><label class="sr-only" for="friendInput">Friend's username</label><input id="friendInput" autocomplete="off" maxlength="20" placeholder="Enter a username" required><button class="btn" type="submit">Add friend</button></form><p class="notice" id="friendStatus" role="status"></p></section>
+          <section class="panel"><h2>Your watch rooms</h2><p class="intro">Rejoin a room you've created or joined while it's still active.</p><div id="myParties"><p class="empty">Looking for active rooms…</p></div></section>
+        </div>
+        <div class="stack">
+          <section class="panel"><h2>Friend requests</h2><p class="intro">Only accepted friends can invite each other to a movie.</p><div id="incomingList"><p class="empty">Checking requests…</p></div><h3 class="small-label" style="margin:20px 0 8px">SENT REQUESTS</h3><div id="outgoingList"></div></section>
+          <section class="panel"><h2>Movie invitations</h2><p class="intro">Click Join or Ignore. Invitations also pop up in the corner across Zorvi.</p><div id="partyInvites"><p class="empty">Checking invitations…</p></div></section>
+          <section class="panel friends-info"><div class="info-symbol" aria-hidden="true">✧</div><h2>Private by design</h2><p>Your email isn't shown to friends. Only invited people can enter your watch room. Synchronized playback is supported only when the source provides approved playback controls.</p></section>
+        </div>
+      </div>
+    </div>
+    <footer class="footnote">Friends are linked to your signed-in Zorvi account. Third-party embedded players cannot be automatically synchronized without their supported controls.</footer>
+  </div>
+
+  <div class="movie-picker-backdrop" id="moviePicker" hidden>
+    <section class="movie-picker" role="dialog" aria-modal="true" aria-labelledby="moviePickerTitle" aria-describedby="moviePickerSubtitle">
+      <header class="picker-head"><div><p class="kicker">PRIVATE MOVIE INVITATION</p><h2 id="moviePickerTitle">Choose a movie</h2><p id="moviePickerSubtitle" class="muted">Invite your friend to watch with you.</p></div><button type="button" class="picker-close" id="moviePickerClose" aria-label="Close movie picker">×</button></header>
+      <form class="form picker-search" id="movieSearchForm"><label class="sr-only" for="movieQuery">Find a movie</label><input id="movieQuery" autocomplete="off" type="search" placeholder="Search for a movie…" maxlength="100"><button class="btn alt" type="submit">Search</button></form>
+      <p class="notice" id="moviePickerStatus" role="status"></p>
+      <div id="movieSearchResults" class="movie-results" aria-label="Select a movie"><p class="empty">Loading popular films…</p></div>
+      <footer class="picker-footer"><span id="moviePickerSelected" class="muted small">No film selected yet</span><div class="actions"><button class="btn alt" type="button" id="moviePickerCancel">Cancel</button><button class="btn" id="moviePickerSend" type="button" disabled>Send invitation ✦</button></div></footer>
+    </section>
+  </div>
+</body>
+</html>

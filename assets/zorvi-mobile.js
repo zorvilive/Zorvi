@@ -52,16 +52,10 @@
       <a href="/sports">Sports &amp; PPV</a>
       <a href="/music">Music</a>
       <a href="/lists">Shared Lists</a>
+      <a href="/friends">✦ Friends &amp; Watch Together</a>
       <a href="/help">Help Center</a>
     </div>`;
 
-  // The homepage already exposes this feature in the desktop menu.
-  if (browsePage && document.querySelector('.nav-more-friends')) {
-    const friends = document.createElement('a');
-    friends.href = '/friends';
-    friends.textContent = 'Friends';
-    more.querySelector('[href="/help"]').before(friends);
-  }
 
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');

@@ -513,6 +513,9 @@ if (!process.env.DATABASE_URL) {
 
   const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
+  // Restore persistent Friends, username requests, and private watch-party invitations.
+  const social = require('./zorvi-social-routes')({ app, query, requireUser, asyncHandler, tmdb });
+
   const page = name => path.join(__dirname, name);
   app.get('/zorvi-sw.js', (req, res) => {
     res.set('Cache-Control', 'no-cache').sendFile(page('zorvi-sw.js'));
@@ -521,6 +524,17 @@ if (!process.env.DATABASE_URL) {
   app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));
   app.get(['/music', '/music/'], (req, res) => res.sendFile(page('zorvi-music.html')));
+  app.get(['/friends', '/friends/'], asyncHandler(async (req, res) => {
+    if (!await userFromRequest(req)) return res.redirect(302, '/login?return=%2Ffriends');
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(page('zorvi-friends.html'));
+  }));
+  app.get('/party/:id', asyncHandler(async (req, res) => {
+    if (!/^[a-f0-9]{32}$/.test(req.params.id)) return res.status(404).end();
+    if (!await userFromRequest(req)) return res.redirect(302, '/login?return=' + encodeURIComponent(req.path));
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(page('zorvi-party.html'));
+  }));
   app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
@@ -552,6 +566,7 @@ if (!process.env.DATABASE_URL) {
     await initPasswordReset();
     await admin.initialize();
     await initializeRetention();
+    await social.init();
     await query('ALTER TABLE zorvi_watch_progress ADD COLUMN IF NOT EXISTS continue_hidden BOOLEAN NOT NULL DEFAULT FALSE');
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);

@@ -7,6 +7,7 @@
   const RETRY = 15000;
   let active = null;
   let currentIdentity = null;
+  let lastReportedFailure = '';
   const visible = () => document.visibilityState !== 'hidden';
   const valid = d => d && ['movie','tv'].includes(d.media_type) &&
     Number.isSafeInteger(d.media_id) && d.media_id > 0 &&
@@ -47,8 +48,22 @@
           item.started = false;
           item.retryAt = Date.now() + 1000;
         }
+        if (response.ok) lastReportedFailure = '';
+        else {
+          const failure = `${action}:${response.status}`;
+          if (lastReportedFailure !== failure) {
+            lastReportedFailure = failure;
+            console.warn('Zorvi watch-page tracking request was not accepted:', failure);
+          }
+        }
         return response.ok;
-      } catch (_) { return false; }
+      } catch (_) {
+        if (lastReportedFailure !== 'network') {
+          lastReportedFailure = 'network';
+          console.warn('Zorvi watch-page tracking network request failed.');
+        }
+        return false;
+      }
       finally { if (timer) clearTimeout(timer); }
     };
     // Serialize this browser's start, heartbeat and stop, even on slow mobile networks.
@@ -77,7 +92,14 @@
       if (!response.ok) throw new Error('Authentication unavailable');
       const data = await response.json();
       if (active !== item || !visible()) return;
-      if (!data.user) { item.retryAt = Date.now() + 60000; return; }
+      if (!data.user) {
+        item.retryAt = Date.now() + 15000;
+        if (lastReportedFailure !== 'signed-out') {
+          lastReportedFailure = 'signed-out';
+          console.warn('Zorvi watch-page time is paused until this browser signs in.');
+        }
+        return;
+      }
       item.authorized = true;
       if (await request(item, 'start')) {
         item.started = true;

@@ -178,6 +178,29 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     return res.status(204).end();
   }));
 
+  // Read-only, signed-in self-check. Lets a remote phone verify whether its
+  // watch-page heartbeats are reaching the database, without sharing any
+  // information about other viewers or exposing session identifiers.
+  app.get('/api/watch-page/status', noCache, requireUser, asyncHandler(async (req, res) => {
+    const now = Date.now();
+    const [totals, sessions] = await Promise.all([
+      query(`SELECT COALESCE(SUM(page_seconds),0) AS page_seconds,
+        MAX(last_seen_at) AS last_credited_at
+        FROM zorvi_watch_page_time WHERE user_id=$1`, [req.user.id]),
+      query(`SELECT MAX(last_ping_at) AS last_heartbeat_at,
+        COUNT(*) FILTER (WHERE last_ping_at >= $2)::integer AS active_sessions
+        FROM zorvi_watch_page_sessions WHERE user_id=$1`, [req.user.id, now - 45000])
+    ]);
+    res.json({
+      signed_in: true,
+      page_seconds: Number(totals.rows[0]?.page_seconds || 0),
+      last_credited_at: totals.rows[0]?.last_credited_at == null ? null : Number(totals.rows[0].last_credited_at),
+      last_heartbeat_at: sessions.rows[0]?.last_heartbeat_at == null ? null : Number(sessions.rows[0].last_heartbeat_at),
+      active_sessions: Number(sessions.rows[0]?.active_sessions || 0),
+      as_of: now
+    });
+  }));
+
   app.get('/admin', noCache, asyncHandler(async (req, res) => {
     const user = await userFromRequest(req);
     if (!user) return res.redirect(302, '/login?return=%2Fadmin');
@@ -305,6 +328,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       total = Number(count.rows[0]?.total) || 0;
       const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at,
         COALESCE(p.display_name, '') AS display_name,
+        (SELECT MAX(s.last_ping_at) FROM zorvi_watch_page_sessions s WHERE s.user_id=u.id) AS watch_heartbeat_at,
         COALESCE((SELECT ROUND(SUM(w.page_seconds)::numeric, 1) FROM zorvi_watch_page_time w
           WHERE w.user_id=u.id), 0) AS page_seconds
         FROM users u
@@ -328,6 +352,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       users: rows.map(row => ({
         id: String(row.id), email: row.email,
         display_name: row.display_name || '',
+        watch_heartbeat_at: row.watch_heartbeat_at == null ? null : Number(row.watch_heartbeat_at),
         created_at: Number(row.created_at),
         last_seen_at: statsUnavailable ? null :
           (row.last_seen_at == null ? null : Number(row.last_seen_at)),

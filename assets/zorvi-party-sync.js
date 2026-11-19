@@ -8,7 +8,7 @@
   const make = (tag, cls='', copy) => {const n=document.createElement(tag);if(cls)n.className=cls;if(copy!==undefined)n.textContent=String(copy);return n;};
   const roomId = /^\/party\/([a-f0-9]{32})$/.exec(location.pathname)?.[1];
   const trustedProviders = Object.freeze({
-    vidspark:'vidspark.to',cinesrcst:'cinesrc.st',vidsrcsh:'vidsrc.sh',vidlink:'vidlink.pro',embedwave:'embedwave.cc',vidcore:'vidcore.org',stellar:'stellar.rip',
+    vidspark:'vidspark.to',vidscene:'player.vidscene.app',cinesrcst:'cinesrc.st',vidsrcsh:'vidsrc.sh',vidlink:'vidlink.pro',embedwave:'embedwave.cc',vidcore:'vidcore.org',stellar:'stellar.rip',
     vidsrc:'vidsrc.to',vidfast:'vidfast.vc',vixsrc:'vixsrc.to',nontongo:'www.nontongo.win',vidnest:'vidnest.fun'
   });
   const status = (message, error=false) => {const n=$('partyStatus');n.textContent=message;n.classList.toggle('error',error);};
@@ -84,6 +84,17 @@
     if(room.provider_id==='vidspark'){
       if(!['getStatus','play','pause','seek','mute','unmute'].includes(command))return false;
       const message={action:command};if(command==='seek')message.time=Math.max(0,Math.round(Number(time)*10)/10);
+      try{frame.contentWindow?.postMessage(message,iframeOrigin);return true;}catch(_){return false;}
+    }
+    if(room.provider_id==='vidscene'){
+      if(!['getStatus','play','pause','seek'].includes(command))return false;
+      const mapped=command==='seek'?'seekTo':command;
+      const data={command:mapped};
+      if(command==='seek')data.time=Math.max(0,Math.round(Number(time)*10)/10);
+      // Include both documented envelope and flat command keys for integrations
+      // that read the outer object. Never post to any other origin.
+      const message={type:'VIDSCENE_PLAYER_COMMAND',command:mapped,data};
+      if(command==='seek')message.time=data.time;
       try{frame.contentWindow?.postMessage(message,iframeOrigin);return true;}catch(_){return false;}
     }
     if(room.provider_id==='cinesrcst'){
@@ -222,7 +233,7 @@
       if(frame!==attachedFrame)return;
       frameReady=true;
       if(['documented','experimental'].includes(p.sync_capability)){
-        if(['vidspark','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
+        if(['vidspark','vidscene','cinesrcst'].includes(p.provider_id)||p.sync_capability==='experimental')sendToFrame('getStatus');
         if(!isHost){setTimeout(()=>{if(!closed&&frame)followFrame(true);},750);}
       }
     });
@@ -244,7 +255,9 @@
       $('videoShell').replaceChildren(make('div','video-none','This server has no usable media source for the selected title.'));
       status('Host: select another server to start the party.',true);
     }
-    $('partyProviderNote').textContent= p.source_kind==='video'?
+    $('partyProviderNote').textContent= p.provider_id==='vidscene'?
+      'VidScene trial: provider says it adds no ads of its own, but upstream interruptions may occur. Compare actual ad interruptions with VidSpark before switching permanently.':
+      p.source_kind==='video'?
       `All participants load your configured media file. Host play, pause and seek are synchronized.`:
       p.sync_capability==='documented'?
         `${p.provider_name}: two-way playback controls are documented. Guest autoplay, ads and video availability still require live testing.`:
@@ -263,6 +276,14 @@
       action=root.event.toLowerCase();rawTime=root.currentTime;
       if(action==='playerstatus')reportedPlaying=typeof root.paused==='boolean'?!root.paused:reportedPlaying;
       playerReady=true;
+    }else if(room?.provider_id==='vidscene'){
+      if(root.type!=='VIDSCENE_PLAYER_EVENT' || !root.data || typeof root.data!=='object' ||
+        typeof root.data.event!=='string')return;
+      payload=root.data;
+      action=payload.event.toLowerCase();rawTime=payload.currentTime;
+      if(typeof payload.paused==='boolean')reportedPlaying=!payload.paused;
+      if(['loadedmetadata','status','timeupdate','play','pause','seeked','sourcechange'].includes(action))playerReady=true;
+      if(action==='error')status('VidScene player error: '+String(payload.message||'Video unavailable').slice(0,180)+'. Try switching back to VidSpark.',true);
     }else if(room?.provider_id==='cinesrcst'){
       if(typeof root.type!=='string'||!root.type.startsWith('cinesrc:'))return;
       action=root.type.slice(8).toLowerCase();
@@ -315,7 +336,7 @@
   }
   function followFrame(force=false){
     if(isHost||!frame||!frameReady||!isFrameControlled()||!latest||closed)return;
-    if(['vidspark','cinesrcst'].includes(room?.provider_id)&&!playerReady)return;
+    if(['vidspark','vidscene','cinesrcst'].includes(room?.provider_id)&&!playerReady)return;
     const at=Date.now(),target=sharedTime();
     const offset=Number.isFinite(reportedTime)?Math.abs(target-reportedTime):Infinity;
     const newTarget=!Number.isFinite(lastSeekTarget)||Math.abs(target-lastSeekTarget)>1.8;
@@ -447,7 +468,7 @@
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed)void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});},12000);
     ticker=setInterval(()=>{if(closed)return;syncLabel();if(isHost&&hostRequest)reconcileHost();if(!isHost&&room){if(video)void followNative();if(frame)followFrame();}},1000);
-    frameStatusTimer=setInterval(()=>{if(!closed&&frame&&['vidspark','cinesrcst'].includes(room?.provider_id))sendToFrame('getStatus');
+    frameStatusTimer=setInterval(()=>{if(!closed&&frame&&['vidspark','vidscene','cinesrcst'].includes(room?.provider_id))sendToFrame('getStatus');
       else if(!closed&&frame&&room?.sync_capability==='experimental')sendToFrame('getStatus');},5000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});
     window.addEventListener('focus',()=>void refresh(true));

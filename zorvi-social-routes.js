@@ -73,6 +73,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     vidfast:{label:'VidFast',host:'vidfast.vc',kind:'experimental',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?autoPlay=false`:`/tv/${id}/${s}/${e}?autoPlay=false`},
     vidsrcsh:{label:'VidSrc.sh (Watch Together)',host:'vidsrc.sh',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=0`:`/embed/tv/${id}/${s}/${e}?autoplay=0`},
     vidspark:{label:'VidSpark · Watch Together',host:'vidspark.to',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?theme=8E6CFF&t=0`:`/tv/${id}/${s}/${e}?theme=8E6CFF&t=0`},
+    vidscene:{label:'VidScene · Lower-ad trial',host:'player.vidscene.app',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`:`/tv/${id}/${s}/${e}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`},
     cinesrcst:{label:'CineSrc.st · Backup',host:'cinesrc.st',kind:'documented',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}?autoplay=true&continueprompt=false`:`/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&continueprompt=false`},
     vixsrc:{label:'VixSrc',host:'vixsrc.to',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/movie/${id}?autoplay=false`:`/tv/${id}/${s}/${e}?autoplay=false`},
     nontongo:{label:'NontonGo',host:'www.nontongo.win',kind:'plain',path:(t,id,s,e)=>t==='movie'?`/embed/movie/${id}`:`/embed/tv/${id}/${s}/${e}`},
@@ -80,12 +81,12 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   });
   // Only source families with documented two-way controls can be selected for NEW watch rooms.
   // Existing rooms retain their old provider so a deployment does not forcibly change a live room.
-  const validProvider = id => ['vidspark','cinesrcst','vidsrcsh','my-server'].includes(id);
+  const validProvider = id => ['vidspark','vidscene','cinesrcst','vidsrcsh','my-server'].includes(id);
   const providerAvailabilityCache = new Map();
   const AVAILABILITY_TTL = 10 * 60 * 1000;
   const availability = async (id, type='movie', season=0, episode=0, provider='vidspark') => {
     if (!validId(id) || (type!=='movie' && type!=='tv')) return 'unavailable';
-    if (!['vidspark','vidsrcsh'].includes(provider)) return 'unknown';
+    if (!['vidspark','vidscene','vidsrcsh'].includes(provider)) return 'unknown';
     const key = `${provider}:${type}:${id}:${season}:${episode}`;
     const cached = providerAvailabilityCache.get(key);
     if (cached && cached.expires > Date.now()) return cached.result;
@@ -93,6 +94,8 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     // it is NOT proof that the actual embedded video will start.
     const endpoint = provider==='vidspark'
       ? `https://vidspark.to/api/discover/${type==='movie'?'movies':'tv'}?tmdbid=${Number(id)}&resultsPerPage=20`
+      : provider==='vidscene'
+      ? `https://api.vidscene.app/v1/${type}/${Number(id)}${type==='tv'?`/${Number(season)}/${Number(episode)}`:''}`
       : type==='movie' ? `https://vidsrc.sh/info/movie/${Number(id)}.json`
       : `https://vidsrc.sh/info/tv/${Number(id)}/${Number(season)}/${Number(episode)}.json`;
     let result='unknown';
@@ -107,6 +110,12 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
             result=data.data.some(item=>String(item?.tmdbid??item?.tmdb_id??'')===String(id))
               ? 'available' : 'unavailable';
           }
+        } else if(provider==='vidscene') {
+          if(data && data.status==='ok' && String(data.id)===String(id) && data.type===type) {
+            if(data.available===true)result='available';
+            else if(data.available===false)result='unavailable';
+            // available:null is unknown; do not show as a playable title.
+          }
         } else if(data && typeof data==='object' && !Array.isArray(data) && data.available!==false &&
           data.error!==true && data.status!=='error') result='available';
       }
@@ -119,13 +128,14 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
   app.get('/api/party/available',requireUser,asyncHandler(async(req,res)=>{
     const raw=typeof req.query.ids==='string'?req.query.ids:'';
     const provider=typeof req.query.provider==='string'?req.query.provider:'vidspark';
-    if (!['vidspark','vidsrcsh'].includes(provider))return fail(res,400,'Provider has no verified catalog API.');
+    if (!['vidspark','vidscene','vidsrcsh'].includes(provider))return fail(res,400,'Provider has no verified catalog API.');
     if(!/^\d+(?:,\d+){0,23}$/.test(raw))return fail(res,400,'Supply 1–24 movie IDs.');
     const ids=[...new Set(raw.split(',').map(Number))];
     if(ids.some(id=>!validId(id)))return fail(res,400,'Invalid movie ID.');
     const states=[];
-    for(let i=0;i<ids.length;i+=8){
-      states.push(...await Promise.all(ids.slice(i,i+8).map(id=>availability(id,'movie',0,0,provider))));
+    const batchSize=provider==='vidscene'?4:8;
+    for(let i=0;i<ids.length;i+=batchSize){
+      states.push(...await Promise.all(ids.slice(i,i+batchSize).map(id=>availability(id,'movie',0,0,provider))));
     }
     const available=ids.filter((_,i)=>states[i]==='available');
     const unknown=ids.filter((_,i)=>states[i]==='unknown');
@@ -349,7 +359,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     if(typeof provider!=='string'||!validProvider(provider))return fail(res,400,'Choose a valid movie server.');
     if(provider==='my-server'&&!videoSource({media_type:type,media_id:id,season_number:season,episode_number:episode}))
       return fail(res,400,'No media file is configured for this movie. Choose another server.');
-    if(provider==='vidspark'||provider==='vidsrcsh'){
+    if(['vidspark','vidscene','vidsrcsh'].includes(provider)){
       const result=await availability(id,type,season,episode,provider);
       if(result!=='available')return fail(res,result==='unknown'?503:409,
         result==='unknown'?'Movie provider availability could not be verified. Please retry.':'This title is not currently available for Watch Together.');
@@ -465,7 +475,7 @@ module.exports = function socialRoutes({app, query, requireUser, asyncHandler, t
     const provider=req.body?.provider_id;
     if(typeof provider!=='string'||!validProvider(provider))return fail(res,400,'Invalid movie server.');
     if(provider==='my-server'&&!videoSource(p))return fail(res,400,'No media file is configured for this title.');
-    if(provider==='vidspark'||provider==='vidsrcsh'){
+    if(['vidspark','vidscene','vidsrcsh'].includes(provider)){
       const result=await availability(p.media_id,p.media_type,p.season_number,p.episode_number,provider);
       if(result!=='available')return fail(res,result==='unknown'?503:409,'This title is not currently verified for the synchronized server.');
     }

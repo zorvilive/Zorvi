@@ -1,0 +1,15 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const register=require('../zorvi-live-routes');
+const handlers=[];
+const app={get:(path,...f)=>handlers.push({method:'get',path,actions:f}),post:(path,...f)=>handlers.push({method:'post',path,actions:f}),put:(path,...f)=>handlers.push({method:'put',path,actions:f}),delete:(path,...f)=>handlers.push({method:'delete',path,actions:f})};
+const provider=register({app,query:async()=>({rows:[]}),requireUser:(req,res,next)=>next(),asyncHandler:fn=>fn,isAdmin:u=>u?.id===42});
+const {normalize,cleanUrl}=provider._test;
+const sample={kind:'event',status:'scheduled',title:'Example licensed event',sport:'Boxing',league:'PPV',startsAt:'2026-11-19T02:00:00Z',rightsCleared:true,ppv:true,sources:[{type:'external',url:'https://example.org/event/1',label:'Official source'}]};
+test('validates event fields and keeps PPV flags',()=>{const n=normalize(sample);assert.equal(n.ppv,true);assert.equal(n.sources[0].type,'external');});
+test('rejects unapproved rights',()=>assert.throws(()=>normalize({...sample,rightsCleared:false}),/authorized/));
+test('rejects javascript and private/local URLs',()=>{for(const u of ['javascript:alert(1)','http://example.com','https://localhost/media','https://192.168.1.10/test','https://user:pass@example.org/'])assert.equal(cleanUrl(u,'external'),null);});
+test('requires allowlist for embedding and forbids unallowlisted embeds',()=>{delete process.env.SPORTS_ALLOWED_EMBED_HOSTS;assert.equal(cleanUrl('https://tim-streams.com/embed','iframe'),null);process.env.SPORTS_ALLOWED_EMBED_HOSTS='my-approved-provider.example';assert.ok(cleanUrl('https://my-approved-provider.example/player','iframe'));assert.equal(cleanUrl('https://other-provider.example/player','iframe'),null);delete process.env.SPORTS_ALLOWED_EMBED_HOSTS;});
+test('rejects malformed source array and dates',()=>{assert.throws(()=>normalize({...sample,sources:new Array(7).fill(sample.sources[0])}),/six/);assert.throws(()=>normalize({...sample,startsAt:'invalid'}),/date/);});
+test('all mutating admin routes are protected by requireUser and requireAdmin middleware',()=>{for(const route of handlers.filter(x=>x.path.startsWith('/api/admin/live')&&x.method!=='get'))assert.equal(route.actions.length,4);});

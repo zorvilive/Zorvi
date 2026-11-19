@@ -43,6 +43,33 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     await query(`CREATE INDEX IF NOT EXISTS zorvi_user_activity_by_day ON zorvi_user_activity_daily(day)`);
     await query(`ALTER TABLE zorvi_watch_progress
       ADD COLUMN IF NOT EXISTS tracked_seconds DOUBLE PRECISION NOT NULL DEFAULT 0`);
+    // Page dwell is deliberately separate from playback progress and Continue Watching.
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_page_time (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+      media_id BIGINT NOT NULL,
+      season_number INTEGER NOT NULL DEFAULT 0,
+      episode_number INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL DEFAULT '',
+      page_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+      last_seen_at BIGINT NOT NULL,
+      PRIMARY KEY(user_id, media_type, media_id, season_number, episode_number)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_page_time_user
+      ON zorvi_watch_page_time(user_id)`);
+    // One active watch page per signed-in account prevents multiple tabs from
+    // simultaneously adding time. Sessions are identified by browser-generated UUIDs.
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_page_sessions (
+      user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      session_id TEXT NOT NULL,
+      media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+      media_id BIGINT NOT NULL,
+      season_number INTEGER NOT NULL,
+      episode_number INTEGER NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      last_ping_at BIGINT NOT NULL,
+      credited_seconds DOUBLE PRECISION NOT NULL DEFAULT 0
+    )`);
   }
 
   // A signed-in browser reports visibility once a minute, no IP addresses and
@@ -55,6 +82,68 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     await query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
       VALUES($1, (now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
     res.status(204).end();
+  }));
+
+  // Measures time spent on a VISIBLE Zorvi movie/episode watch page, not
+  // whether a stream actually played. Elapsed time is calculated on the server,
+  // never accepted from a browser-supplied number. Old playback tracking remains
+  // untouched so Continue Watching can still use actual playback progress.
+  app.post('/api/watch-page/ping', noCache, requireUser, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const { action, session_id: sessionId, media_type: type, media_id: mediaId } = body;
+    const season = type === 'tv' ? body.season_number : 0;
+    const episode = type === 'tv' ? body.episode_number : 0;
+    const valid = ['start','heartbeat','stop'].includes(action) &&
+      typeof sessionId === 'string' &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(sessionId) &&
+      ['movie','tv'].includes(type) && Number.isSafeInteger(mediaId) &&
+      mediaId >= 1 && mediaId <= 9999999999 &&
+      Number.isInteger(season) && Number.isInteger(episode) &&
+      season >= 0 && season <= 999 && episode >= 0 && episode <= 9999 &&
+      (type !== 'tv' || (season >= 1 && episode >= 1)) &&
+      (body.title === undefined || typeof body.title === 'string');
+    if (!valid) return res.status(400).json({ error: 'Invalid watch page session' });
+    const now = Date.now();
+    const title = (body.title || '').replaceAll('\u0000', '').trim().slice(0, 250) || 'Untitled';
+    const values = [req.user.id, sessionId, type, mediaId, season, episode, now];
+    if (action === 'start') {
+      await query(`INSERT INTO zorvi_watch_page_sessions
+        (user_id,session_id,media_type,media_id,season_number,episode_number,title,last_ping_at)
+        VALUES($1,$2,$3,$4,$5,$6,$8,$7)
+        ON CONFLICT(user_id) DO UPDATE SET session_id=EXCLUDED.session_id,
+          media_type=EXCLUDED.media_type,media_id=EXCLUDED.media_id,
+          season_number=EXCLUDED.season_number,episode_number=EXCLUDED.episode_number,
+          title=EXCLUDED.title,last_ping_at=EXCLUDED.last_ping_at,credited_seconds=0`,
+        [...values, title]);
+      return res.status(204).end();
+    }
+
+    // Atomic conditional update prevents stale tabs from crediting time after
+    // another watch page has become the active session. Cap gaps from sleeping
+    // devices or background throttling to 30 seconds per heartbeat.
+    const updated = await query(`UPDATE zorvi_watch_page_sessions SET
+      credited_seconds=LEAST(30.0,GREATEST(0.0,($7-last_ping_at)/1000.0)),
+      last_ping_at=$7
+      WHERE user_id=$1 AND session_id=$2 AND media_type=$3 AND media_id=$4
+        AND season_number=$5 AND episode_number=$6
+      RETURNING credited_seconds,title`, values);
+    if (updated.rows.length) {
+      const seconds = Number(updated.rows[0].credited_seconds);
+      if (seconds > 0) {
+        await query(`INSERT INTO zorvi_watch_page_time
+          (user_id,media_type,media_id,season_number,episode_number,title,page_seconds,last_seen_at)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+          ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
+          DO UPDATE SET page_seconds=zorvi_watch_page_time.page_seconds+EXCLUDED.page_seconds,
+            title=EXCLUDED.title,last_seen_at=EXCLUDED.last_seen_at`,
+          [req.user.id,type,mediaId,season,episode,updated.rows[0].title,seconds,now]);
+      }
+      if (action === 'stop') {
+        await query(`DELETE FROM zorvi_watch_page_sessions
+          WHERE user_id=$1 AND session_id=$2`, [req.user.id,sessionId]);
+      }
+    }
+    return res.status(204).end();
   }));
 
   app.get('/admin', noCache, asyncHandler(async (req, res) => {
@@ -89,62 +178,133 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     res.json({ message: '' });
   }));
 
+  // An optional analytics query must not take down basic user counts or the
+  // member directory. Report unavailable metrics instead of showing fake zeroes.
+  async function optionalMetrics(label, sql, values, warnings) {
+    try {
+      const result = await query(sql, values);
+      return result.rows;
+    } catch (err) {
+      console.error(`Zorvi admin analytics (${label}) unavailable:`, err.message);
+      warnings.push(label);
+      return null;
+    }
+  }
+
   app.get('/api/admin/overview', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
     const now = Date.now();
     const lastFive = now - 5 * 60000;
-    const counts = await query(`SELECT
+    const warnings = [];
+
+    // Required: registered members must load independently of activity and
+    // watch-progress tables. If even this fails, return a real API error.
+    const members = await query(`SELECT
       (SELECT COUNT(*)::integer FROM users) AS registered_users,
-      (SELECT COUNT(*)::integer FROM zorvi_user_activity WHERE last_seen_at >= $1) AS active_users,
-      (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily WHERE day = (now() AT TIME ZONE 'UTC')::date) AS active_today,
-      (SELECT COUNT(*)::integer FROM users WHERE created_at >= $2) AS registrations_7d,
-      (SELECT COUNT(DISTINCT user_id)::integer FROM zorvi_watch_progress WHERE tracked_seconds > 0) AS tracked_viewers,
-      (SELECT COALESCE(SUM(tracked_seconds), 0) FROM zorvi_watch_progress) AS tracked_seconds,
-      (SELECT COUNT(*)::integer FROM zorvi_watch_progress WHERE media_type='movie' AND completed=1) AS completed_movies,
-      (SELECT COUNT(*)::integer FROM zorvi_watch_progress WHERE media_type='tv' AND completed=1) AS completed_episodes,
-      (SELECT COUNT(*)::integer FROM watchlist) AS saved_titles`, [lastFive, now - 7 * 86400000]);
-    const daily = await query(`WITH days AS (
-      SELECT ((now() AT TIME ZONE 'UTC')::date - offsets.n)::date AS day
-      FROM generate_series(6, 0, -1) AS offsets(n)
-    )
-    SELECT d.day::text AS day,
-      (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day) AS active_users,
-      (SELECT COUNT(*)::integer FROM users u WHERE
-         (to_timestamp(u.created_at / 1000.0) AT TIME ZONE 'UTC')::date=d.day) AS new_users
-    FROM days d ORDER BY d.day`);
-    const popular = await query(`SELECT media_type, media_id, title,
-      COUNT(DISTINCT user_id)::integer AS viewers,
-      ROUND(SUM(tracked_seconds)::numeric, 1) AS tracked_seconds
-      FROM zorvi_watch_progress
-      WHERE tracked_seconds > 0
-      GROUP BY media_type,media_id,title
-      ORDER BY tracked_seconds DESC LIMIT 8`);
+      (SELECT COUNT(*)::integer FROM users WHERE created_at >= $1) AS registrations_7d`,
+    [now - 7 * 86400000]);
+
+    const [activity, pageTime, completed, saved, daily, popular] = await Promise.all([
+      optionalMetrics('activity', `SELECT
+        (SELECT COUNT(*)::integer FROM zorvi_user_activity WHERE last_seen_at >= $1) AS active_users,
+        (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily
+          WHERE day = (now() AT TIME ZONE 'UTC')::date) AS active_today`, [lastFive], warnings),
+      optionalMetrics('watch_page_time', `SELECT
+        COUNT(DISTINCT user_id)::integer AS page_viewers,
+        COALESCE(SUM(page_seconds),0) AS page_seconds
+        FROM zorvi_watch_page_time WHERE page_seconds > 0`, [], warnings),
+      optionalMetrics('completed', `SELECT
+        (SELECT COUNT(*)::integer FROM zorvi_watch_progress
+          WHERE media_type='movie' AND completed=1) AS completed_movies,
+        (SELECT COUNT(*)::integer FROM zorvi_watch_progress
+          WHERE media_type='tv' AND completed=1) AS completed_episodes`, [], warnings),
+      optionalMetrics('saved_titles', `SELECT COUNT(*)::integer AS saved_titles FROM watchlist`, [], warnings),
+      optionalMetrics('daily_activity', `WITH days AS (
+        SELECT ((now() AT TIME ZONE 'UTC')::date - offsets.n)::date AS day
+        FROM generate_series(6, 0, -1) AS offsets(n)
+      )
+      SELECT d.day::text AS day,
+        (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day) AS active_users,
+        (SELECT COUNT(*)::integer FROM users u WHERE
+          (to_timestamp(u.created_at / 1000.0) AT TIME ZONE 'UTC')::date=d.day) AS new_users
+      FROM days d ORDER BY d.day`, [], warnings),
+      optionalMetrics('popular_watch_pages', `SELECT media_type, media_id, MAX(title) AS title,
+        COUNT(DISTINCT user_id)::integer AS viewers,
+        ROUND(SUM(page_seconds)::numeric,1) AS page_seconds
+        FROM zorvi_watch_page_time WHERE page_seconds > 0
+        GROUP BY media_type, media_id
+        ORDER BY page_seconds DESC LIMIT 8`, [], warnings)
+    ]);
+
     res.json({
       as_of: now,
       active_window_minutes: 5,
-      counts: counts.rows[0],
-      daily: daily.rows,
-      popular: popular.rows
+      counts: {
+        ...members.rows[0],
+        active_users: activity?.[0]?.active_users ?? null,
+        active_today: activity?.[0]?.active_today ?? null,
+        page_viewers: pageTime?.[0]?.page_viewers ?? null,
+        page_seconds: pageTime?.[0]?.page_seconds ?? null,
+        completed_movies: completed?.[0]?.completed_movies ?? null,
+        completed_episodes: completed?.[0]?.completed_episodes ?? null,
+        saved_titles: saved?.[0]?.saved_titles ?? null
+      },
+      daily: daily || [],
+      popular: popular || [],
+      unavailable: warnings
     });
   }));
 
+  // Search the whole directory, not just the newest 100 accounts.
+  // Protected by the same immutable admin identity check as every admin route.
   app.get('/api/admin/users', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
-    const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at,
-      COALESCE(p.display_name, '') AS display_name,
-      COALESCE((SELECT ROUND(SUM(w.tracked_seconds)::numeric, 1) FROM zorvi_watch_progress w
-        WHERE w.user_id=u.id), 0) AS tracked_seconds
-      FROM users u
-      LEFT JOIN zorvi_profile_settings p ON p.user_id=u.id
-      LEFT JOIN zorvi_user_activity a ON a.user_id=u.id
-      ORDER BY COALESCE(a.last_seen_at, u.created_at) DESC
-      LIMIT 100`);
-    res.json({ users: result.rows.map(row => ({
-      id: String(row.id),
-      email: row.email,
-      display_name: row.display_name,
-      created_at: Number(row.created_at),
-      last_seen_at: row.last_seen_at ? Number(row.last_seen_at) : null,
-      tracked_seconds: Number(row.tracked_seconds)
-    })) });
+    const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+    const limit = 40;
+    const rawPage = Number(req.query.page);
+    const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(100000, rawPage)) : 1;
+    const offset = (page - 1) * limit;
+    const searchClause = `($1 = '' OR POSITION(LOWER($1) IN LOWER(u.email)) > 0
+      OR POSITION(LOWER($1) IN LOWER(COALESCE(p.display_name,''))) > 0
+      OR POSITION($1 IN u.id::text) > 0)`;
+    let rows, total, statsUnavailable = false;
+    try {
+      const count = await query(`SELECT COUNT(*)::integer AS total FROM users u
+        LEFT JOIN zorvi_profile_settings p ON p.user_id=u.id
+        WHERE ${searchClause}`, [search]);
+      total = Number(count.rows[0]?.total) || 0;
+      const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at,
+        COALESCE(p.display_name, '') AS display_name,
+        COALESCE((SELECT ROUND(SUM(w.page_seconds)::numeric, 1) FROM zorvi_watch_page_time w
+          WHERE w.user_id=u.id), 0) AS page_seconds
+        FROM users u
+        LEFT JOIN zorvi_profile_settings p ON p.user_id=u.id
+        LEFT JOIN zorvi_user_activity a ON a.user_id=u.id
+        WHERE ${searchClause}
+        ORDER BY COALESCE(a.last_seen_at, u.created_at) DESC
+        LIMIT $2 OFFSET $3`, [search, limit, offset]);
+      rows = result.rows;
+    } catch (err) {
+      console.error('Zorvi admin optional user stats unavailable:', err.message);
+      statsUnavailable = true;
+      const fallback = `($1 = '' OR POSITION(LOWER($1) IN LOWER(email)) > 0
+        OR POSITION($1 IN id::text) > 0)`;
+      const count = await query(`SELECT COUNT(*)::integer AS total FROM users WHERE ${fallback}`, [search]);
+      total = Number(count.rows[0]?.total) || 0;
+      rows = (await query(`SELECT id,email,created_at FROM users WHERE ${fallback}
+        ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [search,limit,offset])).rows;
+    }
+    res.json({
+      users: rows.map(row => ({
+        id: String(row.id), email: row.email,
+        display_name: row.display_name || '',
+        created_at: Number(row.created_at),
+        last_seen_at: statsUnavailable ? null :
+          (row.last_seen_at == null ? null : Number(row.last_seen_at)),
+        page_seconds: statsUnavailable ? null : Number(row.page_seconds),
+        stats_unavailable: statsUnavailable
+      })),
+      total, page, limit, pages: Math.max(1, Math.ceil(total / limit)),
+      unavailable: statsUnavailable ? ['user_activity_details'] : []
+    });
   }));
 
   // Show the admin navigation only to the same exact authorized account.

@@ -17,29 +17,30 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="/assets/zorvi-install.css">
 <script src="/assets/zorvi-install.js" defer></script>
-  <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
+<style>.admin-pagination{display:inline-flex;gap:12px;align-items:center}.admin-pagination button{border:1px solid #aa8ee2;border-radius:8px;padding:8px 12px;color:#f7edff;background:#2a1a40;cursor:pointer}.admin-pagination button:hover:not(:disabled),.admin-pagination button:focus-visible{background:#503274;outline:2px solid #e7bdff}.admin-pagination button:disabled{opacity:.42;cursor:default}</style>  <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
 </head><body>
 <div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
 <div class="main"><div class="topbar"><div class="path">ZORVI <span>/</span> ADMIN STUDIO <span>/</span> <span id="breadcrumb">OVERVIEW</span></div><div class="top-actions"><span class="private-label"><span class="status-dot"></span> PRIVATE ACCESS</span><button class="refresh" id="refreshBtn" type="button">↻ Refresh</button></div></div>
-<header class="page-header"><div><div class="eyebrow">INSIDE YOUR UNIVERSE <span>✦</span> REAL-TIME INSIGHTS</div><h1 id="pageTitle">Control room<em>.</em></h1><p id="pageSubtitle">Your platform at a glance. Real Zorvi accounts, engagement and measurable viewing time.</p></div><div class="updated"><span class="pulse-dot"></span><span id="lastUpdated">Loading live data…</span></div></header><div class="error" id="error" role="alert" hidden></div>
+<header class="page-header"><div><div class="eyebrow">INSIDE YOUR UNIVERSE <span>✦</span> REAL-TIME INSIGHTS</div><h1 id="pageTitle">Control room<em>.</em></h1><p id="pageSubtitle">Your platform at a glance. Real accounts, activity and time on watch pages.</p></div><div class="updated"><span class="pulse-dot"></span><span id="lastUpdated">Loading live data…</span></div></header><div class="error" id="error" role="alert" hidden></div>
 <section id="overviewPage" aria-label="Admin dashboard overview"><div class="stat-grid">
 <article class="stat-card"><div class="stat-top"><span>ACTIVE NOW</span><span class="stat-symbol cyan">◌</span></div><div class="stat-number" id="activeNow">—</div><p>Signed-in visitors · last 5 min</p><span class="stat-line cyan-line"></span></article>
 <article class="stat-card"><div class="stat-top"><span>TOTAL MEMBERS</span><span class="stat-symbol purple">♙</span></div><div class="stat-number" id="registeredUsers">—</div><p><span id="newRegistrations">—</span> joined in the last 7 days</p><span class="stat-line purple-line"></span></article>
-<article class="stat-card"><div class="stat-top"><span>TRACKED WATCH TIME</span><span class="stat-symbol cyan">◷</span></div><div class="stat-number" id="watchTime">—</div><p>Supported playback only</p><span class="stat-line cyan-line"></span></article>
+<article class="stat-card"><div class="stat-top"><span>TIME ON WATCH PAGES</span><span class="stat-symbol cyan">◷</span></div><div class="stat-number" id="watchTime">—</div><p>Visible movie and episode pages</p><span class="stat-line cyan-line"></span></article>
 <article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Unique signed-in accounts · UTC</p><span class="stat-line gold-line"></span></article></div>
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active members across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active members</span><span class="muted">Registration counts shown below each day</span></div></section>
-<section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Watch time is estimated from signed-in playback that reports progress.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with tracked viewing</small></span></div></div></section></div>
-<section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most watched</h2><p>Sorted by measured viewing time</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading real playback records…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active counts require a signed-in browser with a visible tab. Tracked watch time comes from supported players that report actual forward playback, not from a title's duration. Third-party iframes without an official progress API are not counted.</p></section>
-<section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Most recent 100 accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search by email or name" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TRACKED WATCH TIME</th><th>JOINED</th></tr></thead><tbody id="userRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" id="userCount">Loading…</div></div></section>
+<section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
+<section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most visited watch pages</h2><p>Sorted by time spent on watch pages</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading watch-page activity…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active counts require a signed-in browser with a visible tab. Watch-page time measures how long signed-in members keep a movie or episode viewer open in a visible tab, even if playback never starts. It is <strong>not actual playback time</strong>. Hidden tabs and closed viewing pages stop the timer.</p></section>
+<section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Search all registered accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search by email or name" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>JOINED</th></tr></thead><tbody id="userRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div></section>
 <footer class="foot">ZORVI ADMIN STUDIO <span>✦</span> YOUR PRIVATE PLATFORM INSIGHTS · REFRESHES EVERY 30 SECONDS</footer></div></div><script>'use strict';
 /* Zorvi admin app. Every number comes from the protected, authenticated API. */
 (() => {
   const $ = id => document.getElementById(id);
-  const state = { overview: null, users: [], tab: 'overview', busy: false };
+  const state = { overview: null, users: [], tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0 };
   const num = value => Number(value) || 0;
-  const integer = value => new Intl.NumberFormat('en-US').format(num(value));
+  const integer = value => value == null ? '—' : new Intl.NumberFormat('en-US').format(num(value));
   const watchTime = seconds => {
+    if (seconds == null) return '—';
     const n = num(seconds);
     return n >= 3600 ? `${(n / 3600).toFixed(1)} hrs` : n >= 60 ? `${Math.round(n / 60)} min` : `${Math.round(n)} sec`;
   };
@@ -59,7 +60,7 @@
     return node;
   };
   async function api(url){
-    const response=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(response.status===403?'Admin access denied. Sign in with the authorized Zorvi account.':payload.error||`Request failed (${response.status})`);
     return payload;
@@ -71,12 +72,12 @@
     $('activeNow').textContent=integer(c.active_users);
     $('registeredUsers').textContent=integer(c.registered_users);
     $('newRegistrations').textContent=integer(c.registrations_7d);
-    $('watchTime').textContent=watchTime(c.tracked_seconds);
+    $('watchTime').textContent=watchTime(c.page_seconds);
     $('activeToday').textContent=integer(c.active_today);
     $('completedMovies').textContent=integer(c.completed_movies);
     $('completedEpisodes').textContent=integer(c.completed_episodes);
     $('savedTitles').textContent=integer(c.saved_titles);
-    $('trackedViewers').textContent=integer(c.tracked_viewers);
+    $('trackedViewers').textContent=integer(c.page_viewers);
     const days=Array.isArray(data.daily)?data.daily:[];
     const max=Math.max(1,...days.map(d=>num(d.active_users)));
     const chart=$('activityChart'); chart.replaceChildren();
@@ -93,21 +94,22 @@
     }
     if(days.length===0)chart.append(el('div','empty','No activity history recorded yet.'));
     const top=$('topContent');top.replaceChildren();
-    if(!Array.isArray(data.popular)||!data.popular.length){top.append(el('div','empty','No measured playback time yet. Supported video sources will appear here after playback is recorded.'));}
+    if(!Array.isArray(data.popular)||!data.popular.length){top.append(el('div','empty','No watch-page activity recorded yet. Open a movie or episode viewing page while signed in to begin tracking.'));}
     else data.popular.forEach((row,index)=>{
       const item=el('div','top-row');
       const rank=el('span','top-rank',String(index+1).padStart(2,'0'));
       const name=el('div','top-name',row.title||'Untitled');
       name.append(el('small','',`${row.media_type==='tv'?'TV series':'Movie'} · ${integer(row.viewers)} viewers`));
-      item.append(rank,name,el('span','top-time',watchTime(row.tracked_seconds)));top.append(item);
+      item.append(rank,name,el('span','top-time',watchTime(row.page_seconds)));top.append(item);
     });
   }
   function renderUsers(){
-    const needle=$('userSearch').value.trim().toLowerCase();
-    const rows=state.users.filter(u=>(u.email+' '+u.display_name+' '+u.id).toLowerCase().includes(needle));
     const tbody=$('userRows');tbody.replaceChildren();
-    if(!rows.length){const tr=el('tr'),td=el('td','', 'No matching accounts.');td.colSpan=4;tr.append(td);tbody.append(tr);}
-    for(const row of rows){
+    if(!state.users.length){
+      const tr=el('tr'),td=el('td','', 'No matching accounts.');
+      td.colSpan=4;tr.append(td);tbody.append(tr);
+    }
+    for(const row of state.users){
       const tr=el('tr');
       const account=el('td');
       const icon=el('span','row-icon',(row.display_name||row.email||'Z').slice(0,1).toUpperCase());
@@ -116,11 +118,35 @@
       account.append(icon,name,subtitle);
       const seen=el('td');
       const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
-      seen.append(el('span',online?'live':'',online?'Active now':lastSeen(row.last_seen_at)));
-      tr.append(account,seen,el('td','',watchTime(row.tracked_seconds)),el('td','',dateText(row.created_at)));
+      seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active now':lastSeen(row.last_seen_at)));
+      tr.append(account,seen,el('td','',watchTime(row.page_seconds)),el('td','',dateText(row.created_at)));
       tbody.append(tr);
     }
-    $('userCount').textContent=`Showing ${rows.length} of ${state.users.length} most recent accounts`;
+    const start=state.total ? (state.page-1)*40+1 : 0;
+    const end=Math.min(state.total, (state.page-1)*40+state.users.length);
+    $('userCount').textContent=`Showing ${start}–${end} of ${integer(state.total)} accounts`;
+    $('usersPageLabel').textContent=`Page ${state.page} of ${state.pages}`;
+    $('usersPrev').disabled=state.page<=1;
+    $('usersNext').disabled=state.page>=state.pages;
+  }
+  async function loadUsers(page=state.page){
+    const request=++state.usersRequest;
+    const query=$('userSearch').value.trim();
+    try {
+      const result=await api('/api/admin/users?' + new URLSearchParams({page:String(page),q:query}));
+      if(request!==state.usersRequest || query!==$('userSearch').value.trim())return;
+      state.users=Array.isArray(result.users)?result.users:[];
+      state.total=Number(result.total)||0;
+      state.page=Number(result.page)||page;
+      state.pages=Number(result.pages)||1;
+      renderUsers();
+      if(result.unavailable?.length)
+        error('Some activity statistics are unavailable; accounts can still be searched. See your server logs.');
+    } catch(e){
+      if(request!==state.usersRequest)return;
+      state.users=[];state.total=0;state.pages=1;
+      renderUsers();error(`Could not load users: ${e.message}`);
+    }
   }
   async function refresh(){
     if(state.busy)return;
@@ -130,11 +156,11 @@
       const data=await api('/api/admin/overview');
       state.overview=data;
       renderOverview(data);
-      if(state.tab==='users'){
-        const result=await api('/api/admin/users');state.users=result.users||[];renderUsers();
-      }
-      $('serviceStatus').textContent='Connected to Zorvi';
+      const unavailable=Array.isArray(data.unavailable)?[...data.unavailable]:[];
+      if(state.tab==='users') await loadUsers(state.page);
+      $('serviceStatus').textContent=unavailable.length?'Some metrics unavailable':'Connected to Zorvi';
       $('lastUpdated').textContent=`Updated ${new Date(data.as_of).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
+      if(unavailable.length)error(`Some statistics could not be loaded (${unavailable.join(', ')}). Your available figures are shown. Check Render logs for the underlying database error.`);
     }catch(e){error(`Could not load admin statistics: ${e.message}`);$('serviceStatus').textContent='Connection unavailable';}
     finally{state.busy=false;btn.disabled=false;}
   }
@@ -143,20 +169,20 @@
     state.tab=tab;
     $('overviewPage').hidden=tab!=='overview';$('usersPage').hidden=tab!=='users';
     $('pageTitle').innerHTML=tab==='overview'?'Control room<em>.</em>':'Your community<em>.</em>';
-    $('pageSubtitle').textContent=tab==='overview'?'Your platform at a glance. Real Zorvi accounts, engagement and measurable viewing time.':'Your signed-in members and measurable playback, securely stored in Zorvi.';
+    $('pageSubtitle').textContent=tab==='overview'?'Your platform at a glance. Real accounts, activity and time on watch pages.':'Your signed-in members and time on watch pages, securely stored in Zorvi.';
     $('breadcrumb').textContent=tab==='overview'?'OVERVIEW':'USERS';
     document.querySelectorAll('[data-tab]').forEach(button=>{
       const selected=button.dataset.tab===tab;
       button.classList.toggle('selected',selected);
       if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
     });
-    if(tab==='users'){
-      try{const r=await api('/api/admin/users');state.users=r.users||[];renderUsers();}
-      catch(e){error(`Could not load users: ${e.message}`);}
-    }
+    if(tab==='users'){ clearError(); await loadUsers(1); }
   }
   document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{void switchTab(button.dataset.tab);}));
-  $('userSearch').addEventListener('input',renderUsers);
+  let searchTimer;
+  $('userSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{void loadUsers(1);},250);});
+  $('usersPrev').addEventListener('click',()=>{if(state.page>1)void loadUsers(state.page-1);});
+  $('usersNext').addEventListener('click',()=>{if(state.page<state.pages)void loadUsers(state.page+1);});
   $('refreshBtn').addEventListener('click',()=>{void refresh();});
   setInterval(()=>{if(document.visibilityState==='visible')void refresh();},30000);
   void refresh();

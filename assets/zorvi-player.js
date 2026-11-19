@@ -917,6 +917,21 @@
     return panel;
   }
 
+
+  // Report watch-page dwell separately from actual video progress. This event
+  // starts as soon as the viewer opens, without depending on a stream source.
+  function emitWatchPage(eventName) {
+    if (!overlay) return;
+    const match = /^(movie|tv)-([1-9]\d{0,9})$/.exec(mediaId || '');
+    if (!match) return;
+    overlay.dispatchEvent(new CustomEvent(eventName, { bubbles: true, detail: {
+      media_type: match[1], media_id: Number(match[2]),
+      season_number: match[1] === 'tv' ? season : 0,
+      episode_number: match[1] === 'tv' ? episode : 0,
+      title: mediaTitle
+    }}));
+  }
+
   function switchEpisode(nextSeason, nextEpisode, preferredProvider = currentSource?.provider) {
     const newSeason = episodeNumber(nextSeason);
     const newEpisode = episodeNumber(nextEpisode);
@@ -932,12 +947,14 @@
     overlay.querySelector('[data-episode=season]').value = String(season);
     overlay.querySelector('[data-episode=episode]').value = String(episode);
     overlay.querySelector('.zpv-episode-caption').textContent = `Season ${season} · Episode ${episode}`;
+    emitWatchPage('zorvi:watch-page-changed');
     loadPreferredServer(preferredProvider);
     syncEpisodePicker?.();
   }
 
   function close() {
     if (!overlay) return;
+    emitWatchPage('zorvi:watch-page-closed');
     stopMedia();
     overlay.remove();
     overlay = null;
@@ -1100,6 +1117,7 @@
     shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
+    emitWatchPage('zorvi:watch-page-opened');
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.

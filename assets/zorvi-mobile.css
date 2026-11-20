@@ -111,7 +111,8 @@
   }
 
   .zorvi-mobile-more-heading button,
-  .zorvi-mobile-more-links a {
+  .zorvi-mobile-more-links a,
+  .zorvi-mobile-more-links button {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -133,7 +134,8 @@
     gap: 6px;
   }
 
-  .zorvi-mobile-more-links a {
+  .zorvi-mobile-more-links a,
+  .zorvi-mobile-more-links button {
     padding: 6px 10px;
     font-size: 13px;
     font-weight: 650;
@@ -759,4 +761,16 @@
 @media (max-width: 360px) {
   .zorvi-browse-page .header-actions .z-friends-link,
   .zorvi-browse-page .header-actions .z-profile-link { display:none!important; }
+}
+
+/* Reliable mobile menu hit areas, preserving Zorvi's compact visual language. */
+@media (max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse){
+  body.zorvi-more-open{overscroll-behavior:contain}
+  .zorvi-mobile-more{z-index:10040}
+  .zorvi-mobile-more-links a,
+  .zorvi-mobile-more-links button{box-sizing:border-box;min-width:0;min-height:46px;
+    cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .zorvi-mobile-more-links .zrequest-more-link{border-color:#855fa9;
+    color:#f1ddff;background:linear-gradient(110deg,#352148,#4b2d66);font-weight:800}
+  .zorvi-mobile-dock{isolation:isolate}
 }

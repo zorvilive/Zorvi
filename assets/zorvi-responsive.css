@@ -211,3 +211,17 @@ body.zresp-home :is(.modal,.dialog,[role="dialog"]) { max-height:calc(100dvh - 2
 @media (prefers-reduced-motion: reduce) {
  body.zresp * { scroll-behavior:auto!important; }
 }
+
+/* Restore the real collapsible mobile Profile navigation: avoid the later
+   tablet overflow rules turning the open panel back into a horizontal strip. */
+@media (max-width:760px){
+  body.zresp-profile.zorvi-mobile-ready .zorvi-profile-menu-body:not(.is-open){display:none}
+  body.zresp-profile.zorvi-mobile-ready .zorvi-profile-menu-body.is-open{display:block}
+  body.zresp-profile.zorvi-mobile-ready .zorvi-profile-menu-body.is-open .profile-nav{
+    display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;gap:5px;
+    width:100%;max-width:100%;padding:0;}
+  body.zresp-profile.zorvi-mobile-ready .zorvi-profile-menu-body.is-open .profile-nav a{
+    display:flex;min-height:46px;white-space:normal;width:100%;overflow-wrap:anywhere}
+  body.zresp-profile.zorvi-mobile-ready .zorvi-profile-menu-body.is-open .logout{
+    width:100%;min-height:46px;white-space:normal}
+}

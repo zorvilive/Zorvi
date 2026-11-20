@@ -11,3 +11,24 @@
 @media(max-width:650px){.zchristmas-has-toggle{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px)}.zrequest-trigger{min-height:40px;padding:8px 11px;font-size:11px}.zrequest-dialog{padding:20px;border-radius:17px}.zrequest-row{grid-template-columns:1fr 1.6fr}}
 @media(max-width:370px){.zrequest-row{grid-template-columns:1fr}.zrequest-overlay{padding:12px}.zrequest-dialog{max-height:calc(100dvh - 24px)}}
 @media(prefers-reduced-motion:reduce){.zrequest-trigger{transition:none}.zrequest-overlay{backdrop-filter:none}}
+
+/* One tidy request action on the mobile homepage, without obstructing playback. */
+.zrequest-mobile-shortcut{display:none}
+@media (max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse){
+  .zrequest-mobile-shortcut{display:flex;justify-content:flex-end;align-items:center;gap:8px;
+    box-sizing:border-box;width:auto;margin:0 max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+    position:relative;z-index:2;}
+  .zrequest-mobile-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+    padding:9px 14px;border-radius:999px;background:#261a39;border:1px solid #70528e;
+    color:#e9dafa;font:700 12px/1.2 "DM Sans",system-ui,sans-serif;
+    letter-spacing:.01em;box-shadow:0 3px 16px #09061248;cursor:pointer;white-space:nowrap;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+  .zrequest-mobile-action:focus-visible{outline:2px solid #e2b8ff;outline-offset:3px}
+  .zorvi-mobile-ready .zchristmas-controls{display:none!important}
+  body:has(.zpv-overlay) .zrequest-mobile-shortcut,
+  body.tv-playing .zrequest-mobile-shortcut{display:none!important}
+  .zrequest-overlay{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));}
+  .zrequest-dialog{width:min(480px,100%);max-height:calc(100dvh - 24px);padding:20px 17px;}
+  .zrequest-overlay .zrequest-close{min-width:44px;min-height:44px;}
+  .zrequest-mobile-more-action,.zrequest-more-link{touch-action:manipulation}
+}

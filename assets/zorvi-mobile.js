@@ -53,32 +53,58 @@
       <a href="/music">Music</a>
       <a href="/lists">Shared Lists</a>
       <a href="/friends">✦ Friends &amp; Watch Together</a>
+      <a href="/?request=1" data-zrequest-open class="zrequest-more-link" aria-haspopup="dialog" aria-controls="zrequest-dialog">✦ Request a Title</a>
       <a href="/help">Help Center</a>
     </div>`;
 
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
-  moreToggle.addEventListener('click', () => {
-    more.showModal();
+  function openMore() {
+    if (!compact.matches || more.open) return;
+    try {
+      if (typeof more.showModal === 'function') more.showModal();
+      else more.setAttribute('open', '');
+    } catch {
+      // Older embedded browsers may reject showModal().
+      more.setAttribute('open', '');
+    }
+    document.body.classList.add('zorvi-more-open');
     moreToggle.setAttribute('aria-expanded', 'true');
-  });
-  more.addEventListener('close', () => {
+    more.querySelector('.zorvi-mobile-more-heading button')?.focus({preventScroll:true});
+  }
+  function closeMore({restoreFocus=true}={}) {
+    if (!more.open) return;
+    try { if (typeof more.close === 'function') more.close(); else more.removeAttribute('open'); }
+    catch { more.removeAttribute('open'); }
+    document.body.classList.remove('zorvi-more-open');
     moreToggle.setAttribute('aria-expanded', 'false');
-    if (compact.matches) moreToggle.focus({ preventScroll: true });
+    if (restoreFocus && compact.matches) moreToggle.focus({preventScroll:true});
+  }
+  moreToggle.addEventListener('click', openMore);
+  more.addEventListener('close', () => {
+    document.body.classList.remove('zorvi-more-open');
+    moreToggle.setAttribute('aria-expanded', 'false');
+  });
+  more.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeMore();
   });
   more.addEventListener('click', (event) => {
     if (event.target.closest('a')) {
-      more.close();
+      // Let ordinary links navigate; the title-request script can intercept its own link.
+      closeMore({restoreFocus:false});
       return;
     }
     if (event.target !== more) return;
     const { left, right, top, bottom } = more.getBoundingClientRect();
-    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
-      more.close();
-    }
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) closeMore();
   });
   compact.addEventListener('change', () => {
-    if (!compact.matches && more.open) more.close();
+    if (!compact.matches && more.open) closeMore({restoreFocus:false});
+  });
+  // The browser back gesture should close an open More drawer instead of trapping touches.
+  window.addEventListener('pageshow', () => {
+    if (!compact.matches && more.open) closeMore({restoreFocus:false});
   });
 })();
 

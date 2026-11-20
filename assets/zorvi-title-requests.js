@@ -3,20 +3,37 @@
 (() => {
   function init() {
     if (document.querySelector('.tv-interface,.zorvi-tv-app') || document.body.classList.contains('tv-playing')) return;
-    if (document.querySelector('.zrequest-trigger')) return;
+    if (document.querySelector('#zrequest-dialog')) return;
     const help = document.querySelector('.zhelp-widget');
-    if (!help) return; // The existing Christmas/Help floating group is required.
-
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'zrequest-trigger';
-    trigger.textContent = '✦ Request a Title';
-    trigger.setAttribute('aria-haspopup','dialog');
-    trigger.setAttribute('aria-expanded','false');
-    trigger.setAttribute('aria-controls','zrequest-dialog');
-    const helpButton = help.querySelector('.zhelp-toggle');
-    if (helpButton) help.insertBefore(trigger, helpButton);
-    else help.append(trigger);
+    const fallback = document.querySelector('.zchristmas-controls');
+    const holder = help || fallback;
+    const makeTrigger = (className, label) => {
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = className;
+      trigger.textContent = label;
+      trigger.dataset.zrequestOpen = '';
+      trigger.setAttribute('aria-haspopup','dialog');
+      trigger.setAttribute('aria-expanded','false');
+      trigger.setAttribute('aria-controls','zrequest-dialog');
+      return trigger;
+    };
+    if (holder) {
+      const trigger = makeTrigger('zrequest-trigger', '✦ Request a Title');
+      const next = holder.querySelector('.zhelp-toggle, .zchristmas-help-link');
+      if (next) holder.insertBefore(trigger,next);
+      else holder.append(trigger);
+    }
+    // Phones get a single compact action before the browse content, not another
+    // floating group that covers the movie artwork and watch controls.
+    if (document.body.classList.contains('zorvi-browse-page')) {
+      const home = document.createElement('div');
+      home.className = 'zrequest-mobile-shortcut';
+      home.setAttribute('aria-label','Requests');
+      home.append(makeTrigger('zrequest-mobile-action','✦ Request a Title'));
+      const main = document.querySelector('#mainContent, .main-stage');
+      if (main) main.insertAdjacentElement('beforebegin',home);
+    }
 
     const overlay = document.createElement('div');
     overlay.className = 'zrequest-overlay';
@@ -59,21 +76,39 @@
       if (sending) return;
       overlay.hidden = true;
       document.body.classList.remove('zrequest-open');
-      trigger.setAttribute('aria-expanded','false');
-      (restoreFocus && restoreFocus.isConnected ? restoreFocus : trigger).focus();
+      document.querySelectorAll('[data-zrequest-open]').forEach(el => el.setAttribute('aria-expanded','false'));
+      if (restoreFocus && restoreFocus.isConnected && restoreFocus.getClientRects().length) restoreFocus.focus({preventScroll:true});
+      else document.querySelector('.zrequest-mobile-action,.zrequest-trigger')?.focus({preventScroll:true});
     }
     function open() {
       restoreFocus = document.activeElement;
       overlay.hidden = false;
       document.body.classList.add('zrequest-open');
-      trigger.setAttribute('aria-expanded','true');
+      document.querySelectorAll('[data-zrequest-open]').forEach(el => el.setAttribute('aria-expanded','true'));
       feedback.textContent = '';
       feedback.classList.remove('zrequest-error');
       titleInput.focus();
     }
-    trigger.addEventListener('click',open);
+    // Delegation works for the homepage shortcut, desktop pill and More menu.
+    // The More menu link remains a functional /?request=1 fallback without JS.
+    document.addEventListener('click', event => {
+      const control = event.target.closest?.('[data-zrequest-open]');
+      if (!control || !control.isConnected) return;
+      event.preventDefault();
+      if (!overlay.hidden) return;
+      open();
+    });
     closeButton.addEventListener('click',close);
-    overlay.addEventListener('mousedown', event => { if(event.target===overlay)close(); });
+    overlay.addEventListener('click', event => { if(event.target===overlay)close(); });
+    // Navigating from another Zorvi page through the More menu opens the request
+    // directly on the homepage and removes the query parameter afterwards.
+    const params = new URLSearchParams(location.search);
+    if (params.get('request') === '1') {
+      params.delete('request');
+      const query = params.toString();
+      history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+      open();
+    }
     overlay.addEventListener('keydown', event => {
       if (event.key==='Escape') {event.preventDefault();close();return;}
       if (event.key!=='Tab') return;
@@ -103,7 +138,7 @@
           feedback.classList.add('zrequest-error');return;
         }
         form.reset();
-        feedback.textContent='Request sent! You can find it in the admin review queue. Thanks for suggesting it.';
+        feedback.textContent='Request sent! Thank you — the Zorvi team will review it.';
         feedback.classList.remove('zrequest-error');
       } catch {
         feedback.textContent='Connection problem. Your request was not confirmed; please try again.';

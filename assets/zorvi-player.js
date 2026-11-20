@@ -29,6 +29,10 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
     { id: 'vidnest', name: 'VidNest', group: 'More Servers', host: 'vidnest.fun',
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
+    // Low-ad provider trial; availability is episode-specific and not guaranteed.
+    // VidRift documents a single public-player ad and both movie/TV embed URLs.
+    { id: 'vidrift', name: 'VidRift', group: 'More Servers', host: 'embed.vidrift.net',
+      path: (kind,id,s,e) => (kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}`) + '?brand=Zorvi&brandColor=AB80E8' },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
@@ -1114,13 +1118,13 @@
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
-    const playbackEvent = ['cinesrc', 'vidcore'].includes(currentSource.provider) ? event.data.type
+    const playbackEvent = ['cinesrc', 'vidcore', 'vidrift'].includes(currentSource.provider) ? event.data.type
       : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
-    if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
+    if (['cinesrc:play', 'vidcore:play', 'vidrift:unpaused', 'vidrift:progress', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
     }
-    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
+    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'vidrift:paused', 'vidrift:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
     }
     if (currentSource.provider === 'cinesrc') {
@@ -1133,6 +1137,12 @@
     if (currentSource.provider === 'vidcore') {
       if (event.data.type === 'vidcore:play') status('VidCore reports playback started.');
       if (event.data.type === 'vidcore:ended') onEpisodeCompleted(currentSource);
+    }
+    if (currentSource.provider === 'vidrift') {
+      if (event.data.type === 'vidrift:unpaused' || event.data.type === 'vidrift:progress') {
+        status('VidRift is playing.');
+      }
+      if (event.data.type === 'vidrift:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');

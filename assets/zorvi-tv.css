@@ -704,3 +704,32 @@ html.zorvi-tv .zpv-overlay.tv-controls-hidden .tv-player-transport {visibility:v
   html.zorvi-tv .zpv-overlay .tv-transport-footer {justify-content:center; flex-wrap:wrap;}
   html.zorvi-tv .zpv-overlay .tv-transport-status {width:100%;text-align:center;}
 }
+
+/* Fire TV v3: never make Zorvi's transport disappear when a provider takes focus. */
+html.zorvi-tv .zpv-overlay.tv-provider-active .tv-player-transport,
+html.zorvi-tv .zpv-overlay.tv-iframe-focused .tv-player-transport {
+  display:grid !important; visibility:visible !important; opacity:1 !important;
+  pointer-events:auto !important;
+}
+html.zorvi-tv .zpv-overlay.tv-provider-active .zpv-screen iframe { pointer-events:auto !important; }
+html.zorvi-tv .zpv-overlay .tv-player-transport button:focus {
+  outline: 4px solid #ebc4ff !important; outline-offset: 3px !important;
+}
+html.zorvi-tv .zpv-overlay .tv-player-waiting .tv-transport-footer {justify-content:flex-start;}
+html.zorvi-tv .zpv-overlay .tv-player-transport::after {
+  content:'ZORVI TV · Remote v3'; position:absolute;right:16px;top:5px;
+  font-size:10px;font-weight:700;letter-spacing:.12em;color:#aa92c7;
+  pointer-events:none;
+}
+@media (max-width:1200px) {
+  html.zorvi-tv .zpv-overlay .tv-player-transport {
+    grid-template-columns:1fr !important; row-gap:11px !important; padding:14px !important;
+  }
+  html.zorvi-tv .zpv-overlay .tv-transport-center {grid-column:1 !important;grid-row:1 !important;justify-content:center !important;}
+  html.zorvi-tv .zpv-overlay .tv-transport-footer {grid-column:1 !important;grid-row:2 !important;justify-content:center !important;flex-wrap:wrap !important;}
+  html.zorvi-tv .zpv-overlay .tv-timeline-row {grid-column:1 !important;grid-row:3 !important;}
+  html.zorvi-tv .zpv-overlay .tv-transport-status {grid-column:1 !important;grid-row:4 !important;}
+}
+
+/* Keep external frames non-interactive until Use Player is selected; remote stays on Zorvi. */
+html.zorvi-tv .zpv-overlay.tv-external-controls:not(.tv-provider-active) .zpv-screen iframe {pointer-events:none !important;}

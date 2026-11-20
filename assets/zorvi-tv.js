@@ -708,9 +708,9 @@ let currentEpisode = 1;
     }
     if (overlay) {
       // Native Fire TV Back returns from a provider's iframe to Zorvi's own controls.
-      if (overlay.classList.contains('tv-iframe-focused') ||
+      if (overlay.classList.contains('tv-provider-active') ||
           (embed && !embed.commandable && document.activeElement === activeMedia)) {
-        overlay.classList.remove('tv-iframe-focused');
+        overlay.classList.remove('tv-provider-active');
         showControls();
         transport?.primary?.focus({ preventScroll: true });
         return true;
@@ -758,7 +758,7 @@ let currentEpisode = 1;
     const active = document.activeElement;
     const usable = active && active !== document.body && active.isConnected &&
       active.getClientRects().length && !active.closest('[hidden],[inert]');
-    if (usable && !(overlay && active === activeMedia && embed?.commandable)) return true;
+    if (usable && !(overlay && active === activeMedia)) return true;
     if (!modal.hidden) { languageSelect.focus({ preventScroll: true }); return true; }
     if (overlay) {
       showControls();
@@ -773,7 +773,7 @@ let currentEpisode = 1;
   // keys sent into a cross-origin frame never reach these handlers. (Alternate providers are
   // focused on purpose with the "Player" button; Back brings focus out of them.)
   window.addEventListener('blur', () => setTimeout(() => {
-    if (overlay?.isConnected && embed?.commandable && activeMedia && document.activeElement === activeMedia) {
+    if (overlay?.isConnected && activeMedia && document.activeElement === activeMedia && !overlay.classList.contains('tv-provider-active')) {
       showControls();
       transport?.primary.focus({ preventScroll: true });
     }
@@ -944,7 +944,7 @@ let currentEpisode = 1;
         clearTimeout(embed.timeout);
         const current = embed;
         embed.timeout = setTimeout(() => {
-          if (embed === current && !embed.playing) transport.status.textContent = 'Video not playing? Open Video or choose another server.';
+          if (embed === current && !embed.playing) transport.status.textContent = 'Video not playing? Try Use Player or choose another server.';
         }, 15000);
       }
     } else if (action === 'play') {
@@ -983,10 +983,11 @@ let currentEpisode = 1;
   }
 
   function syncPlayState() {
-    const external = embed && (!embed.commandable || !embed.ready);
-    const label = external ? 'Open Video' : isPlaying() ? 'Pause' : 'Play';
+    // CineSrc can accept queued Play before reporting ready; keep the TV's Play button.
+    const external = embed && !embed.commandable;
+    const label = external ? 'Use Source Player' : isPlaying() ? 'Pause' : 'Play';
     transport.primary.setAttribute('aria-label', label);
-    transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? '▶ Open Video' : '▶ Play';
+    transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? '▶ Use Player' : '▶ Play';
     showControls();
   }
 
@@ -1097,7 +1098,7 @@ let currentEpisode = 1;
     const home = overlay.querySelector('.zpv-brand');
     if (home && home.getAttribute('href') !== '/tv') home.href = '/tv';
     const media = overlay.querySelector('.zpv-screen iframe, .zpv-screen video');
-    if (media === activeMedia) return;
+    if (media === activeMedia && transport?.primary?.isConnected) return;
     const changedSource = Boolean(activeMedia);
     activeMedia = media;
     clearTimeout(embed?.timeout);
@@ -1105,12 +1106,39 @@ let currentEpisode = 1;
     transport = null;
     overlay.querySelector('.tv-player-transport')?.remove();
     overlay.querySelector('.tv-quality-option')?.remove();
-    overlay.classList.remove('tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
+    overlay.classList.remove('tv-provider-active', 'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
     // The original source menu lives inside the otherwise-hidden browser toolbar.
     // Move it into the overlay so it remains visible to Fire TV remote users.
     const sourceMenu = overlay.querySelector('#zpv-source-menu');
     if (sourceMenu && sourceMenu.parentElement !== overlay) overlay.append(sourceMenu);
-    if (!media) return;
+    if (!media) {
+      const waiting = element('div', 'tv-player-transport tv-player-waiting');
+      const center = element('div', 'tv-transport-center');
+      const play = element('button', 'zpv-btn tv-player-primary', '▶ Start Video');
+      play.id = 'tvPlayerControls';
+      play.type = 'button';
+      play.addEventListener('click', () => {
+        const retry = overlay?.querySelector('.zpv-actions > button:nth-child(3)');
+        if (retry) retry.click();
+        else overlay?.querySelector('.zpv-actions > button:nth-child(2)')?.click();
+      });
+      center.append(play);
+      const footer = element('div', 'tv-transport-footer');
+      const servers = element('button', 'zpv-btn', 'Servers');
+      servers.id = 'tvServerButton';
+      servers.type = 'button';
+      servers.addEventListener('click', () => overlay?.querySelector('#zpv-change')?.click());
+      const back = element('button', 'zpv-btn', 'Back');
+      back.type = 'button';
+      back.addEventListener('click', closeView);
+      footer.append(servers, back);
+      const status = element('p', 'tv-transport-status', 'Choosing a video source…');
+      waiting.append(center, footer, status);
+      overlay.append(waiting);
+      transport = {primary:play, status, timeline:{disabled:true},clock:{textContent:''}};
+      play.focus({preventScroll:true});
+      return;
+    }
     const panel = element('div', 'tv-player-transport');
     const center = element('div', 'tv-transport-center');
     const footer = element('div', 'tv-transport-footer');
@@ -1136,10 +1164,11 @@ let currentEpisode = 1;
     }
     const rewind = control(center, 'Rewind 10 seconds', () => mediaAction('rewind'), '−10s');
     const primary = control(center, 'Play or open video', () => {
-      if (embed && (!embed.commandable || !embed.ready)) {
-        // Only a positive provider readiness message enables remote Play/Pause.
-        // Otherwise the user may enter the iframe with an explicit button.
-        overlay.classList.add('tv-iframe-focused');
+      if (embed && !embed.commandable) {
+        // Non-cooperative third-party players cannot be driven by parent-page buttons.
+        // Explicitly switch to provider interaction while keeping Zorvi's toolbar visible.
+        overlay.classList.add('tv-provider-active');
+        transport.status.textContent = 'This source uses its own player. Press Back to return to Zorvi controls, or choose Servers.';
         activeMedia?.focus({ preventScroll: true });
       } else mediaAction('toggle');
     }, '▶ Play');
@@ -1147,7 +1176,7 @@ let currentEpisode = 1;
     primary.classList.add('tv-player-primary');
     const forward = control(center, 'Forward 10 seconds', () => mediaAction('forward'), '+10s');
     const servers = control(footer, 'Choose server', () => {
-      overlay.classList.remove('tv-episodes-open', 'tv-iframe-focused');
+      overlay.classList.remove('tv-episodes-open', 'tv-provider-active');
       const menu = overlay.querySelector('#zpv-source-menu');
       const change = overlay.querySelector('#zpv-change');
       if (!menu || !change) return;
@@ -1202,15 +1231,15 @@ let currentEpisode = 1;
       const origin = new URL(media.src).origin;
       const commandable = origin === embedOrigin;
       embed = { origin, commandable, time: 0, duration: 0, playing: false, ready: false, pending: null };
-      overlay.classList.toggle('tv-external-controls', !commandable || !embed.ready);
+      overlay.classList.toggle('tv-external-controls', !commandable);
       rewind.hidden = forward.hidden = !commandable;
       if (!commandable) center.classList.add('tv-external-center');
       status.textContent = 'Loading video…';
       const current = embed;
       embed.timeout = setTimeout(() => {
         if (embed === current && !embed.playing) {
-          status.textContent = 'Not playing? Choose Open Video, Servers or Try Next.';
-          if (embed.commandable && !embed.ready) overlay.classList.add('tv-external-controls');
+          status.textContent = 'Not playing? Choose Use Player, Servers or Try Next.';
+          if (embed.commandable && !embed.ready) status.textContent = 'Source not ready. Choose Servers or Try Next.';
           syncPlayState();
         }
       }, 15000);
@@ -1234,6 +1263,7 @@ let currentEpisode = 1;
       next.id = 'tvNextEpisode';
     }
     panel.append(center, row, footer, status);
+    panel.dataset.build = 'firetv-remote-v3';
     overlay.append(panel);
     if (changedSource) setOptions(false);
     renderTimeline();
@@ -1255,13 +1285,18 @@ let currentEpisode = 1;
   function transportDirection(focused, key, options) {
     const center = focused.closest('.tv-transport-center');
     const footer = focused.closest('.tv-transport-footer');
-    const onTimeline = focused === transport.timeline;
+    const onTimeline = focused === transport.timeline && transport.timeline?.nodeType === 1;
     if (!center && !footer && !onTimeline) return undefined;
     const more = overlay?.querySelector('#tvServerButton');
     const timeline = transport.timeline.disabled ? null : transport.timeline;
     if (key === 'ArrowLeft' || key === 'ArrowRight') {
       const row = options.filter(node => (center || footer)?.contains(node));
-      return row[row.indexOf(focused) + (key === 'ArrowLeft' ? -1 : 1)] || null;
+      const pos = row.indexOf(focused);
+      const target = row[pos + (key === 'ArrowLeft' ? -1 : 1)];
+      if (target) return target;
+      if (key === 'ArrowRight' && center) return more || options.find(node => footer?.contains(node)) || null;
+      if (key === 'ArrowLeft' && footer) return transport.primary;
+      return null;
     }
     if (key === 'ArrowUp') return footer ? timeline || transport.primary : onTimeline ? transport.primary : null;
     return center ? timeline || more : onTimeline ? more : null;
@@ -1404,7 +1439,7 @@ let currentEpisode = 1;
   }
 
   document.addEventListener('keydown', event => {
-    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
+    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
     // Self-heal if the player element disappeared without a close notification.
     if ((overlay && !overlay.isConnected) ||
@@ -1479,6 +1514,23 @@ let currentEpisode = 1;
       if (overlay) next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, true);
+
+  // Native Fire OS bridge. Android WebView can hand D-pad events to a cross-origin
+  // video iframe, where Zorvi's document-level keyboard listener cannot see them.
+  // Activity.dispatchKeyEvent forwards to this function so the parent menu stays usable.
+  window.zorviTvRemoteKey = function (key) {
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',
+      'MediaPlayPause','MediaPlay','MediaPause','MediaRewind','MediaFastForward'].includes(key)) return false;
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }));
+      if (key === 'Enter') {
+        const control = document.activeElement;
+        if (control?.isConnected && !control.disabled && control.matches?.('button,a[href]') &&
+            (overlay ? overlay.contains(control) : !control.closest('[hidden]'))) control.click();
+      }
+      return true;
+    } catch (_) { return false; }
+  };
 
   restoreMyList();
   restoreRecent();

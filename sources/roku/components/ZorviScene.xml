@@ -6,11 +6,11 @@
   <Label translation="[100,170]" text="Movies &amp; Series" color="0xFFFFFFFF" width="700" height="80" font="font:MediumBoldSystemFont" />
   <LabelList id="titles" translation="[100,270]" itemSize="[1000,70]" numRows="9" drawFocusFeedback="true" />
   <Label id="detail" translation="[1170,270]" text="Loading titles..." width="635" height="580" color="0xF4EEFFFF" wrap="true" font="font:MediumSystemFont" />
-  <Label translation="[100,990]" text="OK: Details  •  Back: Close    zorvi.live/tv" color="0xD6C7E9FF" width="1700" height="52" />
+  <Label translation="[100,990]" text="OK Select · ▶ Test TV video (first item) · Back Close" color="0xD6C7E9FF" width="1700" height="52" />
   <Video id="video" width="1920" height="1080" visible="false" />
   <Group id="playerChrome" visible="false">
     <Rectangle translation="[0,922]" width="1920" height="158" color="0x110B20E8" />
-    <Label id="playerStatus" translation="[90,947]" width="1740" height="50" text="▶ Play/Pause · ◀/▶ Seek 10s · Back Exit" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
+    <Label id="playerStatus" translation="[90,947]" width="1740" height="50" text="OK Play/Pause · ◀/▶ Seek 10s · * Next Source · Back Exit" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
     <Label translation="[90,1004]" width="1740" height="42" text="Controls hide after 5 seconds · Press a remote key to show them" color="0xD1BDEAFF" />
   </Group>
   <Timer id="playerControlsTimer" duration="5" repeat="false" />

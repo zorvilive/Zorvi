@@ -11,16 +11,17 @@ struct TitleEntry: Decodable, Identifiable {
 }
 struct CatalogResponse: Decodable { let trending: [TitleEntry] }
 @MainActor final class CatalogModel: ObservableObject {
-  @Published var titles: [TitleEntry] = []
+  @Published var titles: [TitleEntry] = [TitleEntry(id: 0, title: "▶ Test video and remote controls", name: nil, overview: "Original seven-second video, not a movie.", poster_path: nil, nativeStreamUrl: "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4")]
   @Published var status = "Loading Zorvi catalog…"
   func load() async {
     guard let url = URL(string: "https://zorvi.live/api/tv/catalog?language=en&region=US") else { return }
     do {
       let (data, response) = try await URLSession.shared.data(from: url)
       guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { status = "Service temporarily unavailable"; return }
-      titles = try JSONDecoder().decode(CatalogResponse.self, from: data).trending
+      let catalog = try JSONDecoder().decode(CatalogResponse.self, from: data)
+      titles = [TitleEntry(id: 0, title: "▶ Test video and remote controls", name: nil, overview: "Original seven-second player test video, not a movie.", poster_path: nil, nativeStreamUrl: "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4")] + catalog.trending
       status = titles.isEmpty ? "No titles returned" : ""
-    } catch { status = "Could not load the catalog. Check your internet connection." }
+    } catch { status = "Catalog unavailable. You can still test native playback using the first tile." }
   }
 }
 struct CatalogView: View {
@@ -82,7 +83,7 @@ struct TitleDetail: View {
   @State private var sourceMessage = false
   private var streamURL: URL? {
     guard let raw = item.nativeStreamUrl, let url = URL(string: raw),
-          url.scheme == "https", (raw.contains(".m3u8") || raw.contains(".mp4")) else { return nil }
+          url.scheme == "https", (["m3u8", "mp4"].contains(url.pathExtension.lowercased())) else { return nil }
     return url
   }
   var body: some View {
@@ -136,7 +137,7 @@ struct TitleDetail: View {
     .alert("Sources", isPresented: $sourceMessage) {
       Button("OK", role: .cancel) { reveal() }
     } message: {
-      Text("Additional sources will appear after Zorvi provides compatible native video streams.")
+      Text("Only the configured native-compatible stream is available. The existing Zorvi catalog has no native stream list.")
     }
   }
   private func reveal() {

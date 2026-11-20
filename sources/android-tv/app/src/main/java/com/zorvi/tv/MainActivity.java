@@ -1,70 +1,109 @@
 package com.zorvi.tv;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.WindowManager;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.widget.VideoView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+
+/** Native D-pad focused TV catalog and player. No WebView. */
 public final class MainActivity extends Activity {
-  private WebView web;
+    private static final String CATALOG = "https://zorvi.live/api/tv/catalog?region=US&language=en";
+    private static final String DEMO = "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4";
+    private static final int BACKGROUND = 0xff100b1d, CARD = 0xff30213e, ACCENT = 0xffd3a6ff, WHITE=0xfff8f1ff;
+    private final Handler timer = new Handler(Looper.getMainLooper());
+    private final ArrayList<JSONObject> trending = new ArrayList<>(), movies=new ArrayList<>(), series=new ArrayList<>();
+    private final ArrayList<String> playbackUrls=new ArrayList<>(), playbackNames=new ArrayList<>();
+    private FrameLayout root, playerLayer;
+    private LinearLayout page, videoControls, details;
+    private GridLayout grid;
+    private TextView titleText, overviewText, statusText, playerTitle;
+    private VideoView video;
+    private Button playButton, sourceButton;
+    private int sourceIndex=0;
+    private String currentTab="trending";
+    private JSONObject selected;
+    private boolean inPlayer=false, controlsVisible=true;
+    private Runnable hideTask;
 
-  @Override public void onCreate(Bundle state) {
-    super.onCreate(state);
-    getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-    web = new WebView(this);
-    web.getSettings().setJavaScriptEnabled(true);
-    web.getSettings().setDomStorageEnabled(true);
-    web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
-    // Remote-control Enter events forwarded to JS may not receive WebView's user-gesture token.
-    web.getSettings().setMediaPlaybackRequiresUserGesture(false);
-    web.setWebViewClient(new WebViewClient() {
-      @Override public void onPageFinished(WebView view, String url) {
-        view.evaluateJavascript("try{window.zorviTvRestoreFocus&&window.zorviTvRestoreFocus()}catch(e){}", null);
-      }
-    });
-    web.setFocusable(true);
-    web.setFocusableInTouchMode(true);
-    setContentView(web);
-    web.loadUrl("https://zorvi.live/tv?app=firetv&ui=remote-v3");
-    web.requestFocus();
-  }
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(
+        View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        root=new FrameLayout(this);root.setBackgroundColor(BACKGROUND);setContentView(root);buildPage();buildPlayer();loadCatalog();}
 
-  @Override public boolean dispatchKeyEvent(KeyEvent event) {
-    if (web != null && event.getAction() == KeyEvent.ACTION_DOWN) {
-      final String key;
-      switch (event.getKeyCode()) {
-        case KeyEvent.KEYCODE_DPAD_LEFT: key = "ArrowLeft"; break;
-        case KeyEvent.KEYCODE_DPAD_RIGHT: key = "ArrowRight"; break;
-        case KeyEvent.KEYCODE_DPAD_UP: key = "ArrowUp"; break;
-        case KeyEvent.KEYCODE_DPAD_DOWN: key = "ArrowDown"; break;
-        case KeyEvent.KEYCODE_DPAD_CENTER:
-        case KeyEvent.KEYCODE_ENTER: key = "Enter"; break;
-        case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: key = "MediaPlayPause"; break;
-        case KeyEvent.KEYCODE_MEDIA_PLAY: key = "MediaPlay"; break;
-        case KeyEvent.KEYCODE_MEDIA_PAUSE: key = "MediaPause"; break;
-        case KeyEvent.KEYCODE_MEDIA_REWIND: key = "MediaRewind"; break;
-        case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: key = "MediaFastForward"; break;
-        default: key = null;
-      }
-      if (key != null) {
-        web.evaluateJavascript("try{window.zorviTvRemoteKey&&window.zorviTvRemoteKey('" + key + "')}catch(e){}", null);
-        return true;
-      }
+    private int px(float dp){return (int)(dp*getResources().getDisplayMetrics().density);}
+    private GradientDrawable bg(int color, int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(px(13));d.setStroke(px(1),stroke);return d;}
+    private TextView label(String text,int sp, boolean bold){TextView t=new TextView(this);t.setText(text);t.setTextSize(sp);t.setTextColor(WHITE);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(18);b.setTextColor(WHITE);b.setBackground(bg(CARD,0xff7c5c9e));b.setFocusable(true);b.setFocusableInTouchMode(false);b.setPadding(px(14),px(10),px(14),px(10));b.setOnFocusChangeListener((v,has)->v.setBackground(bg(has?0xff8457b2:CARD,has?ACCENT:0xff7c5c9e)));return b;}
+    private void buildPage(){
+        page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(px(40),px(24),px(40),px(20));root.addView(page,new FrameLayout.LayoutParams(-1,-1));
+        TextView logo=label("ZORVI",46,true);logo.setTextColor(ACCENT);page.addView(logo);
+        TextView head=label("Movies & series",22,true);head.setPadding(0,px(8),0,px(12));page.addView(head);
+        LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);page.addView(tabs);
+        for(String tab:new String[]{"trending","movies","series"}){Button b=button(tab.substring(0,1).toUpperCase()+tab.substring(1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(px(172),px(54));p.setMargins(0,0,px(12),px(10));tabs.addView(b,p);b.setOnClickListener(v->{currentTab=tab;renderCards();});}
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,7));grid=new GridLayout(this);grid.setColumnCount(4);scroll.addView(grid);
+        details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(px(25),px(25),px(20),px(25));details.setBackground(bg(0xff1d142e,0xff624583));LinearLayout.LayoutParams detailLP=new LinearLayout.LayoutParams(0,-1,3);detailLP.setMargins(px(20),0,0,0);body.addView(details,detailLP);
+        titleText=label("Loading catalog…",26,true);details.addView(titleText);overviewText=label("Select a title",16,false);overviewText.setPadding(0,px(16),0,px(16));details.addView(overviewText,new LinearLayout.LayoutParams(-1,0,1));
+        Button selectedPlay=button("▶ Play video");details.addView(selectedPlay,new LinearLayout.LayoutParams(-1,px(70)));selectedPlay.setOnClickListener(v->{if(selected!=null)playTitle(selected);});
+        Button test=button("▶ Test player controls");LinearLayout.LayoutParams testP=new LinearLayout.LayoutParams(-1,px(70));testP.setMargins(0,px(10),0,0);details.addView(test,testP);test.setOnClickListener(v->startPlayback("Zorvi playback test",DEMO,"Test video"));
+        statusText=label("Connecting…",14,false);statusText.setTextColor(0xffd0b5d9);statusText.setPadding(0,px(14),0,0);page.addView(statusText);
     }
-    return super.dispatchKeyEvent(event);
-  }
-
-  @Override public void onBackPressed() {
-    if (web != null) web.evaluateJavascript(
-      "try{if(!window.zorviTvBack||!window.zorviTvBack())history.back()}catch(e){history.back()}", null);
-    else super.onBackPressed();
-  }
-
-  @Override protected void onDestroy() {
-    if (web != null) { web.destroy(); web = null; }
-    super.onDestroy();
-  }
+    private void buildPlayer(){
+        playerLayer=new FrameLayout(this);playerLayer.setBackgroundColor(Color.BLACK);root.addView(playerLayer,new FrameLayout.LayoutParams(-1,-1));playerLayer.setVisibility(View.GONE);
+        video=new VideoView(this);playerLayer.addView(video,new FrameLayout.LayoutParams(-1,-1));
+        video.setOnErrorListener((mp,what,extra)->{statusOnPlayer("Unable to play this source on this TV. Choose another compatible stream.");wake();return true;});
+        video.setOnPreparedListener(mp->{mp.setOnInfoListener((m,w,e)->false);statusOnPlayer("");});
+        playerTitle=label("Zorvi video",28,true);FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);tp.setMargins(px(40),px(25),px(40),0);playerLayer.addView(playerTitle,tp);
+        videoControls=new LinearLayout(this);videoControls.setPadding(px(16),px(16),px(16),px(16));videoControls.setOrientation(LinearLayout.HORIZONTAL);videoControls.setBackground(bg(0xee20152f,0xff8a66af));
+        FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(-1,px(98),Gravity.BOTTOM);bar.setMargins(px(40),0,px(40),px(30));playerLayer.addView(videoControls,bar);
+        playButton=button("Ⅱ Pause");videoControls.addView(playButton,new LinearLayout.LayoutParams(0,-1,2));playButton.setOnClickListener(v->togglePlay());
+        sourceButton=button("Servers");videoControls.addView(sourceButton,new LinearLayout.LayoutParams(0,-1,2));sourceButton.setOnClickListener(v->showSources());
+        Button back=button("Back");videoControls.addView(back,new LinearLayout.LayoutParams(0,-1,2));back.setOnClickListener(v->stopPlayback());
+    }
+    private void statusOnPlayer(String text){runOnUiThread(()->{if(text!=null&&!text.isEmpty())Toast.makeText(this,text,Toast.LENGTH_LONG).show();});}
+    private String text(JSONObject item,String a,String b){String s=item.optString(a,"");return s.isEmpty()?item.optString(b,"Untitled"):s;}
+    private void loadCatalog(){new Thread(()->{try{URL url=new URL(CATALOG);HttpURLConnection con=(HttpURLConnection)url.openConnection();con.setConnectTimeout(10000);con.setReadTimeout(10000);con.setRequestProperty("Accept","application/json");if(con.getResponseCode()!=200)throw new Exception("HTTP "+con.getResponseCode());InputStream in=con.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);in.close();con.disconnect();JSONObject all=new JSONObject(out.toString("UTF-8"));
+        JSONArray t=all.optJSONArray("trending"),m=all.optJSONArray("movies"),s=all.optJSONArray("series");copy(t,trending);copy(m,movies);copy(s,series);runOnUiThread(()->{statusText.setText("OK: Select   •   Back: Return   •   Playback requires native-compatible streams");renderCards();});}
+        catch(Exception e){runOnUiThread(()->{statusText.setText("Catalog unavailable: "+e.getMessage());titleText.setText("Could not load catalog");});}}).start();}
+    private void copy(JSONArray arr,ArrayList<JSONObject> dest){if(arr==null)return;for(int i=0;i<Math.min(arr.length(),60);i++){JSONObject j=arr.optJSONObject(i);if(j!=null)dest.add(j);}}
+    private void renderCards(){grid.removeAllViews();ArrayList<JSONObject> items=currentTab.equals("movies")?movies:currentTab.equals("series")?series:trending;for(int i=0;i<Math.min(items.size(),40);i++){
+        JSONObject item=items.get(i);Button b=button(text(item,"title","name"));b.setGravity(Gravity.CENTER);b.setTextSize(16);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(196);p.height=px(120);p.setMargins(px(5),px(4),px(6),px(5));grid.addView(b,p);b.setOnFocusChangeListener((v,f)->{v.setBackground(bg(f?0xff8559b6:CARD,f?ACCENT:0xff7c5c9e));if(f)select(item);});b.setOnClickListener(v->{select(item);playTitle(item);});if(i==0){select(item);b.requestFocus();}
+    }}
+    private void select(JSONObject item){selected=item;titleText.setText(text(item,"title","name"));overviewText.setText(item.optString("overview","No description available")+"\n\nNative video playback is available only when Zorvi supplies a direct compatible stream.");}
+    private boolean allowed(String link){if(link==null||!link.startsWith("https://"))return false;try{String p=new URL(link).getPath().toLowerCase();return p.matches(".*\\.(mp4|m3u8|mpd)$");}catch(Exception e){return false;}}
+    private void playTitle(JSONObject item){playbackUrls.clear();playbackNames.clear();String direct=item.optString("nativeStreamUrl","");if(allowed(direct)){playbackUrls.add(direct);playbackNames.add("Zorvi video");}JSONArray list=item.optJSONArray("nativeStreams");if(list==null)list=item.optJSONArray("playbackSources");if(list!=null)for(int i=0;i<list.length();i++){JSONObject source=list.optJSONObject(i);if(source==null)continue;String stream=source.optString("url",source.optString("nativeStreamUrl",""));if(allowed(stream)){playbackUrls.add(stream);playbackNames.add(source.optString("name","Server "+(i+1)));}}
+        if(playbackUrls.isEmpty()){Toast.makeText(this,"This title has no native-compatible stream yet",Toast.LENGTH_LONG).show();return;}sourceIndex=0;startPlayback(text(item,"title","name"),playbackUrls.get(0),playbackNames.get(0));}
+    private void startPlayback(String name,String url,String source){inPlayer=true;sourceIndex=0;playerLayer.setVisibility(View.VISIBLE);playerTitle.setText(name+"  ·  "+source);video.setVideoURI(Uri.parse(url));video.requestFocus();video.start();playButton.setText("Ⅱ Pause");wake();playButton.requestFocus();}
+    private void togglePlay(){if(!inPlayer)return;if(video.isPlaying()){video.pause();playButton.setText("▶ Play");}else{video.start();playButton.setText("Ⅱ Pause");}wake();}
+    private void showSources(){if(playbackUrls.size()<=1){Toast.makeText(this,"No alternate native stream configured",Toast.LENGTH_SHORT).show();wake();return;}new android.app.AlertDialog.Builder(this).setTitle("Choose stream").setItems(playbackNames.toArray(new String[0]),(dialog,which)->{sourceIndex=which;video.setVideoURI(Uri.parse(playbackUrls.get(which)));video.start();playerTitle.setText(playbackNames.get(which));wake();playButton.requestFocus();}).setNegativeButton("Cancel",(d,w)->wake()).show();}
+    private void stopPlayback(){inPlayer=false;timer.removeCallbacksAndMessages(null);video.stopPlayback();playerLayer.setVisibility(View.GONE);controlsVisible=true;page.requestFocus();}
+    private void wake(){if(!inPlayer)return;timer.removeCallbacksAndMessages(null);controlsVisible=true;videoControls.setAlpha(1f);videoControls.setVisibility(View.VISIBLE);hideTask=()->{if(inPlayer){videoControls.animate().alpha(0f).setDuration(350).withEndAction(()->{if(inPlayer){videoControls.setVisibility(View.GONE);controlsVisible=false;video.requestFocus();}}).start();}};timer.postDelayed(hideTask,5000);}
+    @Override public boolean dispatchKeyEvent(KeyEvent event){if(event.getAction()==KeyEvent.ACTION_DOWN&&inPlayer){int code=event.getKeyCode();if(code==KeyEvent.KEYCODE_BACK||code==KeyEvent.KEYCODE_ESCAPE){stopPlayback();return true;}if(code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||code==KeyEvent.KEYCODE_MEDIA_PLAY||code==KeyEvent.KEYCODE_MEDIA_PAUSE){togglePlay();return true;}boolean nav=code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER;if(nav){boolean wasHidden=!controlsVisible;wake();if(wasHidden){playButton.requestFocus();return true;}}}return super.dispatchKeyEvent(event);}
+    @Override public void onBackPressed(){if(inPlayer)stopPlayback();else super.onBackPressed();}
+    @Override protected void onPause(){super.onPause();if(inPlayer&&video.isPlaying())video.pause();}
+    @Override protected void onDestroy(){timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }

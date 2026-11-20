@@ -1,0 +1,1 @@
+{"type":"native-android-java", "ui":"Android View / VideoView; no WebView", "build":"requires Android SDK via GitHub Actions", "distribution":"debug APK generated only after CI build; production signing and physical TV validation outstanding", "playback":"MP4/HLS links only when licensed native stream URL is provided; catalog is metadata-only"}

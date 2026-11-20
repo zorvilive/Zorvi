@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "purpose": "authorized native playable sources for tvOS/Roku/Tizen/webOS/Android",
+  "idType": "TMDB id",
+  "example": {
+    "id": 101,
+    "media_type": "movie",
+    "title": "Your licensed movie",
+    "nativeStreams": [
+      {
+        "name": "Licensed primary stream",
+        "url": "https://your-authorized-cdn.example/movie/master.m3u8"
+      }
+    ]
+  },
+  "notes": [
+    "Current Zorvi /api/tv/catalog has only TMDB metadata, so real titles are not yet playable in native TV apps.",
+    "Do not use embed-page or website iframe URLs here.",
+    "Use a properly licensed video provider, platform-appropriate CDN and DRM when required."
+  ]
+}

@@ -3,19 +3,25 @@
 (() => {
   if (window.__zorviPresenceTrackerActive) return;
   window.__zorviPresenceTrackerActive = true;
-  const PERIOD = 30000;
+  const PERIOD = 10000;
   const MIN_GAP = 45000;
+  const PAGE_CHANGE_GAP = 12000;
   let signedIn = false;
   let checking = false;
   let sending = false;
   let lastAuthCheck = 0;
   let lastSuccessfulPing = 0;
+  let lastSuccessfulPage = null;
 
   function visible() { return document.visibilityState !== 'hidden'; }
   // Report a broad page category only. No search terms, movie titles, IDs,
   // email addresses, URL parameters, or browser/device identifiers.
   function pageCategory() {
     const path = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+    if (/^\/watch\/movie\/[1-9]\d{0,9}$/.test(path)) return 'watch_movie';
+    if (/^\/watch\/tv\/[1-9]\d{0,9}$/.test(path)) return 'watch_series';
+    if (/^\/movie\/[1-9]\d{0,9}$/.test(path)) return 'movie_detail';
+    if (/^\/series\/[1-9]\d{0,9}$/.test(path)) return 'series_detail';
     if (['/', '/index.html'].includes(path)) return 'home';
     if (['/tv', '/firetv', '/cinema', '/zorvi-tv.html'].includes(path)) return 'tv';
     if (path === '/friends') return 'friends';
@@ -45,15 +51,21 @@
   async function ping() {
     if (!visible() || sending) return;
     if (!signedIn) await checkSignIn();
-    if (!signedIn || !visible() || Date.now() - lastSuccessfulPing < MIN_GAP) return;
+    if (!signedIn || !visible()) return;
+    const page = pageCategory();
+    const interval = lastSuccessfulPage !== null && page !== lastSuccessfulPage ? PAGE_CHANGE_GAP : MIN_GAP;
+    if (Date.now() - lastSuccessfulPing < interval) return;
     sending = true;
     try {
       const res = await fetch('/api/activity/ping', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({page: pageCategory()})
+        body: JSON.stringify({page})
       });
-      if (res.ok) lastSuccessfulPing = Date.now(); // Never silence retries after a failed request.
+      if (res.ok) {
+        lastSuccessfulPing = Date.now();
+        lastSuccessfulPage = page;
+      } // Never silence retries after a failed request.
       else if (res.status === 401) { signedIn = false; lastAuthCheck = 0; }
     } catch (_) { /* Network failure: keep trying, never interrupt playback. */ }
     finally { sending = false; }

@@ -143,7 +143,8 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     const now = Date.now();
     // Never store arbitrary URLs, query parameters or user-supplied page text.
     const allowedPages = new Set(['home','tv','friends','watch_party','profile','admin',
-      'live','lists','music','help','security','account','browse','other']);
+      'live','lists','music','help','security','account','browse',
+      'movie_detail','series_detail','watch_movie','watch_series','other']);
     const page = typeof req.body?.page === 'string' && allowedPages.has(req.body.page)
       ? req.body.page : null;
     await query(`INSERT INTO zorvi_user_activity(user_id,last_seen_at,last_page)

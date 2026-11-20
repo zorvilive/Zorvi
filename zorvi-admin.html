@@ -8,7 +8,7 @@
 .user-panel{min-height:330px}.users-heading{align-items:center}.search{display:flex;gap:8px;align-items:center;border-radius:11px;border:1px solid #a893db48;padding:8px 11px;background:#07081299}.search span{font-size:18px;color:#bda2e1}.search input{min-width:175px;border:0;background:transparent;outline:0;color:#f9f8ff;font-size:12px}.search input::placeholder{color:#8c84a3}.table-scroll{overflow-x:auto;margin-top:20px}table{width:100%;min-width:570px;border-collapse:collapse}th{text-align:left;font-size:10px;letter-spacing:.11em;font-weight:750;color:#928ba6;padding:15px 8px;border-bottom:1px solid var(--border2)}td{padding:13px 8px;border-bottom:1px solid var(--border);color:#cfc9e1;font-size:12px}tr:last-child td{border:0}td .name{font-size:12px;font-weight:750;color:#f8f3ff}td .sub{font-size:10px;color:#9f96b5;margin-top:2px}.row-icon{float:left;display:grid;place-items:center;margin-right:10px;width:35px;height:35px;border-radius:12px;background:linear-gradient(145deg,#7955c7,#457ba5);font-weight:800}.live{display:inline-block;color:#96efdc;background:#82dec711;border:1px solid #8be5ce29;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:700}.table-footer{padding-top:16px;color:#9a92b1;font-size:11px}
 @media(max-width:1200px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content-grid{grid-template-columns:minmax(0,1fr)}.breakdown{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.metric-row:nth-last-child(2){border-bottom:0}}@media(max-width:850px){.shell{display:block}.sidebar{height:auto;position:relative;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:13px;justify-content:space-between;padding:12px 18px;border-right:0;border-bottom:1px solid var(--border)}.brand{padding:6px;margin:0}.sidebar-kicker,.admin-ident,.sidebar-label{display:none}.section-nav{display:flex;gap:6px}.nav-action{width:auto;padding:10px 12px}.sidebar-bottom{padding:0;margin:0;border:0}.sidebar-bottom .back-link,.sidebar-bottom .connection{display:none}.main{padding:0 17px 25px}.topbar{height:55px}.page-header{margin-top:17px;padding:25px}.page-header h1{font-size:33px}.updated{display:none}}@media(max-width:600px){.sidebar{padding:12px 12px;gap:9px}.brand{font-size:16px;letter-spacing:.14em}.brand-orb{height:28px;width:28px}.nav-action{font-size:12px;padding:7px 9px;gap:5px}.nav-action span{font-size:15px;width:17px}.topbar{height:55px}.path{font-size:9px;letter-spacing:.04em}.top-actions{gap:7px}.private-label{display:none}.refresh{font-size:11px;padding:7px 12px}.page-header{padding:23px 20px;margin-bottom:12px}.page-header h1{font-size:30px}.page-header p{font-size:12px}.stat-grid{gap:10px}.stat-card{padding:16px 14px;min-height:148px}.stat-top{font-size:9px;letter-spacing:.055em}.stat-symbol{height:29px;width:29px;font-size:16px}.stat-number{font-size:29px;margin:16px 0 8px}.stat-card p{font-size:10px}.content-grid{gap:12px;margin-top:12px}.panel{padding:18px 16px}.chart{gap:3px}.chart-count{font-size:8px}.breakdown{grid-template-columns:1fr}.metric-row:nth-last-child(2){border-bottom:1px solid var(--border)}.top-content{margin-top:12px}.users-heading{flex-direction:column;align-items:stretch}.search input{min-width:0;width:100%}.foot{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-</style><style id="admin-member-tools-css">
+.member-page{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:11px;line-height:1.4;color:#a6a0be;max-width:270px}.member-page:before{content:"";display:inline-block;width:7px;height:7px;flex:none;border-radius:100%;background:#7b738c}.member-page.recent{color:#9ce2cf}.member-page.recent:before{background:#7de4c7;box-shadow:0 0 0 3px #7de4c713}.member-page.unknown{color:#8e87a2}</style><style id="admin-member-tools-css">
 .member-actionset{display:flex;gap:6px;flex-wrap:wrap;min-width:280px}.member-actionset button{border:1px solid #74629b;background:#25213d;color:#e9deff;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700}.member-actionset button:hover,.member-actionset button:focus-visible{border-color:#dfb4ff;background:#3d2c67}.member-actionset .danger{border-color:#ae626f;color:#ffcbda}.member-role{display:inline-flex;margin-top:3px;padding:2px 8px;border-radius:12px;background:#302947;color:#e8d7ff;font-size:11px;font-weight:700}.member-role.owner{color:#fff0c1}.member-role.admin{color:#d7ceff}.member-role.member{color:#aaa7c2}.member-sessions{display:block;color:#b2a9ce;font-size:11px;margin-top:4px}.admin-audit{margin-top:18px}.admin-audit-list{max-height:350px;overflow:auto}.admin-audit-row{padding:11px 14px;border-bottom:1px solid #392f52;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.admin-audit-row small{color:#a8a0ba}.admin-notice{padding:12px 16px;margin:10px 0;border:1px solid #8066a8;border-radius:12px;background:#221b34;color:#ebe0ff}.admin-notice[hidden]{display:none}.admin-warning{color:#ffcad4;font-size:12px}.admin-owner-only[hidden]{display:none!important}
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
 <link rel="manifest" href="/assets/zorvi.webmanifest">
@@ -181,17 +181,24 @@
       account.append(icon,name,subtitle);
       const role=el('span','member-role '+(row.role||'member'),(row.role||'member').toUpperCase());
       account.append(role);
+      const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
+      // Report only page categories, never URLs, movie titles or personal data.
+      // A recent heartbeat isn't proof that the user is still on that page.
+      const pageNames={home:'Homepage',tv:'Fire TV',friends:'Friends',watch_party:'Watch Together',
+        profile:'Profile',admin:'Admin',live:'Live / Sports',lists:'Lists',music:'Music',
+        help:'Help',security:'Security',account:'Account',browse:'Movies / Series',
+        movie_detail:'Movie details',series_detail:'Series details',
+        watch_movie:'Movie watch page',watch_series:'Episode watch page',other:'Other page'};
+      const lastPage=row.last_page ? (pageNames[row.last_page]||'Zorvi page') : null;
+      const pageText=row.stats_unavailable?'Page unavailable':
+        lastPage ? `${online?'Recent page':'Last page'}: ${lastPage}` : 'No page reported yet';
+      const pageLabel=el('div','member-page'+(online&&lastPage?' recent':'')+(!lastPage?' unknown':''),pageText);
+      pageLabel.title='Based on the latest activity report; this is not guaranteed live location or playback.';
+      account.append(pageLabel);
       if(row.active_sessions!=null) account.append(el('small','member-sessions',`${row.active_sessions} active device session(s)`));
       const seen=el('td');
-      const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
       // 'Active' is a recent heartbeat, not confirmation of an open session.
       seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active recently':lastSeen(row.last_seen_at)));
-      if(row.last_page){
-        const pages={home:'Homepage',tv:'Fire TV',friends:'Friends',watch_party:'Watch Together',
-          profile:'Profile',admin:'Admin',live:'Live / Sports',lists:'Lists',music:'Music',
-          help:'Help',security:'Security',account:'Account',browse:'Movies / Series',other:'Other page'};
-        seen.append(el('div','sub','Last reported: '+(pages[row.last_page]||'Zorvi page')));
-      }
       const heartbeat=Number(row.watch_heartbeat_at)||0;
       const creditedAt=Number(row.watch_last_credited_at)||0;
       const trackerStatus=row.stats_unavailable ? 'Unavailable' :

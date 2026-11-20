@@ -228,3 +228,17 @@ body.party-page .party-guest-signin{display:inline-block;margin-top:12px;font-si
 body.party-page.party-visitor .party-links a[href="/profile"],body.party-page.party-visitor .party-links a[href="/friends"]{display:none}
 body.party-page.party-visitor #originalTitle[hidden],body.party-page #partyTakeHost[hidden]{display:none!important}
 @media(max-width:620px){body.party-page .party-share-actions .btn{width:100%}body.party-page .party-guest-join-backdrop{padding:12px}}
+
+/* Compact cinema controls. Host play/seek controls are never shown to guests. */
+body.party-page .party-quick-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 15px;border:1px solid rgba(192,147,236,.26);border-radius:16px;background:linear-gradient(120deg,rgba(43,26,70,.88),rgba(17,11,30,.95));box-shadow:inset 0 1px 0 #ffffff0b}
+body.party-page .party-quick-controls[hidden],body.party-page .party-quick-host[hidden],body.party-page .party-quick-audio[hidden]{display:none!important}
+body.party-page .party-quick-host,body.party-page .party-quick-audio{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+body.party-page .party-quick-controls .btn{min-height:38px;min-width:0;padding:8px 11px;border-radius:10px;font-size:11px;white-space:normal;line-height:1.2}
+body.party-page .party-quick-controls .btn:disabled{opacity:.43;cursor:not-allowed}
+body.party-page .party-quick-audio .btn{min-width:84px}
+body.party-page .party-quick-volume-label{font-size:11px;font-weight:700;color:#cfb8e9}
+body.party-page #partyQuickVolume{width:112px;max-width:30vw;accent-color:#b67fea;cursor:pointer}
+body.party-page #partyQuickVolume:disabled{opacity:.4;cursor:not-allowed}
+body.party-page .party-quick-hint{font-size:11px;color:#c6b4d9;line-height:1.35}
+body.party-page:not(.party-host) .party-quick-host{display:none!important}
+@media(max-width:700px){body.party-page .party-quick-controls{padding:10px;gap:10px}body.party-page .party-quick-host{width:100%}body.party-page .party-quick-host .btn{flex:1 1 0;min-width:0;padding:8px 3px;font-size:10px}body.party-page .party-quick-audio{width:100%;justify-content:flex-start}}

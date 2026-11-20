@@ -33,6 +33,11 @@
     // VidRift documents a single public-player ad and both movie/TV embed URLs.
     { id: 'vidrift', name: 'VidRift', group: 'More Servers', host: 'embed.vidrift.net',
       path: (kind,id,s,e) => (kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}`) + '?brand=Zorvi&brandColor=AB80E8' },
+    // Already used by Watch Together; also offers a documented control API in the main player.
+    { id: 'vidspark', name: 'VidSpark', group: 'More Servers', host: 'vidspark.to',
+      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}?theme=AB80E8` : `/tv/${id}/${s}/${e}?theme=AB80E8` },
+    { id: 'cinesrcst', name: 'CineSrc', group: 'More Servers', host: 'cinesrc.st',
+      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}?autoplay=false` : `/embed/tv/${id}?s=${s}&e=${e}&autoplay=false&autonext=false` },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
@@ -371,6 +376,15 @@
   .zpv-empty strong{font-size:clamp(18px,2vw,25px);color:#f9f2ff}.zpv-empty p{margin:0;line-height:1.6;font-size:13px}
   .zpv-screen .zpv-cta{padding:12px 24px;border-radius:100px;background:linear-gradient(115deg,#8967ee,#db72bf);box-shadow:0 8px 32px rgba(189,103,222,.22);color:#fff;border:1px solid #d9b2ff;font:inherit;cursor:pointer}
   .zpv-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 17px;border-top:1px solid rgba(220,180,255,.18);background:rgba(16,12,30,.86)}
+  .zpv-playback-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;width:100%}
+  .zpv-playback-actions .zpv-btn{min-height:37px;padding:7px 10px;font-size:12px}
+  .zpv-playback-actions .zpv-btn:disabled{opacity:.4;cursor:not-allowed}
+  .zpv-volume-label{display:flex;align-items:center;gap:7px;color:#cdb6e2;font-size:11px;margin-left:auto}
+  .zpv-volume-label input{width:112px;accent-color:#b783f8}
+  .zpv-volume-label input:disabled{opacity:.4}
+  .zpv-playback-hint{font-size:11px;color:#c6afdc}
+  @media(max-width:660px){.zpv-playback-actions .zpv-btn{font-size:11px;padding:7px 8px;flex:1 1 60px}.zpv-volume-label{margin-left:0}}
+
   .zpv-left,.zpv-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .zpv-state{font-size:12px;color:#c7b8d8;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .zpv-dot{width:7px;height:7px;display:inline-block;border-radius:50%;margin-right:8px;background:#a789cf;box-shadow:0 0 9px rgba(170,132,240,.5)}
@@ -670,6 +684,7 @@
     const url = urlFor(source);
     if (!url) { status('Source rejected: invalid URL or unapproved embedded player.'); return; }
     stopMedia();
+    remoteFrameReady=false;remoteTime=NaN;remoteDuration=NaN;remoteMuted=false;
     if (!automatic) {
       triedSources = new Set();
       autoSourceActive = false;
@@ -677,6 +692,7 @@
     triedSources.add(source.provider);
     currentSource = source;
     toggleSourceMenu(false);
+    updateQuickMediaControls();
     renderServers();
     const screen = overlay.querySelector('.zpv-screen');
     screen.replaceChildren();
@@ -696,11 +712,16 @@
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;
       screen.append(frame);
+      updateQuickMediaControls();
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
       frame.addEventListener('error', () => { if (currentSource === source) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected && frame.src === frameUrl) {
+          remoteFrameReady=true;
+          updateQuickMediaControls();
+          if(currentSource.provider==='vidspark')sendRemoteCommand('getStatus');
+          else if(currentSource.provider==='cinesrcst')sendRemoteCommand('getStatus');
           status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
         }
       }, { once: true });
@@ -752,6 +773,7 @@
       else autoRecoverFailedSource('Video failed.');
     });
     screen.append(video);
+    updateQuickMediaControls();
     currentActiveVideo = video;
     if (!source.demo) installSkipIntro(video);
     video.play().catch(() => { /* user can press play manually */ });
@@ -1003,6 +1025,89 @@
       .catch(() => location.assign('/login'));
   }
 
+  // Local playback controls: HTML5 media is fully controllable.
+  // Cross-origin iframe players without a documented command API are not.
+  let remoteTime=NaN, remoteDuration=NaN, remoteFrameReady=false, remoteMuted=false;
+  function remoteSupported(){return !!overlay?.querySelector('.zpv-screen iframe') && remoteFrameReady && ['vidspark','cinesrcst'].includes(currentSource?.provider);}
+  function sendRemoteCommand(command,value){
+    if(!remoteSupported())return false;
+    const frame=overlay.querySelector('.zpv-screen iframe');
+    let origin;
+    try{origin=new URL(currentSource.url).origin;}catch(_){return false;}
+    if(currentSource.provider==='vidspark'){
+      const data={action:command};
+      if(command==='seek')data.time=value;
+      if(command==='setVolume')data.volume=value;
+      frame.contentWindow?.postMessage(data,origin);return true;
+    }
+    if(currentSource.provider==='cinesrcst'){
+      const commands={play:'play',pause:'pause',seek:'seek',mute:'setMuted',unmute:'setMuted',getStatus:'getCurrentTime'};
+      if(!commands[command])return false;
+      const args=command==='seek'?[value]:command==='mute'?[true]:command==='unmute'?[false]:[];
+      frame.contentWindow?.postMessage({type:'cinesrc:command',command:commands[command],args},origin);return true;
+    }
+    return false;
+  }
+  function updateQuickMediaControls(){
+    if(!overlay)return;
+    const native=overlay.querySelector('.zpv-screen video');
+    const remote=remoteSupported();
+    const controls=overlay.querySelector('.zpv-playback-actions');
+    if(!controls)return;
+    controls.querySelectorAll('button').forEach(btn=>{
+      const command=btn.dataset.control;
+      const supported=!!native||(remote&&(!['back','forward'].includes(command)||Number.isFinite(remoteTime)));
+      btn.disabled=!supported;
+      btn.title=supported?'':'Use playback controls inside this server';
+    });
+    const volume=controls.querySelector('input');
+    if(volume){
+      const volumeSupported=!!native||(remote&&currentSource.provider==='vidspark');
+      volume.disabled=!volumeSupported;volume.title=volumeSupported?'':'Volume is controlled inside this server';
+      if(native)volume.value=String(Math.round(native.volume*100));
+    }
+    const hint=overlay.querySelector('.zpv-playback-hint');
+    if(hint)hint.textContent=native||remote?'':'This server uses its own video controls.';
+  }
+  function makeQuickMediaControls(){
+    const row=make('div','zpv-playback-actions');
+    row.setAttribute('role','group');row.setAttribute('aria-label','Video playback controls');
+    const video=()=>overlay?.querySelector('.zpv-screen video');
+    const attempt=(command)=>{
+      const element=video();
+      if(element){
+        if(command==='play')element.play().catch(()=>status('Tap Play in the video to begin.'));
+        if(command==='pause')element.pause();
+        if(command==='back'||command==='forward'){
+          const shift=command==='back'?-10:10;
+          element.currentTime=Math.max(0,Math.min(Number.isFinite(element.duration)?element.duration:86400,element.currentTime+shift));
+        }
+        if(command==='mute')element.muted=!element.muted;
+      }else if(remoteSupported()){
+        if(command==='back'||command==='forward'){
+          if(!Number.isFinite(remoteTime))return;
+          const target=Math.max(0,Math.min(Number.isFinite(remoteDuration)?remoteDuration:86400,remoteTime+(command==='back'?-10:10)));
+          sendRemoteCommand('seek',target);remoteTime=target;
+        }else if(command==='mute'){sendRemoteCommand(remoteMuted?'unmute':'mute');remoteMuted=!remoteMuted;}
+        else sendRemoteCommand(command);
+      }
+      updateQuickMediaControls();
+    };
+    for(const [label,command] of [['↶ 10s','back'],['▶ Play','play'],['❚❚ Pause','pause'],['10s ↷','forward'],['🔊 Mute','mute']]){
+      const btn=button(label,()=>attempt(command));
+      btn.dataset.control=command;
+      btn.setAttribute('aria-label',command==='back'?'Back 10 seconds':command==='forward'?'Forward 10 seconds':label);
+      row.append(btn);
+    }
+    const volLabel=make('label','zpv-volume-label','Volume');
+    const volume=make('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value='100';volume.setAttribute('aria-label','Player volume');
+    volume.addEventListener('input',()=>{const element=video(),amount=Number(volume.value)/100;
+      if(element){element.volume=amount;element.muted=amount===0;}
+      else if(remoteSupported()&&currentSource.provider==='vidspark')sendRemoteCommand('setVolume',amount);
+    });
+    volLabel.append(volume);row.append(volLabel);
+    return row;
+  }
   function open() {
     if (overlay) return;
     mediaId = getCurrentId();
@@ -1077,7 +1182,9 @@
       button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
-    toolbar.append(state, actions);
+    const playbackControls=makeQuickMediaControls();
+    const controlHint=make('span','zpv-playback-hint');
+    toolbar.append(playbackControls, controlHint, state, actions);
     frame.append(screen, toolbar);
     theater.append(frame);
 
@@ -1104,6 +1211,7 @@
     shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
+    updateQuickMediaControls();
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
@@ -1118,7 +1226,18 @@
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
-    const playbackEvent = ['cinesrc', 'vidcore', 'vidrift'].includes(currentSource.provider) ? event.data.type
+    if(currentSource.provider==='vidspark'&&event.data.source==='vidspark-player'){
+      const time=Number(event.data.currentTime),duration=Number(event.data.duration);
+      if(Number.isFinite(time)&&time>=0)remoteTime=time;
+      if(Number.isFinite(duration)&&duration>0)remoteDuration=duration;
+      updateQuickMediaControls();
+    }
+    if(currentSource.provider==='cinesrcst'&&typeof event.data.type==='string'&&event.data.type.startsWith('cinesrc:')){
+      const time=Number(event.data.type==='cinesrc:response'&&event.data.command==='getCurrentTime'?event.data.result:event.data.currentTime);
+      if(Number.isFinite(time)&&time>=0)remoteTime=time;
+      updateQuickMediaControls();
+    }
+    const playbackEvent = ['cinesrc', 'cinesrcst', 'vidcore', 'vidrift'].includes(currentSource.provider) ? event.data.type
       : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
     if (['cinesrc:play', 'vidcore:play', 'vidrift:unpaused', 'vidrift:progress', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
@@ -1127,7 +1246,7 @@
     if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'vidrift:paused', 'vidrift:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
     }
-    if (currentSource.provider === 'cinesrc') {
+    if (['cinesrc','cinesrcst'].includes(currentSource.provider)) {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
       if (event.data.type === 'cinesrc:error') {
         autoRecoverFailedSource('CineSrc reported an error.');

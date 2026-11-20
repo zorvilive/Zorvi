@@ -223,6 +223,7 @@
     if(play&&!pendingHostStart){play.disabled=readinessKnown&&!playerReadyForHost();
       play.title=play.disabled?'Wait until connected viewers open their player':
         readyMembers.some(m=>m.player_status==='opened')?'Player opened; video readiness is not yet confirmed':'';}
+    refreshQuickControls();
   }
   let slowConnectionTimer=null;
   function showPending(button,pendingLabel){
@@ -286,6 +287,7 @@
     $('enablePartyPlayback').hidden=true;
     $('partyVideoActions').hidden=true;
     $('partyEmbedControls').hidden=true;
+    refreshQuickControls();
   }
   function verifiedEmbed(p){
     if(p.source_kind!=='embed'||typeof p.source_url!=='string'||!trustedProviders[p.provider_id])return null;
@@ -320,7 +322,7 @@
       }catch(_){return false;}
     }
     if(room.provider_id==='vidsrcsh'){
-      if(!['play','pause','seek'].includes(command))return false;
+      if(!['play','pause','seek','mute','unmute'].includes(command))return false;
       const action=command==='seek'?'seek'+Math.max(0,Math.round(Number(time)||0)):command;
       try{frame.contentWindow?.postMessage({player:true,action},iframeOrigin);return true;}catch(_){return false;}
     }
@@ -485,6 +487,40 @@
     if(room.source_kind==='embed'&&isFrameControlled())
       status(action==='pause'?'Paused for everyone.':'Updated for everyone.');
   }
+  // These buttons never scrape or click inside third-party iframes.
+  // Only documented player APIs, or our own HTML video, can receive commands.
+  function quickControlCapabilities(){
+    const native=Boolean(video);
+    const remote=Boolean(frame&&frameReady&&isFrameControlled()&&['vidspark','vidscene','cinesrcst','vidsrcsh'].includes(room?.provider_id));
+    return {transport:native||remote,mute:native||(remote&&['vidspark','cinesrcst','vidsrcsh'].includes(room.provider_id)),volume:native||(remote&&room.provider_id==='vidspark')};
+  }
+  function refreshQuickControls(){
+    const panel=$('partyQuickControls');if(!panel)return;
+    panel.hidden=!room||closed;
+    if(panel.hidden)return;
+    const support=quickControlCapabilities();
+    $('partyQuickHost').hidden=!isHost;
+    $('partyQuickAudio').hidden=!support.mute;
+    for(const id of ['partyQuickBack','partyQuickForward','partyQuickPause'])$(''+id).disabled=!isHost||!support.transport;
+    $('partyQuickPlay').disabled=!isHost||!support.transport||(readinessKnown&&!playerReadyForHost());
+    $('partyQuickVolume').disabled=!support.volume;
+    $('partyQuickVolume').hidden=!support.volume;
+    const volumeLabel=panel.querySelector('.party-quick-volume-label');if(volumeLabel)volumeLabel.hidden=!support.volume;
+    $('partyQuickHint').textContent=support.transport?'':isHost?'Use the playback controls inside this server.':'The host controls this movie.';
+    if(video){$('partyQuickVolume').value=String(Math.round(video.volume*100));$('partyQuickMute').textContent=video.muted?'🔇 Unmute':'🔊 Sound';}
+  }
+  function changeQuickMute(){
+    const support=quickControlCapabilities();if(!support.mute)return;
+    if(video){video.muted=!video.muted;$('partyQuickMute').textContent=video.muted?'🔇 Unmute':'🔊 Sound';return;}
+    if(room.provider_id==='vidspark'||room.provider_id==='cinesrcst'){
+      const nowMuted=$('partyQuickMute').dataset.muted==='1';
+      if(sendToFrame(nowMuted?'unmute':'mute')){$('partyQuickMute').dataset.muted=nowMuted?'0':'1';$('partyQuickMute').textContent=nowMuted?'🔊 Sound':'🔇 Unmute';}
+    }else if(room.provider_id==='vidsrcsh'){
+      // This provider's documented command accepts the mute action.
+      const muted=$('partyQuickMute').dataset.muted==='1';
+      if(sendToFrame(muted?'unmute':'mute')){$('partyQuickMute').dataset.muted=muted?'0':'1';$('partyQuickMute').textContent=muted?'🔊 Sound':'🔇 Unmute';}
+    }
+  }
   function setupVideo(src){
     if(!/^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(src)||src.includes('..'))return false;
     video=make('video'); video.src=src;video.playsInline=true;video.preload='auto';video.controls=isHost;
@@ -509,6 +545,7 @@
     video.addEventListener('error',()=>{reportPlayerStatus('error');status('Video file could not load for this room.',true);});
     video.addEventListener('ratechange',()=>{if(video.playbackRate!==1)video.playbackRate=1;});
     status(isHost?'You control playback for everyone.':'Ready to watch.');
+    refreshQuickControls();
     return true;
   }
   function setupFrame(p){
@@ -529,6 +566,7 @@
     attachedFrame.addEventListener('load',()=>{
       if(frame!==attachedFrame)return;
       frameReady=true;frameOpenedAt=Date.now();
+      refreshQuickControls();
       // Loading the iframe shell is observable, but is NOT evidence of usable media.
       reportPlayerStatus('opened');
       if(['documented','experimental'].includes(p.sync_capability)){
@@ -562,6 +600,7 @@
     let okay=false;
     if(p.source_kind==='video'&&p.source_url)okay=setupVideo(p.source_url);
     else if(p.source_kind==='embed'&&p.source_url)okay=setupFrame(p);
+    refreshQuickControls();
     if(!okay){
       reportPlayerStatus('error');
       $('videoShell').replaceChildren(make('div','video-none','This server has no usable media source for the selected title.'));
@@ -826,6 +865,7 @@
     readyMembers=members.filter(m=>m.online&&!m.simulated&&m.role==='joined');
     readinessKnown=true;
     refreshHostReadiness();
+    refreshQuickControls();
     const signature=JSON.stringify(members.map(m=>[m.id,m.username,m.role,Boolean(m.online),Boolean(m.simulated),Boolean(m.guest),m.player_status]));
     if(signature===membersSignature)return;
     membersSignature=signature;
@@ -893,6 +933,7 @@
     if(!viewerIsGuest)reportWatchPage(p);
     document.body.classList.toggle('party-visitor',viewerIsGuest);
     document.body.classList.toggle('party-host',isHost);
+    refreshQuickControls();
     if(isHost&&!roomWasHost){
       roomWasHost=true;
       $('partyVideoActions').hidden=true;
@@ -1017,6 +1058,20 @@
         await refresh(true);
       }catch(e){status(e.message,true);}
       finally{done();}
+    });
+    $('partyQuickPlay').addEventListener('click',()=>{if(isHost&&!$('partyQuickPlay').disabled)$('partyHostPlay').click();});
+    $('partyQuickPause').addEventListener('click',()=>{if(isHost&&!$('partyQuickPause').disabled)$('partyHostPause').click();});
+    for(const [id,offset] of [['partyQuickBack',-10],['partyQuickForward',10]]){
+      $(id).addEventListener('click',()=>{if(isHost&&room&&quickControlCapabilities().transport)hostControl('seek',Math.min(86400,Math.max(0,hostPosition()+offset)));});
+    }
+    $('partyQuickMute').addEventListener('click',changeQuickMute);
+    $('partyQuickVolume').addEventListener('input',()=>{
+      const amount=Math.max(0,Math.min(1,Number($('partyQuickVolume').value)/100));
+      if(video){video.volume=amount;video.muted=amount===0;$('partyQuickMute').textContent=video.muted?'🔇 Unmute':'🔊 Sound';}
+      else if(room?.provider_id==='vidspark'&&frame&&frameReady&&iframeOrigin){
+        // VidSpark's documented setVolume command. Volume never changes the room state.
+        frame.contentWindow?.postMessage({action:'setVolume',volume:amount},iframeOrigin);
+      }
     });
     $('partyHostPlay').addEventListener('click',()=>hostControl('play'));
     $('partyHostPause').addEventListener('click',()=>hostControl('pause'));

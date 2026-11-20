@@ -1,0 +1,9 @@
+{
+  "platform": "Vizio OS",
+  "name": "Zorvi",
+  "webEntry": "https://zorvi.live/tv?device=vizio",
+  "catalogAPI": "https://zorvi.live/api/tv/catalog",
+  "appID": "pending partner assignment",
+  "distribution": "Vizio partner-managed app listing",
+  "status": "INTEGRATION DOCUMENTATION; NO CONSUMER INSTALLER"
+}

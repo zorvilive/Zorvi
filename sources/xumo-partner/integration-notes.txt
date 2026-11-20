@@ -1,0 +1,7 @@
+ZORVI · XUMO TV / XUMO STREAM BOX Partner Submission
+Xumo devices expose a curated app platform rather than generic Android sideloading.
+1. Confirm the device operates Xumo OS in Settings, not Google TV/Android TV.
+2. Contact the Xumo developer/partner distribution team for app integration access.
+3. Obtain application SDK, certification process, device test access and account requirements.
+4. Supply Zorvi catalog metadata and authorized playback URLs. Iframe video hosts are not a verified Xumo playback solution.
+5. Approved users install from the device app catalog after publication.

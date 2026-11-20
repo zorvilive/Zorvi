@@ -2,9 +2,8 @@
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://zorvi.live/tizen" version="1.0.1" viewmodes="fullscreen">
   <tizen:application id="ZorviTV026.ZorviTV" package="ZorviTV026" required_version="6.0"/>
   <name>Zorvi</name>
-  <description>Zorvi Samsung TV interface.</description>
+  <description>Zorvi Samsung TV launcher.</description>
   <content src="index.html" />
-  <tizen:content src="https://zorvi.live/tv?zorviSamsungApp=1" />
   <icon src="icon.png" />
   <tizen:profile name="tv-samsung" />
   <tizen:privilege name="http://tizen.org/privilege/internet" />

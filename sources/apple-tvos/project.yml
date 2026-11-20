@@ -1,0 +1,24 @@
+name: ZorviTV
+options:
+  bundleIdPrefix: com.zorvi
+targets:
+  ZorviTV:
+    type: application
+    platform: tvOS
+    deploymentTarget: '16.0'
+    sources: [ZorviTV]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.zorvi.tv
+      SWIFT_VERSION: '5.9'
+      TARGETED_DEVICE_FAMILY: '3'
+      GENERATE_INFOPLIST_FILE: 'YES'
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: 'YES'
+      INFOPLIST_KEY_CFBundleDisplayName: Zorvi
+      INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: ZorviTV/Info.plist
+      properties:
+        CFBundleDisplayName: Zorvi
+        CFBundleShortVersionString: '1.0'
+        CFBundleVersion: '1'

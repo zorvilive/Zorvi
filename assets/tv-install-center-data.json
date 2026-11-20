@@ -1,0 +1,255 @@
+{
+  "fireos": {
+    "name": "Fire TV / Fire Stick",
+    "sub": "Fire OS (Android-based)",
+    "icon": "🔥",
+    "status": "SIGNED TEST APK",
+    "summary": "Fire OS devices can sideload an APK; check that the TV is not running Vega OS.",
+    "steps": [
+      "Check Settings → My Fire TV → About. Confirm Fire OS rather than Vega OS.",
+      "From the Amazon Appstore install Downloader. Enable installing unknown apps for Downloader if your device supports it.",
+      "Open Downloader and enter https://zorvi.live/assets/tv.html. Select Fire TV and download the test APK.",
+      "Install the APK through Fire OS, open it and sign in. Test remote and playback carefully.",
+      "For production, replace the test launcher with a signed release using the Fire TV Android project and its remote bridge."
+    ],
+    "warning": "This is an existing signed test launcher, not a production-tested Fire TV player; signing differs from some older installations.",
+    "download": [
+      [
+        "Download Fire OS test APK",
+        "/assets/downloads/zorvi-fire-tv.apk"
+      ]
+    ],
+    "official": "https://developer.amazon.com/docs/fire-tv/installing-and-running-your-app",
+    "extra": []
+  },
+  "vega": {
+    "name": "Fire TV (Vega OS)",
+    "sub": "Vega native · NOT Android",
+    "icon": "🟠",
+    "status": "VEGA SOURCE · NEEDS SDK BUILD",
+    "summary": "Newer Amazon Vega OS devices require a Vega VPKG. APKs are not compatible.",
+    "steps": [
+      "On the TV check Settings → About and confirm Vega OS; look for Zorvi in the Amazon Appstore (no published listing verified).",
+      "On a compatible macOS/Ubuntu computer install the Vega 2.0 SDK, developer tools and Vega Studio.",
+      "Download the Vega WebView app source below. Use the supplied prepare-vega.sh with the Vega CLI to generate an official project.",
+      "Add the SDK-matched @amazon-devices/webview library; run npm install, then vega build in the generated Vega project.",
+      "Test the resulting VPKG on the Vega Virtual Device and physical Vega Fire TV. Complete Appstore certification to enable customer installs."
+    ],
+    "warning": "No signed/compiled VPKG is included. The source is prepared; build and signing require Amazon Vega SDK and developer credentials.",
+    "download": [
+      [
+        "Download Vega source",
+        "/assets/downloads/zorvi-vega-os-source.zip"
+      ]
+    ],
+    "official": "https://developer.amazon.com/docs/vega/2.0/develop-your-app-with-webview",
+    "extra": []
+  },
+  "android": {
+    "name": "Android TV / Google TV",
+    "sub": "Android-based Smart TVs",
+    "icon": "📺",
+    "status": "SIGNED TEST APK",
+    "summary": "Compatible Android TV and Google TV devices can install a test APK.",
+    "steps": [
+      "Confirm Settings → About says Android TV or Google TV.",
+      "Install a file manager or compatible downloader from Google Play.",
+      "Open zorvi.live/assets/tv.html from the TV or transfer the APK from a PC or phone.",
+      "Allow installation from that file manager, install the APK, then open Zorvi.",
+      "Test playback. The existing downloadable APK is a test WebView launcher and may lack newer remote controls."
+    ],
+    "warning": "Not a verified Google Play production release; TV-specific embedded playback may be blocked.",
+    "download": [
+      [
+        "Download Android TV test APK",
+        "/assets/downloads/zorvi-android-tv.apk"
+      ]
+    ],
+    "official": "https://support.google.com/googletv/answer/10050570",
+    "extra": []
+  },
+  "samsung": {
+    "name": "Samsung Smart TV",
+    "sub": "Tizen OS",
+    "icon": "🟣",
+    "status": "UNSIGNED WGT · SIGNING REQUIRED",
+    "summary": "Samsung TVs require a Samsung-certified signed TV web app. They cannot install a WGT directly through USB or a website.",
+    "steps": [
+      "Viewer: Search Samsung Apps for Zorvi. No publicly listed app has been verified.",
+      "Developer: Install Tizen Studio, Samsung TV Extension and Certificate Extension.",
+      "Enable Developer Mode on your Samsung TV, register the TV DUID and connect via Device Manager.",
+      "Download and import the Samsung source project into Tizen Studio.",
+      "Create a Samsung TV certificate profile and sign the WGT for the test TV; install using Tizen Studio.",
+      "Test remote, login and playback, then submit via Samsung TV Seller Office for public installation."
+    ],
+    "warning": "The .wgt provided here is UNSIGNED and cannot be installed as-is on consumer Samsung TVs.",
+    "download": [
+      [
+        "Download Samsung source",
+        "/assets/downloads/zorvi-samsung-tizen-source.zip"
+      ],
+      [
+        "Unsigned WGT (developer only)",
+        "/assets/downloads/zorvi-samsung-UNSIGNED-DEVELOPER.wgt"
+      ]
+    ],
+    "official": "https://developer.samsung.com/smarttv/develop/faq/application-installation.html",
+    "extra": []
+  },
+  "lg": {
+    "name": "LG Smart TV",
+    "sub": "webOS",
+    "icon": "🟢",
+    "status": "DEVELOPER IPK TEST BUILD",
+    "summary": "LG webOS uses IPK packages for developer testing; production users install apps from LG Content Store.",
+    "steps": [
+      "Viewer: Look for Zorvi in LG Apps/Content Store (no public listing confirmed).",
+      "Developer: Enable LG webOS Developer Mode on a supported TV and install LG webOS CLI on a computer.",
+      "Download the existing test IPK; deploy using LG webOS CLI with a configured device.",
+      "Open and test Zorvi. Submit a properly tested package through LG Seller Lounge for consumer distribution."
+    ],
+    "warning": "Existing IPK is a developer test launcher. Playback and device compatibility are unverified.",
+    "download": [
+      [
+        "Download LG webOS developer IPK",
+        "/assets/downloads/zorvi-lg.ipk"
+      ]
+    ],
+    "official": "https://webostv.developer.lge.com/develop/getting-started/developer-mode-app",
+    "extra": []
+  },
+  "roku": {
+    "name": "Roku TV / Roku Stick",
+    "sub": "Roku OS",
+    "icon": "🟥",
+    "status": "DEVELOPER CHANNEL ZIP READY",
+    "summary": "Native Roku SceneGraph catalog channel available for developer sideloading. It cannot play Zorvi iframe sources.",
+    "steps": [
+      "Viewer: Search Roku Streaming Store. Zorvi is not verified as a published Roku channel.",
+      "Developer: Enroll in Roku developer program and enable Developer Mode using the official remote instructions.",
+      "Find your Roku IP and set a developer password.",
+      "From a browser on the same network open http://YOUR-ROKU-IP and sign in as rokudev.",
+      "Upload the Zorvi Roku developer-channel ZIP and select Install.",
+      "For public release, integrate licensed direct streaming formats, test and submit the channel to Roku."
+    ],
+    "warning": "This Roku ZIP is a true developer sideload structure for browsing catalog metadata—not a working movie player or public app.",
+    "download": [
+      [
+        "Download Roku developer ZIP",
+        "/assets/downloads/zorvi-roku-developer-channel.zip"
+      ]
+    ],
+    "official": "https://developer.roku.com/develop/getting-started/setup-guide",
+    "extra": []
+  },
+  "apple": {
+    "name": "Apple TV",
+    "sub": "tvOS",
+    "icon": "🍎",
+    "status": "NATIVE SOURCE · XCODE REQUIRED",
+    "summary": "Native SwiftUI/AVPlayer source is included; only a signed tvOS app built on a Mac can be installed.",
+    "steps": [
+      "Viewer: Open the Apple TV App Store and search for Zorvi. A public release is not verified.",
+      "Developer: On a Mac install Xcode and XcodeGen, then extract the source ZIP.",
+      "In the source folder run xcodegen generate; open ZorviTV.xcodeproj in Xcode.",
+      "Choose the development team and unique bundle ID; build and run on Apple TV simulator or authorized device.",
+      "Provide rights-cleared native HLS/MP4 streams; the Zorvi browser iframe players are not AVPlayer streams.",
+      "Distribute beta via TestFlight or publish after App Store review."
+    ],
+    "warning": "No installable tvOS IPA is included: requires macOS/Xcode, Apple signing and native-compatible playback.",
+    "download": [
+      [
+        "Download Apple TV native source",
+        "/assets/downloads/zorvi-apple-tvos-xcode-source.zip"
+      ]
+    ],
+    "official": "https://developer.apple.com/tvos/resources/",
+    "extra": []
+  },
+  "vidaa": {
+    "name": "Hisense VIDAA",
+    "sub": "VIDAA OS",
+    "icon": "🔵",
+    "status": "HOSTED APP SOURCE · PARTNER PUBLICATION",
+    "summary": "VIDAA supports hosted web apps but requires official registration/publication for viewers.",
+    "steps": [
+      "Check that your Hisense TV runs VIDAA, not Google TV/Roku.",
+      "Viewer: Search the VIDAA app store for Zorvi; no published listing verified.",
+      "Developer: Download the hosted-web-app source and apply for VIDAA partner/developer onboarding.",
+      "Provide the hosted Zorvi entry URL, app artwork and remote/player test results.",
+      "Use approved VIDAA developer tools, then publish through VIDAA. After approval viewers use the VIDAA app store."
+    ],
+    "warning": "A source ZIP cannot be installed as a consumer app; developer debug modes can vary by model.",
+    "download": [
+      [
+        "Download VIDAA hosted source",
+        "/assets/downloads/zorvi-vidaa-hosted-source.zip"
+      ]
+    ],
+    "official": "https://www.vidaa.com/",
+    "extra": []
+  },
+  "vizio": {
+    "name": "Vizio Smart TV",
+    "sub": "VIZIO OS / SmartCast",
+    "icon": "🟪",
+    "status": "PARTNER ONBOARDING REQUIRED",
+    "summary": "Vizio TV apps need partner distribution. There is no universal user-sideloadable Vizio package.",
+    "steps": [
+      "Viewer: Browse Vizio Apps for Zorvi; no public listing is verified.",
+      "Developer: Open Vizio Content Partners and apply for app distribution.",
+      "Submit rights documentation, catalog information, device and playback requirements.",
+      "Integrate to the current Vizio partner SDK/spec and pass certification.",
+      "Viewers then access the published app in the Vizio catalog."
+    ],
+    "warning": "Included ZIP is an integration specification, not a signed app binary.",
+    "download": [
+      [
+        "Download Vizio integration pack",
+        "/assets/downloads/zorvi-vizio-partner-spec.zip"
+      ]
+    ],
+    "official": "https://www.vizio.com/en/content-partners",
+    "extra": []
+  },
+  "xumo": {
+    "name": "Xumo TV / Stream Box",
+    "sub": "Xumo OS",
+    "icon": "📡",
+    "status": "PARTNER ONBOARDING REQUIRED",
+    "summary": "Xumo uses its curated TV app distribution system rather than APK sideloading.",
+    "steps": [
+      "Viewer: Open Xumo Apps and search for Zorvi; there is no verified listing.",
+      "Publisher: Request Xumo partner/developer onboarding.",
+      "Provide catalog metadata and authorized media streams for Xumo video compatibility.",
+      "Test with Xumo hardware and complete certification.",
+      "After approval viewers use Xumo’s app catalog."
+    ],
+    "warning": "Included ZIP is an integration specification, not a signed app binary.",
+    "download": [
+      [
+        "Download Xumo integration pack",
+        "/assets/downloads/zorvi-xumo-partner-spec.zip"
+      ]
+    ],
+    "official": "https://support.xumo.com/hc/en-us/articles/22512376478612-What-apps-are-available-on-Xumo-TV-and-Xumo-Stream-Box",
+    "extra": []
+  },
+  "other": {
+    "name": "Other TVs",
+    "sub": "Panasonic · TiVo · OEM",
+    "icon": "🌐",
+    "status": "CHECK OS FIRST",
+    "summary": "A TV brand is not enough to determine the app format or installation method.",
+    "steps": [
+      "On your TV go to Settings → About and identify the operating system.",
+      "Choose its entry from the TV list (Android TV, Fire OS, Roku, Samsung Tizen, LG webOS, VIDAA, etc.).",
+      "If your TV offers a browser, try zorvi.live/tv; browser playback and remote controls may be incompatible.",
+      "Otherwise consider a compatible HDMI streaming stick. Generic APK, WGT or IPA files will not work on proprietary systems."
+    ],
+    "warning": "Not all TV brands expose an app store, public SDK, or direct installation pathway.",
+    "download": [],
+    "official": null,
+    "extra": []
+  }
+}

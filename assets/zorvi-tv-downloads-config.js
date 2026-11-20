@@ -1,2 +1,3 @@
-/* Compatibility-only references. These are TEST or DEVELOPER builds, not store releases. */
-window.ZORVI_TV_PACKAGES={samsung:'/assets/downloads/zorvi-samsung.wgt',lg:'/assets/downloads/zorvi-lg.ipk',android:'/assets/downloads/zorvi-android-tv.apk',fire:'/assets/downloads/zorvi-fire-tv.apk'};
+/* Developer/test packages. Consumer installation MUST go through per-platform instructions. */
+window.ZORVI_TV_PACKAGES={samsung:'/assets/downloads/zorvi-samsung-UNSIGNED-DEVELOPER.wgt',lg:'/assets/downloads/zorvi-lg.ipk',android:'/assets/downloads/zorvi-android-tv.apk',fire:'/assets/downloads/zorvi-fire-tv.apk',roku:'/assets/downloads/zorvi-roku-developer-channel.zip'};
+window.ZORVI_TV_INSTALL_GUIDES={fire:'/assets/tv.html#fireos',vega:'/assets/tv.html#vega',android:'/assets/tv.html#android',samsung:'/assets/tv.html#samsung',lg:'/assets/tv.html#lg',roku:'/assets/tv.html#roku',apple:'/assets/tv.html#apple',vidaa:'/assets/tv.html#vidaa',vizio:'/assets/tv.html#vizio',xumo:'/assets/tv.html#xumo'};

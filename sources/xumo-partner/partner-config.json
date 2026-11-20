@@ -1,0 +1,8 @@
+{
+  "platform": "Xumo OS",
+  "name": "Zorvi",
+  "webEntry": "https://zorvi.live/tv?device=xumo",
+  "catalogAPI": "https://zorvi.live/api/tv/catalog",
+  "distribution": "Xumo OEM/partner app integration and certification",
+  "status": "INTEGRATION DOCUMENTATION; NO CONSUMER INSTALLER"
+}

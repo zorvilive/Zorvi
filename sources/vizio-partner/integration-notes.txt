@@ -1,0 +1,7 @@
+ZORVI · VIZIO OS Partner Submission
+Vizio distributes partner-approved apps/channels through its own platform; no publicly sideloadable universal Vizio package is documented.
+1. Apply at https://www.vizio.com/en/content-partners
+2. Provide proof of distribution rights to titles, business/legal entity information and metadata feed.
+3. Obtain current partner integration specifications, device access and publishing credentials.
+4. Use https://zorvi.live/tv only if Vizio approves a hosted app integration; test remote/back/player on supported devices.
+5. Publish and install from the Vizio app catalog after approval. Not an APK/WGT.

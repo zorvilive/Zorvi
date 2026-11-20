@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ZorviScene" extends="Scene">
+<children>
+  <Rectangle width="1920" height="1080" color="0x120A24FF" />
+  <Label id="brand" translation="[100,68]" text="ZORVI" color="0xD8B0FFFF" width="900" height="100" font="font:LargeBoldSystemFont" />
+  <Label translation="[100,170]" text="Movies &amp; Series" color="0xFFFFFFFF" width="700" height="80" font="font:MediumBoldSystemFont" />
+  <LabelList id="titles" translation="[100,270]" itemSize="[1000,70]" numRows="9" drawFocusFeedback="true" />
+  <Label id="detail" translation="[1170,270]" text="Loading titles..." width="635" height="580" color="0xF4EEFFFF" wrap="true" font="font:MediumSystemFont" />
+  <Label translation="[100,990]" text="OK: Details  •  Back: Close    zorvi.live/tv" color="0xD6C7E9FF" width="1700" height="52" />
+  <Video id="video" width="1920" height="1080" visible="false" />
+</children>
+<script type="text/brightscript" uri="pkg:/components/ZorviScene.brs" />
+</component>

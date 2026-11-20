@@ -500,3 +500,207 @@ html.zorvi-tv.tv-playing .tv-shell { visibility: hidden; }
 .tv-searching .tv-shelf { height:auto; }
 .tv-searching .tv-row { scroll-behavior:auto !important; }
 @media (max-width:900px) { .tv-remote-guide {display:none;} }
+
+
+/* ZORVI FIRE TV CLEAN PLAYER — only applies to the TV route. */
+html.zorvi-tv .zpv-overlay {
+  background: #000 !important;
+}
+html.zorvi-tv .zpv-overlay .zpv-heading {
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  padding: 3.1vh 4vw 6vh !important;
+  background: linear-gradient(180deg, rgba(2,2,6,.80),transparent) !important;
+  z-index: 20 !important;
+}
+html.zorvi-tv .zpv-overlay .zpv-title {
+  font-size: clamp(21px,2.1vw,34px) !important;
+  line-height: 1.2 !important;
+  max-width: 75vw !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+html.zorvi-tv .zpv-overlay .zpv-episode-caption {font-size:clamp(12px,1.1vw,17px) !important;}
+html.zorvi-tv .zpv-overlay .zpv-controls,
+html.zorvi-tv .zpv-overlay .zpv-state,
+html.zorvi-tv .zpv-overlay .zpv-finder-strip,
+html.zorvi-tv .zpv-overlay .zpv-auto-help,
+html.zorvi-tv .zpv-overlay .zpv-episode { display:none !important; }
+html.zorvi-tv .zpv-overlay .tv-player-transport {
+  position: fixed !important;
+  inset: auto 2.2vw 3.4vh 2.2vw !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 22px 24px 18px !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(214,193,255,.22) !important;
+  background: rgba(11,10,19,.91) !important;
+  box-shadow: 0 12px 52px rgba(0,0,0,.65) !important;
+  display: grid !important;
+  grid-template-columns: auto 1fr !important;
+  grid-template-rows: auto auto !important;
+  align-items: center !important;
+  column-gap: 24px !important;
+  row-gap: 10px !important;
+  pointer-events:auto !important;
+  z-index: 21 !important;
+}
+html.zorvi .tv-player-transport { opacity:1; }
+html.zorvi-tv .zpv-overlay .tv-transport-center,
+html.zorvi-tv .zpv-overlay .tv-transport-footer,
+html.zorvi-tv .zpv-overlay .tv-timeline-row,
+html.zorvi-tv .zpv-overlay .tv-transport-status {
+  position: static !important;
+  inset:auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  height:auto !important;
+  background:transparent !important;
+}
+html.zorvi-tv .zpv-overlay .tv-transport-center {
+  grid-column: 1;
+  grid-row: 1;
+  display:flex !important;
+  gap:10px !important;
+}
+html.zorvi-tv .zpv-overlay.tv-external-controls .tv-transport-center {
+  display:flex !important;
+}
+html.zorvi-tv .zpv-overlay .tv-transport-footer {
+  grid-column:2;
+  grid-row:1;
+  display:flex !important;
+  justify-content:flex-end;
+  gap:9px !important;
+  align-items:center;
+  flex-wrap:nowrap;
+}
+html.zorvi-tv .zpv-overlay .tv-timeline-row {
+  grid-column:1 / 3;
+  grid-row:2;
+  width:100%;
+  gap:14px;
+}
+html.zorvi-tv .zpv-overlay .tv-timeline-row { display:none !important; }
+html.zorvi-tv .zpv-overlay.tv-timeline-available .tv-timeline-row { display:flex !important; }
+html.zorvi-tv .zpv-overlay .tv-transport-status {
+  grid-column:1 / 3;
+  grid-row:3;
+  font-size: clamp(12px, 1vw, 15px) !important;
+  line-height:1.25;
+  color:#d7cced;
+  max-height:2em;
+  overflow:hidden;
+}
+html.zorvi-tv .zpv-overlay .tv-transport-status:empty {display:none !important;}
+html.zorvi-tv .zpv-overlay .tv-player-transport .zpv-btn,
+html.zorvi-tv .zpv-overlay .tv-transport-center .zpv-btn,
+html.zorvi-tv .zpv-overlay .tv-external-controls .tv-player-primary {
+  min-width:auto !important;
+  width:auto !important;
+  height:auto !important;
+  aspect-ratio:auto !important;
+  min-height:52px !important;
+  padding: 11px 17px !important;
+  font-size:clamp(15px,1.2vw,20px) !important;
+  font-weight:700 !important;
+  border-radius:11px !important;
+  color:#f6f2ff !important;
+  border:1px solid #62577b !important;
+  background:#2b2639 !important;
+  white-space:nowrap;
+  box-shadow:none !important;
+}
+html.zorvi-tv .zpv-overlay .tv-player-transport .tv-player-primary,
+html.zorvi-tv .zpv-overlay.tv-external-controls .tv-player-transport .tv-player-primary {
+  min-width:158px !important;
+  background:#ffffff !important;
+  color:#15111d !important;
+  border-color:#fff !important;
+  font-size:clamp(18px,1.45vw,24px) !important;
+}
+html.zorvi-tv .zpv-overlay .tv-player-transport :is(button,input):focus {
+  outline: 4px solid #dcacff !important;
+  outline-offset:4px !important;
+  border-color:#fff !important;
+  background:#6b46ad !important;
+  color:#fff !important;
+}
+html.zorvi-tv .zpv-overlay .tv-player-transport .tv-player-primary:focus {
+  background:#d7b9ff !important;
+  color:#130e1b !important;
+}
+html.zorvi-tv .zpv-overlay.tv-external-controls .tv-transport-center :is(button:not(.tv-player-primary)) {
+  display:none !important;
+}
+html.zorvi-tv .zpv-overlay .tv-timeline-row .tv-timeline {flex:1;min-width:0;}
+html.zorvi-tv .zpv-overlay #zpv-source-menu {
+  position:fixed !important;
+  left:auto !important;
+  right:3vw !important;
+  top:auto !important;
+  bottom:calc(3.4vh + 120px) !important;
+  width:min(460px,90vw) !important;
+  height:auto !important;
+  max-height:60vh !important;
+  padding:18px !important;
+  overflow:auto !important;
+  border:1px solid #a882e0 !important;
+  border-radius:17px !important;
+  background:#191329 !important;
+  box-shadow:0 25px 80px #000e !important;
+  z-index:30 !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+html.zorvi-tv .zpv-overlay #zpv-source-menu[hidden] {display:none !important;}
+html.zorvi-tv .zpv-overlay #zpv-source-menu .zpv-source {
+  min-height:52px !important;
+  font-size:17px !important;
+  margin:7px 0 !important;
+}
+html.zorvi-tv .zpv-overlay.tv-episodes-open .zpv-episode {
+  display:grid !important;
+  position:fixed !important;
+  right:3vw !important;
+  bottom:calc(3.4vh + 120px) !important;
+  width:min(560px,92vw) !important;
+  max-height:65vh !important;
+  overflow:auto !important;
+  z-index:30 !important;
+  padding:18px !important;
+  border-radius:16px !important;
+  border:1px solid #a882e0 !important;
+  background:#181327 !important;
+  box-shadow:0 25px 80px #000d !important;
+}
+html.zorvi-tv .zpv-overlay.tv-episodes-open .zpv-episode > button:not([aria-controls="zpv-season-picker"]) {display:none !important;}
+html.zorvi-tv .zpv-overlay.tv-episodes-open .zpv-episode .zpv-picker {
+  width:100% !important;
+  max-width:none !important;
+}
+html.zorvi-tv .zpv-overlay .zpv-picker-item {min-height:55px;font-size:17px;}
+html.zorvi-tv .zpv-overlay.tv-iframe-focused .tv-player-transport,
+html.zorvi-tv .zpv-overlay.tv-iframe-focused .zpv-heading,
+html.zorvi-tv .zpv-overlay.tv-iframe-focused #zpv-source-menu {
+  display:none !important;
+}
+html.zorvi-tv .zpv-overlay.tv-iframe-focused .zpv-screen iframe {
+  pointer-events:auto !important;
+}
+html.zorvi-tv .zpv-overlay.tv-controls-hidden .tv-player-transport {visibility:visible !important;}
+@media(max-width:1100px) {
+  html.zorvi-tv .zpv-overlay .tv-player-transport {column-gap:12px !important; padding:14px !important;}
+  html.zorvi-tv .zpv-overlay .tv-player-transport .zpv-btn {padding:9px 10px !important;min-height:48px !important;font-size:14px !important;}
+  html.zorvi-tv .zpv-overlay .tv-player-transport .tv-player-primary {min-width:130px !important;}
+}
+
+/* Small screens: controls stay usable instead of being clipped off the right. */
+@media (max-width:850px) {
+  html.zorvi-tv .zpv-overlay .tv-player-transport {display:flex !important; flex-wrap:wrap; justify-content:center;}
+  html.zorvi-tv .zpv-overlay .tv-transport-footer {justify-content:center; flex-wrap:wrap;}
+  html.zorvi-tv .zpv-overlay .tv-transport-status {width:100%;text-align:center;}
+}

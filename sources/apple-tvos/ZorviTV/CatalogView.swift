@@ -6,6 +6,22 @@ struct NativeSource: Decodable, Hashable {
   let name: String?
   let url: String?
 }
+struct NativeEpisode: Decodable, Hashable {
+  let season_number: Int?
+  let episode_number: Int?
+  let title: String?
+  let name: String?
+  let nativeStreamUrl: String?
+  let nativeStreams: [NativeSource]?
+  let episodes: [NativeEpisode]?
+  var label: String { "S\(season_number ?? 1) E\(episode_number ?? 1) · " + (title ?? name ?? "Episode") }
+  var sources: [NativeSource] {
+    ([NativeSource(name:"Zorvi",url:nativeStreamUrl)] + (nativeStreams ?? [])).filter { s in
+      guard let raw=s.url, let url=URL(string:raw),url.scheme=="https" else {return false}
+      return ["m3u8","mp4"].contains(url.pathExtension.lowercased())
+    }
+  }
+}
 struct TitleEntry: Decodable, Identifiable {
   let id: Int
   let title: String?
@@ -34,7 +50,7 @@ struct CatalogResponse: Decodable {
   let series: [TitleEntry]?
 }
 @MainActor final class CatalogModel: ObservableObject {
-  static let test = TitleEntry(id:-1,title:"▶ Test Zorvi remote & player",name:nil,overview:"Original seven-second Zorvi player test clip. Not a movie.",poster_path:nil,media_type:"movie",nativeStreamUrl:"https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4",nativeStreams:nil)
+  static let test = TitleEntry(id:-1,title:"▶ Test Zorvi remote & player",name:nil,overview:"Original seven-second Zorvi player test clip. Not a movie.",poster_path:nil,media_type:"movie",nativeStreamUrl:"https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4",nativeStreams:nil,episodes:nil)
   @Published var trending: [TitleEntry] = [test]
   @Published var movies: [TitleEntry] = [test]
   @Published var series: [TitleEntry] = [test]
@@ -54,6 +70,8 @@ struct CatalogResponse: Decodable {
 }
 struct CatalogView: View {
   @StateObject private var model = CatalogModel()
+  @StateObject private var tvAccount = TVLinkModel()
+  @State private var showingAccount = false
   @State private var activeSection = 0
   @State private var selected: TitleEntry = CatalogModel.test
   @State private var opened: TitleEntry?
@@ -71,6 +89,7 @@ struct CatalogView: View {
           Text("ZORVI").font(.system(size:64,weight:.black)).foregroundStyle(Color(red:0.86,green:0.65,blue:1))
           Spacer()
           Text("TV EXPERIENCE  •  MOVIES & SERIES").font(.footnote).fontWeight(.heavy).foregroundStyle(.gray)
+          Button(tvAccount.email ?? "Connect account") {showingAccount=true}.buttonStyle(.bordered).tint(.purple)
         }
         Text("Discover").font(.system(size:33,weight:.bold)).foregroundStyle(.white)
         HStack(spacing:16) {
@@ -118,7 +137,8 @@ struct CatalogView: View {
         Text(model.status).font(.footnote).foregroundStyle(.gray)
       }.padding(.horizontal,56).padding(.vertical,30)
     }
-    .task {await model.load()}
+    .task {await tvAccount.restore();await model.load()}
+    .sheet(isPresented:$showingAccount){TVAccountView(model:tvAccount)}
     .onChange(of: focusedID) { id in if let item=visibleTitles.first(where:{$0.id==id}) {selected=item} }
     .onChange(of: activeSection) { _ in selected=visibleTitles.first ?? CatalogModel.test }
     .fullScreenCover(item:$opened) { item in TitleDetail(item:item) }
@@ -149,9 +169,12 @@ struct TitleDetail: View {
   @State private var showControls = true
   @State private var idleTask: Task<Void, Never>?
   @State private var sourceMessage = false
+  @State private var episodeMessage = false
+  @State private var selectedEpisode: NativeEpisode?
   @State private var selectedSource = 0
+  private var currentSources: [NativeSource] { selectedEpisode?.sources ?? item.sources }
   private var streamURL: URL? {
-    guard item.sources.indices.contains(selectedSource), let raw=item.sources[selectedSource].url else { return nil }
+    guard currentSources.indices.contains(selectedSource), let raw=currentSources[selectedSource].url else { return nil }
     return URL(string:raw)
   }
   var body: some View {
@@ -168,6 +191,7 @@ struct TitleDetail: View {
               Button("−10 seconds") { seek(-10) }
               Button("+10 seconds") { seek(10) }
               Button("Sources") { sourceMessage = true }
+              Button("Episodes") { episodeMessage = true }
               Button("Back") { dismiss() }
             }.buttonStyle(.bordered)
             Text("Controls disappear after 5 seconds · Press the remote to show them")
@@ -203,12 +227,27 @@ struct TitleDetail: View {
     }
     .onExitCommand { dismiss() }
     .confirmationDialog("Choose source", isPresented:$sourceMessage, titleVisibility:.visible) {
-      ForEach(Array(item.sources.enumerated()),id:\.offset) { offset,source in
+      ForEach(Array(currentSources.enumerated()),id:\.offset) { offset,source in
         Button(source.name ?? "Server \(offset + 1)") {
           selectedSource=offset
           if let u=streamURL {player?.pause();player=AVPlayer(url:u);player?.play();isPlaying=true};reveal()
         }
       }
+    }
+    .confirmationDialog("Choose episode", isPresented:$episodeMessage, titleVisibility:.visible) {
+      if let episodes=item.episodes {
+        ForEach(Array(episodes.enumerated()),id:\.offset) { _,episode in
+          Button(episode.label) {
+            if !episode.sources.isEmpty {
+              selectedEpisode=episode;selectedSource=0
+              if let url=streamURL {player?.pause();player=AVPlayer(url:url);player?.play();isPlaying=true}
+              reveal()
+            }
+          }.disabled(episode.sources.isEmpty)
+        }
+      }
+    } message: {
+      Text(item.episodes?.isEmpty == false ? "Only episodes with compatible licensed video streams can play." : "No playable episodes are configured for this series.")
     }
   }
   private func reveal() {

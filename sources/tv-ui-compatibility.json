@@ -19,7 +19,10 @@
     "play_pause",
     "seek_back",
     "seek_forward",
-    "sources"
+    "sources",
+    "episodes",
+    "account_pairing",
+    "sign_out"
   ],
   "projects": {
     "fireos_android": "Native Java/Android Views",
@@ -37,9 +40,22 @@
     "No platform build is verified on a physical TV in this environment"
   ],
   "testing": {
-    "sourceSyntax": "performed",
-    "browserRemote": "blocked by local page access",
+    "sourceSyntax": "passed where SDK-free tools are available",
+    "browserRemote": "passed in Chromium with mocked catalog, original test MP4 and device auth",
+    "authBackend": "mock database contract tests passed; PostgreSQL integration still required",
     "physicalDevice": "not performed",
     "storeSigning": "not performed"
+  },
+  "releaseReadiness": {
+    "fireos": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "android": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "samsung": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "lg": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "roku": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "apple": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "vega": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "vidaa": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "vizio": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release",
+    "xumo": "SOURCE OR DEVELOPER PACKAGE ONLY \u2014 not a signed consumer release"
   }
 }

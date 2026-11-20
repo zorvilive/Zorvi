@@ -3,6 +3,16 @@ sub init()
     m.grid = m.top.findNode("titles")
     m.tabs = m.top.findNode("tabs")
     m.actions = m.top.findNode("actions")
+    m.episodeList = m.top.findNode("episodeList")
+    m.episodeList.observeField("itemSelected", "chooseEpisode")
+    m.playableEpisodes = []
+    m.account = m.top.findNode("account")
+    m.accountCode = m.top.findNode("accountCode")
+    m.pairTask = CreateObject("roSGNode", "TVPairTask")
+    m.pairTask.observeField("code", "pairStatus")
+    m.pairTask.observeField("status", "pairStatus")
+    m.pairTask.observeField("email", "pairStatus")
+    m.account.observeField("buttonSelected", "connectAccount")
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
     m.availability = m.top.findNode("availability")
@@ -29,6 +39,25 @@ sub init()
     m.tabs.setFocus(true)
 end sub
 
+sub connectAccount()
+    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
+        m.top.findNode("status").text = "Signed in: " + m.pairTask.email
+        return
+    end if
+    m.pairTask.control = "RUN"
+end sub
+sub pairStatus()
+    code = m.pairTask.code
+    if code = invalid then code = ""
+    text = m.pairTask.status
+    if text = invalid then text = ""
+    m.accountCode.text = "TV code: " + code
+    m.top.findNode("status").text = text
+    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
+        m.account.buttons = ["Account linked"]
+        m.accountCode.text = "Signed in: " + m.pairTask.email
+    end if
+end sub
 function labelOf(item as Object) as String
     title = item.title
     if title = invalid or title = "" then title = item.name
@@ -113,7 +142,9 @@ sub chooseTitle()
 end sub
 
 sub chooseAction()
-    if m.actions.buttonSelected = 1 then
+    if m.actions.buttonSelected = 2 then
+        showEpisodes()
+    else if m.actions.buttonSelected = 1 then
         startItem(m.demo)
     else
         index = m.grid.itemFocused
@@ -122,6 +153,42 @@ sub chooseAction()
     end if
 end sub
 
+sub showEpisodes()
+    index = m.grid.itemFocused
+    if index < 0 or index >= m.items.Count() then return
+    item = m.items[index]
+    m.playableEpisodes = []
+    list = CreateObject("roSGNode", "ContentNode")
+    episodes = item.episodes
+    if episodes <> invalid then
+        for each e in episodes
+            if e <> invalid and streamsFor(e).Count()>0 then
+                m.playableEpisodes.Push(e)
+                entry = list.createChild("ContentNode")
+                season = e.season_number
+                number = e.episode_number
+                if season = invalid then season = 1
+                if number = invalid then number = m.playableEpisodes.Count()
+                entry.title = "S" + season.ToStr() + " E" + number.ToStr() + " · " + labelOf(e)
+            end if
+        end for
+    end if
+    if m.playableEpisodes.Count()=0 then
+        m.availability.text="No playable native episode streams are configured for this series."
+        return
+    end if
+    m.episodeList.content = list
+    m.episodeList.visible = true
+    m.actions.visible = false
+    m.episodeList.setFocus(true)
+end sub
+sub chooseEpisode()
+    index = m.episodeList.itemSelected
+    if index<0 or index>=m.playableEpisodes.Count() then return
+    startItem(m.playableEpisodes[index])
+    m.episodeList.visible = false
+    m.actions.visible = true
+end sub
 function streamsFor(item as Object) as Object
     list = []
     if item.nativeStreamUrl <> invalid and isDirect(item.nativeStreamUrl) then list.Push({name:"Zorvi", url:item.nativeStreamUrl})
@@ -223,9 +290,13 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
     if key = "back" then
+        if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true
+        if m.account.hasFocus() then m.tabs.setFocus(true):return true
         if m.actions.hasFocus() then m.grid.setFocus(true):return true
         if m.grid.hasFocus() then m.tabs.setFocus(true):return true
     end if
+    if key = "right" and m.tabs.hasFocus() then m.account.setFocus(true):return true
+    if key = "left" and m.account.hasFocus() then m.tabs.setFocus(true):return true
     if key = "down" and m.tabs.hasFocus() then m.grid.setFocus(true):return true
     if key = "up" and m.grid.hasFocus() and m.grid.itemFocused < 5 then m.tabs.setFocus(true):return true
     if key = "left" and m.actions.hasFocus() then m.grid.setFocus(true):return true

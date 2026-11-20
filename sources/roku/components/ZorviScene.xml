@@ -5,6 +5,8 @@
   <Rectangle translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
   <Label translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
   <Label translation="[1430,83]" text="TV EXPERIENCE" color="0xC6A5E3FF" width="390" height="45" />
+  <ButtonGroup id="account" translation="[1430,145]" buttons="[&quot;Connect account&quot;]" />
+  <Label id="accountCode" translation="[1100,866]" width="700" height="50" text="" color="0xEAC5FFFF" font="font:MediumBoldSystemFont" />
   <Label translation="[105,153]" text="Discover" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
   <ButtonGroup id="tabs" translation="[102,214]" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
   <PosterGrid id="titles" translation="[102,313]" basePosterSize="[175,228]" itemSpacing="[15,40]" numColumns="5" numRows="2" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
@@ -13,7 +15,8 @@
   <Label id="detailTitle" translation="[1161,374]" text="Select a title" color="0xFFFFFFFF" width="592" height="80" font="font:MediumBoldSystemFont" wrap="true" />
   <Label id="detail" translation="[1161,475]" text="Loading catalog..." width="585" height="236" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
   <Label id="availability" translation="[1161,717]" text="" width="585" height="52" color="0xCEB0E6FF" wrap="true" />
-  <ButtonGroup id="actions" translation="[1150,780]" buttons="[&quot;Play video&quot;,&quot;Test player&quot;]" />
+  <ButtonGroup id="actions" translation="[1150,780]" buttons="[&quot;Play video&quot;,&quot;Test player&quot;,&quot;Episodes&quot;]" />
+  <LabelList id="episodeList" translation="[1161,760]" itemSize="[610,50]" numRows="3" visible="false" />
   <Label id="status" translation="[106,925]" text="OK Select  •  Back Return  •  ▲ Tabs" color="0xBCA7CBFF" width="1710" height="55" />
   <Video id="video" width="1920" height="1080" visible="false" enableUI="false" />
   <Group id="playerChrome" visible="false">

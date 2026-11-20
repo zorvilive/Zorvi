@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "purpose": "authorized native playable sources for tvOS/Roku/Tizen/webOS/Android",
   "idType": "TMDB id",
   "example": {
@@ -17,5 +17,30 @@
     "Current Zorvi /api/tv/catalog has only TMDB metadata, so real titles are not yet playable in native TV apps.",
     "Do not use embed-page or website iframe URLs here.",
     "Use a properly licensed video provider, platform-appropriate CDN and DRM when required."
-  ]
+  ],
+  "exampleSeries": {
+    "id": 202,
+    "media_type": "tv",
+    "name": "Your licensed series",
+    "episodes": [
+      {
+        "season_number": 1,
+        "episode_number": 1,
+        "title": "Episode 1",
+        "nativeStreams": [
+          {
+            "name": "Licensed video",
+            "url": "https://your-authorized-cdn.example/show/s01e01/master.m3u8"
+          }
+        ]
+      }
+    ]
+  },
+  "accountPairing": {
+    "start": "POST /api/tv/device/start",
+    "approve": "POST /api/tv/device/approve (signed-in website only)",
+    "poll": "POST /api/tv/device/poll",
+    "me": "GET /api/tv/device/me (Bearer)",
+    "logout": "POST /api/tv/device/logout (Bearer)"
+  }
 }

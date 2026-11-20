@@ -1,0 +1,104 @@
+{
+  "project": "Zorvi Native TV Platform Update",
+  "date": "2026-11-20",
+  "status": "DEVELOPER SOURCE AND TEST PACKAGES - NOT VERIFIED PUBLIC RELEASES",
+  "implemented_in_source": [
+    "Consistent dark purple Zorvi catalog and poster browsing",
+    "Remote focus and directional navigation for supported platforms",
+    "Play/Pause, seeking and source selection when a compatible direct video stream exists",
+    "Episodes selection for series that provide native playable episode streams",
+    "Five-second remote-control overlay auto-hide and wake",
+    "Phone-assisted one-time account pairing via new server module"
+  ],
+  "account_pairing": {
+    "backend_file": "zorvi-tv-device-auth.js",
+    "activation_page": "zorvi-tv-activate.html",
+    "direct_github_integration": "server.js already updated in this overlay; no installer needed",
+    "native_user_accounts": "Account identity linking only; further APIs may be needed for full account features"
+  },
+  "platforms": {
+    "Fire OS": {
+      "project": "sources/android-tv",
+      "testable_package": "GitHub Actions debug APK after build",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Android / Google TV": {
+      "project": "sources/android-tv",
+      "testable_package": "GitHub Actions debug APK after build",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Samsung Tizen": {
+      "project": "sources/samsung-tizen",
+      "testable_package": "Unsigned developer WGT",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "LG webOS": {
+      "project": "sources/lg-webos",
+      "testable_package": "Developer IPK",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Roku": {
+      "project": "sources/roku",
+      "testable_package": "Sideload developer channel ZIP",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Apple TV": {
+      "project": "sources/apple-tvos",
+      "testable_package": "tvOS Xcode project",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Amazon Vega OS": {
+      "project": "sources/vega-os",
+      "testable_package": "Vega SDK project",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "VIDAA": {
+      "project": "sources/vidaa-hosted",
+      "testable_package": "Hosted app project",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Vizio": {
+      "project": "sources/vizio-partner",
+      "testable_package": "Partner integration project",
+      "public_signed_release": false,
+      "hardware_tested": false
+    },
+    "Xumo": {
+      "project": "sources/xumo-partner",
+      "testable_package": "Partner integration project",
+      "public_signed_release": false,
+      "hardware_tested": false
+    }
+  },
+  "automated_validation": {
+    "backend_auth_contract": "9 simulated checks passed",
+    "browser_interface": "6 functional workflows passed using Chromium and mocked API responses",
+    "javascript_syntax": "passed for relevant supplied JS",
+    "Swift_source_parse": "passed; not compiled against tvOS SDK",
+    "Vega_TSX_parse": "passed; not compiled against Vega SDK",
+    "Roku_scenegraph_xml": "passed; BrightScript not executed on Roku",
+    "WGT_ZIP_integrity": "passed; UNSIGNED",
+    "LG_IPK_archive_integrity": "passed; developer package",
+    "Roku_developer_ZIP_integrity": "passed; not tested on Roku",
+    "hardware_test": "NOT PERFORMED",
+    "app_store_signing_and_approval": "NOT PERFORMED",
+    "real_catalog_native_playback": "NOT VERIFIED: current TMDB metadata feed has no licensed direct streams"
+  },
+  "release_blockers": [
+    "Native-compatible authorized movie/episode streams and applicable rights",
+    "Platform SDK builds and required code signing/provisioning",
+    "Testing against physical devices, remotes and supported codecs",
+    "App store or partner publication where required"
+  ],
+  "source_based_on_user_upload": "Zorvi-main (3)(2).zip",
+  "deployment_note": "Overlay files at repository root, preserving folders; Render deploys server and website, native apps require separate SDK builds/signing.",
+  "public_installers_ready": false
+}

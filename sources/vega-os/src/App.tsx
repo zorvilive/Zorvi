@@ -6,7 +6,7 @@ import {KeplerVideoSurfaceView, VideoPlayer} from '@amazon-devices/react-native-
 // ZORVI Vega-native app. No WebView. Tested for syntax; SDK build and Fire TV hardware verification required.
 // VideoPlayer URL mode handles directly playable clear MP4. HLS/DASH and DRM need additional SDK integration.
 type Source = {name: string; url: string};
-type Entry = {id: number; title?: string; name?: string; overview?: string; poster_path?: string; media_type?: string; nativeStreamUrl?: string; nativeStreams?: Source[]};
+type Entry = {id: number; title?: string; name?: string; overview?: string; poster_path?: string; media_type?: string; nativeStreamUrl?: string; nativeStreams?: Source[]; episodes?: (Entry & {season_number?:number;episode_number?:number})[]};
 type Section = 'trending'|'movies'|'series';
 const API = 'https://zorvi.live/api/tv/catalog?region=US&language=en';
 const DEMO = 'https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4';
@@ -28,12 +28,14 @@ function TVButton({label,onPress,preferred=false,muted=false,onFocus}: {label:st
   </Pressable>;
 }
 function PlayerScreen({entry,close}:{entry:Entry;close:()=>void}) {
-  const streams=useMemo(()=>sourcesOf(entry),[entry]);
+  const [current,setCurrent]=useState<Entry>(entry);
+  const streams=useMemo(()=>sourcesOf(current),[current]);
   const [index,setIndex]=useState(0);
   const [ready,setReady]=useState(false);
   const [playing,setPlaying]=useState(false);
   const [visible,setVisible]=useState(true);
   const [serverMenu,setServerMenu]=useState(false);
+  const [episodeMenu,setEpisodeMenu]=useState(false);
   const [error,setError]=useState('');
   const ref=useRef<VideoPlayer|null>(null);
   const surface=useRef<string|null>(null);
@@ -57,13 +59,19 @@ function PlayerScreen({entry,close}:{entry:Entry;close:()=>void}) {
     if(k==='playpause'||k==='play'||k==='pause'){if(!visible)wake();else toggle();return}
     if(k==='left'||k==='right'||k==='up'||k==='down'||k==='select'){if(!visible)wake();else wake()}
   });
-  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(serverMenu){setServerMenu(false);wake()}else close();return true});return()=>sub.remove()},[serverMenu,close,wake]);
+  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(serverMenu||episodeMenu){setServerMenu(false);setEpisodeMenu(false);wake()}else close();return true});return()=>sub.remove()},[serverMenu,episodeMenu,close,wake]);
   return <View style={styles.player}>
     {ready && <KeplerVideoSurfaceView style={StyleSheet.absoluteFill} onSurfaceViewCreated={attach} scalingmode="fit" />}
     {!!error && <Text style={styles.playerError}>{error}</Text>}
     {visible && <View style={styles.playerUI}>
-      <Text style={styles.playerTitle}>{titleOf(entry)}</Text>
-      {serverMenu ? <View style={styles.controls}>
+      <Text style={styles.playerTitle}>{titleOf(current)}</Text>
+      {episodeMenu ? <View style={styles.controls}>
+        {(entry.episodes||[]).filter(e=>sourcesOf(e).length>0).map((e,i)=><TVButton key={String(e.id)+'-'+i}
+          label={'S'+(e.season_number||1)+' E'+(e.episode_number||1)+' · '+titleOf(e)}
+          onPress={()=>{setCurrent(e);setIndex(0);setEpisodeMenu(false);wake()}} />)}
+        {(entry.episodes||[]).filter(e=>sourcesOf(e).length>0).length===0 && <Text style={styles.note}>No playable episodes are configured.</Text>}
+        <TVButton label="Back to controls" onPress={()=>{setEpisodeMenu(false);wake()}} />
+      </View> : serverMenu ? <View style={styles.controls}>
         {streams.map((s,i)=><TVButton key={s.url} label={(i===index?'● ':'')+s.name} onPress={()=>{setIndex(i);setServerMenu(false);wake()}} preferred={i===index}/>)}
         <TVButton label="Back to controls" onPress={()=>{setServerMenu(false);wake()}}/>
       </View> : <View style={styles.controls}>
@@ -71,12 +79,45 @@ function PlayerScreen({entry,close}:{entry:Entry;close:()=>void}) {
         <TVButton label="−10s" onPress={()=>seek(-10)}/>
         <TVButton label="+10s" onPress={()=>seek(10)}/>
         <TVButton label="Servers" onPress={()=>{setServerMenu(true);wake()}} muted/>
+        <TVButton label="Episodes" onPress={()=>{setEpisodeMenu(true);wake()}} muted/>
         <TVButton label="Back" onPress={close} muted/>
       </View>}
       <Text style={styles.hint}>Controls fade after 5 seconds • Press remote to show</Text>
     </View>}
   </View>;
 }
+
+// Native Vega TV account pairing (no browser/WebView). Tokens are scoped to this app session.
+function TVAccountScreen({done,close}:{done:(email:string)=>void;close:()=>void}) {
+  const [code,setCode]=useState('');
+  const [secret,setSecret]=useState('');
+  const [status,setStatus]=useState('Connect this TV with your phone.');
+  const [email,setEmail]=useState('');
+  const base='https://zorvi.live/api/tv/device';
+  const request=async (path:string,payload?:Record<string,string>,bearer?:string) => {
+    const r=await fetch(base+path,{method:payload?'POST':'GET',headers:{Accept:'application/json',...(payload?{'Content-Type':'application/json'}:{}),...(bearer?{Authorization:'Bearer '+bearer}:{})},body:payload?JSON.stringify(payload):undefined});
+    if(!r.ok && r.status!==202)throw new Error('TV authorization service unavailable');return r.json();
+  };
+  const start=async()=>{setCode('');setStatus('Requesting code…');try{const data=await request('/start',{deviceName:'Amazon Vega OS'});setCode(data.code);setSecret(data.deviceSecret);setStatus('Enter the code at zorvi.live/tv/activate on your phone.')}catch(_){setStatus('Could not start account linking.')}};
+  useEffect(()=>{if(!secret)return;let active=true;let handle:ReturnType<typeof setTimeout>|undefined;let count=0;
+    const poll=async()=>{if(!active)return;if(count++>=150){setStatus('Code expired; request a new one.');return}
+      try{const data=await request('/poll',{deviceSecret:secret});if(!active)return;if(data.status==='approved'){
+        const me=await request('/me',undefined,data.accessToken);if(!active)return;setEmail(me.user?.email||'Linked account');setSecret('');setCode('');setStatus('Account connected for this session.');done(me.user?.email||'Account');return
+      }}catch(_){if(active){setSecret('');setStatus('Pairing stopped. Please retry.')}return}
+      handle=setTimeout(poll,4000)};handle=setTimeout(poll,4000);
+    return()=>{active=false;if(handle)clearTimeout(handle)};
+  },[secret]);
+  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true});return()=>sub.remove()},[close]);
+  return <View style={styles.accountRoot}>
+    <Text style={styles.brand}>ZORVI</Text>
+    <Text style={styles.detailTitle}>{email?'Account linked':'Connect your Vega TV'}</Text>
+    <Text style={styles.accountCode}>{code}</Text>
+    <Text style={styles.description}>{status}</Text>
+    <Text style={styles.description}>On your phone: zorvi.live/tv/activate</Text>
+    <View style={styles.tabs}><TVButton label="Get pairing code" onPress={start} preferred/><TVButton label="Back" onPress={close}/></View>
+  </View>;
+}
+
 export const App=()=>{
   const {width}=useWindowDimensions();
   const [catalog,setCatalog]=useState<Record<Section,Entry[]>>({trending:[TEST],movies:[TEST],series:[TEST]});
@@ -84,14 +125,17 @@ export const App=()=>{
   const [selected,setSelected]=useState<Entry>(TEST);
   const [player,setPlayer]=useState<Entry|null>(null);
   const [status,setStatus]=useState('Loading movies and series…');
+  const [accountOpen,setAccountOpen]=useState(false);
+  const [accountEmail,setAccountEmail]=useState('');
   const cols=width>1350?5:width>1000?4:3;
   const close=useCallback(()=>setPlayer(null),[]);
   useEffect(()=>{let active=true;fetch(API).then(r=>{if(!r.ok)throw Error('Catalog not available');return r.json()}).then(data=>{if(!active)return;const entries=(key:Section)=>[TEST,...(Array.isArray(data[key])?data[key].slice(0,80):[])];setCatalog({trending:entries('trending'),movies:entries('movies'),series:entries('series')});setStatus('Use your remote to browse Zorvi.');}).catch(()=>{if(active)setStatus('Catalog unavailable. Player test is available.')});return()=>{active=false}},[]);
   useEffect(()=>{if(!player)return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPlayer(null);return true});return()=>sub.remove()},[player]);
   const sections:Section[]=['trending','movies','series'];
   if(player)return <PlayerScreen entry={player} close={close}/>;
+  if(accountOpen)return <TVAccountScreen done={setAccountEmail} close={()=>setAccountOpen(false)}/>;
   return <View style={styles.root}>
-    <View style={styles.header}><Text style={styles.brand}>ZORVI</Text><Text style={styles.headerRight}>TV EXPERIENCE  •  MOVIES & SERIES</Text></View>
+    <View style={styles.header}><Text style={styles.brand}>ZORVI</Text><Text style={styles.headerRight}>TV EXPERIENCE  •  MOVIES & SERIES</Text><TVButton label={accountEmail||"Connect account"} onPress={()=>setAccountOpen(true)} muted/></View>
     <View style={styles.body}>
       <View style={styles.rail}>
         <Text style={styles.heading}>Discover</Text>
@@ -116,6 +160,7 @@ export const App=()=>{
   </View>;
 };
 const styles=StyleSheet.create({
+ accountRoot:{flex:1,backgroundColor:'#110923',padding:55,justifyContent:'center',alignItems:'center',gap:20},accountCode:{color:'#ebcaff',fontWeight:'900',fontSize:60,letterSpacing:6},
  root:{flex:1,backgroundColor:'#100a20',paddingHorizontal:42,paddingTop:28},header:{height:92,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},brand:{fontSize:54,fontWeight:'900',color:'#ddaaff'},headerRight:{fontSize:17,color:'#cdb6e4',letterSpacing:2},
  body:{flex:1,flexDirection:'row',gap:28,paddingBottom:22},rail:{flex:3},heading:{fontSize:32,color:'#fff',fontWeight:'800',marginBottom:15},tabs:{flexDirection:'row',gap:12,marginBottom:18},
  button:{backgroundColor:'#342344',borderRadius:12,borderWidth:2,borderColor:'#65477c',paddingHorizontal:21,paddingVertical:14,marginRight:5,marginBottom:4},muted:{backgroundColor:'#20152f'},buttonFocus:{backgroundColor:'#e4bbff',borderColor:'#fff',transform:[{scale:1.03}]},buttonText:{fontSize:19,color:'#fff',fontWeight:'800'},focusText:{color:'#16081c'},

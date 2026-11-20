@@ -38,6 +38,22 @@ if (!process.env.DATABASE_URL) {
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1); // Render reverse proxy.
   app.use(express.json({ limit: '12kb' }));
+  // Allow native TV apps to exchange short-lived pairing codes without browser cookies.
+  // Approval itself remains same-origin and requires an active website sign-in.
+  app.use('/api/tv/device', (req, res, next) => {
+    if (req.path !== '/approve') {
+      res.set('Access-Control-Allow-Origin', '*');
+      res.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.set('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+      if (req.method === 'OPTIONS') return res.status(204).end();
+    }
+    next();
+  });
+  // TV apps run in platform-specific origins; public discovery data may be read.
+  app.use('/api/tv/catalog', (req, res, next) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    next();
+  });
 
   function isZorviOrigin(req, origin) {
     if (origin === publicOrigin || origin === renderOrigin) return true;
@@ -63,8 +79,9 @@ if (!process.env.DATABASE_URL) {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       const origin = req.get('origin');
       const fetchSite = req.get('sec-fetch-site');
-      if ((origin && !isZorviOrigin(req, origin)) ||
-          (fetchSite && !['same-origin', 'none'].includes(fetchSite))) {
+      const tvDeviceCall = /^\/api\/tv\/device\/(?:start|poll|logout)$/.test(req.path);
+      if (!tvDeviceCall && ((origin && !isZorviOrigin(req, origin)) ||
+          (fetchSite && !['same-origin', 'none'].includes(fetchSite)))) {
         return res.status(403).json({ error: 'Forbidden origin' });
       }
     }
@@ -176,6 +193,8 @@ if (!process.env.DATABASE_URL) {
       WHERE s.token_hash=$1 AND s.expires_at>$2`, [digest(token), Date.now()]);
     return result.rows[0] ? { id: Number(result.rows[0].id), email: result.rows[0].email } : null;
   }
+  // Register TV pairing API and the /tv/activate website route.
+  require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
   async function requireUser(req, res, next) {
     try {
       req.user = await userFromRequest(req);

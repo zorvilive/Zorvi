@@ -88,6 +88,19 @@
     button.addEventListener('click', () => { enabled = !enabled; store(enabled); syncEffects(); });
     enabled = read();
     syncEffects();
+    // The existing Christmas/Help group owns this footer. Load the optional
+    // title-request feature here so the main homepage HTML stays untouched.
+    if (!document.querySelector('script[data-zorvi-requests]')) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/assets/zorvi-title-requests.css?v=1';
+      css.dataset.zorviRequests = 'style';
+      document.head.append(css);
+      const script = document.createElement('script');
+      script.src = '/assets/zorvi-title-requests.js?v=1';
+      script.dataset.zorviRequests = 'script';
+      document.head.append(script);
+    }
     document.addEventListener('visibilitychange', syncEffects);
     window.addEventListener('storage', e => { if (e.key === KEY) { enabled = read(); syncEffects(); } });
     motionChanged = syncEffects;

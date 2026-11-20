@@ -11,6 +11,10 @@
   // title availability or distribution licenses. The iframe is created only
   // when the viewer selects a provider.
   const PROVIDERS = [
+    { id: 'cinesrc', name: 'CineSrc', group: 'Premium', host: 'cinesrc.st',
+      path: (kind,id,s,e) => kind === 'movie'
+        ? `/embed/movie/${id}?autoplay=true&continueprompt=false&autonext=false`
+        : `/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&continueprompt=false&autonext=false` },
     { id: 'vidlink', name: 'VidLink', group: 'Premium', host: 'vidlink.pro',
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
     { id: 'embedwave', name: 'EmbedWave', group: 'Premium', host: 'embedwave.cc',
@@ -29,19 +33,6 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
     { id: 'vidnest', name: 'VidNest', group: 'More Servers', host: 'vidnest.fun',
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
-    // Low-ad provider trial; availability is episode-specific and not guaranteed.
-    // VidRift documents a single public-player ad and both movie/TV embed URLs.
-    { id: 'vidrift', name: 'VidRift', group: 'More Servers', host: 'embed.vidrift.net',
-      path: (kind,id,s,e) => (kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}`) + '?brand=Zorvi&brandColor=AB80E8' },
-    // Already used by Watch Together; also offers a documented control API in the main player.
-    { id: 'vidspark', name: 'VidSpark', group: 'More Servers', host: 'vidspark.to',
-      path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}?theme=AB80E8` : `/tv/${id}/${s}/${e}?theme=AB80E8` },
-    { id: 'cinesrcst', name: 'CineSrc', group: 'More Servers', host: 'cinesrc.st',
-      path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}?autoplay=false` : `/embed/tv/${id}?s=${s}&e=${e}&autoplay=false&autonext=false` },
-    // Only for La Baronesa: DramaFun blocks third-party iframe embedding.
-    // Offer its episode page as an external link, not as a purported Zorvi video player.
-    { id: 'baronesa-dramafun', name: 'DramaFun · Open episode', group: 'More Servers',
-      host: 'dah.dramafuntv.com', episodeOnly: true },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
@@ -106,57 +97,6 @@
   const SOURCES_BY_TITLE = {
     // 'movie-12345': [{ provider: 'my-server',kind:'mp4',url:'/assets/videos/film.mp4' }]
   };
-
-  // The publicly listed DramaFun *page* IDs for episodes 1-35 of La Baronesa.
-  // They are NOT HGCloud video IDs and do not certify that each video plays.
-  // These are DramaFun PAGE ids, not direct HGCloud player ids.
-  // DramaFun refuses framing, so the only supported flow is an external link.
-  const LA_BARONESA_TMDB_ID = 331474;
-  const LA_BARONESA_DRAMAFUN_PAGES = Object.freeze({
-    1: 'fb0c55bee',
-    2: '9b1059442',
-    3: '1c26539a7',
-    4: 'ab5efb077',
-    5: 'edb05736c',
-    6: 'e342b448d',
-    7: '38d48924c',
-    8: 'f5045243c',
-    9: 'de577de2b',
-    10: '8899cac13',
-    11: '9db86c3c0',
-    12: '149d09b97',
-    13: 'a11b39b52',
-    14: 'Cdf008bd2',
-    15: 'e002e009d',
-    16: '8b2f8214b',
-    17: '0e230efbc',
-    18: '1635961Ad',
-    19: 'c353c0200',
-    20: 'c3593d3b5',
-    21: '92b0837b8',
-    22: '4aa48988f',
-    23: 'e770e08f5',
-    24: '3b16fd7ef',
-    25: '850279d5c',
-    26: '2b5ea1941',
-    27: 'dde445b53',
-    28: '08e3e683c',
-    29: '1039ba61d',
-    30: 'c5e4bc4b3',
-    31: 'b75235579',
-    32: '7c33716fb',
-    33: '8830Cd0cf',
-    34: '8aa77a863',
-    35: 'e8870f30c'
-  });
-  function laBaronesaProviderSource(kind, id) {
-    if (kind !== 'tv' || id !== LA_BARONESA_TMDB_ID || season !== 1) return null;
-    const videoId = LA_BARONESA_DRAMAFUN_PAGES[episode];
-    if (!videoId) return null;
-    return { provider: 'baronesa-dramafun', name: 'DramaFun · Open episode',
-      kind: 'external', url: `https://dah.dramafuntv.com/play.php?vid=${videoId}`,
-      documented: false, episodeOnly: true };
-  }
 
   // Only exact, documented public embed domains are allowed inside iframes.
   const TRUSTED_IFRAME_HOSTS = new Set(
@@ -249,7 +189,7 @@
     rememberSource(failed, false);
     automaticRecoveryTried.add(failed.provider);
     const options = smartSourceOrder(configuredForCurrent().filter(item =>
-      !item.demo && item.kind !== 'external' && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)));
+      !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)));
     if (!options.length) {
       showSourceUnavailable();
       return;
@@ -263,7 +203,7 @@
   function hideUnconfirmedHelp() { overlay?.querySelector('.zpv-auto-help')?.remove(); overlay?.querySelector('.zpv-finder-strip')?.remove(); }
   function sourceFinderNext(reason) {
     if (!overlay) return;
-    const options = configuredForCurrent().filter(item => !item.demo && item.kind !== 'external' && !premiumLocked(item) && !sourceFinderTried.has(item.provider));
+    const options = configuredForCurrent().filter(item => !item.demo && !premiumLocked(item) && !sourceFinderTried.has(item.provider));
     const next = options[0];
     if (!next) {
       sourceFinderActive = false;
@@ -431,30 +371,6 @@
   .zpv-empty strong{font-size:clamp(18px,2vw,25px);color:#f9f2ff}.zpv-empty p{margin:0;line-height:1.6;font-size:13px}
   .zpv-screen .zpv-cta{padding:12px 24px;border-radius:100px;background:linear-gradient(115deg,#8967ee,#db72bf);box-shadow:0 8px 32px rgba(189,103,222,.22);color:#fff;border:1px solid #d9b2ff;font:inherit;cursor:pointer}
   .zpv-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 17px;border-top:1px solid rgba(220,180,255,.18);background:rgba(16,12,30,.86)}
-  .zpv-player-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,490px);align-items:start;gap:16px;margin-top:16px}
-  .zpv-player-lower:not(.zpv-with-episodes){grid-template-columns:minmax(0,1fr)}
-  .zpv-player-lower:not(.zpv-with-episodes) .zpv-remote-panel{justify-self:end;width:min(100%,560px)}
-  .zpv-remote-panel{box-sizing:border-box;min-width:0;padding:17px;border:1px solid rgba(203,153,251,.35);border-radius:17px;background:linear-gradient(135deg,rgba(49,28,78,.95),rgba(20,14,39,.96));box-shadow:0 14px 45px rgba(0,0,0,.22)}
-  .zpv-remote-title{font-weight:800;font-size:15px;letter-spacing:-.01em;margin:0 0 4px;color:#f7edff}
-  .zpv-remote-caption{font-size:11px;line-height:1.45;color:#c7b2db;margin:0 0 12px}
-  .zpv-playback-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
-  .zpv-playback-actions .zpv-btn{min-height:42px;padding:9px 8px;font-size:12px;border-radius:11px;white-space:normal}
-  .zpv-playback-actions .zpv-btn[data-control=play]{background:linear-gradient(110deg,#9661e5,#b65bcb);border-color:#d6a7ff;color:white}
-  .zpv-playback-actions .zpv-btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.45)}
-  .zpv-volume-label{grid-column:1 / -1;display:flex;align-items:center;gap:12px;color:#d7c3e7;font-size:12px;margin:4px 0 0}
-  .zpv-volume-label input{width:100%;accent-color:#b783f8}
-  .zpv-volume-label input:disabled{opacity:.4}
-  .zpv-playback-hint{display:block;margin-top:9px;font-size:11px;line-height:1.45;color:#c6afdc;min-height:14px}
-  .zpv-screen.zpv-external-screen{aspect-ratio:auto;min-height:430px;padding:20px 0;box-sizing:border-box}
-  .zpv-external-panel{box-sizing:border-box;width:min(100% - 28px,570px);padding:clamp(20px,5vw,32px);background:linear-gradient(135deg,#221733,#0f0d1d);border:1px solid rgba(219,174,255,.46);border-radius:22px;text-align:center;box-shadow:0 20px 85px #0008}
-  .zpv-external-icon{width:50px;height:50px;display:grid;place-items:center;margin:0 auto 15px;border-radius:15px;background:#7b4ab7;color:white;font-size:27px}
-  .zpv-external-panel h2{font-size:clamp(19px,2.6vw,26px);line-height:1.15;margin:0 0 10px;color:#fff}
-  .zpv-external-panel p{font-size:13px;line-height:1.55;margin:0;color:#d7c9e5}
-  .zpv-external-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:18px}
-  .zpv-external-panel .zpv-external-note{font-size:11px;color:#b6a5c7;margin-top:16px}
-  @media(max-width:910px){.zpv-player-lower{grid-template-columns:minmax(0,1fr)}.zpv-remote-panel{width:100%}}
-  @media(max-width:660px){.zpv-remote-panel{padding:13px}.zpv-playback-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.zpv-playback-actions .zpv-btn{font-size:12px;padding:9px 8px}.zpv-volume-label{margin-left:0}}
-
   .zpv-left,.zpv-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .zpv-state{font-size:12px;color:#c7b8d8;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .zpv-dot{width:7px;height:7px;display:inline-block;border-radius:50%;margin-right:8px;background:#a789cf;box-shadow:0 0 9px rgba(170,132,240,.5)}
@@ -559,21 +475,13 @@
     return lastCardId;
   }
   function urlFor(source) {
-    if (!source || !['mp4','webm','iframe','external'].includes(source.kind)) return null;
+    if (!source || !['mp4','webm','iframe'].includes(source.kind)) return null;
     if (typeof source.url !== 'string') return null;
     let url;
     try { url = new URL(source.url, location.origin); } catch (_) { return null; }
     if (url.username || url.password) return null;
     if (source.kind === 'iframe') {
       return url.protocol === 'https:' && TRUSTED_IFRAME_HOSTS.has(url.hostname) ? url : null;
-    }
-    // External episode links are intentionally never embedded. Restrict to the
-    // one exact source and known page format to avoid an open-redirect primitive.
-    if (source.kind === 'external') {
-      return source.provider === 'baronesa-dramafun' && url.protocol === 'https:' &&
-        url.hostname === 'dah.dramafuntv.com' && url.pathname === '/play.php' &&
-        /^([A-Za-z0-9]{9})$/.test(url.searchParams.get('vid') || '') &&
-        [...url.searchParams.keys()].every(key => key === 'vid') ? url : null;
     }
     if (url.origin === location.origin) {
       return url.pathname.startsWith('/assets/') ? url : null;
@@ -586,18 +494,13 @@
     const kind = media[1], id = Number(media[2]);
     if (!Number.isSafeInteger(id)) return [];
     const result = [];
-    // Only insert this source when the exact La Baronesa episode is mapped.
-    const laBaronesaSource = laBaronesaProviderSource(kind, id);
-    if (laBaronesaSource && urlFor(laBaronesaSource) &&
-        (!tvPlayback || tvPlayback.supports(laBaronesaSource))) result.push(laBaronesaSource);
     const manual = SOURCES_BY_TITLE[key()] || [];
     for (const source of manual) {
       const provider = PROVIDERS.find(p => p.id === source.provider);
       if (provider && urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
     for (const provider of PROVIDERS) {
-      // Title-specific players have no generic TMDB URL format.
-      if (!provider.host || !provider.path) continue;
+      if (!provider.host) continue;
       const url = `https://${provider.host}${provider.path(kind,id,season,episode)}`;
       const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
       if (urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
@@ -767,7 +670,6 @@
     const url = urlFor(source);
     if (!url) { status('Source rejected: invalid URL or unapproved embedded player.'); return; }
     stopMedia();
-    remoteFrameReady=false;remoteTime=NaN;remoteDuration=NaN;remoteMuted=false;
     if (!automatic) {
       triedSources = new Set();
       autoSourceActive = false;
@@ -775,35 +677,9 @@
     triedSources.add(source.provider);
     currentSource = source;
     toggleSourceMenu(false);
-    updateQuickMediaControls();
     renderServers();
     const screen = overlay.querySelector('.zpv-screen');
     screen.replaceChildren();
-    screen.classList.toggle('zpv-external-screen', source.kind === 'external');
-    if (source.kind === 'external') {
-      // This is intentionally NOT an iframe: DramaFun sends browser headers
-      // prohibiting embedding and its source picker cannot be remote-controlled.
-      const panel = make('section', 'zpv-external-panel');
-      panel.setAttribute('role', 'region');
-      panel.setAttribute('aria-label', 'Episode available outside Zorvi');
-      const emblem = make('div', 'zpv-external-icon', '↗');
-      const heading = make('h2', '', 'This episode opens on its provider');
-      const description = make('p', '', 'DramaFun blocks playback inside Zorvi. You can open this episode on its website and choose HGCloud there if available.');
-      const nav = make('div', 'zpv-external-actions');
-      const openLink = make('a', 'zpv-btn primary', 'Open episode');
-      openLink.href = url.href;
-      openLink.target = '_blank';
-      openLink.rel = 'noopener noreferrer';
-      openLink.setAttribute('aria-label', 'Open the selected episode on DramaFun in a new tab');
-      const other = button('Try Zorvi servers', startSourceFinder);
-      nav.append(openLink, other);
-      const note = make('p', 'zpv-external-note', 'Playback controls and ads on the provider site are managed by that provider.');
-      panel.append(emblem, heading, description, nav, note);
-      screen.append(panel);
-      status('This provider cannot be embedded. Open its episode page or choose another server.');
-      updateQuickMediaControls();
-      return;
-    }
     if (source.kind === 'iframe') {
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
@@ -820,23 +696,11 @@
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;
       screen.append(frame);
-      updateQuickMediaControls();
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
       frame.addEventListener('error', () => { if (currentSource === source) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected && frame.src === frameUrl) {
-          // Iframe load is NOT proof its video is ready. Query documented APIs
-          // and enable Zorvi buttons only after an origin-validated response.
-          remoteFrameReady = false;
-          updateQuickMediaControls();
-          if (['vidspark','cinesrcst'].includes(currentSource.provider)) {
-            const origin = new URL(currentSource.url).origin;
-            const message = currentSource.provider === 'vidspark'
-              ? { action: 'getStatus' }
-              : { type: 'cinesrc:command', command: 'getCurrentTime', args: [] };
-            frame.contentWindow?.postMessage(message, origin);
-          }
           status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
         }
       }, { once: true });
@@ -888,7 +752,6 @@
       else autoRecoverFailedSource('Video failed.');
     });
     screen.append(video);
-    updateQuickMediaControls();
     currentActiveVideo = video;
     if (!source.demo) installSkipIntro(video);
     video.play().catch(() => { /* user can press play manually */ });
@@ -928,7 +791,10 @@
           option.setAttribute('aria-label', `${name} — Premium, free sign-in required`);
           option.append(make('small', '', '🔒 FREE ACCOUNT'));
           option.addEventListener('click', openPremiumUnlock);
-        } else option.addEventListener('click', () => play(source));
+        } else option.addEventListener('click', () => {
+          if (tvPlayback && !source.demo) tvPlayback.setPreferredProvider?.(source.provider);
+          play(source);
+        });
         host.append(option);
       }
     }
@@ -937,10 +803,12 @@
   function loadPreferredServer(preferredProvider) {
     const sources = configuredForCurrent();
     const accessible = sources.filter(item => !premiumLocked(item));
-    // Default to the episode-specific player only for La Baronesa.
-    // Every other title retains the existing provider-selection behavior.
-    const source = accessible.find(row => row.provider === 'baronesa-dramafun') ||
-      smartSourceOrder(accessible, preferredProvider)[0];
+    const tvPreference = tvPlayback?.preferredProvider?.();
+    const effectivePreference = tvPlayback ? (tvPreference || 'cinesrc') : preferredProvider;
+    // Prefer the viewer's explicit choice; on TV, CineSrc is the initial default.
+    // A provider is never assumed playable merely because an iframe loaded.
+    const source = (tvPlayback && accessible.find(item => item.provider === effectivePreference)) ||
+      smartSourceOrder(accessible, effectivePreference)[0];
     if (source) {
       if (tvPlayback) { triedSources = new Set(); autoSourceActive = true; }
       play(source, Boolean(tvPlayback));
@@ -1143,92 +1011,6 @@
       .catch(() => location.assign('/login'));
   }
 
-  // Local playback controls: HTML5 media is fully controllable.
-  // Cross-origin iframe players without a documented command API are not.
-  let remoteTime=NaN, remoteDuration=NaN, remoteFrameReady=false, remoteMuted=false;
-  function remoteSupported(){return !!overlay?.querySelector('.zpv-screen iframe') && remoteFrameReady && ['vidspark','cinesrcst'].includes(currentSource?.provider);}
-  function sendRemoteCommand(command,value){
-    if(!remoteSupported())return false;
-    const frame=overlay.querySelector('.zpv-screen iframe');
-    let origin;
-    try{origin=new URL(currentSource.url).origin;}catch(_){return false;}
-    if(currentSource.provider==='vidspark'){
-      const data={action:command};
-      if(command==='seek')data.time=value;
-      if(command==='setVolume')data.volume=value;
-      frame.contentWindow?.postMessage(data,origin);return true;
-    }
-    if(currentSource.provider==='cinesrcst'){
-      const commands={play:'play',pause:'pause',seek:'seek',mute:'setMuted',unmute:'setMuted',getStatus:'getCurrentTime'};
-      if(!commands[command])return false;
-      const args=command==='seek'?[value]:command==='mute'?[true]:command==='unmute'?[false]:[];
-      frame.contentWindow?.postMessage({type:'cinesrc:command',command:commands[command],args},origin);return true;
-    }
-    return false;
-  }
-  function updateQuickMediaControls(){
-    if(!overlay)return;
-    const native=overlay.querySelector('.zpv-screen video');
-    const remote=remoteSupported();
-    const controls=overlay.querySelector('.zpv-playback-actions');
-    if(!controls)return;
-    controls.querySelectorAll('button').forEach(btn=>{
-      const command=btn.dataset.control;
-      const supported=!!native||(remote&&(!['back','forward'].includes(command)||Number.isFinite(remoteTime)));
-      btn.disabled=!supported;
-      btn.title=supported?'':'Use playback controls inside this server';
-    });
-    const volume=controls.querySelector('input');
-    if(volume){
-      const volumeSupported=!!native||(remote&&currentSource.provider==='vidspark');
-      volume.disabled=!volumeSupported;volume.title=volumeSupported?'':'Volume is controlled inside this server';
-      if(native)volume.value=String(Math.round(native.volume*100));
-    }
-    const hint=overlay.querySelector('.zpv-playback-hint');
-    if(hint)hint.textContent = currentSource?.kind === 'external'
-      ? 'This provider opens in another tab; playback and ads are controlled there.'
-      : (native || remote ? 'Controls available for this player. Provider ads may still appear.'
-        : 'These controls need a supported player. Use the selected server’s own video controls.');
-  }
-  function makeQuickMediaControls(){
-    const row=make('div','zpv-playback-actions');
-    row.setAttribute('role','group');row.setAttribute('aria-label','Video playback controls');
-    const video=()=>overlay?.querySelector('.zpv-screen video');
-    const attempt=(command)=>{
-      const element=video();
-      if(element){
-        if(command==='play')element.play().catch(()=>status('Tap Play in the video to begin.'));
-        if(command==='pause')element.pause();
-        if(command==='back'||command==='forward'){
-          const shift=command==='back'?-10:10;
-          element.currentTime=Math.max(0,Math.min(Number.isFinite(element.duration)?element.duration:86400,element.currentTime+shift));
-        }
-        if(command==='mute')element.muted=!element.muted;
-      }else if(remoteSupported()){
-        if(command==='back'||command==='forward'){
-          if(!Number.isFinite(remoteTime))return;
-          const target=Math.max(0,Math.min(Number.isFinite(remoteDuration)?remoteDuration:86400,remoteTime+(command==='back'?-10:10)));
-          sendRemoteCommand('seek',target);remoteTime=target;
-        }else if(command==='mute'){sendRemoteCommand(remoteMuted?'unmute':'mute');remoteMuted=!remoteMuted;}
-        else sendRemoteCommand(command);
-      }
-      updateQuickMediaControls();
-    };
-    for(const [label,command] of [['↶ 10s','back'],['▶ Play','play'],['❚❚ Pause','pause'],['10s ↷','forward'],['🔊 Mute','mute']]){
-      const btn=button(label,()=>attempt(command));
-      btn.dataset.control=command;
-      btn.setAttribute('aria-label',command==='back'?'Back 10 seconds':command==='forward'?'Forward 10 seconds':label);
-      row.append(btn);
-    }
-    const volLabel=make('label','zpv-volume-label','Volume');
-    const volume=make('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value='100';volume.setAttribute('aria-label','Player volume');
-    volume.addEventListener('input',()=>{const element=video(),amount=Number(volume.value)/100;
-      if(element){element.volume=amount;element.muted=amount===0;}
-      else if(remoteSupported()&&currentSource.provider==='vidspark')sendRemoteCommand('setVolume',amount);
-    });
-    volLabel.append(volume);row.append(volLabel);
-    return row;
-  }
   function open() {
     if (overlay) return;
     mediaId = getCurrentId();
@@ -1303,18 +1085,9 @@
       button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
-    const playbackControls = makeQuickMediaControls();
-    const controlHint = make('span', 'zpv-playback-hint');
-    const remotePanel = make('aside', 'zpv-remote-panel');
-    remotePanel.setAttribute('aria-label', 'Zorvi playback controls');
-    remotePanel.append(make('h2', 'zpv-remote-title', 'Playback controls'),
-      make('p', 'zpv-remote-caption', 'Use these controls when the selected server supports them.'),
-      playbackControls, controlHint);
     toolbar.append(state, actions);
     frame.append(screen, toolbar);
     theater.append(frame);
-    const lower = make('div', 'zpv-player-lower');
-    if (series) lower.classList.add('zpv-with-episodes');
 
     if (series) {
       const controls = make('div', 'zpv-episode');
@@ -1334,14 +1107,11 @@
                       button('Next Episode →', () => switchEpisode(season, episode + 1)),
                       autoplayButton());
       controls.append(picker);
-      lower.append(controls);
+      theater.append(controls);
     }
-    lower.append(remotePanel);
-    theater.append(lower);
     shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
-    updateQuickMediaControls();
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
@@ -1356,29 +1126,16 @@
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
-    if(currentSource.provider==='vidspark'&&event.data.source==='vidspark-player'){
-      remoteFrameReady = true;
-      const time=Number(event.data.currentTime),duration=Number(event.data.duration);
-      if(Number.isFinite(time)&&time>=0)remoteTime=time;
-      if(Number.isFinite(duration)&&duration>0)remoteDuration=duration;
-      updateQuickMediaControls();
-    }
-    if(currentSource.provider==='cinesrcst'&&typeof event.data.type==='string'&&event.data.type.startsWith('cinesrc:')){
-      if (event.data.type !== 'cinesrc:error') remoteFrameReady = true;
-      const time=Number(event.data.type==='cinesrc:response'&&event.data.command==='getCurrentTime'?event.data.result:event.data.currentTime);
-      if(Number.isFinite(time)&&time>=0)remoteTime=time;
-      updateQuickMediaControls();
-    }
-    const playbackEvent = ['cinesrc', 'cinesrcst', 'vidcore', 'vidrift'].includes(currentSource.provider) ? event.data.type
+    const playbackEvent = ['cinesrc', 'vidcore'].includes(currentSource.provider) ? event.data.type
       : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
-    if (['cinesrc:play', 'vidcore:play', 'vidrift:unpaused', 'vidrift:progress', 'play', 'playing'].includes(playbackEvent)) {
+    if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
     }
-    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'vidrift:paused', 'vidrift:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
+    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
     }
-    if (['cinesrc','cinesrcst'].includes(currentSource.provider)) {
+    if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
       if (event.data.type === 'cinesrc:error') {
         autoRecoverFailedSource('CineSrc reported an error.');
@@ -1388,12 +1145,6 @@
     if (currentSource.provider === 'vidcore') {
       if (event.data.type === 'vidcore:play') status('VidCore reports playback started.');
       if (event.data.type === 'vidcore:ended') onEpisodeCompleted(currentSource);
-    }
-    if (currentSource.provider === 'vidrift') {
-      if (event.data.type === 'vidrift:unpaused' || event.data.type === 'vidrift:progress') {
-        status('VidRift is playing.');
-      }
-      if (event.data.type === 'vidrift:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');

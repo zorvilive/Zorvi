@@ -8,6 +8,8 @@
 .user-panel{min-height:330px}.users-heading{align-items:center}.search{display:flex;gap:8px;align-items:center;border-radius:11px;border:1px solid #a893db48;padding:8px 11px;background:#07081299}.search span{font-size:18px;color:#bda2e1}.search input{min-width:175px;border:0;background:transparent;outline:0;color:#f9f8ff;font-size:12px}.search input::placeholder{color:#8c84a3}.table-scroll{overflow-x:auto;margin-top:20px}table{width:100%;min-width:570px;border-collapse:collapse}th{text-align:left;font-size:10px;letter-spacing:.11em;font-weight:750;color:#928ba6;padding:15px 8px;border-bottom:1px solid var(--border2)}td{padding:13px 8px;border-bottom:1px solid var(--border);color:#cfc9e1;font-size:12px}tr:last-child td{border:0}td .name{font-size:12px;font-weight:750;color:#f8f3ff}td .sub{font-size:10px;color:#9f96b5;margin-top:2px}.row-icon{float:left;display:grid;place-items:center;margin-right:10px;width:35px;height:35px;border-radius:12px;background:linear-gradient(145deg,#7955c7,#457ba5);font-weight:800}.live{display:inline-block;color:#96efdc;background:#82dec711;border:1px solid #8be5ce29;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:700}.table-footer{padding-top:16px;color:#9a92b1;font-size:11px}
 @media(max-width:1200px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content-grid{grid-template-columns:minmax(0,1fr)}.breakdown{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.metric-row:nth-last-child(2){border-bottom:0}}@media(max-width:850px){.shell{display:block}.sidebar{height:auto;position:relative;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:13px;justify-content:space-between;padding:12px 18px;border-right:0;border-bottom:1px solid var(--border)}.brand{padding:6px;margin:0}.sidebar-kicker,.admin-ident,.sidebar-label{display:none}.section-nav{display:flex;gap:6px}.nav-action{width:auto;padding:10px 12px}.sidebar-bottom{padding:0;margin:0;border:0}.sidebar-bottom .back-link,.sidebar-bottom .connection{display:none}.main{padding:0 17px 25px}.topbar{height:55px}.page-header{margin-top:17px;padding:25px}.page-header h1{font-size:33px}.updated{display:none}}@media(max-width:600px){.sidebar{padding:12px 12px;gap:9px}.brand{font-size:16px;letter-spacing:.14em}.brand-orb{height:28px;width:28px}.nav-action{font-size:12px;padding:7px 9px;gap:5px}.nav-action span{font-size:15px;width:17px}.topbar{height:55px}.path{font-size:9px;letter-spacing:.04em}.top-actions{gap:7px}.private-label{display:none}.refresh{font-size:11px;padding:7px 12px}.page-header{padding:23px 20px;margin-bottom:12px}.page-header h1{font-size:30px}.page-header p{font-size:12px}.stat-grid{gap:10px}.stat-card{padding:16px 14px;min-height:148px}.stat-top{font-size:9px;letter-spacing:.055em}.stat-symbol{height:29px;width:29px;font-size:16px}.stat-number{font-size:29px;margin:16px 0 8px}.stat-card p{font-size:10px}.content-grid{gap:12px;margin-top:12px}.panel{padding:18px 16px}.chart{gap:3px}.chart-count{font-size:8px}.breakdown{grid-template-columns:1fr}.metric-row:nth-last-child(2){border-bottom:1px solid var(--border)}.top-content{margin-top:12px}.users-heading{flex-direction:column;align-items:stretch}.search input{min-width:0;width:100%}.foot{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style><style id="admin-member-tools-css">
+.member-actionset{display:flex;gap:6px;flex-wrap:wrap;min-width:280px}.member-actionset button{border:1px solid #74629b;background:#25213d;color:#e9deff;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700}.member-actionset button:hover,.member-actionset button:focus-visible{border-color:#dfb4ff;background:#3d2c67}.member-actionset .danger{border-color:#ae626f;color:#ffcbda}.member-role{display:inline-flex;margin-top:3px;padding:2px 8px;border-radius:12px;background:#302947;color:#e8d7ff;font-size:11px;font-weight:700}.member-role.owner{color:#fff0c1}.member-role.admin{color:#d7ceff}.member-role.member{color:#aaa7c2}.member-sessions{display:block;color:#b2a9ce;font-size:11px;margin-top:4px}.admin-audit{margin-top:18px}.admin-audit-list{max-height:350px;overflow:auto}.admin-audit-row{padding:11px 14px;border-bottom:1px solid #392f52;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.admin-audit-row small{color:#a8a0ba}.admin-notice{padding:12px 16px;margin:10px 0;border:1px solid #8066a8;border-radius:12px;background:#221b34;color:#ebe0ff}.admin-notice[hidden]{display:none}.admin-warning{color:#ffcad4;font-size:12px}.admin-owner-only[hidden]{display:none!important}
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
 <link rel="manifest" href="/assets/zorvi.webmanifest">
 <link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
@@ -34,12 +36,13 @@
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active members across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active members</span><span class="muted">Registration counts shown below each day</span></div></section>
 <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
 <section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most visited watch pages</h2><p>Sorted by time spent on watch pages</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading watch-page activity…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active counts require a signed-in browser with a visible tab. Watch-page time measures how long signed-in members keep a movie or episode viewer open in a visible tab, even if playback never starts. It is <strong>not actual playback time</strong>. Hidden tabs and closed viewing pages stop the timer.</p></section>
-<section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Search all registered accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search by email or name" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>WATCH TRACKER</th><th>JOINED</th></tr></thead><tbody id="userRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div></section>
+<section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Search all registered accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search by email or name" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>WATCH TRACKER</th><th>JOINED</th><th class="admin-owner-only" id="memberActionsHeading" hidden>MANAGE</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div></section>
+<section id="adminAuditPanel" class="panel admin-audit admin-owner-only" hidden aria-label="Administrative activity history"><div class="panel-heading"><div><div class="small-kicker">SECURITY &amp; MODERATION</div><h2>Admin activity log</h2><p>Role changes, deleted accounts, and forced sign-outs. Owner only.</p></div><button class="refresh" type="button" id="auditRefresh">Refresh log</button></div><div class="admin-audit-list" id="auditRows" aria-live="polite">Loading activity…</div></section><p id="adminActionNotice" class="admin-notice" role="status" hidden></p>
 <footer class="foot">ZORVI ADMIN STUDIO <span>✦</span> YOUR PRIVATE PLATFORM INSIGHTS · REFRESHES EVERY 30 SECONDS</footer></div></div><script>'use strict';
 /* Zorvi admin app. Every number comes from the protected, authenticated API. */
 (() => {
   const $ = id => document.getElementById(id);
-  const state = { overview: null, users: [], tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0 };
+  const state = { overview: null, users: [], tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0, owner: false, actionBusy: false };
   const num = value => Number(value) || 0;
   const integer = value => value == null ? '—' : new Intl.NumberFormat('en-US').format(num(value));
   const watchTime = seconds => {
@@ -67,6 +70,63 @@
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(response.status===403?'Admin access denied. Sign in with the authorized Zorvi account.':payload.error||`Request failed (${response.status})`);
     return payload;
+  }
+  async function mutate(url, method, payload = {}) {
+    const response = await fetch(url, { method, credentials:'same-origin', cache:'no-store',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify(payload), signal:AbortSignal.timeout(12000) });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    return data;
+  }
+  function notice(message){const box=$('adminActionNotice');box.textContent=message;box.hidden=false;}
+  async function manageAccount(row, action) {
+    if (!state.owner || state.actionBusy || row.role==='owner') return;
+    const id=encodeURIComponent(row.id);
+    try {
+      let result, message;
+      state.actionBusy=true;
+      if (action==='promote') {
+        if (!confirm(`Give admin dashboard access to ${row.email}?\n\nThis lets them view account activity and manage announcements. Only you can grant admins or delete accounts.`)) return;
+        result=await mutate(`/api/admin/users/${id}/role`,'PUT',{role:'admin'});
+        message=`Admin access granted to ${row.email}.`;
+      } else if (action==='demote') {
+        if (!confirm(`Remove admin access from ${row.email}? They will also be signed out.`)) return;
+        result=await mutate(`/api/admin/users/${id}/role`,'PUT',{role:'member'});
+        message=`Admin access removed from ${row.email}.`;
+      } else if (action==='signout') {
+        if (!confirm(`Sign ${row.email} out of all devices? This won't delete their account.`)) return;
+        result=await mutate(`/api/admin/users/${id}/signout`,'POST');
+        message=`Signed out ${result.sessions_revoked} session(s) for ${row.email}.`;
+      } else if (action==='delete') {
+        if (row.role!=='member') {alert('Demote admins before deleting their accounts.');return;}
+        const answer=prompt(`PERMANENT DELETE: ${row.email}\n\nThis removes their login, sessions, watchlists, friends and associated account data. This cannot be undone.\n\nType the FULL email address to confirm:`);
+        if (answer===null) return;
+        if (answer.trim().toLowerCase()!==row.email.toLowerCase()) {alert('Email did not match. Account was not deleted.');return;}
+        result=await mutate(`/api/admin/users/${id}`,'DELETE',{confirm_email:answer.trim()});
+        message=`Account ${row.email} permanently deleted.`;
+      } else return;
+      notice(message);
+      await Promise.all([loadUsers(state.page),loadAudit()]);
+    } catch (e) {error(`Account change failed: ${e.message}`);}
+    finally {state.actionBusy=false;}
+  }
+  async function loadAudit(){
+    if(!state.owner) return;
+    const host=$('auditRows');
+    try{
+      const data=await api('/api/admin/audit');
+      host.replaceChildren();
+      const rows=Array.isArray(data.events)?data.events:[];
+      if(!rows.length){host.append(el('div','empty','No recent admin actions.'));return;}
+      for(const entry of rows){
+        const item=el('div','admin-audit-row');
+        const left=el('div');left.append(el('strong','',String(entry.action).replaceAll('_',' ')));
+        left.append(el('small','',` · account #${entry.target_id}${entry.detail?' · '+entry.detail:''}`));
+        const right=el('small','',`${entry.actor_email} · ${new Date(entry.at_ms).toLocaleString()}`);
+        item.append(left,right);host.append(item);
+      }
+    }catch(e){host.replaceChildren(el('div','empty',`Could not load audit history: ${e.message}`));}
   }
   function error(message){ $('error').textContent=message; $('error').hidden=false; }
   function clearError(){ $('error').textContent=''; $('error').hidden=true; }
@@ -110,7 +170,7 @@
     const tbody=$('userRows');tbody.replaceChildren();
     if(!state.users.length){
       const tr=el('tr'),td=el('td','', 'No matching accounts.');
-      td.colSpan=5;tr.append(td);tbody.append(tr);
+      td.colSpan=state.owner?6:5;tr.append(td);tbody.append(tr);
     }
     for(const row of state.users){
       const tr=el('tr');
@@ -119,6 +179,9 @@
       const name=el('div','name',row.display_name||row.email.split('@')[0]);
       const subtitle=el('div','sub',row.email);
       account.append(icon,name,subtitle);
+      const role=el('span','member-role '+(row.role||'member'),(row.role||'member').toUpperCase());
+      account.append(role);
+      if(row.active_sessions!=null) account.append(el('small','member-sessions',`${row.active_sessions} active device session(s)`));
       const seen=el('td');
       const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
       seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active now':lastSeen(row.last_seen_at)));
@@ -130,6 +193,18 @@
         heartbeat ? `Last update ${lastSeen(heartbeat)}` : 'No watch session yet';
       tr.append(account,seen,el('td','',watchTime(row.page_seconds)),
         el('td','',trackerStatus),el('td','',dateText(row.created_at)));
+      if(state.owner){
+        const cell=el('td');const group=el('div','member-actionset');
+        if(row.role!=='owner'){
+          const roleButton=el('button','',row.role==='admin'?'Remove admin':'Make admin');
+          roleButton.type='button';roleButton.addEventListener('click',()=>{void manageAccount(row,row.role==='admin'?'demote':'promote');});group.append(roleButton);
+          const kick=el('button','','Sign out');kick.type='button';kick.addEventListener('click',()=>{void manageAccount(row,'signout');});group.append(kick);
+          if(row.role==='member'){
+            const remove=el('button','danger','Delete');remove.type='button';remove.addEventListener('click',()=>{void manageAccount(row,'delete');});group.append(remove);
+          }
+        }else group.append(el('span','member-role owner','Protected owner'));
+        cell.append(group);tr.append(cell);
+      }
       tbody.append(tr);
     }
     const start=state.total ? (state.page-1)*40+1 : 0;
@@ -140,6 +215,7 @@
     $('usersNext').disabled=state.page>=state.pages;
   }
   async function loadUsers(page=state.page){
+    if(state.adminReady) await state.adminReady;
     const request=++state.usersRequest;
     const query=$('userSearch').value.trim();
     try {
@@ -186,7 +262,7 @@
       button.classList.toggle('selected',selected);
       if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
     });
-    if(tab==='users'){ clearError(); await loadUsers(1); }
+    if(tab==='users'){ clearError(); await loadUsers(1); if(state.owner)void loadAudit(); }
   }
   document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{void switchTab(button.dataset.tab);}));
   let searchTimer;
@@ -194,6 +270,8 @@
   $('usersPrev').addEventListener('click',()=>{if(state.page>1)void loadUsers(state.page-1);});
   $('usersNext').addEventListener('click',()=>{if(state.page<state.pages)void loadUsers(state.page+1);});
   $('refreshBtn').addEventListener('click',()=>{void refresh();});
+  $('auditRefresh').addEventListener('click',()=>{void loadAudit();});
+  state.adminReady=api('/api/admin/me').then(info=>{state.owner=Boolean(info.owner);$('memberActionsHeading').hidden=!state.owner;$('adminAuditPanel').hidden=!state.owner;}).catch(e=>{error(`Could not check account role: ${e.message}`);});
   setInterval(()=>{if(document.visibilityState==='visible')void refresh();},30000);
   void refresh();
 })();

@@ -13,6 +13,17 @@ let currentEpisode = 1;
     'https://vidnest.fun'
   ]);
   const defaultOrder = ['cinesrc', 'vidlink', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  const preferredKey = 'zorvi:tv:preferred-provider-v1';
+  function preferredProvider() {
+    try {
+      const name = localStorage.getItem(preferredKey);
+      return defaultOrder.includes(name) ? name : 'cinesrc';
+    } catch { return 'cinesrc'; }
+  }
+  function setPreferredProvider(name) {
+    if (!defaultOrder.includes(name)) return;
+    try { localStorage.setItem(preferredKey, name); } catch {}
+  }
   const healthKey = 'zorvi:tv:source-health-v1';
   let movieQuality = '720';
   function providerHealth() {
@@ -38,9 +49,11 @@ let currentEpisode = 1;
       return (position < 0 ? 50 : position) - Math.max(-0.1, Math.min(0.1, score / 100));
     },
     recordSource,
+    preferredProvider,
+    setPreferredProvider,
     embedUrl(url) {
       if (url.origin === embedOrigin) {
-        for (const [key, value] of Object.entries({ autonext: 'false',
+        for (const [key, value] of Object.entries({ autoplay: 'true', autonext: 'false',
           continueprompt: 'false' })) url.searchParams.set(key, value);
         if (url.pathname.startsWith('/embed/movie/')) url.searchParams.set('quality', movieQuality);
       }
@@ -944,7 +957,7 @@ let currentEpisode = 1;
         clearTimeout(embed.timeout);
         const current = embed;
         embed.timeout = setTimeout(() => {
-          if (embed === current && !embed.playing) transport.status.textContent = 'Video not playing? Try Use Player or choose another server.';
+          if (embed === current && !embed.playing) transport.status.textContent = 'Playback not confirmed. Press Play or choose Servers.';
         }, 15000);
       }
     } else if (action === 'play') {
@@ -985,9 +998,9 @@ let currentEpisode = 1;
   function syncPlayState() {
     // CineSrc can accept queued Play before reporting ready; keep the TV's Play button.
     const external = embed && !embed.commandable;
-    const label = external ? 'Use Source Player' : isPlaying() ? 'Pause' : 'Play';
+    const label = external ? 'Open Source Controls' : isPlaying() ? 'Pause' : 'Play';
     transport.primary.setAttribute('aria-label', label);
-    transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? '▶ Use Player' : '▶ Play';
+    transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? 'Source Controls' : '▶ Play';
     showControls();
   }
 
@@ -1168,7 +1181,7 @@ let currentEpisode = 1;
         // Non-cooperative third-party players cannot be driven by parent-page buttons.
         // Explicitly switch to provider interaction while keeping Zorvi's toolbar visible.
         overlay.classList.add('tv-provider-active');
-        transport.status.textContent = 'This source uses its own player. Press Back to return to Zorvi controls, or choose Servers.';
+        transport.status.textContent = 'This provider does not expose playback controls to Zorvi. Press Back for Servers.';
         activeMedia?.focus({ preventScroll: true });
       } else mediaAction('toggle');
     }, '▶ Play');
@@ -1230,7 +1243,19 @@ let currentEpisode = 1;
       media.tabIndex = -1;
       const origin = new URL(media.src).origin;
       const commandable = origin === embedOrigin;
-      embed = { origin, commandable, time: 0, duration: 0, playing: false, ready: false, pending: null };
+      embed = { origin, commandable, time: 0, duration: 0, playing: false, ready: false,
+        pending: commandable ? 'play' : null, autoAttempted: false }; // queue auto-start on CineSrc ready
+      if (commandable) {
+        const current = embed;
+        const requestStart = () => {
+          if (embed !== current || current.autoAttempted || !activeMedia?.isConnected) return;
+          current.autoAttempted = true;
+          // PostMessage is a documented provider command, not a synthetic click in a foreign iframe.
+          sendEmbed('play');
+          status.textContent = 'Starting CineSrc…';
+        };
+        media.addEventListener('load', requestStart, { once: true });
+      }
       overlay.classList.toggle('tv-external-controls', !commandable);
       rewind.hidden = forward.hidden = !commandable;
       if (!commandable) center.classList.add('tv-external-center');
@@ -1238,7 +1263,7 @@ let currentEpisode = 1;
       const current = embed;
       embed.timeout = setTimeout(() => {
         if (embed === current && !embed.playing) {
-          status.textContent = 'Not playing? Choose Use Player, Servers or Try Next.';
+          status.textContent = 'Playback not confirmed. Press Play, Servers or Try Next.';
           if (embed.commandable && !embed.ready) status.textContent = 'Source not ready. Choose Servers or Try Next.';
           syncPlayState();
         }

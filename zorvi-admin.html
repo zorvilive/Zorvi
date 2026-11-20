@@ -184,7 +184,14 @@
       if(row.active_sessions!=null) account.append(el('small','member-sessions',`${row.active_sessions} active device session(s)`));
       const seen=el('td');
       const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
-      seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active now':lastSeen(row.last_seen_at)));
+      // 'Active' is a recent heartbeat, not confirmation of an open session.
+      seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active recently':lastSeen(row.last_seen_at)));
+      if(row.last_page){
+        const pages={home:'Homepage',tv:'Fire TV',friends:'Friends',watch_party:'Watch Together',
+          profile:'Profile',admin:'Admin',live:'Live / Sports',lists:'Lists',music:'Music',
+          help:'Help',security:'Security',account:'Account',browse:'Movies / Series',other:'Other page'};
+        seen.append(el('div','sub','Last reported: '+(pages[row.last_page]||'Zorvi page')));
+      }
       const heartbeat=Number(row.watch_heartbeat_at)||0;
       const creditedAt=Number(row.watch_last_credited_at)||0;
       const trackerStatus=row.stats_unavailable ? 'Unavailable' :

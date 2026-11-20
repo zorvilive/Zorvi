@@ -70,6 +70,10 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       last_seen_at BIGINT NOT NULL
     )`);
+    // Existing accounts retain their timestamps. This optional field records
+    // only a broad page category to help diagnose false 'offline' reports.
+    await query(`ALTER TABLE zorvi_user_activity
+      ADD COLUMN IF NOT EXISTS last_page TEXT`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_user_activity_recent
       ON zorvi_user_activity(last_seen_at DESC)`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_user_activity_daily (
@@ -137,9 +141,20 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
   // no third-party analytics. Guest activity is intentionally not counted.
   app.post('/api/activity/ping', noCache, requireUser, asyncHandler(async (req, res) => {
     const now = Date.now();
-    await query(`INSERT INTO zorvi_user_activity(user_id,last_seen_at) VALUES($1,$2)
-      ON CONFLICT(user_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at
-      WHERE zorvi_user_activity.last_seen_at < $3`, [req.user.id, now, now - 45000]);
+    // Never store arbitrary URLs, query parameters or user-supplied page text.
+    const allowedPages = new Set(['home','tv','friends','watch_party','profile','admin',
+      'live','lists','music','help','security','account','browse','other']);
+    const page = typeof req.body?.page === 'string' && allowedPages.has(req.body.page)
+      ? req.body.page : null;
+    await query(`INSERT INTO zorvi_user_activity(user_id,last_seen_at,last_page)
+      VALUES($1,$2,$3)
+      ON CONFLICT(user_id) DO UPDATE SET
+        last_seen_at=GREATEST(zorvi_user_activity.last_seen_at,EXCLUDED.last_seen_at),
+        last_page=COALESCE(EXCLUDED.last_page,zorvi_user_activity.last_page)
+      WHERE zorvi_user_activity.last_seen_at < $4
+        OR (EXCLUDED.last_page IS NOT NULL
+            AND zorvi_user_activity.last_page IS DISTINCT FROM EXCLUDED.last_page)`,
+      [req.user.id, now, page, now - 45000]);
     await query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
       VALUES($1, (now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
     res.status(204).end();
@@ -363,7 +378,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
         LEFT JOIN zorvi_profile_settings p ON p.user_id=u.id
         WHERE ${searchClause}`, [search]);
       total = Number(count.rows[0]?.total) || 0;
-      const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at,
+      const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at, a.last_page,
         (g.user_id IS NOT NULL) AS delegated_admin,
         (SELECT COUNT(*)::integer FROM sessions sx WHERE sx.user_id=u.id AND sx.expires_at > $4) AS active_sessions,
         COALESCE(p.display_name, '') AS display_name,
@@ -405,6 +420,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
         created_at: Number(row.created_at),
         last_seen_at: statsUnavailable ? null :
           (row.last_seen_at == null ? null : Number(row.last_seen_at)),
+        last_page: statsUnavailable ? null : (row.last_page || null),
         page_seconds: statsUnavailable ? null : Number(row.page_seconds),
         stats_unavailable: statsUnavailable
       })),

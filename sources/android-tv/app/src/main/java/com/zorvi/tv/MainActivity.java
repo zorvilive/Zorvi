@@ -17,7 +17,7 @@ public final class MainActivity extends Activity {
     web.setFocusable(true);
     web.setFocusableInTouchMode(true);
     setContentView(web);
-    web.loadUrl("https://zorvi.onrender.com/tv");
+    web.loadUrl("https://zorvi.live/tv");
     web.requestFocus();
   }
   @Override public void onBackPressed() {

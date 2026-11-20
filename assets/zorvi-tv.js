@@ -714,14 +714,17 @@ let currentEpisode = 1;
       }
       const menu = overlay.querySelector('#zpv-source-menu');
       if (menu && !menu.hidden) {
-        const change = overlay.querySelector('#zpv-change');
-        change.click();
-        change.focus();
+        // Close the source list first, keeping the remote on a visible TV button.
+        overlay.querySelector('#zpv-change')?.click();
+        setOptions(false);
+        showControls();
+        $('tvServers')?.focus({ preventScroll: true });
         return true;
       }
       if (overlay.classList.contains('tv-options-open')) {
+        const returnTo = overlay.classList.contains('tv-episodes-open') ? $('tvEpisodes') : $('tvServers');
         setOptions(false);
-        $('tvOptions')?.focus({ preventScroll: true });
+        returnTo?.focus({ preventScroll: true });
         return true;
       }
       overlay.querySelector('.zpv-utilities button')?.click();
@@ -752,7 +755,7 @@ let currentEpisode = 1;
     if (!modal.hidden) { languageSelect.focus({ preventScroll: true }); return true; }
     if (overlay) {
       showControls();
-      (overlay.querySelector('.tv-external-open') || (transport?.primary?.getClientRects().length ? transport.primary : null) || overlay.querySelector('.tv-transport-footer button'))?.focus({ preventScroll: true });
+      (overlay.querySelector('.tv-external-open') || (transport?.primary?.getClientRects().length ? transport.primary : null) || $('tvServers') || overlay.querySelector('.tv-transport-footer button'))?.focus({ preventScroll: true });
       return true;
     }
     restoreBrowsingFocus();
@@ -769,24 +772,40 @@ let currentEpisode = 1;
     }
   }, 0));
 
+  // Fire TV: the remote always requires a visible selection. Never auto-hide a
+  // focused playback bar after a timer; that used to make the selected item vanish.
   function showControls() {
     if (!overlay) return;
     clearTimeout(hideControlsTimer);
     overlay.classList.remove('tv-controls-hidden');
-    if (isPlaying()) {
-      hideControlsTimer = setTimeout(() => {
-        if (overlay && !overlay.classList.contains('tv-options-open') && !overlay.querySelector('.zpv-binge')) {
-          overlay.classList.add('tv-controls-hidden');
-        }
-      }, 5200);
+  }
+
+  function setOptions(open, mode = 'servers') {
+    if (!overlay) return;
+    const useEpisodes = open && mode === 'episodes' && !!overlay.querySelector('.zpv-episode');
+    overlay.classList.toggle('tv-options-open', open);
+    overlay.classList.toggle('tv-episodes-open', useEpisodes);
+    overlay.classList.toggle('tv-servers-open', open && !useEpisodes);
+    $('tvServers')?.setAttribute('aria-expanded', String(open && !useEpisodes));
+    $('tvEpisodes')?.setAttribute('aria-expanded', String(useEpisodes));
+    showControls();
+    if (!open) return;
+    if (useEpisodes) {
+      overlay.querySelector('.zpv-episode button[aria-controls]')?.focus({ preventScroll: true });
+    } else {
+      overlay.querySelector('#zpv-change')?.focus({ preventScroll: true });
     }
   }
 
-  function setOptions(open) {
-    overlay.classList.toggle('tv-options-open', open);
-    $('tvOptions')?.setAttribute('aria-expanded', String(open));
+  function openServerOptions() {
+    if (!overlay) return;
+    const menu = overlay.querySelector('#zpv-source-menu');
+    if (!menu) return;
+    if (!overlay.classList.contains('tv-servers-open')) setOptions(true, 'servers');
+    if (menu.hidden) overlay.querySelector('#zpv-change')?.click();
+    const first = menu.querySelector('[aria-pressed="true"]') || menu.querySelector('button');
+    (first || overlay.querySelector('#zpv-change'))?.focus({ preventScroll: true });
     showControls();
-    if (open) overlay.querySelector('#zpv-change')?.focus();
   }
 
   async function nextEpisode(button) {
@@ -940,7 +959,7 @@ let currentEpisode = 1;
         clearTimeout(embed.timeout);
         const current = embed;
         embed.timeout = setTimeout(() => {
-          if (embed === current && !embed.playing) transport.status.textContent = 'Video is taking too long. Open More to retry.';
+          if (embed === current && !embed.playing) transport.status.textContent = 'Video is taking too long. Choose Servers to try another.';
         }, 15000);
       }
     } else if (action === 'play') {
@@ -1007,7 +1026,7 @@ let currentEpisode = 1;
     } else if (type === 'cinesrc:error') {
       embed.playing = false;
       clearTimeout(embed.timeout);
-      transport.status.textContent = 'Video couldn’t start. Open More to retry.';
+      transport.status.textContent = 'Video couldn’t start. Choose Servers to try another.';
       syncPlayState();
     } else if (!['cinesrc:timeupdate', 'cinesrc:loadedmetadata', 'cinesrc:seeked'].includes(type)) return;
     if (Number.isFinite(currentTime) && currentTime >= 0) embed.time = currentTime;
@@ -1132,7 +1151,6 @@ let currentEpisode = 1;
     primary.id = 'tvPlayerControls';
     primary.classList.add('tv-player-primary');
     const forward = control(center, 'Forward 10 seconds', () => mediaAction('forward'), '10 ↷');
-    control(footer, 'Back', closeView);
     transport = { primary, status, timeline, clock };
     if (media.tagName === 'VIDEO') {
       overlay.classList.remove('tv-external-controls');
@@ -1161,7 +1179,7 @@ let currentEpisode = 1;
       status.textContent = 'Loading video…';
       const current = embed;
       embed.timeout = setTimeout(() => {
-        if (embed === current && !embed.playing) status.textContent = 'Video hasn’t started. Open More to change source.';
+        if (embed === current && !embed.playing) status.textContent = 'Video hasn’t started. Choose Servers to try another.';
       }, 15000);
       if (commandable && overlay.querySelector('[data-episode=episode]')) {
         control(footer, 'Skip Intro (approximately 85 seconds)', () => seekTo(embed.time + 85), 'Skip Intro (~85s)');
@@ -1190,13 +1208,22 @@ let currentEpisode = 1;
       openExternal.classList.add('tv-external-open');
       // The bottom action does not cover a provider's Play button.
     }
-    const options = control(footer, 'More', () => {
-      const open = !overlay.classList.contains('tv-options-open');
-      setOptions(open);
-      if (!open) options.focus({ preventScroll: true });
-    });
-    options.id = 'tvOptions';
-    options.setAttribute('aria-expanded', String(overlay.classList.contains('tv-options-open')));
+    const servers = control(footer, 'Choose streaming server', openServerOptions, 'Servers');
+    servers.id = 'tvServers';
+    servers.setAttribute('aria-expanded', 'false');
+    servers.setAttribute('aria-controls', 'zpv-source-menu');
+    if (overlay.querySelector('.zpv-episode')) {
+      const episodes = control(footer, 'Choose season or episode', () => {
+        const open = !overlay.classList.contains('tv-episodes-open');
+        setOptions(open, 'episodes');
+        if (!open) episodes.focus({ preventScroll: true });
+      }, 'Episodes');
+      episodes.id = 'tvEpisodes';
+      episodes.setAttribute('aria-expanded', 'false');
+      episodes.setAttribute('aria-controls', 'zpv-season-picker');
+    }
+    const back = control(footer, 'Exit player', closeView, 'Back');
+    back.classList.add('tv-back-control');
     panel.append(center, row, footer, status);
     overlay.append(panel);
     if (changedSource) setOptions(false);
@@ -1204,7 +1231,7 @@ let currentEpisode = 1;
     syncPlayState();
     if (!overlay.contains(document.activeElement) ||
         document.activeElement === media || document.activeElement === overlay.querySelector('.zpv-utilities button')) {
-      (overlay.querySelector('.tv-external-open') || (primary.getClientRects().length ? primary : footer.querySelector('button')))?.focus({ preventScroll: true });
+      (overlay.querySelector('.tv-external-open') || (primary.getClientRects().length ? primary : null) || $('tvServers') || footer.querySelector('button'))?.focus({ preventScroll: true });
     }
   }
   tvShell.addEventListener('focusin', event => {
@@ -1216,19 +1243,29 @@ let currentEpisode = 1;
     if (overlay && !history.state?.zorviTvPlayer) closeView();
   });
 
+  // Explicit D-pad mapping for the simplified TV playback bar.
   function transportDirection(focused, key, options) {
+    if (!transport) return undefined;
     const center = focused.closest('.tv-transport-center');
     const footer = focused.closest('.tv-transport-footer');
     const onTimeline = focused === transport.timeline;
     if (!center && !footer && !onTimeline) return undefined;
-    const more = $('tvOptions');
-    const timeline = transport.timeline.disabled ? null : transport.timeline;
+    const row = center ? [...center.querySelectorAll('button:not([hidden]):not(:disabled)')]
+      : footer ? [...footer.querySelectorAll('button:not([hidden]):not(:disabled)')] : [];
+    const visibleRow = row.filter(b => b.getClientRects().length);
     if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      const row = options.filter(node => (center || footer)?.contains(node));
-      return row[row.indexOf(focused) + (key === 'ArrowLeft' ? -1 : 1)] || null;
+      if (onTimeline) return focused;
+      const index = visibleRow.indexOf(focused);
+      return visibleRow[index + (key === 'ArrowLeft' ? -1 : 1)] || null;
     }
-    if (key === 'ArrowUp') return footer ? timeline || transport.primary : onTimeline ? transport.primary : null;
-    return center ? timeline || more : onTimeline ? more : null;
+    if (key === 'ArrowUp') {
+      if (footer) return transport.timeline.disabled ? (transport.primary.getClientRects().length ? transport.primary : null) : transport.timeline;
+      if (onTimeline) return transport.primary.getClientRects().length ? transport.primary : null;
+      return null;
+    }
+    if (center) return transport.timeline.disabled ? (options.find(b => footer?.contains(b)) || $('tvServers')) : transport.timeline;
+    if (onTimeline) return $('tvServers') || overlay.querySelector('.tv-transport-footer button');
+    return null;
   }
 
   // Predictable browse D-pad: header -> hero -> shelves. No geometric fallback
@@ -1325,17 +1362,15 @@ let currentEpisode = 1;
       return null;
     }
     if (overlay.classList.contains('tv-options-open')) {
-      const panel = overlay.querySelector('.zpv-controls');
-      const episode = overlay.querySelector('.zpv-episode');
-      const panelItems = options.filter(node => panel?.contains(node) || episode?.contains(node));
+      const panel = overlay.querySelector(overlay.classList.contains('tv-episodes-open') ? '.zpv-episode' : '.zpv-controls');
+      const panelItems = options.filter(node => panel?.contains(node));
       const i = panelItems.indexOf(focused);
       if (i >= 0) {
-        if (key === 'ArrowDown') return panelItems[i+1] || document.getElementById('tvOptions');
-        if (key === 'ArrowUp') return panelItems[i-1] || document.getElementById('tvOptions');
-        return null;
+        if (key === 'ArrowDown') return panelItems[i+1] || null;
+        if (key === 'ArrowUp') return panelItems[i-1] || null;
+        return nearest(focused, key, options);
       }
-      if (key === 'ArrowUp' && panelItems.length) return panelItems[0];
-      if (key === 'ArrowDown' && panelItems.length) return panelItems[0];
+      if ((key === 'ArrowUp' || key === 'ArrowDown') && panelItems.length) return panelItems[0];
     }
     if (transport && !overlay.classList.contains('tv-options-open')) {
       const target = transportDirection(focused, key, options);
@@ -1368,7 +1403,7 @@ let currentEpisode = 1;
   }
 
   document.addEventListener('keydown', event => {
-    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
+    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',10252:'MediaPlayPause',415:'MediaPlay',19:'MediaPause',412:'MediaRewind',417:'MediaFastForward'}[event.keyCode] || event.key);
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
     // Self-heal if the player element disappeared without a close notification.
     if ((overlay && !overlay.isConnected) ||
@@ -1420,9 +1455,9 @@ let currentEpisode = 1;
         event.preventDefault();
         return;
       }
-      if (!overlay.contains(document.activeElement)) {
-        // Focus escaped the player (e.g. a control was re-rendered): bring it back first.
-        (overlay.querySelector('.tv-external-open') || transport?.primary)?.focus({ preventScroll: true });
+      if (!overlay.contains(document.activeElement) || document.activeElement === activeMedia && embed?.commandable) {
+        // Focus escaped the player (e.g. a source swapped the iframe): restore a visible button.
+        (overlay.querySelector('.tv-external-open') || (transport?.primary?.getClientRects().length ? transport.primary : null) || $('tvServers'))?.focus({ preventScroll: true });
         event.preventDefault();
         return;
       }

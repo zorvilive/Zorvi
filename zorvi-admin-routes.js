@@ -40,6 +40,46 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
   };
   const accountId = raw => (/^[1-9]\d{0,14}$/.test(String(raw || '')) ? String(raw) : null);
   const accountStamp = raw => String(raw || '').trim().toLowerCase();
+  // The server derives a broad device label from the request's User-Agent.
+  // User-Agent can be missing or spoofed, so this is an estimate, not a hardware ID.
+  // We intentionally do NOT store raw User-Agent strings, IPs, fingerprints or serials.
+  function classifyDevice(agent, page, referrer) {
+    const ua = String(agent || '').slice(0, 512).toLowerCase();
+    if (/aft[a-z0-9]*|fire[ -]?tv|amazonwebappplatform|silk\//.test(ua))
+      return { key: 'fire_tv', label: 'Amazon Fire TV' };
+    // The existing Zorvi Fire TV APK opens /tv?app=firetv. Its own WebView
+    // may omit the Amazon identifier from User-Agent, so honor that TV-mode
+    // signal only for Android browsers. It's a hint, never authentication.
+    if (page === 'tv' && /android/.test(ua) &&
+        /[?&]app=firetv(?:&|$)/i.test(String(referrer || '').slice(0, 500)))
+      return { key: 'fire_tv', label: 'Amazon Fire TV (app mode)' };
+    if (/tizen|smart-tv|smarttv|samsung.*tv/.test(ua))
+      return { key: 'samsung_tv', label: 'Samsung Smart TV' };
+    if (/web0s|webos|netcast|lg[ -]?tv/.test(ua))
+      return { key: 'lg_tv', label: 'LG Smart TV' };
+    if (/roku|googletv|google tv|android tv|bravia|hbbtv|appletv|apple tv|viera|tvbrowser|chromecast/.test(ua))
+      return { key: 'other_tv', label: 'Smart TV / TV device' };
+    // Fire OS WebView sometimes exposes only a generic Android UA. In that case
+    // TV mode is a useful clue, but can't conclusively identify hardware.
+    if (page === 'tv' && /android/.test(ua) && !/mobile/.test(ua))
+      return { key: 'probable_tv', label: 'TV device (estimated)' };
+    if (/ipad|tablet|kindle/.test(ua))
+      return { key: 'tablet', label: 'Tablet' };
+    if (/iphone|ipod/.test(ua))
+      return { key: 'ios_phone', label: 'iPhone' };
+    if (/android/.test(ua))
+      return { key: 'android_phone', label: 'Android phone / tablet' };
+    if (/cros/.test(ua))
+      return { key: 'chromeos_pc', label: 'Chromebook / laptop' };
+    if (/windows/.test(ua))
+      return { key: 'windows_pc', label: 'Windows PC / laptop' };
+    if (/macintosh|mac os/.test(ua))
+      return { key: 'mac_pc', label: 'Mac computer / laptop' };
+    if (/linux|x11/.test(ua))
+      return { key: 'linux_pc', label: 'Linux PC / laptop' };
+    return { key: 'unknown', label: 'Unknown device' };
+  }
+
   const audit = async (actor, action, targetId, detail = '') => query(
     `INSERT INTO zorvi_admin_audit(actor_id,actor_email,action,target_id,detail,at_ms)
      VALUES($1,$2,$3,$4,$5,$6)`,
@@ -74,6 +114,22 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     // only a broad page category to help diagnose false 'offline' reports.
     await query(`ALTER TABLE zorvi_user_activity
       ADD COLUMN IF NOT EXISTS last_page TEXT`);
+    await query(`ALTER TABLE zorvi_user_activity
+      ADD COLUMN IF NOT EXISTS last_device_label TEXT`);
+    // Per-type presence supports multiple kinds of devices concurrently.
+    // It records a coarse type (e.g. Fire TV, Windows PC, iPhone), not a
+    // trackable browser/device identifier; same-kind devices are grouped.
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_user_device_presence (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      device_key TEXT NOT NULL,
+      device_label TEXT NOT NULL,
+      last_page TEXT,
+      last_seen_at BIGINT NOT NULL,
+      PRIMARY KEY (user_id,device_key)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_user_devices_recent
+      ON zorvi_user_device_presence(user_id,last_seen_at DESC)`);
+
     await query(`CREATE INDEX IF NOT EXISTS zorvi_user_activity_recent
       ON zorvi_user_activity(last_seen_at DESC)`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_user_activity_daily (
@@ -147,15 +203,26 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       'movie_detail','series_detail','watch_movie','watch_series','other']);
     const page = typeof req.body?.page === 'string' && allowedPages.has(req.body.page)
       ? req.body.page : null;
-    await query(`INSERT INTO zorvi_user_activity(user_id,last_seen_at,last_page)
-      VALUES($1,$2,$3)
+    const device = classifyDevice(req.get('user-agent'), page, req.get('referer'));
+    await query(`INSERT INTO zorvi_user_activity(user_id,last_seen_at,last_page,last_device_label)
+      VALUES($1,$2,$3,$5)
       ON CONFLICT(user_id) DO UPDATE SET
         last_seen_at=GREATEST(zorvi_user_activity.last_seen_at,EXCLUDED.last_seen_at),
-        last_page=COALESCE(EXCLUDED.last_page,zorvi_user_activity.last_page)
+        last_page=COALESCE(EXCLUDED.last_page,zorvi_user_activity.last_page),
+        last_device_label=EXCLUDED.last_device_label
       WHERE zorvi_user_activity.last_seen_at < $4
+        OR zorvi_user_activity.last_device_label IS DISTINCT FROM EXCLUDED.last_device_label
         OR (EXCLUDED.last_page IS NOT NULL
             AND zorvi_user_activity.last_page IS DISTINCT FROM EXCLUDED.last_page)`,
-      [req.user.id, now, page, now - 45000]);
+      [req.user.id, now, page, now - 45000, device.label]);
+    await query(`INSERT INTO zorvi_user_device_presence
+      (user_id,device_key,device_label,last_page,last_seen_at)
+      VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT(user_id,device_key) DO UPDATE SET
+        device_label=EXCLUDED.device_label,
+        last_page=COALESCE(EXCLUDED.last_page,zorvi_user_device_presence.last_page),
+        last_seen_at=GREATEST(zorvi_user_device_presence.last_seen_at,EXCLUDED.last_seen_at)`,
+      [req.user.id,device.key,device.label,page,now]);
     await query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
       VALUES($1, (now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
     res.status(204).end();
@@ -380,6 +447,15 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
         WHERE ${searchClause}`, [search]);
       total = Number(count.rows[0]?.total) || 0;
       const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at, a.last_page,
+        a.last_device_label,
+        COALESCE((SELECT json_agg(json_build_object('label', d.device_label, 'last_seen_at', d.last_seen_at)
+          ORDER BY d.last_seen_at DESC) FROM (
+            SELECT dp.device_label, MAX(dp.last_seen_at) AS last_seen_at
+              FROM zorvi_user_device_presence dp
+              WHERE dp.user_id=u.id AND dp.last_seen_at > $5
+              GROUP BY dp.device_label
+              ORDER BY MAX(dp.last_seen_at) DESC LIMIT 6
+          ) d), '[]'::json) AS recent_devices,
         (g.user_id IS NOT NULL) AS delegated_admin,
         (SELECT COUNT(*)::integer FROM sessions sx WHERE sx.user_id=u.id AND sx.expires_at > $4) AS active_sessions,
         COALESCE(p.display_name, '') AS display_name,
@@ -393,7 +469,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
         LEFT JOIN zorvi_admin_grants g ON g.user_id=u.id
         WHERE ${searchClause}
         ORDER BY COALESCE(a.last_seen_at, u.created_at) DESC
-        LIMIT $2 OFFSET $3`, [search, limit, offset, Date.now()]);
+        LIMIT $2 OFFSET $3`, [search, limit, offset, Date.now(), Date.now() - 5 * 60 * 1000]);
       rows = result.rows;
     } catch (err) {
       console.error('Zorvi admin optional user stats unavailable:', err.message);
@@ -422,6 +498,12 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
         last_seen_at: statsUnavailable ? null :
           (row.last_seen_at == null ? null : Number(row.last_seen_at)),
         last_page: statsUnavailable ? null : (row.last_page || null),
+        last_device_label: statsUnavailable ? null : (row.last_device_label || null),
+        recent_devices: statsUnavailable ? [] : (Array.isArray(row.recent_devices) ?
+          row.recent_devices.map(device => ({
+            label: String(device.label || 'Unknown device').slice(0, 55),
+            last_seen_at: Number(device.last_seen_at) || null
+          })) : []),
         page_seconds: statsUnavailable ? null : Number(row.page_seconds),
         stats_unavailable: statsUnavailable
       })),

@@ -3,6 +3,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebSettings;
 import android.view.WindowManager;
 public final class MainActivity extends Activity {
   private WebView web;
@@ -12,12 +13,13 @@ public final class MainActivity extends Activity {
     web = new WebView(this);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
+    web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
     web.getSettings().setMediaPlaybackRequiresUserGesture(true);
     web.setWebViewClient(new WebViewClient());
     web.setFocusable(true);
     web.setFocusableInTouchMode(true);
     setContentView(web);
-    web.loadUrl("https://zorvi.live/tv");
+    web.loadUrl("https://zorvi.live/tv?app=firetv&ui=20261120v2");
     web.requestFocus();
   }
   @Override public void onBackPressed() {

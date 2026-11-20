@@ -38,6 +38,10 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}?theme=AB80E8` : `/tv/${id}/${s}/${e}?theme=AB80E8` },
     { id: 'cinesrcst', name: 'CineSrc', group: 'More Servers', host: 'cinesrc.st',
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}?autoplay=false` : `/embed/tv/${id}?s=${s}&e=${e}&autoplay=false&autonext=false` },
+    // Only for La Baronesa: DramaFun exposes a separate episode player with an
+    // in-player HGCloud selection. This is *not* an HGCloud direct embed/API.
+    { id: 'baronesa-dramafun', name: 'DramaFun · HGCloud option', group: 'More Servers',
+      host: 'dah.dramafuntv.com', episodeOnly: true },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
@@ -102,6 +106,57 @@
   const SOURCES_BY_TITLE = {
     // 'movie-12345': [{ provider: 'my-server',kind:'mp4',url:'/assets/videos/film.mp4' }]
   };
+
+  // The publicly listed DramaFun *page* IDs for episodes 1-35 of La Baronesa.
+  // They are NOT HGCloud video IDs and do not certify that each video plays.
+  // Using DramaFun's own player preserves its source selector and restrictions;
+  // it cannot be forced to select HGCloud by a different origin.
+  const LA_BARONESA_TMDB_ID = 331474;
+  const LA_BARONESA_DRAMAFUN_PAGES = Object.freeze({
+    1: 'fb0c55bee',
+    2: '9b1059442',
+    3: '1c26539a7',
+    4: 'ab5efb077',
+    5: 'edb05736c',
+    6: 'e342b448d',
+    7: '38d48924c',
+    8: 'f5045243c',
+    9: 'de577de2b',
+    10: '8899cac13',
+    11: '9db86c3c0',
+    12: '149d09b97',
+    13: 'a11b39b52',
+    14: 'Cdf008bd2',
+    15: 'e002e009d',
+    16: '8b2f8214b',
+    17: '0e230efbc',
+    18: '1635961Ad',
+    19: 'c353c0200',
+    20: 'c3593d3b5',
+    21: '92b0837b8',
+    22: '4aa48988f',
+    23: 'e770e08f5',
+    24: '3b16fd7ef',
+    25: '850279d5c',
+    26: '2b5ea1941',
+    27: 'dde445b53',
+    28: '08e3e683c',
+    29: '1039ba61d',
+    30: 'c5e4bc4b3',
+    31: 'b75235579',
+    32: '7c33716fb',
+    33: '8830Cd0cf',
+    34: '8aa77a863',
+    35: 'e8870f30c'
+  });
+  function laBaronesaProviderSource(kind, id) {
+    if (kind !== 'tv' || id !== LA_BARONESA_TMDB_ID || season !== 1) return null;
+    const videoId = LA_BARONESA_DRAMAFUN_PAGES[episode];
+    if (!videoId) return null;
+    return { provider: 'baronesa-dramafun', name: 'DramaFun · HGCloud option',
+      kind: 'iframe', url: `https://dah.dramafuntv.com/play.php?vid=${videoId}`,
+      documented: false, episodeOnly: true };
+  }
 
   // Only exact, documented public embed domains are allowed inside iframes.
   const TRUSTED_IFRAME_HOSTS = new Set(
@@ -508,13 +563,18 @@
     const kind = media[1], id = Number(media[2]);
     if (!Number.isSafeInteger(id)) return [];
     const result = [];
+    // Only insert this source when the exact La Baronesa episode is mapped.
+    const laBaronesaSource = laBaronesaProviderSource(kind, id);
+    if (laBaronesaSource && urlFor(laBaronesaSource) &&
+        (!tvPlayback || tvPlayback.supports(laBaronesaSource))) result.push(laBaronesaSource);
     const manual = SOURCES_BY_TITLE[key()] || [];
     for (const source of manual) {
       const provider = PROVIDERS.find(p => p.id === source.provider);
       if (provider && urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
     for (const provider of PROVIDERS) {
-      if (!provider.host) continue;
+      // Title-specific players have no generic TMDB URL format.
+      if (!provider.host || !provider.path) continue;
       const url = `https://${provider.host}${provider.path(kind,id,season,episode)}`;
       const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
       if (urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
@@ -691,6 +751,16 @@
     } else autoSourceActive = true;
     triedSources.add(source.provider);
     currentSource = source;
+    const actions = overlay.querySelector('.zpv-actions');
+    actions?.querySelector('.zpv-original-provider')?.remove();
+    if (source.provider === 'baronesa-dramafun' && actions) {
+      const openOriginal = make('a', 'zpv-btn zpv-original-provider', 'Open original player');
+      openOriginal.href = source.url;
+      openOriginal.target = '_blank';
+      openOriginal.rel = 'noopener noreferrer';
+      openOriginal.setAttribute('aria-label', 'Open this episode on the source website');
+      actions.append(openOriginal);
+    }
     toggleSourceMenu(false);
     updateQuickMediaControls();
     renderServers();
@@ -722,7 +792,9 @@
           updateQuickMediaControls();
           if(currentSource.provider==='vidspark')sendRemoteCommand('getStatus');
           else if(currentSource.provider==='cinesrcst')sendRemoteCommand('getStatus');
-          status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
+          status(source.provider === 'baronesa-dramafun'
+            ? 'Episode page loaded. Select HGCloud within its player if needed. If blocked, use Open original player.'
+            : (tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`));
         }
       }, { once: true });
       status(`Opening ${name}…`);
@@ -822,7 +894,10 @@
   function loadPreferredServer(preferredProvider) {
     const sources = configuredForCurrent();
     const accessible = sources.filter(item => !premiumLocked(item));
-    const source = smartSourceOrder(accessible, preferredProvider)[0];
+    // Default to the episode-specific player only for La Baronesa.
+    // Every other title retains the existing provider-selection behavior.
+    const source = accessible.find(row => row.provider === 'baronesa-dramafun') ||
+      smartSourceOrder(accessible, preferredProvider)[0];
     if (source) {
       if (tvPlayback) { triedSources = new Set(); autoSourceActive = true; }
       play(source, Boolean(tvPlayback));
@@ -1067,7 +1142,9 @@
       if(native)volume.value=String(Math.round(native.volume*100));
     }
     const hint=overlay.querySelector('.zpv-playback-hint');
-    if(hint)hint.textContent=native||remote?'':'This server uses its own video controls.';
+    if(hint)hint.textContent=currentSource?.provider === 'baronesa-dramafun'
+      ? 'Use HGCloud in the embedded player’s source list. Zorvi cannot control its ads or playback.'
+      : (native||remote ? '' : 'This server uses its own video controls.');
   }
   function makeQuickMediaControls(){
     const row=make('div','zpv-playback-actions');

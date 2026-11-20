@@ -1,64 +1,132 @@
 import SwiftUI
 import AVKit
+import UIKit
+
+struct NativeSource: Decodable, Hashable {
+  let name: String?
+  let url: String?
+}
 struct TitleEntry: Decodable, Identifiable {
   let id: Int
   let title: String?
   let name: String?
   let overview: String?
   let poster_path: String?
+  let media_type: String?
   let nativeStreamUrl: String?
+  let nativeStreams: [NativeSource]?
   var label: String { title ?? name ?? "Untitled" }
+  var poster: URL? {
+    guard let path = poster_path, path.hasPrefix("/"), !path.contains("..") else { return nil }
+    return URL(string: "https://image.tmdb.org/t/p/w342" + path)
+  }
+  var sources: [NativeSource] {
+    let all = [NativeSource(name:"Zorvi",url:nativeStreamUrl)] + (nativeStreams ?? [])
+    return all.filter { src in
+      guard let raw = src.url, let u = URL(string:raw), u.scheme == "https" else { return false }
+      return ["m3u8","mp4"].contains(u.pathExtension.lowercased())
+    }
+  }
 }
-struct CatalogResponse: Decodable { let trending: [TitleEntry] }
+struct CatalogResponse: Decodable {
+  let trending: [TitleEntry]?
+  let movies: [TitleEntry]?
+  let series: [TitleEntry]?
+}
 @MainActor final class CatalogModel: ObservableObject {
-  @Published var titles: [TitleEntry] = [TitleEntry(id: 0, title: "▶ Test video and remote controls", name: nil, overview: "Original seven-second video, not a movie.", poster_path: nil, nativeStreamUrl: "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4")]
+  static let test = TitleEntry(id:-1,title:"▶ Test Zorvi remote & player",name:nil,overview:"Original seven-second Zorvi player test clip. Not a movie.",poster_path:nil,media_type:"movie",nativeStreamUrl:"https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4",nativeStreams:nil)
+  @Published var trending: [TitleEntry] = [test]
+  @Published var movies: [TitleEntry] = [test]
+  @Published var series: [TitleEntry] = [test]
   @Published var status = "Loading Zorvi catalog…"
   func load() async {
-    guard let url = URL(string: "https://zorvi.live/api/tv/catalog?language=en&region=US") else { return }
+    guard let url = URL(string:"https://zorvi.live/api/tv/catalog?language=en&region=US") else { return }
     do {
-      let (data, response) = try await URLSession.shared.data(from: url)
-      guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { status = "Service temporarily unavailable"; return }
-      let catalog = try JSONDecoder().decode(CatalogResponse.self, from: data)
-      titles = [TitleEntry(id: 0, title: "▶ Test video and remote controls", name: nil, overview: "Original seven-second player test video, not a movie.", poster_path: nil, nativeStreamUrl: "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4")] + catalog.trending
-      status = titles.isEmpty ? "No titles returned" : ""
-    } catch { status = "Catalog unavailable. You can still test native playback using the first tile." }
+      let (data,response) = try await URLSession.shared.data(from:url)
+      guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { status="Catalog unavailable — use Test Player"; return }
+      let result=try JSONDecoder().decode(CatalogResponse.self,from:data)
+      trending = [Self.test] + (result.trending ?? [])
+      movies = [Self.test] + (result.movies ?? [])
+      series = [Self.test] + (result.series ?? [])
+      status = "◀ ▲ ▼ ▶ Navigate    Select: Open details    Menu: Back"
+    } catch { status = "Catalog unavailable — you can still test the native video player." }
   }
 }
 struct CatalogView: View {
   @StateObject private var model = CatalogModel()
-  @State private var selected: TitleEntry?
+  @State private var activeSection = 0
+  @State private var selected: TitleEntry = CatalogModel.test
+  @State private var opened: TitleEntry?
+  @FocusState private var focusedID: Int?
+  private var tabs = ["Trending","Movies","Series"]
+  private var visibleTitles: [TitleEntry] {
+    switch activeSection { case 1:return model.movies; case 2:return model.series; default:return model.trending }
+  }
+  private func show(_ item:TitleEntry) { selected=item }
   var body: some View {
-    NavigationStack {
-      ZStack {
-        Color(red: 0.07, green: 0.04, blue: 0.13).ignoresSafeArea()
-        VStack(alignment: .leading, spacing: 28) {
-          Text("ZORVI").font(.system(size: 66, weight: .black)).foregroundStyle(.purple)
-          Text("Discover movies & series").font(.title2).foregroundStyle(.white)
-          if !model.status.isEmpty { Text(model.status).foregroundStyle(.white) }
-          ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 22)], spacing: 22) {
-              ForEach(model.titles) { item in
-                Button { selected = item } label: {
-                  VStack(alignment: .leading, spacing: 10) {
-                    Text(item.label).font(.title3).bold().lineLimit(2)
-                    Text(item.overview ?? "").font(.caption).lineLimit(3)
-                  }.frame(maxWidth: .infinity, minHeight: 135, alignment: .leading)
-                    .padding(22).background(.purple.opacity(0.23), in: RoundedRectangle(cornerRadius: 18))
-                }.buttonStyle(.card)
-              }
-            }
+    ZStack {
+      Color(red:0.065,green:0.035,blue:0.13).ignoresSafeArea()
+      VStack(alignment:.leading,spacing:19) {
+        HStack(alignment:.center) {
+          Text("ZORVI").font(.system(size:64,weight:.black)).foregroundStyle(Color(red:0.86,green:0.65,blue:1))
+          Spacer()
+          Text("TV EXPERIENCE  •  MOVIES & SERIES").font(.footnote).fontWeight(.heavy).foregroundStyle(.gray)
+        }
+        Text("Discover").font(.system(size:33,weight:.bold)).foregroundStyle(.white)
+        HStack(spacing:16) {
+          ForEach(0..<tabs.count,id:\.self) { i in
+            Button(tabs[i]) { activeSection=i; selected=visibleTitles.first ?? CatalogModel.test;focusedID=selected.id }
+              .buttonStyle(.bordered).tint(activeSection == i ? Color(red:0.68,green:0.39,blue:0.85) : Color(red:0.20,green:0.14,blue:0.27))
           }
-          Text("Streaming requires a native-compatible, authorized video source.").font(.caption).foregroundStyle(.gray)
-        }.padding(54)
-      }
-      .task { await model.load() }
-      .sheet(item: $selected) { item in TitleDetail(item: item) }
+        }
+        HStack(alignment:.top,spacing:28) {
+          ScrollView {
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:16),count:4),spacing:20) {
+              ForEach(visibleTitles) { item in
+                Button { show(item) } label: {
+                  VStack(alignment:.leading,spacing:8) {
+                    ZStack {
+                      RoundedRectangle(cornerRadius:14).fill(Color(red:0.24,green:0.14,blue:0.34))
+                      if let u=item.poster {
+                        AsyncImage(url:u) { image in image.resizable().scaledToFill() } placeholder:{Image(systemName:"film").font(.system(size:70)).foregroundStyle(.purple)}
+                      } else {Text("Z").font(.system(size:68,weight:.black)).foregroundStyle(.purple)}
+                    }.frame(height:195).clipped().cornerRadius(14)
+                    Text(item.label).font(.headline).lineLimit(2).foregroundStyle(.white)
+                  }.frame(maxWidth:.infinity,alignment:.leading)
+                    .padding(10).background(Color(red:0.14,green:0.09,blue:0.21),in:RoundedRectangle(cornerRadius:16))
+                }
+                .buttonStyle(.card)
+                .focused($focusedID,equals:item.id)
+              }
+            }.padding(12)
+          }.frame(maxWidth:.infinity)
+          VStack(alignment:.leading,spacing:19) {
+            Text(selected.media_type=="tv" ? "TV SERIES":"MOVIE / SERIES").font(.footnote).bold().tracking(2).foregroundStyle(Color(red:0.88,green:0.72,blue:1))
+            Text(selected.label).font(.system(size:34,weight:.bold)).foregroundStyle(.white).lineLimit(3)
+            Text(selected.overview ?? "No description available.").font(.body).foregroundStyle(Color(red:0.80,green:0.75,blue:0.85)).lineLimit(9)
+            Spacer(minLength:15)
+            Text(selected.sources.isEmpty ? "No native-compatible stream is available for this title yet." : "Compatible native playback available.")
+              .font(.caption).foregroundStyle(.gray)
+            Button(selected.sources.isEmpty ? "Playback unavailable" : "▶ Play video") { if !selected.sources.isEmpty { opened=selected } }
+              .disabled(selected.sources.isEmpty).buttonStyle(.borderedProminent).tint(.purple)
+            Button("▶ Test player & remote") { opened=CatalogModel.test }.buttonStyle(.bordered).tint(.purple)
+          }
+          .padding(30)
+          .frame(width:520,height:690)
+          .background(Color(red:0.11,green:0.07,blue:0.18),in:RoundedRectangle(cornerRadius:20))
+        }
+        Text(model.status).font(.footnote).foregroundStyle(.gray)
+      }.padding(.horizontal,56).padding(.vertical,30)
     }
+    .task {await model.load()}
+    .onChange(of: focusedID) { id in if let item=visibleTitles.first(where:{$0.id==id}) {selected=item} }
+    .onChange(of: activeSection) { _ in selected=visibleTitles.first ?? CatalogModel.test }
+    .fullScreenCover(item:$opened) { item in TitleDetail(item:item) }
   }
 }
+
 // Native tvOS player surface: the SwiftUI controls below are deliberately separate
 // from AVPlayerLayer, giving focusable TV buttons and a five-second fade.
-import UIKit
 final class ZorviVideoSurface: UIView {
   override static var layerClass: AnyClass { AVPlayerLayer.self }
   var videoLayer: AVPlayerLayer { layer as! AVPlayerLayer }
@@ -81,10 +149,10 @@ struct TitleDetail: View {
   @State private var showControls = true
   @State private var idleTask: Task<Void, Never>?
   @State private var sourceMessage = false
+  @State private var selectedSource = 0
   private var streamURL: URL? {
-    guard let raw = item.nativeStreamUrl, let url = URL(string: raw),
-          url.scheme == "https", (["m3u8", "mp4"].contains(url.pathExtension.lowercased())) else { return nil }
-    return url
+    guard item.sources.indices.contains(selectedSource), let raw=item.sources[selectedSource].url else { return nil }
+    return URL(string:raw)
   }
   var body: some View {
     ZStack(alignment: .bottom) {
@@ -134,10 +202,13 @@ struct TitleDetail: View {
       if !showControls { reveal() } else { toggle() }
     }
     .onExitCommand { dismiss() }
-    .alert("Sources", isPresented: $sourceMessage) {
-      Button("OK", role: .cancel) { reveal() }
-    } message: {
-      Text("Only the configured native-compatible stream is available. The existing Zorvi catalog has no native stream list.")
+    .confirmationDialog("Choose source", isPresented:$sourceMessage, titleVisibility:.visible) {
+      ForEach(Array(item.sources.enumerated()),id:\.offset) { offset,source in
+        Button(source.name ?? "Server \(offset + 1)") {
+          selectedSource=offset
+          if let u=streamURL {player?.pause();player=AVPlayer(url:u);player?.play();isPlaying=true};reveal()
+        }
+      }
     }
   }
   private func reveal() {

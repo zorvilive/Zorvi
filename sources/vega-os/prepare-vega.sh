@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Run on a Vega SDK-supported macOS or Ubuntu development machine.
+# SDK-generated Vega native project, with official W3C media player dependency and permissions.
 set -euo pipefail
-# Generate the official SDK's current project skeleton rather than shipping an invalid fabricated VPKG.
 vega project generate --template helloWorld --name ZorviVega --packageId com.zorvi.vegatv --outputDir ZorviVega
 cp src/App.tsx ZorviVega/src/App.tsx
-printf '%s\n' 'Generated ZorviVega. Native React Native catalog copied. Install the SDK-matched dependencies and build with vega build. Video playback still requires compatible Vega native video/player integration and a licensed direct stream.'
+cp media-setup.patch.py ZorviVega/media-setup.patch.py
+(cd ZorviVega && python3 media-setup.patch.py && npm install)
+printf '%s\n' 'Vega project created. Run the SDK-supported React Native Vega build. Verify video and remote controls on simulator and Fire TV before public release.'

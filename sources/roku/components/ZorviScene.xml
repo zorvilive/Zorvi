@@ -1,17 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="ZorviScene" extends="Scene">
 <children>
-  <Rectangle width="1920" height="1080" color="0x120A24FF" />
-  <Label id="brand" translation="[100,68]" text="ZORVI" color="0xD8B0FFFF" width="900" height="100" font="font:LargeBoldSystemFont" />
-  <Label translation="[100,170]" text="Movies &amp; Series" color="0xFFFFFFFF" width="700" height="80" font="font:MediumBoldSystemFont" />
-  <LabelList id="titles" translation="[100,270]" itemSize="[1000,70]" numRows="9" drawFocusFeedback="true" />
-  <Label id="detail" translation="[1170,270]" text="Loading titles..." width="635" height="580" color="0xF4EEFFFF" wrap="true" font="font:MediumSystemFont" />
-  <Label translation="[100,990]" text="OK Select · ▶ Test TV video (first item) · Back Close" color="0xD6C7E9FF" width="1700" height="52" />
-  <Video id="video" width="1920" height="1080" visible="false" />
+  <Rectangle width="1920" height="1080" color="0x100A20FF" />
+  <Rectangle translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
+  <Label translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
+  <Label translation="[1430,83]" text="TV EXPERIENCE" color="0xC6A5E3FF" width="390" height="45" />
+  <Label translation="[105,153]" text="Discover" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
+  <ButtonGroup id="tabs" translation="[102,214]" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
+  <PosterGrid id="titles" translation="[102,313]" basePosterSize="[175,228]" itemSpacing="[15,40]" numColumns="5" numRows="2" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
+  <Rectangle translation="[1120,290]" width="684" height="598" color="0x281938FF" />
+  <Label id="type" translation="[1161,322]" text="MOVIE / SERIES" color="0xD6A2FBFF" width="595" height="48" />
+  <Label id="detailTitle" translation="[1161,374]" text="Select a title" color="0xFFFFFFFF" width="592" height="80" font="font:MediumBoldSystemFont" wrap="true" />
+  <Label id="detail" translation="[1161,475]" text="Loading catalog..." width="585" height="236" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
+  <Label id="availability" translation="[1161,717]" text="" width="585" height="52" color="0xCEB0E6FF" wrap="true" />
+  <ButtonGroup id="actions" translation="[1150,780]" buttons="[&quot;Play video&quot;,&quot;Test player&quot;]" />
+  <Label id="status" translation="[106,925]" text="OK Select  •  Back Return  •  ▲ Tabs" color="0xBCA7CBFF" width="1710" height="55" />
+  <Video id="video" width="1920" height="1080" visible="false" enableUI="false" />
   <Group id="playerChrome" visible="false">
-    <Rectangle translation="[0,922]" width="1920" height="158" color="0x110B20E8" />
-    <Label id="playerStatus" translation="[90,947]" width="1740" height="50" text="OK Play/Pause · ◀/▶ Seek 10s · * Next Source · Back Exit" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
-    <Label translation="[90,1004]" width="1740" height="42" text="Controls hide after 5 seconds · Press a remote key to show them" color="0xD1BDEAFF" />
+    <Rectangle translation="[46,888]" width="1828" height="170" color="0x1B1131F5" />
+    <Label id="playerTitle" translation="[88,910]" width="1600" height="50" text="Zorvi video" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
+    <Label id="playerStatus" translation="[88,969]" width="1730" height="52" text="OK Play/Pause  •  ◀ / ▶ Seek 10s  •  * Next Server  •  Back" color="0xE8D1FFFF" />
   </Group>
   <Timer id="playerControlsTimer" duration="5" repeat="false" />
 </children>

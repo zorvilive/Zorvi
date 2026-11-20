@@ -1,88 +1,164 @@
+' Native Roku SceneGraph catalog with posters, detail action panel and 5-second video chrome.
 sub init()
-    m.list = m.top.findNode("titles")
-    m.detail = m.top.findNode("detail")
+    m.grid = m.top.findNode("titles")
+    m.tabs = m.top.findNode("tabs")
+    m.actions = m.top.findNode("actions")
+    m.details = m.top.findNode("detail")
+    m.detailTitle = m.top.findNode("detailTitle")
+    m.availability = m.top.findNode("availability")
     m.video = m.top.findNode("video")
-    m.playerChrome = m.top.findNode("playerChrome")
-    m.playerControlsTimer = m.top.findNode("playerControlsTimer")
-    m.playerControlsTimer.observeField("fire", "hidePlayerChrome")
-    m.playingNative = false
-    m.items = []
-    m.currentStreams = []
+    m.chrome = m.top.findNode("playerChrome")
+    m.hideTimer = m.top.findNode("playerControlsTimer")
+    m.hideTimer.observeField("fire", "hideChrome")
+    m.active = false
+    m.isPlaying = false
     m.sourceIndex = 0
-    m.sample = {title:"Zorvi remote and video test",overview:"Original seven-second player test video; not a catalog movie.",nativeStreamUrl:"https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4"}
-    m.catalogTask = CreateObject("roSGNode", "CatalogTask")
-    m.catalogTask.observeField("catalog", "gotCatalog")
-    m.list.observeField("itemSelected", "selected")
-    m.list.observeField("itemFocused", "focused")
-    m.catalogTask.control = "RUN"
-    m.list.setFocus(true)
+    m.streams = []
+    m.items = []
+    m.section = 0
+    m.catalog = invalid
+    m.demo = {title:"▶ Test Zorvi TV remote & player", overview:"Original seven-second MP4 video for testing controls. Not a movie.", nativeStreamUrl:"https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4"}
+    m.task = CreateObject("roSGNode", "CatalogTask")
+    m.task.observeField("catalog", "gotCatalog")
+    m.grid.observeField("itemFocused", "focused")
+    m.grid.observeField("itemSelected", "chooseTitle")
+    m.tabs.observeField("buttonSelected", "switchTab")
+    m.actions.observeField("buttonSelected", "chooseAction")
+    m.task.control = "RUN"
+    buildSection()
+    m.tabs.setFocus(true)
 end sub
+
+function labelOf(item as Object) as String
+    title = item.title
+    if title = invalid or title = "" then title = item.name
+    if title = invalid then title = "Untitled"
+    return title
+end function
+
 sub gotCatalog()
-    data = m.catalogTask.catalog
-    results = []
-    if data <> invalid then
-        if data.trending <> invalid then results = data.trending
+    m.catalog = m.task.catalog
+    buildSection()
+    m.top.findNode("status").text = "◀ ▲ ▼ ▶ Navigate  ·  OK Select  ·  Back Return"
+end sub
+
+sub switchTab()
+    m.section = m.tabs.buttonSelected
+    buildSection()
+    m.grid.setFocus(true)
+end sub
+
+sub buildSection()
+    items = []
+    items.Push(m.demo)
+    if m.catalog <> invalid then
+        sectionName = "trending"
+        if m.section = 1 then sectionName = "movies"
+        if m.section = 2 then sectionName = "series"
+        more = m.catalog[sectionName]
+        if more <> invalid then
+            for each item in more
+                if item <> invalid then items.Push(item)
+                if items.Count() >= 60 then exit for
+            end for
+        end if
     end if
+    m.items = items
     root = CreateObject("roSGNode", "ContentNode")
-    node = root.createChild("ContentNode")
-    node.title = "▶ Test TV video and remote controls"
-    m.items.Push(m.sample)
-    for each item in results
-        if item.title <> invalid or item.name <> invalid then
-            node = root.createChild("ContentNode")
-            title = item.title
-            if title = invalid then title = item.name
-            node.title = title
-            m.items.Push(item)
+    for each item in items
+        node = root.createChild("ContentNode")
+        node.title = labelOf(item)
+        node.shortDescriptionLine1 = labelOf(item)
+        node.shortDescriptionLine2 = "Zorvi"
+        imagePath = item.poster_path
+        if imagePath <> invalid and Left(imagePath,1) = "/" and Instr(1,imagePath,"..")=0 then
+            node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
+            node.sdPosterUrl = node.hdPosterUrl
+        else
+            node.hdPosterUrl = "pkg:/images/logo_fhd.jpg"
+            node.sdPosterUrl = "pkg:/images/logo_hd.jpg"
         end if
     end for
-    m.list.content = root
-    m.detail.text = "Select the top item to test the real Roku video player with a generated video. Other titles require licensed native HLS/MP4 streams."
+    m.grid.content = root
+    m.grid.jumpToItem = 0
+    showDetails(0)
 end sub
+
 sub focused()
-    index = m.list.itemFocused
-    if index < 0 or index >= m.items.Count() then return
-    item = m.items[index]
-    title = item.title
-    if title = invalid then title = item.name
-    summary = item.overview
-    if summary = invalid then summary = "No description available."
-    m.detail.text = title + Chr(10) + Chr(10) + summary + Chr(10) + Chr(10) + "Press OK for playback availability."
+    showDetails(m.grid.itemFocused)
 end sub
-sub selected()
-    index = m.list.itemSelected
+
+sub showDetails(index as Integer)
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
-    m.currentStreams = []
-    stream = item.nativeStreamUrl
-    if stream <> invalid and Left(stream, 8) = "https://" then
-        m.currentStreams.Push({name:"Zorvi video",url:stream})
+    m.detailTitle.text = labelOf(item)
+    overview = item.overview
+    if overview = invalid or overview = "" then overview = "No description available."
+    m.details.text = overview
+    if item.media_type = "tv" then
+        m.top.findNode("type").text = "TV SERIES"
+    else
+        m.top.findNode("type").text = "MOVIE / SERIES"
     end if
-    more = item.nativeStreams
-    if more <> invalid then
-        for each source in more
-            if source.url <> invalid and Left(source.url, 8) = "https://" then
-                m.currentStreams.Push(source)
-            end if
+    streams = streamsFor(item)
+    if streams.Count() = 0 then
+        m.availability.text = "No native playable source for this title yet."
+    else
+        m.availability.text = "Ready for compatible MP4/HLS playback."
+    end if
+end sub
+
+sub chooseTitle()
+    m.actions.setFocus(true)
+end sub
+
+sub chooseAction()
+    if m.actions.buttonSelected = 1 then
+        startItem(m.demo)
+    else
+        index = m.grid.itemFocused
+        if index < 0 or index >= m.items.Count() then return
+        startItem(m.items[index])
+    end if
+end sub
+
+function streamsFor(item as Object) as Object
+    list = []
+    if item.nativeStreamUrl <> invalid and isDirect(item.nativeStreamUrl) then list.Push({name:"Zorvi", url:item.nativeStreamUrl})
+    extras = item.nativeStreams
+    if extras <> invalid then
+        for each s in extras
+            if s.url <> invalid and isDirect(s.url) then list.Push({name:s.name,url:s.url})
         end for
     end if
-    if m.currentStreams.Count() > 0 then
-        m.sourceIndex = 0
-        startNativeSource(0)
-    else
-        m.detail.text = "This title has no Roku-compatible video source configured." + Chr(10) + Chr(10) + "Zorvi's catalog provides metadata but not playable HLS/MP4 streams. Browser embeds cannot play in a Roku channel."
+    return list
+end function
+
+function isDirect(url as Dynamic) as Boolean
+    if type(url) <> "roString" and type(url) <> "String" then return false
+    if Left(url,8) <> "https://" then return false
+    lower = LCase(url)
+    return Instr(1,lower,".m3u8") > 0 or Instr(1,lower,".mp4") > 0
+end function
+
+sub startItem(item as Object)
+    m.streams = streamsFor(item)
+    if m.streams.Count()=0 then
+        m.availability.text = "Playback unavailable. Zorvi needs direct authorized HLS/MP4 streams; iframe embeds cannot play on Roku."
+        m.grid.setFocus(true)
+        return
     end if
+    m.currentTitle = labelOf(item)
+    m.sourceIndex = 0
+    startSource()
 end sub
-sub startNativeSource(index as Integer)
-    source = m.currentStreams[index]
-    url = source.url
-    ' Explicit HTTPS direct media only; never send an embedded website to Roku Video.
-    if Left(url,8) <> "https://" then return
-    path = LCase(url)
-    if Instr(1,path,".m3u8") = 0 and Instr(1,path,".mp4") = 0 then return
+
+sub startSource()
+    src = m.streams[m.sourceIndex]
     c = CreateObject("roSGNode", "ContentNode")
-    c.url = url
-    if Instr(1,path,".m3u8") > 0 then
+    c.url = src.url
+    c.title = m.currentTitle
+    if Instr(1,LCase(src.url),".m3u8") > 0 then
         c.streamFormat = "hls"
     else
         c.streamFormat = "mp4"
@@ -90,64 +166,68 @@ sub startNativeSource(index as Integer)
     m.video.content = c
     m.video.visible = true
     m.video.control = "play"
-    m.playingNative = true
-    showPlayerChrome()
+    m.active = true
+    m.isPlaying = true
+    m.top.findNode("playerTitle").text = m.currentTitle + " · " + src.name
+    showChrome()
     m.video.setFocus(true)
 end sub
-sub showPlayerChrome()
-    if not m.video.visible then return
-    m.playerControlsTimer.control = "stop"
-    m.playerChrome.visible = true
-    m.playerControlsTimer.control = "start"
+
+sub showChrome()
+    m.hideTimer.control = "stop"
+    m.chrome.visible = true
+    m.hideTimer.control = "start"
 end sub
-sub hidePlayerChrome()
-    if m.video.visible then m.playerChrome.visible = false
+sub hideChrome()
+    if m.active then m.chrome.visible = false
 end sub
-sub closeNativePlayer()
+sub closePlayer()
     m.video.control = "stop"
     m.video.visible = false
-    m.playingNative = false
-    m.playerControlsTimer.control = "stop"
-    m.playerChrome.visible = false
-    m.list.setFocus(true)
+    m.active = false
+    m.hideTimer.control = "stop"
+    m.chrome.visible = false
+    m.grid.setFocus(true)
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if not m.video.visible then return false
+    if m.active then
+        if key = "back" then closePlayer():return true
+        wasHidden = not m.chrome.visible
+        showChrome()
+        if wasHidden then return true
+        if key = "options" then
+            if m.streams.Count()>1 then
+                m.sourceIndex=(m.sourceIndex+1) mod m.streams.Count()
+                startSource()
+            end if
+            return true
+        end if
+        if key = "play" or key = "OK" then
+            if m.isPlaying then
+                m.video.control = "pause"
+            else
+                m.video.control = "resume"
+            end if
+            m.isPlaying = not m.isPlaying
+            return true
+        end if
+        if key = "left" or key = "right" then
+            delta=10
+            if key="left" then delta=-10
+            position=m.video.position + delta
+            if position < 0 then position=0
+            m.video.seek=position
+            return true
+        end if
+        return true
+    end if
     if key = "back" then
-        closeNativePlayer()
-        return true
+        if m.actions.hasFocus() then m.grid.setFocus(true):return true
+        if m.grid.hasFocus() then m.tabs.setFocus(true):return true
     end if
-    wasHidden = not m.playerChrome.visible
-    showPlayerChrome()
-    ' The first press just wakes hidden controls rather than seeking accidentally.
-    if wasHidden then return true
-    if key = "options" and m.currentStreams.Count() > 1 then
-        m.sourceIndex = (m.sourceIndex + 1) Mod m.currentStreams.Count()
-        startNativeSource(m.sourceIndex)
-        return true
-    end if
-    if key = "play" or key = "OK" then
-        if m.playingNative then
-            m.video.control = "pause"
-        else
-            m.video.control = "resume"
-        end if
-        m.playingNative = not m.playingNative
-        if m.playingNative then
-            m.top.findNode("playerStatus").text = "OK Play/Pause · ◀/▶ Seek 10s · * Next Source · Back Exit"
-        else
-            m.top.findNode("playerStatus").text = "▶ Play · ◀/▶ Seek 10s · Back Exit"
-        end if
-        return true
-    end if
-    if key = "left" or key = "right" then
-        delta = 10
-        if key = "left" then delta = -10
-        target = m.video.position + delta
-        if target < 0 then target = 0
-        m.video.seek = target
-        return true
-    end if
+    if key = "down" and m.tabs.hasFocus() then m.grid.setFocus(true):return true
+    if key = "up" and m.grid.hasFocus() and m.grid.itemFocused < 5 then m.tabs.setFocus(true):return true
+    if key = "left" and m.actions.hasFocus() then m.grid.setFocus(true):return true
     return false
 end function

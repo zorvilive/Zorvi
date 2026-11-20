@@ -2,6 +2,8 @@ package com.zorvi.tv;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
@@ -14,6 +16,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageView;
+import android.util.LruCache;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
@@ -29,6 +33,8 @@ import java.net.URL;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Native D-pad focused TV catalog and player. No WebView. */
 public final class MainActivity extends Activity {
@@ -36,6 +42,8 @@ public final class MainActivity extends Activity {
     private static final String DEMO = "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4";
     private static final int BACKGROUND = 0xff100b1d, CARD = 0xff30213e, ACCENT = 0xffd3a6ff, WHITE=0xfff8f1ff;
     private final Handler timer = new Handler(Looper.getMainLooper());
+    private final ExecutorService imagePool = Executors.newFixedThreadPool(3);
+    private final LruCache<String, Bitmap> posterCache = new LruCache<String, Bitmap>(24*1024){@Override protected int sizeOf(String key,Bitmap value){return Math.max(1,value.getByteCount()/1024);}};
     private final ArrayList<JSONObject> trending = new ArrayList<>(), movies=new ArrayList<>(), series=new ArrayList<>();
     private final ArrayList<String> playbackUrls=new ArrayList<>(), playbackNames=new ArrayList<>();
     private FrameLayout root, playerLayer;
@@ -52,7 +60,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(
         View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        root=new FrameLayout(this);root.setBackgroundColor(BACKGROUND);setContentView(root);buildPage();buildPlayer();loadCatalog();}
+        root=new FrameLayout(this);root.setBackgroundColor(BACKGROUND);setContentView(root);buildPage();buildPlayer();addTestTile();renderCards();loadCatalog();}
 
     private int px(float dp){return (int)(dp*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color, int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(px(13));d.setStroke(px(1),stroke);return d;}
@@ -89,10 +97,29 @@ public final class MainActivity extends Activity {
     private void loadCatalog(){new Thread(()->{try{URL url=new URL(CATALOG);HttpURLConnection con=(HttpURLConnection)url.openConnection();con.setConnectTimeout(10000);con.setReadTimeout(10000);con.setRequestProperty("Accept","application/json");if(con.getResponseCode()!=200)throw new Exception("HTTP "+con.getResponseCode());InputStream in=con.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);in.close();con.disconnect();JSONObject all=new JSONObject(out.toString("UTF-8"));
         JSONArray t=all.optJSONArray("trending"),m=all.optJSONArray("movies"),s=all.optJSONArray("series");copy(t,trending);copy(m,movies);copy(s,series);runOnUiThread(()->{statusText.setText("OK: Select   •   Back: Return   •   Playback requires native-compatible streams");renderCards();});}
         catch(Exception e){runOnUiThread(()->{statusText.setText("Catalog unavailable: "+e.getMessage());titleText.setText("Could not load catalog");});}}).start();}
+    private void addTestTile(){
+        try{JSONObject test=new JSONObject();test.put("id",-1);test.put("title","▶ Test Zorvi TV remote & player");test.put("overview","Original test video for remote and playback controls, not a real movie.");test.put("nativeStreamUrl",DEMO);trending.add(test);movies.add(test);series.add(test);}catch(Exception ignored){}
+    }
+    private String posterUrl(JSONObject item){String path=item.optString("poster_path","");if(!path.matches("/[a-zA-Z0-9_/.-]+")||path.contains(".."))return null;return "https://image.tmdb.org/t/p/w342"+path;}
+    private void loadPoster(ImageView view,String url){if(url==null)return;Bitmap cached=posterCache.get(url);if(cached!=null){view.setImageBitmap(cached);return;}
+        view.setTag(url);imagePool.submit(()->{Bitmap image=null;HttpURLConnection con=null;try{con=(HttpURLConnection)new URL(url).openConnection();con.setConnectTimeout(5000);con.setReadTimeout(5000);con.setInstanceFollowRedirects(false);try(InputStream in=con.getInputStream()){image=BitmapFactory.decodeStream(in);} }catch(Exception ignored){}finally{if(con!=null)con.disconnect();}
+            if(image!=null){posterCache.put(url,image);Bitmap done=image;runOnUiThread(()->{if(url.equals(view.getTag()))view.setImageBitmap(done);});}
+        });
+    }
     private void copy(JSONArray arr,ArrayList<JSONObject> dest){if(arr==null)return;for(int i=0;i<Math.min(arr.length(),60);i++){JSONObject j=arr.optJSONObject(i);if(j!=null)dest.add(j);}}
-    private void renderCards(){grid.removeAllViews();ArrayList<JSONObject> items=currentTab.equals("movies")?movies:currentTab.equals("series")?series:trending;for(int i=0;i<Math.min(items.size(),40);i++){
-        JSONObject item=items.get(i);Button b=button(text(item,"title","name"));b.setGravity(Gravity.CENTER);b.setTextSize(16);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(196);p.height=px(120);p.setMargins(px(5),px(4),px(6),px(5));grid.addView(b,p);b.setOnFocusChangeListener((v,f)->{v.setBackground(bg(f?0xff8559b6:CARD,f?ACCENT:0xff7c5c9e));if(f)select(item);});b.setOnClickListener(v->{select(item);playTitle(item);});if(i==0){select(item);b.requestFocus();}
-    }}
+    private void renderCards(){grid.removeAllViews();ArrayList<JSONObject> items=currentTab.equals("movies")?movies:currentTab.equals("series")?series:trending;
+        for(int i=0;i<Math.min(items.size(),40);i++){
+            JSONObject item=items.get(i);LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+            card.setFocusable(true);card.setFocusableInTouchMode(false);card.setBackground(bg(CARD,0xff75538e));card.setPadding(px(5),px(5),px(5),px(6));
+            ImageView art=new ImageView(this);art.setBackgroundColor(0xff422854);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(art,new LinearLayout.LayoutParams(-1,px(191)));loadPoster(art,posterUrl(item));
+            TextView caption=label(text(item,"title","name"),16,true);caption.setGravity(Gravity.CENTER);caption.setMaxLines(2);caption.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.setPadding(px(5),px(6),px(5),0);
+            card.addView(caption,new LinearLayout.LayoutParams(-1,px(54)));
+            GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(188);p.height=px(264);p.setMargins(px(4),px(5),px(5),px(8));grid.addView(card,p);
+            card.setOnFocusChangeListener((v,f)->{card.setBackground(bg(f?0xff6d448f:CARD,f?ACCENT:0xff75538e));if(f)select(item);});
+            card.setOnClickListener(v->{select(item);playTitle(item);});if(i==0){select(item);card.requestFocus();}
+        }
+    }
     private void select(JSONObject item){selected=item;titleText.setText(text(item,"title","name"));overviewText.setText(item.optString("overview","No description available")+"\n\nNative video playback is available only when Zorvi supplies a direct compatible stream.");}
     private boolean allowed(String link){if(link==null||!link.startsWith("https://"))return false;try{String p=new URL(link).getPath().toLowerCase();return p.matches(".*\\.(mp4|m3u8|mpd)$");}catch(Exception e){return false;}}
     private void playTitle(JSONObject item){playbackUrls.clear();playbackNames.clear();String direct=item.optString("nativeStreamUrl","");if(allowed(direct)){playbackUrls.add(direct);playbackNames.add("Zorvi video");}JSONArray list=item.optJSONArray("nativeStreams");if(list==null)list=item.optJSONArray("playbackSources");if(list!=null)for(int i=0;i<list.length();i++){JSONObject source=list.optJSONObject(i);if(source==null)continue;String stream=source.optString("url",source.optString("nativeStreamUrl",""));if(allowed(stream)){playbackUrls.add(stream);playbackNames.add(source.optString("name","Server "+(i+1)));}}
@@ -105,5 +132,5 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event){if(event.getAction()==KeyEvent.ACTION_DOWN&&inPlayer){int code=event.getKeyCode();if(code==KeyEvent.KEYCODE_BACK||code==KeyEvent.KEYCODE_ESCAPE){stopPlayback();return true;}if(code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||code==KeyEvent.KEYCODE_MEDIA_PLAY||code==KeyEvent.KEYCODE_MEDIA_PAUSE){togglePlay();return true;}boolean nav=code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER;if(nav){boolean wasHidden=!controlsVisible;wake();if(wasHidden){playButton.requestFocus();return true;}}}return super.dispatchKeyEvent(event);}
     @Override public void onBackPressed(){if(inPlayer)stopPlayback();else super.onBackPressed();}
     @Override protected void onPause(){super.onPause();if(inPlayer&&video.isPlaying())video.pause();}
-    @Override protected void onDestroy(){timer.removeCallbacksAndMessages(null);super.onDestroy();}
+    @Override protected void onDestroy(){timer.removeCallbacksAndMessages(null);imagePool.shutdownNow();super.onDestroy();}
 }

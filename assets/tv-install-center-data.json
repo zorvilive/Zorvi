@@ -5,7 +5,7 @@
     "sub": "Fire OS (Android-based)",
     "symbol": "🔥",
     "state": "dev",
-    "desc": "Fire OS Android TV app source is now native Java, not a small website viewer. A new signed APK must be built and tested before public download.",
+    "desc": "Fire OS native Java poster catalog and VideoView controls; build with Android tools, then sign and validate on real Fire TV devices. Not a website redirect.",
     "public": [],
     "steps": [
       "Confirm the Fire TV runs Fire OS rather than Vega OS (Settings → My Fire TV → About).",
@@ -28,7 +28,7 @@
     "sub": "Google TV • Android TV",
     "symbol": "📺",
     "state": "dev",
-    "desc": "Native Android Views plus VideoView with D-pad focus, source selection, and five-second fade; no existing production signed APK.",
+    "desc": "Native Android/Google TV poster cards, details, remote focus and VideoView Play/Pause, sources and five-second fade. Compile and device-test APK.",
     "public": [],
     "steps": [
       "Confirm the television uses Android TV or Google TV, not Tizen, webOS or Roku.",
@@ -105,7 +105,7 @@
     "sub": "Roku OS",
     "symbol": "🟥",
     "state": "dev",
-    "desc": "Roku SceneGraph developer channel with catalog, on-device video player, remote keys, 5-second controls and original test clip.",
+    "desc": "Native Roku poster grid, detail panel, HLS/MP4 Video node, remote focus and five-second controls. Developer sideload and testing remain required.",
     "public": [],
     "steps": [
       "Public viewers: Roku channel must be published in Roku Streaming Store; a ZIP downloaded onto the TV will not install.",
@@ -128,7 +128,7 @@
     "sub": "tvOS",
     "symbol": "🍎",
     "state": "store",
-    "desc": "SwiftUI plus AVPlayer-based TV interface. A production signed tvOS app requires Apple development tooling and credentials.",
+    "desc": "SwiftUI purple poster catalog, details, AVPlayer source selection, Play/Pause, seek and 5-second controls. Requires Xcode signing, compilation and device tests.",
     "public": [],
     "steps": [
       "Public viewers: install through Apple TV App Store after approval, or a signed TestFlight beta invitation; an unsigned IPA cannot be installed from a website.",
@@ -151,13 +151,13 @@
     "sub": "Vega OS • NOT Fire OS",
     "symbol": "🟠",
     "state": "store",
-    "desc": "Native React Native Vega catalog project, not an Android APK or a redirecting WebView. Native video integration is not yet completed.",
+    "desc": "Native Vega React Native poster catalog and W3C MP4 player source with TV focus, Play/Pause, seek, source selection and 5-second auto-hide. Vega SDK compilation and on-device validation remain required.",
     "public": [],
     "steps": [
       "Confirm your Fire TV is running Vega OS; Android APK files will not run.",
       "Developer: install Amazon Vega SDK on a supported system and register a developer account.",
       "Download the Vega source and create the SDK-matched project using the included prepare-vega.sh.",
-      "Build with vega build, install the generated VPKG on a registered Vega developer device, and implement/test native Vega player integration for licensed streams.",
+      "Build with vega build, install the generated VPKG on a registered Vega developer device, and validate the included Vega W3C player integration with an authorized direct MP4 source.",
       "Publish through Amazon Appstore after device testing and approval."
     ],
     "warn": "VEGA NATIVE PROJECT · SDK BUILD REQUIRED — do not offer as a verified consumer install until compiled/signed and tested.",

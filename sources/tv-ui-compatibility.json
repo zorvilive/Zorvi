@@ -1,0 +1,45 @@
+{
+  "design": {
+    "brand": "ZORVI",
+    "colors": {
+      "background": "#100A20",
+      "panel": "#1B122E",
+      "accent": "#DCA9FF"
+    },
+    "controlsFadeAfterMs": 5000,
+    "controlsFadeMs": 350
+  },
+  "requiredRemoteActions": [
+    "up",
+    "down",
+    "left",
+    "right",
+    "select",
+    "back",
+    "play_pause",
+    "seek_back",
+    "seek_forward",
+    "sources"
+  ],
+  "projects": {
+    "fireos_android": "Native Java/Android Views",
+    "samsung": "Bundled Tizen HTML5",
+    "lg": "Bundled webOS HTML5",
+    "roku": "Roku SceneGraph",
+    "apple": "SwiftUI + AVPlayer",
+    "vega": "React Native for Vega + W3C VideoPlayer",
+    "vidaa": "Hosted TV web app",
+    "vizio_xumo": "Partner integration only"
+  },
+  "playbackLimits": [
+    "Native projects require direct authorized compatible sources; /api/tv/catalog metadata alone does not supply streams",
+    "HLS support depends on platform; Vega URL playback currently accepts clear MP4 only",
+    "No platform build is verified on a physical TV in this environment"
+  ],
+  "testing": {
+    "sourceSyntax": "performed",
+    "browserRemote": "blocked by local page access",
+    "physicalDevice": "not performed",
+    "storeSigning": "not performed"
+  }
+}

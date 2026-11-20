@@ -733,3 +733,41 @@ html.zorvi-tv .zpv-overlay .tv-player-transport::after {
 
 /* Keep external frames non-interactive until Use Player is selected; remote stays on Zorvi. */
 html.zorvi-tv .zpv-overlay.tv-external-controls:not(.tv-provider-active) .zpv-screen iframe {pointer-events:none !important;}
+
+
+/* Zorvi Fire TV — 5 second idle overlay, fade instead of hard hide.
+   Scoped to the player chrome only; never dim the movie iframe/video. */
+html.zorvi-tv .zpv-overlay .tv-player-transport,
+html.zorvi-tv .zpv-overlay .zpv-heading,
+html.zorvi-tv .zpv-overlay #zpv-source-menu,
+html.zorvi-tv .zpv-overlay .zpv-episode,
+html.zorvi-tv .zpv-overlay .zpv-controls {
+  transition: opacity 350ms ease, visibility 0s linear 0s !important;
+}
+html.zorvi-tv .zpv-overlay.tv-controls-hidden .tv-player-transport,
+html.zorvi-tv .zpv-overlay.tv-controls-hidden .zpv-heading,
+html.zorvi-tv .zpv-overlay.tv-controls-hidden #zpv-source-menu,
+html.zorvi-tv .zpv-overlay.tv-controls-hidden .zpv-episode,
+html.zorvi-tv .zpv-overlay.tv-controls-hidden .zpv-controls {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 350ms ease, visibility 0s linear 350ms !important;
+}
+/* Keep the playback controls operable after waking from provider focus.
+   Earlier v3 CSS forced the panel to 100% opacity with !important. */
+html.zorvi-tv .zpv-overlay.tv-controls-hidden.tv-provider-active .tv-player-transport,
+html.zorvi-tv .zpv-overlay.tv-controls-hidden.tv-iframe-focused .tv-player-transport {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.zorvi-tv .zpv-overlay .tv-player-transport,
+  html.zorvi-tv .zpv-overlay .zpv-heading,
+  html.zorvi-tv .zpv-overlay #zpv-source-menu,
+  html.zorvi-tv .zpv-overlay .zpv-episode,
+  html.zorvi-tv .zpv-overlay .zpv-controls {
+    transition-duration: 0ms !important;
+  }
+}

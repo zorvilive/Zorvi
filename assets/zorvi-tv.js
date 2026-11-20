@@ -115,6 +115,7 @@ let currentEpisode = 1;
   let embed;
   let transport;
   let hideControlsTimer;
+  const controlsIdleMs = 5000;
   let browseFocus;
 
   function element(tag, className, text) {
@@ -720,6 +721,11 @@ let currentEpisode = 1;
       return true;
     }
     if (overlay) {
+      if (overlay.classList.contains('tv-controls-hidden')) {
+        showControls();
+        restoreHiddenControlsFocus();
+        return true;
+      }
       // Native Fire TV Back returns from a provider's iframe to Zorvi's own controls.
       if (overlay.classList.contains('tv-provider-active') ||
           (embed && !embed.commandable && document.activeElement === activeMedia)) {
@@ -768,6 +774,7 @@ let currentEpisode = 1;
   // visible control owns focus so the remote never lands on <body> or a removed element.
   window.zorviTvRestoreFocus = () => {
     if (overlay && !overlay.isConnected) updatePlayer();
+    if (overlay) showControls();
     const active = document.activeElement;
     const usable = active && active !== document.body && active.isConnected &&
       active.getClientRects().length && !active.closest('[hidden],[inert]');
@@ -792,12 +799,41 @@ let currentEpisode = 1;
     }
   }, 0));
 
+  // The video stays visible while the chrome fades out after five seconds.
+  // Only actual viewer input (not provider play/time events) resets this clock.
   function showControls() {
-    if (!overlay) return;
-    // Fire TV: never hide the only usable remote controls behind an iframe.
+    if (!overlay?.isConnected) return;
+    const player = overlay;
     clearTimeout(hideControlsTimer);
-    overlay.classList.remove('tv-controls-hidden');
+    player.classList.remove('tv-controls-hidden');
+    hideControlsTimer = setTimeout(() => {
+      if (overlay !== player || !player.isConnected || document.hidden) return;
+      player.classList.add('tv-controls-hidden');
+    }, controlsIdleMs);
   }
+
+  function restoreHiddenControlsFocus() {
+    if (!overlay) return;
+    const menu = overlay.querySelector('#zpv-source-menu');
+    const target = (menu && !menu.hidden && menu.querySelector('button:not(:disabled)')) ||
+      (overlay.classList.contains('tv-episodes-open') &&
+        overlay.querySelector('.zpv-episode button:not(:disabled)')) ||
+      transport?.primary;
+    if (target?.isConnected) target.focus({ preventScroll:true });
+  }
+
+  // Mouse, touch and scrolling also count as TV interaction in Silk / browsers.
+  // Native Fire OS D-pad input is covered by keydown via zorviTvRemoteKey.
+  for (const type of ['pointermove','pointerdown','touchstart','wheel']) {
+    document.addEventListener(type, () => { if (overlay) showControls(); }, {passive:true, capture:true});
+  }
+  document.addEventListener('focusin', event => {
+    if (overlay?.contains(event.target)) showControls();
+  }, true);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && overlay) showControls();
+    else if (document.hidden) clearTimeout(hideControlsTimer);
+  });
 
   function setOptions(open) {
     overlay.classList.toggle('tv-options-open', open);
@@ -1001,7 +1037,6 @@ let currentEpisode = 1;
     const label = external ? 'Open Source Controls' : isPlaying() ? 'Pause' : 'Play';
     transport.primary.setAttribute('aria-label', label);
     transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? 'Source Controls' : '▶ Play';
-    showControls();
   }
 
   window.addEventListener('message', event => {
@@ -1150,6 +1185,7 @@ let currentEpisode = 1;
       overlay.append(waiting);
       transport = {primary:play, status, timeline:{disabled:true},clock:{textContent:''}};
       play.focus({preventScroll:true});
+      showControls();
       return;
     }
     const panel = element('div', 'tv-player-transport');
@@ -1297,6 +1333,7 @@ let currentEpisode = 1;
         document.activeElement === media || document.activeElement === overlay.querySelector('.zpv-utilities button')) {
       primary.focus({ preventScroll: true });
     }
+    showControls();
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
@@ -1465,6 +1502,8 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
+    if (overlay && !event.repeat) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
     // Self-heal if the player element disappeared without a close notification.
     if ((overlay && !overlay.isConnected) ||
@@ -1508,12 +1547,11 @@ let currentEpisode = 1;
       return;
     }
     if (overlay && (key === 'Enter' || key.startsWith('Arrow'))) {
-      const hidden = overlay.classList.contains('tv-controls-hidden');
-      showControls();
-      if (hidden) {
-        if (key === 'Enter' && (!embed?.ready || !mediaAction('toggle'))) transport?.primary?.focus({ preventScroll: true });
-        else $('tvPlayerControls')?.focus({ preventScroll: true });
+      if (wasHidden) {
+        // Wake-only press: do not accidentally activate a hidden source button.
+        restoreHiddenControlsFocus();
         event.preventDefault();
+        event.stopImmediatePropagation();
         return;
       }
       if (!overlay.contains(document.activeElement)) {
@@ -1547,8 +1585,9 @@ let currentEpisode = 1;
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',
       'MediaPlayPause','MediaPlay','MediaPause','MediaRewind','MediaFastForward'].includes(key)) return false;
     try {
+      const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
       document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }));
-      if (key === 'Enter') {
+      if (key === 'Enter' && !wasHidden) {
         const control = document.activeElement;
         if (control?.isConnected && !control.disabled && control.matches?.('button,a[href]') &&
             (overlay ? overlay.contains(control) : !control.closest('[hidden]'))) control.click();

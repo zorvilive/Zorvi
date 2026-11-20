@@ -2,6 +2,10 @@ sub init()
     m.list = m.top.findNode("titles")
     m.detail = m.top.findNode("detail")
     m.video = m.top.findNode("video")
+    m.playerChrome = m.top.findNode("playerChrome")
+    m.playerControlsTimer = m.top.findNode("playerControlsTimer")
+    m.playerControlsTimer.observeField("fire", "hidePlayerChrome")
+    m.playingNative = false
     m.items = []
     m.catalogTask = CreateObject("roSGNode", "CatalogTask")
     m.catalogTask.observeField("catalog", "gotCatalog")
@@ -58,17 +62,61 @@ sub selected()
         m.video.content = content
         m.video.visible = true
         m.video.control = "play"
+        m.playingNative = true
+        showPlayerChrome()
         m.video.setFocus(true)
     else
         m.detail.text = "No compatible Roku video stream is available for this title yet." + Chr(10) + Chr(10) + "Zorvi currently has metadata and browser-embedded players. Roku needs a direct HLS/DASH source with appropriate rights." + Chr(10) + Chr(10) + "Web: zorvi.live/tv"
     end if
 end sub
+sub showPlayerChrome()
+    if not m.video.visible then return
+    m.playerControlsTimer.control = "stop"
+    m.playerChrome.visible = true
+    m.playerControlsTimer.control = "start"
+end sub
+sub hidePlayerChrome()
+    if m.video.visible then m.playerChrome.visible = false
+end sub
+sub closeNativePlayer()
+    m.video.control = "stop"
+    m.video.visible = false
+    m.playingNative = false
+    m.playerControlsTimer.control = "stop"
+    m.playerChrome.visible = false
+    m.list.setFocus(true)
+end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if key = "back" and m.video.visible then
-        m.video.control = "stop"
-        m.video.visible = false
-        m.list.setFocus(true)
+    if not m.video.visible then return false
+    if key = "back" then
+        closeNativePlayer()
+        return true
+    end if
+    wasHidden = not m.playerChrome.visible
+    showPlayerChrome()
+    ' The first press just wakes hidden controls rather than seeking accidentally.
+    if wasHidden then return true
+    if key = "play" or key = "OK" then
+        if m.playingNative then
+            m.video.control = "pause"
+        else
+            m.video.control = "resume"
+        end if
+        m.playingNative = not m.playingNative
+        if m.playingNative then
+            m.top.findNode("playerStatus").text = "❚❚ Pause · ◀/▶ Seek 10s · Back Exit"
+        else
+            m.top.findNode("playerStatus").text = "▶ Play · ◀/▶ Seek 10s · Back Exit"
+        end if
+        return true
+    end if
+    if key = "left" or key = "right" then
+        delta = 10
+        if key = "left" then delta = -10
+        target = m.video.position + delta
+        if target < 0 then target = 0
+        m.video.seek = target
         return true
     end if
     return false

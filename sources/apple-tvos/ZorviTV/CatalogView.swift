@@ -55,21 +55,110 @@ struct CatalogView: View {
     }
   }
 }
+// Native tvOS player surface: the SwiftUI controls below are deliberately separate
+// from AVPlayerLayer, giving focusable TV buttons and a five-second fade.
+import UIKit
+final class ZorviVideoSurface: UIView {
+  override static var layerClass: AnyClass { AVPlayerLayer.self }
+  var videoLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+struct NativeVideoView: UIViewRepresentable {
+  let player: AVPlayer?
+  func makeUIView(context: Context) -> ZorviVideoSurface {
+    let v = ZorviVideoSurface()
+    v.backgroundColor = .black
+    v.videoLayer.videoGravity = .resizeAspect
+    return v
+  }
+  func updateUIView(_ view: ZorviVideoSurface, context: Context) { view.videoLayer.player = player }
+}
 struct TitleDetail: View {
   let item: TitleEntry
   @Environment(\.dismiss) private var dismiss
   @State private var player: AVPlayer?
+  @State private var isPlaying = false
+  @State private var showControls = true
+  @State private var idleTask: Task<Void, Never>?
+  @State private var sourceMessage = false
+  private var streamURL: URL? {
+    guard let raw = item.nativeStreamUrl, let url = URL(string: raw),
+          url.scheme == "https", (raw.contains(".m3u8") || raw.contains(".mp4")) else { return nil }
+    return url
+  }
   var body: some View {
-    VStack(spacing: 24) {
-      Text(item.label).font(.largeTitle).bold()
-      Text(item.overview ?? "No description available.").font(.title3)
-      if let raw = item.nativeStreamUrl, let url = URL(string: raw), url.scheme == "https", (raw.contains(".m3u8") || raw.contains(".mp4")) {
-        VideoPlayer(player: player).frame(height: 500).onAppear { player = AVPlayer(url: url); player?.play() }
-          .onDisappear { player?.pause() }
+    ZStack(alignment: .bottom) {
+      Color.black.ignoresSafeArea()
+      if let _ = streamURL {
+        NativeVideoView(player: player).ignoresSafeArea()
+        if showControls {
+          VStack(alignment: .leading, spacing: 16) {
+            Text(item.label).font(.title).bold().foregroundStyle(.white)
+            HStack(spacing: 20) {
+              Button(isPlaying ? "❚❚ Pause" : "▶ Play") { toggle() }
+                .buttonStyle(.borderedProminent)
+              Button("−10 seconds") { seek(-10) }
+              Button("+10 seconds") { seek(10) }
+              Button("Sources") { sourceMessage = true }
+              Button("Back") { dismiss() }
+            }.buttonStyle(.bordered)
+            Text("Controls disappear after 5 seconds · Press the remote to show them")
+              .font(.footnote).foregroundStyle(.gray)
+          }
+          .padding(42)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Color(red: 0.08, green: 0.05, blue: 0.14).opacity(0.94))
+          .transition(.opacity)
+        }
       } else {
-        Text("Native playback isn't configured for this title. Zorvi's existing site uses browser-embedded sources that cannot be played directly by tvOS AVPlayer.").foregroundStyle(.secondary)
+        VStack(spacing: 24) {
+          Text(item.label).font(.title).bold()
+          Text("No native-compatible video source is configured for this title. Zorvi's browser embeds cannot be passed directly to Apple TV AVPlayer.")
+            .font(.title3).multilineTextAlignment(.center).frame(maxWidth: 900)
+          Button("Back to titles") { dismiss() }.buttonStyle(.borderedProminent)
+        }.padding(65).foregroundStyle(.white)
       }
-      Button("Back") { dismiss() }
-    }.padding(60).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0.07, green: 0.04, blue: 0.13))
+    }
+    .animation(.easeInOut(duration: 0.35), value: showControls)
+    .onAppear {
+      if let url = streamURL {
+        player = AVPlayer(url: url)
+        player?.play()
+        isPlaying = true
+        reveal()
+      }
+    }
+    .onDisappear { idleTask?.cancel(); player?.pause() }
+    .onMoveCommand { _ in reveal() }
+    .onPlayPauseCommand {
+      if !showControls { reveal() } else { toggle() }
+    }
+    .onExitCommand { dismiss() }
+    .alert("Sources", isPresented: $sourceMessage) {
+      Button("OK", role: .cancel) { reveal() }
+    } message: {
+      Text("Additional sources will appear after Zorvi provides compatible native video streams.")
+    }
+  }
+  private func reveal() {
+    idleTask?.cancel()
+    showControls = true
+    idleTask = Task {
+      try? await Task.sleep(nanoseconds: 5_000_000_000)
+      if !Task.isCancelled { showControls = false }
+    }
+  }
+  private func toggle() {
+    guard let player else { return }
+    if isPlaying { player.pause() } else { player.play() }
+    isPlaying.toggle()
+    reveal()
+  }
+  private func seek(_ seconds: Double) {
+    guard let player else { return }
+    let current = player.currentTime().seconds
+    if current.isFinite {
+      player.seek(to: CMTime(seconds: max(0, current + seconds), preferredTimescale: 600))
+    }
+    reveal()
   }
 }

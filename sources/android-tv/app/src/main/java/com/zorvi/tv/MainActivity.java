@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
     private View fullscreenVideo;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private boolean loadFailed;
+    private int pageSequence = 0;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -123,16 +124,23 @@ public final class MainActivity extends Activity {
 
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 loadFailed = false;
+                pageSequence++;
                 showStatus("Loading Zorvi TV…", false);
             }
 
             @Override public void onPageFinished(WebView view, String url) {
-                if (!loadFailed) {
-                    applyNativeTvTheme();
+                if (loadFailed) return;
+                final int loadedPage = pageSequence;
+                // Keep the native dark splash on top until the APP-ONLY TV
+                // stylesheet has been injected and the next WebView frame can paint.
+                // Previously the splash was removed before evaluateJavascript ran,
+                // exposing a white, unstyled 'Zorvi' page and layout reflow.
+                applyNativeTvTheme(() -> {
+                    if (loadFailed || loadedPage != pageSequence || isFinishing()) return;
                     statusLayer.setVisibility(View.GONE);
                     browser.requestFocus();
                     restoreFocus();
-                }
+                });
             }
 
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -226,7 +234,7 @@ public final class MainActivity extends Activity {
         if (error) retryButton.requestFocus();
     }
 
-    private void applyNativeTvTheme() {
+    private void applyNativeTvTheme(Runnable onReady) {
         if (browser == null) return;
         try (InputStream in = getAssets().open("fire-tv-overrides.css");
              ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
@@ -239,9 +247,14 @@ public final class MainActivity extends Activity {
                 "var el=document.getElementById('zorvi-native-theme');" +
                 "if(!el){el=document.createElement('style');el.id='zorvi-native-theme';document.head.appendChild(el);}" +
                 "el.textContent=" + JSONObject.quote(css) + ";})();";
-            browser.evaluateJavascript(js, null);
+            browser.evaluateJavascript(js, result -> {
+                // Allow the WebView compositor to produce a styled frame before
+                // revealing the site; avoids the default white HTML flash.
+                browser.postDelayed(onReady, 220);
+            });
         } catch (Exception ignored) {
-            // A missing optional theme must never prevent users from launching Zorvi.
+            // Missing optional CSS must not make the startup screen permanent.
+            if (browser != null) browser.postDelayed(onReady, 220);
         }
     }
 

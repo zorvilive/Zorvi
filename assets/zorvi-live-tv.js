@@ -2,6 +2,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   if (!$('zltv')) return;
+  // Keep the country/channel interface; no directory attribution in the public UI.
+  document.querySelector('#zltv .zltv-credit')?.remove();
   const select = $('zltvCountry');
   const grid = $('zltvGrid');
   const browse = $('zltvBrowseStatus');
@@ -36,8 +38,98 @@
   }
   async function fetchJSON(url, signal) {
     const r=await fetch(url, { signal });
-    if (!r.ok) throw new Error(r.status === 503 ? 'Channel directory temporarily unavailable.' : 'Unable to load channels.');
+    if (!r.ok) throw new Error(r.status === 503 ? 'Live TV listings are temporarily unavailable. Please try again.' : 'Unable to load channels.');
     return r.json();
+  }
+  // Browser-side fallback: the service host may be unable to reach GitHub even
+  // when a viewer can reach Famelack's read-only CDN. Never proxy, rewrite or
+  // bypass third-party streams; only use HTTPS browser-compatible URLs.
+  const backupCache = new Map();
+  function publicHttps(input) {
+    if(typeof input !== 'string' || input.length > 2048) return null;
+    try { const u = new URL(input); return u.protocol === 'https:' && !u.username && !u.password && !u.port
+      && u.hostname.includes('.') && !/^(?:localhost|127\.|10\.|192\.168\.|172\.)/.test(u.hostname)
+      ? u : null; } catch { return null; }
+  }
+  function backupSources(channel) {
+    if(!channel || typeof channel !== 'object' || channel.drm || channel.requiresAuth || channel.requiresLogin
+      || channel.subscriptionRequired || channel.loginRequired || channel.paywalled
+      || channel.referrer || channel.user_agent) return [];
+    const src = channel.sources && typeof channel.sources === 'object' ? channel.sources : {};
+    const candidates = [];
+    const push = x => {
+      if(Array.isArray(x)) candidates.push(...x.slice(0, 10));
+      else if(typeof x === 'string') candidates.push(x);
+    };
+    push(src.streams); push(src.youtube); push(src.youtubes); push(src.embeds);
+    if(!candidates.length) push(channel.streams);
+    const found = []; const seen = new Set();
+    for(const candidate of candidates) {
+      if(found.length >= 5) break;
+      if(candidate && typeof candidate === 'object' && (candidate.drm || candidate.referrer
+        || candidate.user_agent || candidate.requiresAuth || candidate.subscriptionRequired))continue;
+      const url=publicHttps(typeof candidate === 'string' ? candidate : candidate?.url);
+      if(!url) continue;
+      let type = /\.m3u8?$/i.test(url.pathname) ? 'hls' : /\.mp4$/i.test(url.pathname) ? 'mp4'
+        : /\.webm$/i.test(url.pathname) ? 'webm' : '';
+      let href=url.href;
+      if(!type) {
+        const host=url.hostname.replace(/^www\./, '');
+        let id='';
+        if(host==='youtu.be') id=url.pathname.split('/')[1] || '';
+        else if(['youtube.com','m.youtube.com','youtube-nocookie.com'].includes(host))
+          id=url.pathname === '/watch' ? url.searchParams.get('v') || '' : /^\/(?:embed|live)\//.test(url.pathname) ? url.pathname.split('/')[2] : '';
+        if(!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
+        type='youtube'; href='https://www.youtube-nocookie.com/embed/'+id;
+      }
+      if(seen.has(href))continue;seen.add(href);
+      found.push({type,url:href,label:'Live stream',geoRestricted:channel.isGeoBlocked===true});
+    }
+    return found;
+  }
+  function unpackBackup(json) {
+    if(Array.isArray(json))return json;
+    if(json && typeof json==='object')for(const name of ['channels','data','entries','items','results']) {
+      if(Array.isArray(json[name]))return json[name];
+      if(Array.isArray(json[name]?.channels))return json[name].channels;
+    }
+    throw new Error('Live TV backup format changed');
+  }
+  async function backupCountry(code, signal) {
+    if(backupCache.has(code))return backupCache.get(code);
+    const urls=[
+      'https://cdn.jsdelivr.net/gh/famelack/famelack-data@main/tv/countries/'+code.toLowerCase()+'.json',
+      'https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries/'+code.toLowerCase()+'.json'
+    ];
+    let lastError;
+    for(const url of urls) {
+      try {
+        const response=await fetch(url,{signal,mode:'cors'});
+        if(!response.ok)throw new Error('Backup source '+response.status);
+        const json=unpackBackup(await response.json());
+        const list=[];
+        for(const [index,item] of json.slice(0,4000).entries()) {
+          const name=String(item?.name || item?.title || '').trim().slice(0,110);
+          if(!name || item?.closed || item?.is_nsfw)continue;
+          const sources=backupSources(item);
+          if(!sources.length)continue;
+          list.push({id:'backup-'+code+'-'+index,name,category:String(item.category || item.categories?.[0] || 'Live TV').slice(0,50),
+            logo:publicHttps(item.logo || item.image || item.thumbnail)?.href || '',
+            geoRestricted:item.isGeoBlocked===true,_sources:sources});
+        }
+        list.sort((a,b)=>a.name.localeCompare(b.name));
+        backupCache.set(code,list);
+        return list;
+      } catch(err) {if(signal?.aborted)throw err;lastError=err;}
+    }
+    throw lastError || new Error('Live TV backup unavailable');
+  }
+  async function fallbackPage(country, query, page, signal) {
+    const channels=await backupCountry(country,signal);
+    const term=query.toLocaleLowerCase();
+    const all=term ? channels.filter(c=>(c.name+' '+c.category).toLocaleLowerCase().includes(term)) : channels;
+    const limit=48;
+    return {channels:all.slice((page-1)*limit,page*limit),count:all.length,hasMore:page*limit<all.length,backup:true};
   }
   function card(channel) {
     const b=node('button','zltv-card'); b.type='button'; b.setAttribute('aria-pressed', String(state.current?.id===channel.id));
@@ -59,13 +151,19 @@
     browse.textContent='Loading live channels…'; more.hidden=true;
     const url='/api/live-tv/channels?country='+encodeURIComponent(state.country)+'&page='+state.page+'&q='+encodeURIComponent(state.query);
     try {
-      const data=await fetchJSON(url,controller.signal);
+      let data;
+      try { data=await fetchJSON(url,controller.signal); }
+      catch(apiError) {
+        if(controller.signal.aborted)throw apiError;
+        try {data=await fallbackPage(state.country,state.query,state.page,controller.signal);}
+        catch {throw apiError;}
+      }
       if(job!==state.listJob)return;
       if(!append)grid.replaceChildren();
       for(const ch of data.channels || [])grid.append(card(ch));
       state.hasMore=Boolean(data.hasMore);
       more.hidden=!state.hasMore;
-      browse.textContent=data.count ? data.count+' available channels · '+humanCountry(state.country) : 'No compatible streams listed for '+humanCountry(state.country)+'. Try another location.';
+      browse.textContent=data.count ? data.count+' available channels · '+humanCountry(state.country)+(data.stale?' · Cached listings':data.backup?' · Backup feed':'') : 'No compatible streams listed for '+humanCountry(state.country)+'. Try another location.';
     } catch(err) {
       if(controller.signal.aborted || job!==state.listJob)return;
       browse.textContent=err.message || 'Unable to load live channels.';
@@ -142,7 +240,8 @@
     setMessage('Loading '+channel.name+'…');player.scrollIntoView({behavior:'smooth',block:'nearest'});
     const chosenCountry=state.country;
     try {
-      const data=await fetchJSON('/api/live-tv/channels/'+encodeURIComponent(chosenCountry)+'/'+channel.id+'/sources');
+      const data=Array.isArray(channel._sources) ? {sources:channel._sources} :
+        await fetchJSON('/api/live-tv/channels/'+encodeURIComponent(chosenCountry)+'/'+channel.id+'/sources');
       if(state.current?.id!==channel.id || state.country!==chosenCountry)return;
       state.sources=Array.isArray(data.sources)?data.sources:[];
       if(!state.sources.length)return setMessage('No playable source is available for this channel.');

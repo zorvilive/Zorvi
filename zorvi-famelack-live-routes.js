@@ -8,7 +8,13 @@
 const crypto = require('node:crypto');
 const countries = require('./assets/zorvi-live-countries.json');
 const countryMap = new Map(countries.map(x => [x.code, x.name]));
-const upstream = 'https://raw.githubusercontent.com/famelack/famelack-data/main/tv/';
+// A single upstream used to fail the entire country list when it timed out or
+// returned a different JSON envelope. Both addresses serve Famelack's public dataset.
+const upstreamRoots = Object.freeze([
+  'https://cdn.jsdelivr.net/gh/famelack/famelack-data@main/tv/',
+  'https://raw.githubusercontent.com/famelack/famelack-data/main/tv/'
+]);
+const MAX_BYTES = 30 * 1024 * 1024;
 const countryCache = new Map();
 const COUNTRY_TTL = 12 * 60 * 1000;
 const ERROR_TTL = 45 * 1000;
@@ -80,25 +86,72 @@ function sourcesFor(entry) {
   }
   return sources.slice(0, 5);
 }
-async function getJson(path) {
-  const response = await fetch(upstream + path, {
-    signal: AbortSignal.timeout(9000), redirect: 'error', headers: { Accept: 'application/json' }
-  });
-  if (!response.ok) throw new Error('Source HTTP ' + response.status);
+function unwrapChannels(data) {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === 'object') {
+    for (const key of ['channels', 'entries', 'items', 'data', 'results']) {
+      if (Array.isArray(data[key])) return data[key];
+      if (data[key] && Array.isArray(data[key].channels)) return data[key].channels;
+    }
+  }
+  throw new Error('Unrecognized country data format');
+}
+async function getJson(url, signal) {
+  const response = await fetch(url, { signal, redirect: 'follow',
+    headers: { Accept: 'application/json', 'User-Agent': 'Zorvi-LiveTV/1.1' } });
+  if (!response.ok) throw new Error('Feed HTTP ' + response.status);
   const size = Number(response.headers.get('content-length') || '0');
-  if (size > 8000000) throw new Error('Source too large');
-  return response.json();
+  if (size > MAX_BYTES) throw new Error('Feed exceeds size limit');
+  // A country file can be large. Limit total transfer even if content-length is absent.
+  let body;
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks = []; let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) { await reader.cancel().catch(() => {}); throw new Error('Feed exceeds size limit'); }
+      chunks.push(value);
+    }
+    const buffer = new Uint8Array(total); let offset = 0;
+    for (const part of chunks) { buffer.set(part, offset); offset += part.byteLength; }
+    body = new TextDecoder().decode(buffer);
+  } else {
+    body = await response.text();
+    if (Buffer.byteLength(body) > MAX_BYTES) throw new Error('Feed exceeds size limit');
+  }
+  return JSON.parse(body);
 }
 async function fetchCountry(code) {
-  let originalError;
-  for (const prefix of ['countries/', 'raw/countries/']) {
-    try {
-      const data = await getJson(prefix + code.toLowerCase() + '.json');
-      if (!Array.isArray(data)) throw new Error('Unexpected channel catalog format');
-      return data.slice(0, MAX_ENTRIES);
-    } catch (error) { originalError = error; }
+  const candidates = [];
+  // The official repository documents tv/countries/<2-letter-code>.json.
+  // Support the older raw/countries layout as a fallback for older snapshots.
+  for (const root of upstreamRoots) {
+    candidates.push(root + 'countries/' + code.toLowerCase() + '.json');
   }
-  throw originalError;
+  for (const root of upstreamRoots) {
+    candidates.push(root + 'raw/countries/' + code.toLowerCase() + '.json');
+  }
+  const failures = [];
+  // Race a CDN and the original GitHub host; one outage must not blank every country.
+  async function pair(urls) {
+    return Promise.any(urls.map(async url => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8500);
+      try { return unwrapChannels(await getJson(url, controller.signal)).slice(0, MAX_ENTRIES); }
+      catch (error) { failures.push(error.message); throw error; }
+      finally { clearTimeout(timer); }
+    }));
+  }
+  try { return await pair(candidates.slice(0, 2)); }
+  catch {
+    try { return await pair(candidates.slice(2)); }
+    catch {
+      const err = new Error('Live TV country feed unavailable');
+      err.reasons = failures.slice(0, 4); throw err;
+    }
+  }
 }
 function normaliseCountry(data, code) {
   const entries = new Map();
@@ -121,14 +174,28 @@ function normaliseCountry(data, code) {
 async function loadCountry(code) {
   const now = Date.now();
   const cached = countryCache.get(code);
-  if (cached && cached.until > now) return cached.promise;
-  const promise = fetchCountry(code).then(data => normaliseCountry(data, code));
-  countryCache.set(code, { until: now + COUNTRY_TTL, promise });
-  promise.catch(err => {
-    console.warn('Zorvi Famelack country ' + code + ': ' + err.message);
-    countryCache.set(code, { until: Date.now() + ERROR_TTL, promise: Promise.reject(err).catch(() => null) });
+  if (cached?.expires > now) {
+    if (cached.data) return { channels: cached.data, stale: false };
+    if (cached.promise) return cached.promise;
+    if (cached.lastGood) return { channels: cached.lastGood, stale: true };
+  }
+  const promise = fetchCountry(code).then(data => {
+    const channels = normaliseCountry(data, code);
+    countryCache.set(code, { data: channels, lastGood: channels,
+      expires: Date.now() + COUNTRY_TTL });
+    return { channels, stale: false };
+  }).catch(error => {
+    console.warn('Zorvi Live TV feed for ' + code + ': ' + error.message,
+      (error.reasons || []).join('; ').slice(0, 250));
+    // A stale last-good result is preferable to a blank page during an outage.
+    const lastGood = cached?.data || cached?.lastGood || null;
+    countryCache.set(code, { lastGood, expires: Date.now() + ERROR_TTL });
+    if (lastGood) return { channels: lastGood, stale: true };
+    throw error;
   });
-  if (countryCache.size > 36) countryCache.delete(countryCache.keys().next().value);
+  countryCache.set(code, { promise, lastGood: cached?.data || cached?.lastGood || null,
+    expires: now + ERROR_TTL });
+  if (countryCache.size > 40) countryCache.delete(countryCache.keys().next().value);
   return promise;
 }
 function validateCode(code) { return /^[A-Z]{2}$/.test(code) && countryMap.has(code); }
@@ -140,27 +207,28 @@ module.exports = function installFamelackLiveRoutes(app) {
     const code = str(req.query.country, 2).toUpperCase();
     if (!validateCode(code)) return res.status(400).json({error:'Choose a supported country.'});
     let channels;
-    try { channels = await loadCountry(code); }
-    catch { return res.status(503).json({error:'Channel directory is temporarily unavailable. Please try again.', channels:[]}); }
-    if (!channels) return res.status(503).json({error:'Channel directory is temporarily unavailable. Please try again.', channels:[]});
+    let stale = false;
+    try { ({ channels, stale } = await loadCountry(code)); }
+    catch { return res.status(503).json({ error:'Live TV listings could not load. Please try again.', channels:[], code:'UPSTREAM_UNAVAILABLE' }); }
+    if (!channels) return res.status(503).json({ error:'Live TV listings could not load. Please try again.', channels:[], code:'UPSTREAM_UNAVAILABLE' });
     const q = str(req.query.q, 80).toLocaleLowerCase();
     const match = q ? channels.filter(c => [c.name,c.category].join(' ').toLocaleLowerCase().includes(q)) : channels;
     const page = Math.min(100, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
     const limit = 48;
     const result = match.slice((page-1)*limit, page*limit).map(({sources, ...c}) => c);
     return res.set('Cache-Control', 'public, max-age=120').json({country:code, countryName: countryMap.get(code),
-      channels:result, page, hasMore:page*limit<match.length, count:match.length, source:'Famelack'});
+      channels:result, page, hasMore:page*limit<match.length, count:match.length, stale, source:'Famelack'});
   });
   app.get('/api/live-tv/channels/:country/:id/sources', async (req,res) => {
     const code = String(req.params.country || '').toUpperCase();
     const id = String(req.params.id || '');
     if (!validateCode(code) || !/^[a-f\d]{20}$/.test(id)) return res.status(404).json({error:'Channel not found.'});
     let channels;
-    try {channels = await loadCountry(code);} catch {return res.status(503).json({error:'Channel directory unavailable.'});}
+    try {({channels} = await loadCountry(code));} catch {return res.status(503).json({error:'Live TV listings are unavailable.'});}
     const channel = channels?.find(c=>c.id===id);
     if (!channel) return res.status(404).json({error:'Channel unavailable.'});
     return res.set('Cache-Control', 'no-store').json({ name:channel.name, country:code,
       geoRestricted:channel.geoRestricted, sources:channel.sources });
   });
 };
-module.exports._test = { sourcesFor, normaliseCountry, youtubeId, validateCode, streamType };
+module.exports._test = { sourcesFor, normaliseCountry, youtubeId, validateCode, streamType, fetchCountry, loadCountry, unwrapChannels };

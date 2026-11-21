@@ -27,7 +27,7 @@ jobs:
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 4 -type f -name sdkmanager | head -n 1)"
           test -n "$SDKMANAGER"
-          "$SDKMANAGER" 'platforms;android-37' 'build-tools;35.0.0'
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
@@ -49,7 +49,7 @@ jobs:
           test -s "$apk"
           unzip -t "$apk" | tail -1
           unzip -l "$apk" | grep -E 'lib/(armeabi-v7a|arm64-v8a)/libxul.so'
-          aapt dump badging "$apk" | grep "package: name='com.zorvi.tv.geckotest'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='com.zorvi.tv.geckotest'"
           ls -lh "$apk"
       - name: Upload standalone Fire TV test APK
         uses: actions/upload-artifact@v4

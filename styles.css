@@ -578,3 +578,50 @@ html[data-zorvi-layout='gallery'] .rail-track .poster-rating{font-size:10px}
   width: 0;
   height: 0;
 }
+
+
+/* Zorvi desktop header: More menu always renders in front of Get TV App.
+   The glass nav creates a stacking context, so the dropdown z-index alone
+   cannot elevate it above the later header actions sibling. */
+.topbar .topnav {
+  position:relative;
+  z-index:30;
+  overflow:visible;
+}
+.topbar .header-actions {
+  position:relative;
+  z-index:2;
+}
+.topbar .nav-more {
+  position:relative;
+}
+.topbar .nav-more-links {
+  z-index:40;
+  pointer-events:auto;
+}
+.topbar .nav-more[open] > summary {
+  background:linear-gradient(120deg,rgba(138,106,216,.45),rgba(204,120,207,.19));
+  border-color:rgba(229,179,255,.38);
+}
+
+/* Mid-sized desktop windows: two clean rows prevent nav items from
+   physically sitting under the Get TV App button. Keep the PC More menu. */
+@media (min-width:1121px) and (max-width:1570px) {
+  .topbar {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:'zorvi-brand zorvi-actions' 'zorvi-navigation zorvi-navigation';
+    align-items:center;
+    column-gap:12px;
+    row-gap:8px;
+  }
+  .topbar .brand { grid-area:zorvi-brand; justify-self:start; }
+  .topbar .header-actions { grid-area:zorvi-actions; justify-self:end; }
+  .topbar .topnav {
+    grid-area:zorvi-navigation;
+    justify-self:center;
+    width:max-content;
+    max-width:100%;
+    margin:0;
+  }
+}

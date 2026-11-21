@@ -676,6 +676,7 @@
     } else autoSourceActive = true;
     triedSources.add(source.provider);
     currentSource = source;
+    reportPlaybackState('unconfirmed');
     toggleSourceMenu(false);
     renderServers();
     const screen = overlay.querySelector('.zpv-screen');
@@ -929,6 +930,25 @@
     return panel;
   }
 
+  function reportWatchIdentity(eventName) {
+    if (!overlay || !mediaId) return;
+    const matched = /^(movie|tv)-([1-9]\d{0,9})$/.exec(mediaId);
+    if (!matched) return;
+    document.dispatchEvent(new CustomEvent(eventName, { detail: {
+      media_type: matched[1], media_id: Number(matched[2]),
+      season_number: matched[1] === 'tv' ? season : 0,
+      episode_number: matched[1] === 'tv' ? episode : 0,
+      title: mediaTitle
+    }}));
+  }
+
+  function reportPlaybackState(state) {
+    if (!overlay) return;
+    // A test clip is not evidence that the selected title is actually playing.
+    if (currentSource?.demo && state === 'playing') return;
+    document.dispatchEvent(new CustomEvent('zorvi:watch-playback-state', {detail:{state}}));
+  }
+
   function switchEpisode(nextSeason, nextEpisode, preferredProvider = currentSource?.provider) {
     const newSeason = episodeNumber(nextSeason);
     const newEpisode = episodeNumber(nextEpisode);
@@ -944,12 +964,15 @@
     overlay.querySelector('[data-episode=season]').value = String(season);
     overlay.querySelector('[data-episode=episode]').value = String(episode);
     overlay.querySelector('.zpv-episode-caption').textContent = `Season ${season} · Episode ${episode}`;
+    reportWatchIdentity('zorvi:watch-page-changed');
+    reportPlaybackState('unconfirmed');
     loadPreferredServer(preferredProvider);
     syncEpisodePicker?.();
   }
 
   function close() {
     if (!overlay) return;
+    document.dispatchEvent(new Event('zorvi:watch-page-closed'));
     stopMedia();
     overlay.remove();
     overlay = null;
@@ -1112,6 +1135,18 @@
     shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
+    reportWatchIdentity('zorvi:watch-page-opened');
+    // Native <video> events are trustworthy; external iframes must send an
+    // origin-checked provider event before we report playback as confirmed.
+    overlay.addEventListener('playing', event => {
+      if (event.target?.tagName === 'VIDEO') reportPlaybackState('playing');
+    }, true);
+    overlay.addEventListener('pause', event => {
+      if (event.target?.tagName === 'VIDEO') reportPlaybackState('paused');
+    }, true);
+    overlay.addEventListener('ended', event => {
+      if (event.target?.tagName === 'VIDEO') reportPlaybackState('ended');
+    }, true);
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
@@ -1131,9 +1166,12 @@
     if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
+      reportPlaybackState('playing');
     }
     if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
+      reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :
+        ['cinesrc:ended', 'vidcore:ended', 'ended'].includes(playbackEvent) ? 'ended' : 'unconfirmed');
     }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');

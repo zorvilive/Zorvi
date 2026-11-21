@@ -116,6 +116,12 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       ADD COLUMN IF NOT EXISTS last_page TEXT`);
     await query(`ALTER TABLE zorvi_user_activity
       ADD COLUMN IF NOT EXISTS last_device_label TEXT`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_media_title TEXT`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_media_type TEXT`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_media_id BIGINT`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_season_number INTEGER`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_episode_number INTEGER`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_playback_state TEXT`);
     // Per-type presence supports multiple kinds of devices concurrently.
     // It records a coarse type (e.g. Fire TV, Windows PC, iPhone), not a
     // trackable browser/device identifier; same-kind devices are grouped.
@@ -295,17 +301,37 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     const page = typeof req.body?.page === 'string' && allowedPages.has(req.body.page)
       ? req.body.page : null;
     const device = classifyDevice(req.get('user-agent'), page, req.get('referer'));
-    await query(`INSERT INTO zorvi_user_activity(user_id,last_seen_at,last_page,last_device_label)
-      VALUES($1,$2,$3,$5)
+    const mediaPage = ['movie_detail','series_detail','watch_movie','watch_series'].includes(page);
+    const mediaType = mediaPage ? ((page === 'movie_detail' || page === 'watch_movie') ? 'movie' : 'tv') : null;
+    // Store only the selected title for admin viewing, never an arbitrary URL or search term.
+    // Text is rendered with textContent by the admin UI.
+    const title = mediaPage && typeof req.body?.title === 'string'
+      ? req.body.title.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 160) || null : null;
+    const mediaId = mediaPage && Number.isSafeInteger(req.body?.media_id) &&
+      req.body.media_id > 0 && req.body.media_id <= 9999999999 ? req.body.media_id : null;
+    const watchPage = page === 'watch_movie' || page === 'watch_series';
+    const playbackState = watchPage && ['unconfirmed','playing','paused','ended'].includes(req.body?.playback_state)
+      ? req.body.playback_state : (watchPage ? 'unconfirmed' : mediaPage ? 'details' : null);
+    const season = mediaType === 'tv' && Number.isInteger(req.body?.season_number) &&
+      req.body.season_number >= 0 && req.body.season_number <= 999 ? req.body.season_number : null;
+    const episode = mediaType === 'tv' && Number.isInteger(req.body?.episode_number) &&
+      req.body.episode_number >= 0 && req.body.episode_number <= 9999 ? req.body.episode_number : null;
+    await query(`INSERT INTO zorvi_user_activity
+      (user_id,last_seen_at,last_page,last_device_label,last_media_title,last_media_type,
+       last_media_id,last_season_number,last_episode_number,last_playback_state)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
       ON CONFLICT(user_id) DO UPDATE SET
-        last_seen_at=GREATEST(zorvi_user_activity.last_seen_at,EXCLUDED.last_seen_at),
-        last_page=COALESCE(EXCLUDED.last_page,zorvi_user_activity.last_page),
-        last_device_label=EXCLUDED.last_device_label
-      WHERE zorvi_user_activity.last_seen_at < $4
-        OR zorvi_user_activity.last_device_label IS DISTINCT FROM EXCLUDED.last_device_label
-        OR (EXCLUDED.last_page IS NOT NULL
-            AND zorvi_user_activity.last_page IS DISTINCT FROM EXCLUDED.last_page)`,
-      [req.user.id, now, page, now - 45000, device.label]);
+        last_seen_at=EXCLUDED.last_seen_at,
+        last_page=EXCLUDED.last_page,
+        last_device_label=EXCLUDED.last_device_label,
+        last_media_title=EXCLUDED.last_media_title,
+        last_media_type=EXCLUDED.last_media_type,
+        last_media_id=EXCLUDED.last_media_id,
+        last_season_number=EXCLUDED.last_season_number,
+        last_episode_number=EXCLUDED.last_episode_number,
+        last_playback_state=EXCLUDED.last_playback_state
+      WHERE zorvi_user_activity.last_seen_at <= EXCLUDED.last_seen_at`,
+      [req.user.id, now, page, device.label,title,mediaType,mediaId,season,episode,playbackState]);
     await query(`INSERT INTO zorvi_user_device_presence
       (user_id,device_key,device_label,last_page,last_seen_at)
       VALUES($1,$2,$3,$4,$5)
@@ -538,7 +564,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         WHERE ${searchClause}`, [search]);
       total = Number(count.rows[0]?.total) || 0;
       const result = await query(`SELECT u.id, u.email, u.created_at, a.last_seen_at, a.last_page,
-        a.last_device_label,
+        a.last_device_label, a.last_media_title, a.last_media_type,
+        a.last_media_id, a.last_season_number, a.last_episode_number, a.last_playback_state,
         COALESCE((SELECT json_agg(json_build_object('label', d.device_label, 'last_seen_at', d.last_seen_at)
           ORDER BY d.last_seen_at DESC) FROM (
             SELECT dp.device_label, MAX(dp.last_seen_at) AS last_seen_at
@@ -589,6 +616,12 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         last_seen_at: statsUnavailable ? null :
           (row.last_seen_at == null ? null : Number(row.last_seen_at)),
         last_page: statsUnavailable ? null : (row.last_page || null),
+        last_media_title: statsUnavailable ? null : (row.last_media_title || null),
+        last_media_type: statsUnavailable ? null : (row.last_media_type || null),
+        last_media_id: statsUnavailable ? null : (row.last_media_id == null ? null : Number(row.last_media_id)),
+        last_season_number: statsUnavailable ? null : (row.last_season_number == null ? null : Number(row.last_season_number)),
+        last_episode_number: statsUnavailable ? null : (row.last_episode_number == null ? null : Number(row.last_episode_number)),
+        last_playback_state: statsUnavailable ? null : (row.last_playback_state || null),
         last_device_label: statsUnavailable ? null : (row.last_device_label || null),
         recent_devices: statsUnavailable ? [] : (Array.isArray(row.recent_devices) ?
           row.recent_devices.map(device => ({

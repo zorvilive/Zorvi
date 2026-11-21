@@ -12,12 +12,21 @@
   let lastAuthCheck = 0;
   let lastSuccessfulPing = 0;
   let lastSuccessfulPage = null;
+  let lastSignature = null;
+  let watchIdentity = null;
+  let playbackState = 'unconfirmed';
 
   function visible() { return document.visibilityState !== 'hidden'; }
   // Report a broad page category only. No search terms, movie titles, IDs,
   // email addresses, URL parameters, or browser/device identifiers.
   function pageCategory() {
     const path = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+    if (watchIdentity && document.querySelector('.zpv-overlay'))
+      return watchIdentity.media_type === 'tv' ? 'watch_series' : 'watch_movie';
+    if (document.querySelector('.zpv-overlay')) {
+      // Covers player-open cases where the click handler prevented URL routing.
+      return /^\/series\//.test(path) ? 'watch_series' : 'watch_movie';
+    }
     if (/^\/watch\/movie\/[1-9]\d{0,9}$/.test(path)) return 'watch_movie';
     if (/^\/watch\/tv\/[1-9]\d{0,9}$/.test(path)) return 'watch_series';
     if (/^\/movie\/[1-9]\d{0,9}$/.test(path)) return 'movie_detail';
@@ -37,6 +46,42 @@
     if (['/movies', '/series', '/anime', '/discover', '/trending', '/coming-soon'].includes(path)) return 'browse';
     return 'other';
   }
+  function currentMedia(page) {
+    if (!['movie_detail','series_detail','watch_movie','watch_series'].includes(page)) return {};
+    const watching = page === 'watch_movie' || page === 'watch_series';
+    const fallback = /^\/(?:movie|series|watch\/(?:movie|tv))\/([1-9]\d{0,9})\/?$/.exec(location.pathname);
+    const title = (watching ? watchIdentity?.title : null) ||
+      document.querySelector('#detailTitle')?.textContent?.trim() || '';
+    const data = {
+      title: String(title).slice(0,160),
+      media_type: page === 'watch_movie' || page === 'movie_detail' ? 'movie' : 'tv',
+      playback_state: watching ? playbackState : 'details'
+    };
+    if (watchIdentity && watching) {
+      data.media_id=watchIdentity.media_id;
+      data.season_number=watchIdentity.season_number;
+      data.episode_number=watchIdentity.episode_number;
+    } else if (fallback) data.media_id=Number(fallback[1]);
+    return data;
+  }
+
+  document.addEventListener('zorvi:watch-page-opened', event => {
+    watchIdentity=event.detail || null; playbackState='unconfirmed'; void ping(true);
+  });
+  document.addEventListener('zorvi:watch-page-changed', event => {
+    watchIdentity=event.detail || null; playbackState='unconfirmed'; void ping(true);
+  });
+  document.addEventListener('zorvi:watch-page-closed', () => {
+    watchIdentity=null; playbackState='unconfirmed'; void ping(true);
+  });
+  document.addEventListener('zorvi:watch-playback-state', event => {
+    if (!watchIdentity) return;
+    const next=event.detail?.state;
+    if (!['unconfirmed','playing','paused','ended'].includes(next)) return;
+    if (playbackState === next) return;
+    playbackState=next; void ping(true);
+  });
+
   async function checkSignIn() {
     if (checking || Date.now() - lastAuthCheck < 12000) return;
     checking = true;
@@ -48,23 +93,27 @@
     } catch (_) { /* Transient mobile/Wi-Fi failures are retried on the next tick. */ }
     finally { checking = false; }
   }
-  async function ping() {
+  async function ping(force = false) {
     if (!visible() || sending) return;
     if (!signedIn) await checkSignIn();
     if (!signedIn || !visible()) return;
     const page = pageCategory();
-    const interval = lastSuccessfulPage !== null && page !== lastSuccessfulPage ? PAGE_CHANGE_GAP : MIN_GAP;
+    const media = currentMedia(page);
+    const signature = JSON.stringify([page,media.title,media.media_id,media.season_number,media.episode_number,media.playback_state]);
+    const changed = signature !== lastSignature;
+    const interval = changed ? (force ? 0 : PAGE_CHANGE_GAP) : MIN_GAP;
     if (Date.now() - lastSuccessfulPing < interval) return;
     sending = true;
     try {
       const res = await fetch('/api/activity/ping', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({page})
+        body: JSON.stringify({page,...media})
       });
       if (res.ok) {
         lastSuccessfulPing = Date.now();
         lastSuccessfulPage = page;
+        lastSignature = signature;
       } // Never silence retries after a failed request.
       else if (res.status === 401) { signedIn = false; lastAuthCheck = 0; }
     } catch (_) { /* Network failure: keep trying, never interrupt playback. */ }

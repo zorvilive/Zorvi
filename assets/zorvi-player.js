@@ -103,6 +103,48 @@
     PROVIDERS.filter(p => p.host).map(p => p.host)
   );
 
+  // Zorvi Shield restricts what third-party embedded players can do to the
+  // surrounding website. It is NOT a browser extension and cannot filter ads
+  // rendered inside an unrelated origin or baked into media streams.
+  const SHIELD_PREFERENCE_KEY = 'zorvi:shield:mode';
+  const SHIELD_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock';
+  let shieldEnabled = (() => {
+    try { return localStorage.getItem(SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
+    catch (_) { return true; }
+  })();
+  function applyShieldToFrame(frame) {
+    if (!(frame instanceof HTMLIFrameElement)) return;
+    if (shieldEnabled) frame.setAttribute('sandbox', SHIELD_SANDBOX);
+    else frame.removeAttribute('sandbox');
+  }
+  function shieldControl() {
+    const toggle = button('', () => {
+      shieldEnabled = !shieldEnabled;
+      try { localStorage.setItem(SHIELD_PREFERENCE_KEY, shieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
+      update();
+      // A sandbox change only becomes effective after the iframe navigates.
+      // Reload the current embedded source intentionally, not the whole site.
+      const iframe = overlay?.querySelector('.zpv-screen iframe');
+      if (iframe) {
+        applyShieldToFrame(iframe);
+        iframe.src = iframe.src;
+        status(shieldEnabled
+          ? 'Shield enabled: pop-ups and page redirects are restricted. Player reloaded.'
+          : 'Compatibility mode: fewer iframe restrictions. Player reloaded.');
+      }
+    });
+    function update() {
+      toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
+      toggle.setAttribute('aria-pressed', String(shieldEnabled));
+      toggle.title = shieldEnabled
+        ? 'Restrict pop-ups and redirects from external players. Does not remove in-video ads.'
+        : 'Compatibility allows external players to open pop-ups or navigate; use only if playback requires it.';
+    }
+    toggle.classList.add('zpv-shield-toggle');
+    update();
+    return toggle;
+  }
+
   const DEMO = {
     provider: 'demo', name: 'Test player', group: 'Beta / Testing',
     kind: 'mp4',
@@ -685,11 +727,10 @@
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
+      // Set sandbox BEFORE src/navigation so an external provider cannot open
+      // popup tabs or navigate Zorvi while Shield is enabled.
+      applyShieldToFrame(frame);
       frame.src = frameUrl;
-      // NOTE: iframe sandbox is intentionally omitted for compatibility with
-      // external players that reject sandboxed embeds. An unsandboxed iframe
-      // can open popups and navigate visitors; keep this for local testing
-      // only until each provider's security and distribution rights are vetted.
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
       // Restore the browser's normal cross-origin referrer policy. Some embedded
       // players reject anonymous embed requests, especially in TV WebViews.
@@ -1104,6 +1145,7 @@
     menu.hidden = true;
     sourceAnchor.append(sourceButton, menu);
     actions.append(sourceAnchor,
+      shieldControl(),
       button('Find working source for me', startSourceFinder),
       button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),

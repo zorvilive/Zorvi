@@ -370,6 +370,14 @@
       if(src.type==='youtube'){
         video.hidden=true; embed.hidden=false;
         const frame=document.createElement('iframe');frame.title=state.current.name+' live broadcast';
+        // Shield limits external player pop-ups and unwanted top-page navigation.
+        // It cannot strip ads rendered within YouTube itself.
+        try {
+          if (localStorage.getItem('zorvi:shield:mode') !== 'compatibility')
+            frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock');
+        } catch (_) {
+          frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock');
+        }
         frame.loading='eager';frame.referrerPolicy='strict-origin-when-cross-origin';
         frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
         frame.src=src.url+(src.url.includes('?')?'&':'?')+'autoplay=1';

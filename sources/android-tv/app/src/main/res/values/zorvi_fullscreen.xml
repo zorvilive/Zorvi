@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NoActionBar removes "Zorvi Gecko Test" bar; windowBackground removes white flash. -->
+    <style name="ZorviFullscreenTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#090716</item>
+        <item name="android:colorAccent">#B88CFA</item>
+        <item name="android:statusBarColor">#090716</item>
+        <item name="android:navigationBarColor">#090716</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

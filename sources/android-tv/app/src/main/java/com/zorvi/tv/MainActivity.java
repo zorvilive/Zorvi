@@ -1,11 +1,22 @@
 package com.zorvi.tv;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
@@ -14,73 +25,200 @@ import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.GeckoView;
 
 /**
- * Side-by-side Fire TV video-rendering diagnostic: embedded GeckoView only.
- * The exact existing Zorvi /tv UI and embedded video sources stay on zorvi.live.
- * No browser bar, external browser, native substitute catalog, or website edits.
+ * Fullscreen Zorvi Fire TV app, with the GeckoView engine that rendered actual
+ * picture + audio on Fire OS 8.1.8.6. Same GeckoView version/settings/site.
+ * Only the Android window/theme and native loading overlay have changed.
  */
 public final class MainActivity extends Activity {
     private static final String SITE = "https://zorvi.live/tv";
+    private static final int BACKGROUND = Color.rgb(9, 7, 22);
     private static GeckoRuntime runtime;
+
+    private FrameLayout root;
+    private FrameLayout splash;
     private GeckoView view;
     private GeckoSession session;
+    private boolean finishedFirstPaint = false;
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void immersive() {
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    private TextView text(String value, int sp, int color, float spacing, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        v.setTextColor(color);
+        v.setLetterSpacing(spacing);
+        v.setGravity(Gravity.CENTER);
+        if (bold) v.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        return v;
+    }
+
+    private void showBrandedSplash() {
+        splash = new FrameLayout(this);
+        splash.setClickable(true);
+        splash.setFocusable(true);
+        splash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] { 0xff090617, 0xff1a102b, 0xff080816 }));
+        root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+
+        // Gentle lavender glow behind the logo; all views are Android-native.
+        View glow = new View(this);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setColors(new int[] { 0x598d50cf, 0x00211040 });
+        halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        halo.setGradientRadius(dp(210));
+        glow.setBackground(halo);
+        splash.addView(glow, new FrameLayout.LayoutParams(dp(420), dp(420), Gravity.CENTER));
+
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.VERTICAL);
+        center.setGravity(Gravity.CENTER_HORIZONTAL);
+        splash.addView(center, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        TextView symbol = text("✦", 47, 0xffd2a9ff, 0f, true);
+        center.addView(symbol, new LinearLayout.LayoutParams(-1, dp(68)));
+
+        TextView brand = text("ZORVI", 61, 0xfff7f1ff, .22f, true);
+        center.addView(brand, new LinearLayout.LayoutParams(dp(510), dp(90)));
+
+        TextView tagline = text("YOUR ENTERTAINMENT UNIVERSE", 14, 0xffc4abd9, .26f, false);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
+        tp.topMargin = dp(4);
+        center.addView(tagline, tp);
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(ColorStateList.valueOf(0xffc6a0ff));
+        LinearLayout.LayoutParams spin = new LinearLayout.LayoutParams(dp(42), dp(42));
+        spin.topMargin = dp(42);
+        spin.gravity = Gravity.CENTER_HORIZONTAL;
+        center.addView(spinner, spin);
+
+        TextView loading = text("PREPARING YOUR EXPERIENCE", 11, 0xffa998c7, .20f, false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(18);
+        center.addView(loading, lp);
+    }
+
+    private void hideSplashWhenRendered() {
+        if (finishedFirstPaint) return;
+        finishedFirstPaint = true;
+        if (root == null || splash == null) return;
+        final FrameLayout shown = splash;
+        // The contentful-paint event is the handoff, not a fixed load-duration guess.
+        root.postDelayed(() -> {
+            if (isFinishing() || splash != shown) return;
+            shown.animate().alpha(0f).setDuration(420)
+                    .withEndAction(() -> {
+                        if (root != null && shown.getParent() == root) root.removeView(shown);
+                        if (splash == shown) splash = null;
+                        if (view != null) view.requestFocus();
+                    }).start();
+        }, 240);
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        immersive();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BACKGROUND);
+        root.setFitsSystemWindows(false);
 
         view = new GeckoView(this);
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
-        setContentView(view);
+        root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        showBrandedSplash();
+
         if (runtime == null) runtime = GeckoRuntime.create(getApplicationContext());
 
+        // Identical Gecko engine + TV user agent + viewport to the version whose
+        // video and audio succeeded. Do NOT migrate the media playback engine.
         GeckoSessionSettings config = new GeckoSessionSettings.Builder()
                 .allowJavascript(true)
                 .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
                 .displayMode(GeckoSessionSettings.DISPLAY_MODE_FULLSCREEN)
-                // Existing TV site recognizes ZorviTV/ and gives TV-specific controls.
                 .userAgentOverride("Mozilla/5.0 (Android 11; TV; rv:160.0) Gecko/20100101 Firefox/160.0 ZorviTV/1.5 FireOS")
                 .build();
         session = new GeckoSession(config);
-        // GeckoView's own surface renders the page and fullscreen videos.
-        session.setContentDelegate(new GeckoSession.ContentDelegate() {});
+        session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onFirstContentfulPaint(GeckoSession page) {
+                runOnUiThread(() -> hideSplashWhenRendered());
+            }
+            @Override public void onFullScreen(GeckoSession page, boolean fullScreen) {
+                runOnUiThread(() -> immersive());
+            }
+        });
+        session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+            @Override public void onPageStop(GeckoSession page, boolean success) {
+                if (!success && !finishedFirstPaint) {
+                    runOnUiThread(() -> {
+                        if (splash == null) return;
+                        TextView error = text("CONNECTION UNAVAILABLE • CHECK YOUR NETWORK", 12,
+                                0xffffc4d9, .10f, false);
+                        FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(-1, -2,
+                                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                        pos.bottomMargin = dp(36);
+                        splash.addView(error, pos);
+                    });
+                }
+            }
+        });
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
             @Override public GeckoResult<Integer> onContentPermissionRequest(
-                    GeckoSession browser, ContentPermission permission) {
+                    GeckoSession page, ContentPermission permission) {
                 if (permission.permission == PERMISSION_AUTOPLAY_AUDIBLE ||
                         permission.permission == PERMISSION_AUTOPLAY_INAUDIBLE) {
-                    // Play comes from the TV remote and can be triggered by Zorvi's
-                    // CineSrc iframe adapter rather than a direct HTML click.
                     return GeckoResult.fromValue(ContentPermission.VALUE_ALLOW);
                 }
-                // Do not silently grant DRM, camera, mic, geolocation, etc.
                 return GeckoResult.fromValue(ContentPermission.VALUE_DENY);
             }
         });
         session.open(runtime);
         view.setSession(session);
         session.loadUri(SITE);
-        view.requestFocus();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) immersive();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        immersive();
     }
 
     @Override public void onBackPressed() {
         if (view == null) { super.onBackPressed(); return; }
-        // The existing Zorvi TV page closes the movie/episode overlay on Escape.
-        // Its in-app mode does not create a history entry for every overlay.
         long now = SystemClock.uptimeMillis();
         view.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE, 0));
         view.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE, 0));
     }
 
     @Override protected void onDestroy() {
+        if (splash != null) { splash.animate().cancel(); splash = null; }
         if (view != null) { view.releaseSession(); view = null; }
         if (session != null) { session.close(); session = null; }
+        root = null;
         super.onDestroy();
     }
 }

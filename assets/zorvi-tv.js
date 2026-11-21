@@ -8,11 +8,12 @@ let currentEpisode = 1;
 (() => {
   const embedOrigin = 'https://cinesrc.st';
   const trustedOrigins = new Set([
-    'https://cinesrc.st', 'https://vidlink.pro', 'https://vixsrc.to',
+    'https://cinesrc.st', 'https://stellar.rip', 'https://vidlink.pro',
+    'https://embedwave.cc', 'https://vidcore.org', 'https://vixsrc.to',
     'https://vidsrc.to', 'https://vidfast.vc', 'https://www.nontongo.win',
     'https://vidnest.fun'
   ]);
-  const defaultOrder = ['cinesrc', 'vidlink', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  const defaultOrder = ['cinesrc', 'stellar', 'vidlink', 'embedwave', 'vidcore', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
   const preferredKey = 'zorvi:tv:preferred-provider-v1';
   function preferredProvider() {
     try {
@@ -1040,9 +1041,16 @@ let currentEpisode = 1;
   }
 
   window.addEventListener('message', event => {
-    if (!embed || !activeMedia?.isConnected || event.origin !== embed.origin ||
-        event.source !== activeMedia.contentWindow || !event.data || typeof event.data !== 'object') return;
-    const data = embed.commandable ? event.data : event.data.type === 'PLAYER_EVENT' ? event.data.data : null;
+    if (!embed || !activeMedia?.isConnected || event.source !== activeMedia.contentWindow ||
+        !event.data || typeof event.data !== 'object') return;
+    const stellarBridge = activeMedia.dataset.zorviStellarBridge === '1';
+    // Only accept relayed Stellar events from the loaded same-origin bridge.
+    if (stellarBridge) {
+      if (event.origin !== location.origin || event.data.type !== 'ZORVI_STELLAR_EVENT' ||
+          event.data.payload?.type !== 'PLAYER_EVENT') return;
+    } else if (event.origin !== embed.origin) return;
+    const data = stellarBridge ? event.data.payload.data
+      : embed.commandable ? event.data : event.data.type === 'PLAYER_EVENT' ? event.data.data : null;
     if (!data || typeof data !== 'object') return;
     const { currentTime, duration } = data;
     const type = embed.commandable ? data.type : 'cinesrc:' + data.event;

@@ -11,6 +11,12 @@
   // title availability or distribution licenses. The iframe is created only
   // when the viewer selects a provider.
   const PROVIDERS = [
+    { id: 'stellar', name: 'Stellar', group: 'Premium', host: 'stellar.rip',
+      // Stellar's published API expects TMDB IDs and localized embed paths.
+      // Zorvi owns the next-episode prompt, so avoid a second one inside the embed.
+      path: (kind,id,s,e) => kind === 'movie'
+        ? `/en/watch/embed/movie/${id}?theme=9B8CFF&title=true&poster=true&autoPlay=false`
+        : `/en/watch/embed/tv/${id}-${s}-${e}?theme=9B8CFF&title=true&poster=true&autoPlay=false&nextButton=false&autoNext=false` },
     { id: 'cinesrc', name: 'CineSrc', group: 'Premium', host: 'cinesrc.st',
       path: (kind,id,s,e) => kind === 'movie'
         ? `/embed/movie/${id}?autoplay=true&continueprompt=false&autonext=false`
@@ -21,8 +27,6 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
     { id: 'vidcore', name: 'VidCore', group: 'Premium', host: 'vidcore.org',
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
-    { id: 'stellar', name: 'Stellar', group: 'Premium', host: 'stellar.rip',
-      path: (kind,id,s,e) => kind === 'movie' ? `/en/watch/embed/movie/${id}?theme=9B8CFF&autoPlay=false` : `/en/watch/embed/tv/${id}-${s}-${e}?theme=9B8CFF&autoPlay=false` },
     { id: 'vidsrc', name: 'VidSrc.to', group: 'More Servers', host: 'vidsrc.to',
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
     { id: 'vidfast', name: 'VidFast', group: 'More Servers', host: 'vidfast.vc',
@@ -112,12 +116,13 @@
     try { return localStorage.getItem(SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
     catch (_) { return true; }
   })();
-  // Some external providers cannot complete their video bootstrapping inside
-  // a sandboxed iframe. Preserve Shield for other Premium providers; CineSrc
-  // and More Servers use the compatibility embed path.
+  // All supported third-party embeds can require unrestricted iframe
+  // capabilities to load and use media storage in browser and TV WebViews.
+  // This is NOT ad blocking: third-party pop-ups/redirects may be possible.
+  // First-party native video remains outside this exception.
   function requiresCompatibilityEmbed(source) {
-    if (source?.provider === 'cinesrc') return true;
-    return PROVIDERS.some(provider => provider.id === source?.provider && provider.group === 'More Servers');
+    return source?.kind === 'iframe' &&
+      PROVIDERS.some(provider => provider.id === source.provider && Boolean(provider.host));
   }
   function applyShieldToFrame(frame, source = currentSource) {
     if (!(frame instanceof HTMLIFrameElement)) return;
@@ -132,10 +137,10 @@
     const toggle = overlay?.querySelector('.zpv-shield-toggle');
     if (!toggle) return;
     if (requiresCompatibilityEmbed(currentSource)) {
-      toggle.textContent = currentSource?.provider === 'cinesrc' ? '◈ CineSrc Compatibility' : '◈ Free Player Compatibility';
+      toggle.textContent = '◈ Player Compatibility';
       toggle.disabled = true;
       toggle.setAttribute('aria-pressed', 'false');
-      toggle.title = 'This provider uses an unrestricted embed for compatibility. External player pop-ups and redirects may be possible.';
+      toggle.title = 'This external player needs compatibility mode. Pop-ups and redirects controlled by the provider may remain possible.';
     } else {
       toggle.disabled = false;
       toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
@@ -233,6 +238,27 @@
     // Bound storage size so the cache remains small on mobile browsers.
     const entries = Object.entries(memory).slice(-160);
     try { localStorage.setItem(SOURCE_MEMORY_KEY, JSON.stringify(Object.fromEntries(entries))); } catch (_) {}
+  }
+  // Viewers can still explicitly choose any source. Stellar is the website
+  // default for signed-in users; anonymous viewers keep the guest sources.
+  const DEFAULT_WEBSITE_PROVIDER = 'stellar';
+  const WEBSITE_PREFERENCE_KEY = 'zorvi:preferred-server:v1';
+  const STELLAR_ORIGIN = 'https://stellar.rip';
+  function userPreferredProvider() {
+    try {
+      const provider = localStorage.getItem(WEBSITE_PREFERENCE_KEY);
+      return PROVIDERS.some(item => item.id === provider) ? provider : null;
+    } catch (_) { return null; }
+  }
+  function storeUserPreferredProvider(provider) {
+    if (!PROVIDERS.some(item => item.id === provider)) return;
+    try { localStorage.setItem(WEBSITE_PREFERENCE_KEY, provider); } catch (_) {}
+  }
+  function recentlyFailed(source) {
+    const state = readSourceMemory()[key()]?.[source.provider] || {};
+    const failure = Number(state.failureAt) || 0;
+    const success = Number(state.successAt) || 0;
+    return failure > success && Date.now() - failure < SOURCE_FAILURE_COOLDOWN_MS;
   }
   function smartSourceOrder(sources, preferredProvider) {
     const states = readSourceMemory()[key()] || {};
@@ -754,17 +780,19 @@
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
-      // Apply provider-specific frame restrictions before navigation.
-      // Other Premium providers preserve their existing Shield behavior.
+      // Configure iframe permissions and the referrer BEFORE navigation.
+      // Stellar requires a referrer and encrypted-media permission per its API.
+      // Compatibility sources must not inherit the old restrictive sandbox.
       applyShieldToFrame(frame, source);
-      frame.src = frameUrl;
-      frame.allow = 'autoplay; fullscreen; picture-in-picture';
-      // Restore the browser's normal cross-origin referrer policy. Some embedded
-      // players reject anonymous embed requests, especially in TV WebViews.
-      // This does not bypass any provider authorization or DRM.
+      frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;
+      frame.src = frameUrl;
+      if (source.provider === 'stellar') {
+        frame.addEventListener('load', () => initializeStellar(frame, source));
+      }
       screen.append(frame);
+      if (source.provider === 'stellar') initializeStellar(frame, source);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
       frame.addEventListener('error', () => { if (currentSource === source) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
@@ -861,7 +889,10 @@
           option.append(make('small', '', '🔒 FREE ACCOUNT'));
           option.addEventListener('click', openPremiumUnlock);
         } else option.addEventListener('click', () => {
-          if (tvPlayback && !source.demo) tvPlayback.setPreferredProvider?.(source.provider);
+          if (!source.demo) {
+            if (tvPlayback) tvPlayback.setPreferredProvider?.(source.provider);
+            else storeUserPreferredProvider(source.provider);
+          }
           play(source);
         });
         host.append(option);
@@ -869,15 +900,20 @@
     }
   }
 
-  function loadPreferredServer(preferredProvider) {
-    const sources = configuredForCurrent();
-    const accessible = sources.filter(item => !premiumLocked(item));
+  function initialSource(preferredProvider) {
+    const accessible = configuredForCurrent().filter(item => !premiumLocked(item));
     const tvPreference = tvPlayback?.preferredProvider?.();
-    const effectivePreference = tvPlayback ? (tvPreference || 'cinesrc') : preferredProvider;
-    // Prefer the viewer's explicit choice; on TV, CineSrc is the initial default.
-    // A provider is never assumed playable merely because an iframe loaded.
-    const source = (tvPlayback && accessible.find(item => item.provider === effectivePreference)) ||
+    const effectivePreference = tvPlayback
+      ? (tvPreference || preferredProvider || 'cinesrc')
+      : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
+    // Prefer the requested server unless a genuine error recently occurred.
+    // Loading an iframe is never proof that its video can play.
+    const preferred = accessible.find(item => item.provider === effectivePreference);
+    return (preferred && !recentlyFailed(preferred) ? preferred : null) ||
       smartSourceOrder(accessible, effectivePreference)[0];
+  }
+  function loadPreferredServer(preferredProvider) {
+    const source = initialSource(preferredProvider);
     if (source) {
       if (tvPlayback) { triedSources = new Set(); autoSourceActive = true; }
       play(source, Boolean(tvPlayback));
@@ -1224,14 +1260,30 @@
     });
   }
 
+  // Stellar provides an origin-bound event API, NOT a documented command API.
+  // We can observe play/pause/progress/ended, but must not pretend Zorvi's TV
+  // transport can seek or pause this third-party iframe remotely.
+  function initializeStellar(frame, source) {
+    if (source.provider !== 'stellar' || currentSource !== source ||
+        !frame.isConnected || frame.contentWindow !== overlay?.querySelector('.zpv-screen iframe')?.contentWindow) return;
+    try { frame.contentWindow.postMessage({ type: 'STELLAR_EMBED_INIT' }, STELLAR_ORIGIN); }
+    catch (_) { /* Provider may be unavailable; other sources remain selectable. */ }
+  }
+
   // Optional status updates, only if the currently loaded iframe sends them.
   window.addEventListener('message', event => {
     const iframe = overlay?.querySelector('.zpv-screen iframe');
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
+    if (currentSource.provider === 'stellar' && event.data.type === 'STELLAR_EMBED_READY') {
+      initializeStellar(iframe, currentSource);
+      return;
+    }
+    const stellarEvent = currentSource.provider === 'stellar' && event.data.type === 'PLAYER_EVENT'
+      ? event.data.data?.event : '';
     const playbackEvent = ['cinesrc', 'vidcore'].includes(currentSource.provider) ? event.data.type
-      : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : '';
+      : currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT' ? event.data.data?.event : stellarEvent;
     if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
@@ -1241,6 +1293,12 @@
       iframe.dataset.zorviPlayback = 'idle';
       reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :
         ['cinesrc:ended', 'vidcore:ended', 'ended'].includes(playbackEvent) ? 'ended' : 'unconfirmed');
+    }
+    if (currentSource.provider === 'stellar' && event.data.type === 'PLAYER_EVENT') {
+      if (stellarEvent === 'play') status('Stellar reports playback started.');
+      if (stellarEvent === 'ended') onEpisodeCompleted(currentSource);
+      // Only act on an explicit error, not a loading timeout or iframe load.
+      if (stellarEvent === 'error') autoRecoverFailedSource('Stellar reported an error.');
     }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');

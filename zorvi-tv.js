@@ -8,11 +8,27 @@ let currentEpisode = 1;
 (() => {
   const embedOrigin = 'https://cinesrc.st';
   const trustedOrigins = new Set([
-    'https://cinesrc.st', 'https://vidlink.pro', 'https://vixsrc.to',
+    'https://cinesrc.st', 'https://stellar.rip', 'https://vidlink.pro',
+    'https://embedwave.cc', 'https://vidcore.org', 'https://vixsrc.to',
     'https://vidsrc.to', 'https://vidfast.vc', 'https://www.nontongo.win',
     'https://vidnest.fun'
   ]);
-  const defaultOrder = ['cinesrc', 'vidlink', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  // CineSrc remains the first TV choice: its documented commands power
+  // Zorvi's Fire TV transport buttons. Stellar has events but no documented
+  // remote seek/play/pause command API; its native controls remain available.
+  const defaultOrder = ['cinesrc', 'stellar', 'vidlink', 'embedwave', 'vidcore',
+    'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  const preferredProviderKey = 'zorvi:tv:preferred-provider:v1';
+  function preferredProvider() {
+    try {
+      const name = localStorage.getItem(preferredProviderKey);
+      return defaultOrder.includes(name) ? name : null;
+    } catch (_) { return null; }
+  }
+  function setPreferredProvider(name) {
+    if (!defaultOrder.includes(name)) return;
+    try { localStorage.setItem(preferredProviderKey, name); } catch (_) {}
+  }
   const healthKey = 'zorvi:tv:source-health-v1';
   let movieQuality = '720';
   function providerHealth() {
@@ -38,6 +54,8 @@ let currentEpisode = 1;
       return (position < 0 ? 50 : position) - Math.max(-0.1, Math.min(0.1, score / 100));
     },
     recordSource,
+    preferredProvider,
+    setPreferredProvider,
     embedUrl(url) {
       if (url.origin === embedOrigin) {
         for (const [key, value] of Object.entries({ autonext: 'false',

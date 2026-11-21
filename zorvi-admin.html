@@ -17,6 +17,24 @@
 .request-panel{padding:23px}.request-heading{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.request-tools{display:flex;align-items:center;gap:9px;font-size:12px;color:#b8adc9}.request-tools select{min-height:39px;padding:8px 12px;border:1px solid #8d75ae77;border-radius:10px;color:#fff;background:#231c38;font:700 12px 'DM Sans',system-ui,sans-serif}
 .request-summary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 18px}.request-summary .count-pill{display:inline-flex;gap:7px;align-items:center;padding:5px 10px;border:1px solid #9f82c039;border-radius:999px;background:#2d234144;color:#d6c7ef;font-size:11px;font-weight:700}.request-summary .count-pill strong{color:#fff}.request-list{display:grid;gap:10px}.request-item{padding:16px 18px;border:1px solid #8c78b044;border-radius:14px;background:linear-gradient(115deg,#19172f,#121325);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.request-item h3{margin:4px 0 5px;font-size:17px;font-weight:780;overflow-wrap:anywhere}.request-meta{color:#aaa1bf;font-size:11px}.request-item .request-note{margin:8px 0 0;font-size:12px;color:#d1c5e0;white-space:pre-wrap;overflow-wrap:anywhere}.request-type{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#9fe5dd}.request-item-actions{display:flex;align-items:center;gap:10px}.request-state{font-size:10px;border-radius:20px;padding:5px 9px;background:#443359;color:#e7dcf9;font-weight:800;text-transform:capitalize}.request-item-actions select{min-width:125px;padding:9px 10px;border-radius:9px;border:1px solid #9c85b85c;color:#f4e9ff;background:#2b2540;font-size:12px;font-weight:650}.request-item-actions select:disabled{opacity:.55}.request-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:19px;color:#aca3bd;font-size:12px}.request-pagination>div{display:flex;gap:9px}.request-empty{padding:45px 18px;text-align:center;color:#b4abc7;border:1px dashed #8c7ba544;border-radius:14px}
 @media(max-width:750px){.request-item{grid-template-columns:1fr}.request-item-actions{justify-content:space-between}.request-heading{align-items:stretch}.request-pagination{flex-wrap:wrap}}
+
+/* Explicit account / guest / activity views: do not merge distinct identities into one table. */
+.admin-audience-tabs{display:flex;gap:7px;padding:5px;margin:0 0 16px;border:1px solid var(--border2);background:rgba(8,10,24,.6);border-radius:15px;overflow-x:auto}
+.admin-audience-tab{appearance:none;cursor:pointer;min-height:43px;padding:9px 16px;border:1px solid transparent;border-radius:11px;background:transparent;color:#b5aacb;white-space:nowrap;font:750 12px 'DM Sans',system-ui,sans-serif;transition:background .15s,color .15s}
+.admin-audience-tab:hover{color:#fff;background:#43336066}.admin-audience-tab:focus-visible{outline:2px solid #c2a0ff;outline-offset:1px}
+.admin-audience-tab[aria-selected="true"]{background:linear-gradient(130deg,#4c337e,#302447);color:#fff;border-color:#aa87e485;box-shadow:0 3px 12px #0907115c}
+.admin-audience-tab .audience-total{display:inline-block;font-size:10px;color:#cfc0ed;margin-left:5px}
+.admin-audience-view[hidden]{display:none!important}
+.admin-activity-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:19px 0}
+.admin-activity-metric{padding:15px 16px;border:1px solid var(--border2);border-radius:13px;background:#19182d}
+.admin-activity-metric span{display:block;color:#aba3bf;text-transform:uppercase;font-size:10px;font-weight:760;letter-spacing:.06em}
+.admin-activity-metric strong{display:block;font:750 26px/1.4 Outfit,system-ui,sans-serif;color:#f7f4ff;margin-top:6px}
+.admin-activity-table{width:100%;min-width:450px}
+.admin-activity-table td:last-child,.admin-activity-table th:last-child{text-align:right}
+.admin-activity-note{margin-top:13px;font-size:11px;color:#a9a0bd}
+@media(max-width:850px){.admin-activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.admin-audience-tab{flex:1;padding:9px 8px;font-size:11px}.admin-audience-tabs{gap:3px}.admin-activity-metric{padding:12px}.admin-activity-metric strong{font-size:23px}}
+@media(max-width:850px){.sidebar{max-width:100vw;overflow:hidden}.section-nav{width:100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.section-nav::-webkit-scrollbar{display:none}.nav-action{flex:0 0 auto}.main{max-width:100vw}body{overflow-x:hidden}}
 </style><style id="admin-member-tools-css">
 .member-actionset{display:flex;gap:6px;flex-wrap:wrap;min-width:280px}.member-actionset button{border:1px solid #74629b;background:#25213d;color:#e9deff;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700}.member-actionset button:hover,.member-actionset button:focus-visible{border-color:#dfb4ff;background:#3d2c67}.member-actionset .danger{border-color:#ae626f;color:#ffcbda}.member-role{display:inline-flex;margin-top:3px;padding:2px 8px;border-radius:12px;background:#302947;color:#e8d7ff;font-size:11px;font-weight:700}.member-role.owner{color:#fff0c1}.member-role.admin{color:#d7ceff}.member-role.member{color:#aaa7c2}.member-sessions{display:block;color:#b2a9ce;font-size:11px;margin-top:4px}.admin-audit{margin-top:18px}.admin-audit-list{max-height:350px;overflow:auto}.admin-audit-row{padding:11px 14px;border-bottom:1px solid #392f52;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.admin-audit-row small{color:#a8a0ba}.admin-notice{padding:12px 16px;margin:10px 0;border:1px solid #8066a8;border-radius:12px;background:#221b34;color:#ebe0ff}.admin-notice[hidden]{display:none}.admin-warning{color:#ffcad4;font-size:12px}.admin-owner-only[hidden]{display:none!important}
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
@@ -75,16 +93,33 @@
     <div id="zheList" class="zhe-list"><p>Loading collections…</p></div>
   </div>
 </section>
-<section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Search all registered accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search accounts or guest tags" autocomplete="off" aria-label="Search accounts or guest tags"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>WATCH TRACKER</th><th>JOINED</th><th class="admin-owner-only" id="memberActionsHeading" hidden>MANAGE</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div>
-<section class="panel guest-directory" id="guestDirectory" aria-label="Anonymous guest directory">
+<section id="usersPage" hidden aria-label="Users and activity">
+  <div class="admin-audience-tabs" role="tablist" aria-label="Audience category">
+    <button class="admin-audience-tab" id="audienceTabMembers" type="button" role="tab" aria-controls="audienceMembers" aria-selected="true" data-audience="members">Members <span class="audience-total" id="audienceMembersCount">—</span></button>
+    <button class="admin-audience-tab" id="audienceTabGuests" type="button" role="tab" aria-controls="audienceGuests" aria-selected="false" data-audience="guests" tabindex="-1">Guests <span class="audience-total" id="audienceGuestsCount">—</span></button>
+    <button class="admin-audience-tab" id="audienceTabActivity" type="button" role="tab" aria-controls="audienceActivity" aria-selected="false" data-audience="activity" tabindex="-1">Activity</button>
+  </div>
+  <div class="admin-audience-view" id="audienceMembers" role="tabpanel" aria-labelledby="audienceTabMembers"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Registered members</h2><p>Account details and last recorded activity. Guest visits are shown in their own tab.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search registered members" autocomplete="off" aria-label="Search registered members"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>WATCH TRACKER</th><th>JOINED</th><th class="admin-owner-only" id="memberActionsHeading" hidden>MANAGE</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div></div>
+  <div class="admin-audience-view" id="audienceGuests" role="tabpanel" aria-labelledby="audienceTabGuests" hidden><section class="panel guest-directory" id="guestDirectory" aria-label="Anonymous guest directory">
   <div class="panel-heading"><div><div class="small-kicker">VISITORS WITHOUT ACCOUNTS</div>
-  <h2>Browsing as Guest</h2><p>Read-only browser tags and visible watch-page time (not playback time). After sign-in or registration, activity transfers to the account.</p></div></div>
+  <h2>Guest visitors</h2><p>Read-only visitor tags, most recent page and watch-page activity. Returning browsers keep their guest tag; registration transfers activity to the account.</p></div><label class="search"><span>⌕</span><input id="guestSearch" type="search" maxlength="80" placeholder="Search guest tags" autocomplete="off" aria-label="Search guest tags"></label></div>
   <div class="table-scroll"><table><thead><tr><th>GUEST TAG</th><th>LAST SEEN</th><th>DEVICE</th><th>PAGE / PAGE TIME</th><th>FIRST VISIT</th></tr></thead>
   <tbody id="guestRows"><tr><td colspan="5">Loading guests…</td></tr></tbody></table></div>
-  <div class="table-footer"><span id="guestDirectoryCount">—</span></div>
+  <div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="guestDirectoryCount" role="status">—</span><span class="admin-pagination"><button class="refresh" id="guestsPrev" type="button" aria-label="Previous guests page" disabled>← Previous</button> <span id="guestsPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="guestsNext" type="button" aria-label="Next guests page" disabled>Next →</button></span></div>
+</section></div>
+  <div class="admin-audience-view" id="audienceActivity" role="tabpanel" aria-labelledby="audienceTabActivity" hidden>
+    <section class="panel"><div class="panel-heading"><div><div class="small-kicker">SEPARATE ACTIVITY REPORTS</div><h2>Members vs guests</h2><p>Unique browser guest tags and registered accounts recorded during each UTC day.</p></div><span class="tiny-pill">7 DAYS</span></div>
+      <div class="admin-activity-grid">
+        <div class="admin-activity-metric"><span>Members active today</span><strong id="audienceRegisteredToday">—</strong></div>
+        <div class="admin-activity-metric"><span>Guests active today</span><strong id="audienceGuestsToday">—</strong></div>
+        <div class="admin-activity-metric"><span>Members active now</span><strong id="audienceRegisteredNow">—</strong></div>
+        <div class="admin-activity-metric"><span>Guests active now</span><strong id="audienceGuestsNow">—</strong></div>
+      </div>
+      <div class="table-scroll"><table class="admin-activity-table"><thead><tr><th>DAY (UTC)</th><th>REGISTERED MEMBERS</th><th>GUEST TAGS</th><th>TOTAL ACTIVE</th></tr></thead><tbody id="audienceDailyRows"><tr><td colspan="4">Loading daily activity…</td></tr></tbody></table></div>
+      <p class="admin-activity-note">Today and active-now totals count guest browser identities separately from registered accounts. These aren't guaranteed unique people. Guest activity is transferred on sign-in or account creation.</p>
+    </section>
+  </div>
 </section>
-</section>
-
 <section id="requestsPage" hidden aria-label="Requested movies and series">
   <div class="panel request-panel">
     <div class="panel-heading request-heading">
@@ -103,7 +138,7 @@
 /* Zorvi admin app. Every number comes from the protected, authenticated API. */
 (() => {
   const $ = id => document.getElementById(id);
-  const state = { overview: null, users: [], guests: [], guestTotal: 0, tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0, owner: false, actionBusy: false, requestsPage: 1, requestsPages: 1, requestLoading: false };
+  const state = { overview: null, users: [], guests: [], guestTotal: 0, guestPage: 1, guestPages: 1, guestRequest: 0, audience: 'members', tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0, owner: false, actionBusy: false, requestsPage: 1, requestsPages: 1, requestLoading: false };
   const num = value => Number(value) || 0;
   const integer = value => value == null ? '—' : new Intl.NumberFormat('en-US').format(num(value));
   const watchTime = seconds => {
@@ -256,6 +291,20 @@
     $('completedEpisodes').textContent=integer(c.completed_episodes);
     $('savedTitles').textContent=integer(c.saved_titles);
     $('trackedViewers').textContent=integer(c.page_viewers);
+    $('audienceMembersCount').textContent=integer(c.registered_users);
+    $('audienceGuestsCount').textContent=integer(c.guest_users);
+    $('audienceRegisteredToday').textContent=integer(c.registered_active_today);
+    $('audienceGuestsToday').textContent=integer(c.guest_active_today);
+    $('audienceRegisteredNow').textContent=integer(c.registered_active_now);
+    $('audienceGuestsNow').textContent=integer(c.guest_active_now);
+    const dailyBody=$('audienceDailyRows');dailyBody.replaceChildren();
+    const dailyRows=Array.isArray(data.daily)?data.daily:[];
+    if(!dailyRows.length){const tr=el('tr'),td=el('td','','Daily activity unavailable');td.colSpan=4;tr.append(td);dailyBody.append(tr);}
+    else for(const d of [...dailyRows].reverse()){
+      const tr=el('tr');
+      tr.append(el('td','',d.day),el('td','',integer(d.registered_active)),el('td','',integer(d.guest_active)),el('td','',integer(d.active_users)));
+      dailyBody.append(tr);
+    }
     const days=Array.isArray(data.daily)?data.daily:[];
     const max=Math.max(1,...days.map(d=>num(d.active_users)));
     const chart=$('activityChart'); chart.replaceChildren();
@@ -378,8 +427,7 @@
   function renderGuests(){
     const tbody=$('guestRows');tbody.replaceChildren();
     if(!state.guests.length){
-      const tr=el('tr');const td=el('td','', 'No guests match this search.');
-      td.colSpan=5;tr.append(td);tbody.append(tr);
+      const tr=el('tr');const td=el('td','','No guests match this search.');td.colSpan=5;tr.append(td);tbody.append(tr);
     }
     for(const guest of state.guests){
       const tr=el('tr');const label=el('td');
@@ -394,18 +442,29 @@
       if(Number(guest.page_seconds)>0)page.append(el('div','sub',`Watch pages: ${watchTime(guest.page_seconds)}`));
       tr.append(label,last,device,page,el('td','',dateText(guest.created_at)));tbody.append(tr);
     }
-    $('guestDirectoryCount').textContent=`${integer(state.guestTotal)} guest tag(s) · Showing the 40 most recent matching guests`;
+    const start=state.guestTotal ? (state.guestPage-1)*40+1 : 0;
+    const end=Math.min(state.guestTotal, (state.guestPage-1)*40+state.guests.length);
+    $('guestDirectoryCount').textContent=`Showing ${start}–${end} of ${integer(state.guestTotal)} guest tags`;
+    $('guestsPageLabel').textContent=`Page ${state.guestPage} of ${state.guestPages}`;
+    $('guestsPrev').disabled=state.guestPage<=1;
+    $('guestsNext').disabled=state.guestPage>=state.guestPages;
   }
-  async function loadGuests(){
+  async function loadGuests(page=state.guestPage){
+    if(state.adminReady) await state.adminReady;
+    const request=++state.guestRequest;
+    const q=$('guestSearch').value.trim();
     try{
-      const q=$('userSearch').value.trim();
-      const data=await api('/api/admin/guests?' + new URLSearchParams({q}));
-      if(q!==$('userSearch').value.trim())return;
+      const data=await api('/api/admin/guests?' + new URLSearchParams({q,page:String(page)}));
+      if(request!==state.guestRequest || q!==$('guestSearch').value.trim())return;
       state.guests=Array.isArray(data.guests)?data.guests:[];
       state.guestTotal=Number(data.total)||0;
+      state.guestPage=Number(data.page)||page;
+      state.guestPages=Number(data.pages)||1;
+      $('audienceGuestsCount').textContent=integer(state.guestTotal);
       renderGuests();
     }catch(e){
-      state.guests=[];state.guestTotal=0;renderGuests();
+      if(request!==state.guestRequest)return;
+      state.guests=[];state.guestTotal=0;state.guestPage=1;state.guestPages=1;renderGuests();
       $('guestDirectoryCount').textContent=`Guest statistics unavailable: ${e.message}`;
     }
   }
@@ -413,7 +472,6 @@
     if(state.adminReady) await state.adminReady;
     const request=++state.usersRequest;
     const query=$('userSearch').value.trim();
-    void loadGuests();
     try {
       const result=await api('/api/admin/users?' + new URLSearchParams({page:String(page),q:query}));
       if(request!==state.usersRequest || query!==$('userSearch').value.trim())return;
@@ -430,6 +488,20 @@
       renderUsers();error(`Could not load users: ${e.message}`);
     }
   }
+  function switchAudience(audience){
+    if(!['members','guests','activity'].includes(audience))return;
+    state.audience=audience;
+    const mapping={members:'audienceMembers',guests:'audienceGuests',activity:'audienceActivity'};
+    for(const [value,id] of Object.entries(mapping)){
+      $(id).hidden=value!==audience;
+      const button=document.querySelector(`[data-audience="${value}"]`);
+      button.setAttribute('aria-selected',String(value===audience));
+      button.tabIndex=value===audience?0:-1;
+    }
+    if(audience==='members')void loadUsers(state.page);
+    if(audience==='guests')void loadGuests(state.guestPage);
+    if(audience==='activity' && state.overview)renderOverview(state.overview);
+  }
   async function refresh(){
     if(state.busy)return;
     state.busy=true;const btn=$('refreshBtn');btn.disabled=true;
@@ -439,7 +511,7 @@
       state.overview=data;
       renderOverview(data);
       const unavailable=Array.isArray(data.unavailable)?[...data.unavailable]:[];
-      if(state.tab==='users') await loadUsers(state.page);
+      if(state.tab==='users') {if(state.audience==='members')await loadUsers(state.page);else if(state.audience==='guests')await loadGuests(state.guestPage);}
       if(state.tab==='requests') await loadRequests(state.requestsPage);
       if(state.tab==='playback') await window.zorviLoadPlayback?.();
       if(state.tab==='homepage') await window.zorviLoadHomepage?.();
@@ -461,7 +533,7 @@
       button.classList.toggle('selected',selected);
       if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
     });
-    if(tab==='users'){ clearError(); await loadUsers(1); if(state.owner)void loadAudit(); }
+    if(tab==='users'){ clearError(); switchAudience(state.audience); if(state.owner)void loadAudit(); }
     if(tab==='requests'){ clearError(); await loadRequests(1); }
     if(tab==='playback'){ clearError(); await window.zorviLoadPlayback?.(); }
     if(tab==='homepage'){ clearError(); await window.zorviLoadHomepage?.(); }
@@ -469,6 +541,20 @@
   document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{void switchTab(button.dataset.tab);}));
   let searchTimer;
   $('userSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{void loadUsers(1);},250);});
+  $('guestSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{void loadGuests(1);},250);});
+  $('guestsPrev').addEventListener('click',()=>{if(state.guestPage>1)void loadGuests(state.guestPage-1);});
+  $('guestsNext').addEventListener('click',()=>{if(state.guestPage<state.guestPages)void loadGuests(state.guestPage+1);});
+  document.querySelectorAll('[data-audience]').forEach(button=>{
+    button.addEventListener('click',()=>switchAudience(button.dataset.audience));
+    button.addEventListener('keydown',event=>{
+      if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+      event.preventDefault();
+      const order=['members','guests','activity'];let index=order.indexOf(button.dataset.audience);
+      index=(index+(event.key==='ArrowRight'?1:order.length-1))%order.length;
+      const target=document.querySelector(`[data-audience="${order[index]}"]`);
+      switchAudience(order[index]);target.focus();
+    });
+  });
   $('usersPrev').addEventListener('click',()=>{if(state.page>1)void loadUsers(state.page-1);});
   $('usersNext').addEventListener('click',()=>{if(state.page<state.pages)void loadUsers(state.page+1);});
   $('requestStatus').addEventListener('change',()=>{void loadRequests(1);});

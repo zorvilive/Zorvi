@@ -515,6 +515,10 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         FROM generate_series(6, 0, -1) AS offsets(n)
       )
       SELECT d.day::text AS day,
+        (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day) AS registered_active,
+        (SELECT COUNT(*)::integer FROM zorvi_guest_daily gd
+            JOIN zorvi_guests g ON g.id=gd.guest_id
+            WHERE gd.day=d.day AND g.converted_user_id IS NULL) AS guest_active,
         ((SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day)
           + (SELECT COUNT(*)::integer FROM zorvi_guest_daily gd
             JOIN zorvi_guests g ON g.id=gd.guest_id
@@ -571,6 +575,9 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
   // guest tag never grants access to its private cookie or account sessions.
   app.get('/api/admin/guests', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    const rawPage = Number(req.query.page);
+    const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(100000, rawPage)) : 1;
+    const limit = 40;
     const counts = await query(`SELECT COUNT(*)::integer AS total FROM zorvi_guests
       WHERE converted_user_id IS NULL AND
         ($1='' OR POSITION(LOWER($1) IN LOWER(tag))>0)`, [q]);
@@ -581,9 +588,12 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         FROM zorvi_guest_watch_page_time w WHERE w.guest_id=zorvi_guests.id) AS page_seconds
       FROM zorvi_guests WHERE converted_user_id IS NULL
         AND ($1='' OR POSITION(LOWER($1) IN LOWER(tag))>0)
-      ORDER BY last_seen_at DESC LIMIT 40`, [q]);
+      ORDER BY last_seen_at DESC LIMIT $2 OFFSET $3`, [q, limit, (page-1)*limit]);
+    const total = counts.rows[0]?.total || 0;
     res.json({
-      total: counts.rows[0]?.total || 0,
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
       guests: entries.rows.map(row => ({
         tag: row.tag, created_at: Number(row.created_at),
         last_seen_at: Number(row.last_seen_at), last_page: row.last_page,

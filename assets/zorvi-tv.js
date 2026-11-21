@@ -1068,7 +1068,7 @@ let currentEpisode = 1;
     } else if (type === 'cinesrc:error') {
       embed.playing = false;
       clearTimeout(embed.timeout);
-      transport.status.textContent = 'Video couldn’t start. Open More to retry.';
+      transport.status.textContent = 'CineSrc reported a playback error. Choose Retry to reopen this episode.';
       syncPlayState();
     } else if (!['cinesrc:timeupdate', 'cinesrc:loadedmetadata', 'cinesrc:seeked'].includes(type)) return;
     if (Number.isFinite(currentTime) && currentTime >= 0) embed.time = currentTime;
@@ -1237,6 +1237,14 @@ let currentEpisode = 1;
       if (menu.hidden) servers.focus({ preventScroll: true });
     }, 'Servers');
     servers.id = 'tvServerButton';
+    // Retry is available directly on the remote-control bar; do not require
+    // navigating to the hidden website toolbar or switching to an unsupported server.
+    const retry = control(footer, 'Retry current video', () => {
+      const existing = overlay?.querySelector('.zpv-actions > button:nth-child(3)');
+      if (existing) existing.click();
+      else transport.status.textContent = 'Retry is unavailable. Select Servers.';
+    }, '↻ Retry');
+    retry.id = 'tvRetryPlayback';
     if (overlay.querySelector('[data-episode=episode]')) {
       const episodes = control(footer, 'Choose season and episode', () => {
         const open = !overlay.classList.contains('tv-episodes-open');
@@ -1306,8 +1314,8 @@ let currentEpisode = 1;
       const current = embed;
       embed.timeout = setTimeout(() => {
         if (embed === current && !embed.playing) {
-          status.textContent = 'Playback not confirmed. Press Play, Servers or Try Next.';
-          if (embed.commandable && !embed.ready) status.textContent = 'Source not ready. Choose Servers or Try Next.';
+          status.textContent = 'Playback not confirmed. Press Play or Retry.';
+          if (embed.commandable && !embed.ready) status.textContent = 'CineSrc not ready. Press Retry or Back.';
           syncPlayState();
         }
       }, 15000);

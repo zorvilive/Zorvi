@@ -153,9 +153,55 @@
   // A successful iframe load never counts as playback. Only HTML5 'playing',
   // an origin-checked supported provider message, or explicit user confirmation counts.
   const SOURCE_MEMORY_KEY = 'zorvi:verified-sources:v1';
+  const SOURCE_GLOBAL_KEY = 'zorvi:provider-reliability:v1';
+  let activeAttempt = null;
+  let attemptsCounter = 0;
   const SOURCE_FAILURE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
   const SOURCE_SUCCESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   let automaticRecoveryTried = new Set();
+  // Only first-party session-authenticated evidence is stored by the server.
+  // A loaded external iframe is not a playback start. Player-origin messages
+  // and native <video> playing events are reported separately from viewer input.
+  function telemetry(event, source, startupMs = null) {
+    if (!source || source.demo || !activeAttempt || activeAttempt.provider !== source.provider ||
+        (!tvPlayback && !premiumSignedIn)) return;
+    const match = /^(movie|tv)-([1-9]\d*)$/.exec(mediaId || '');
+    if (!match) return;
+    const payload = { provider: source.provider, event, attempt_id: activeAttempt.id,
+      media_type: match[1], media_id: Number(match[2]), season: match[1] === 'tv' ? season : 0,
+      episode: match[1] === 'tv' ? episode : 0,
+      device: tvPlayback ? 'fire_tv' : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'web' };
+    if (startupMs !== null) payload.startup_ms = Math.round(Math.max(0, Math.min(300000, startupMs)));
+    fetch('/api/playback/events', {method:'POST', credentials:'same-origin', keepalive:true,
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
+      .catch(() => {}); // Telemetry must never interfere with actual playback.
+  }
+  function newAttempt(source) {
+    const randomId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
+      : (Date.now().toString(16).padStart(12,'0') + (++attemptsCounter).toString(16).padStart(4,'0'));
+    activeAttempt = {id:randomId,provider:source.provider, since:performance.now(),
+      confirmed:false, failed:false, buffering:false};
+    telemetry('selected',source);
+  }
+  function verifiedStart(source, manuallyConfirmed=false) {
+    if (!activeAttempt || activeAttempt.provider !== source?.provider || activeAttempt.confirmed) return;
+    activeAttempt.confirmed = true;
+    telemetry(manuallyConfirmed ? 'user_confirmed' : 'confirmed_start',source,performance.now()-activeAttempt.since);
+  }
+  function recordPlaybackFailure(source, type) {
+    if (!activeAttempt || activeAttempt.provider !== source?.provider || activeAttempt.failed) return;
+    activeAttempt.failed = true;
+    telemetry(type, source);
+  }
+  function rememberGlobalOutcome(source, success) {
+    if (!source || source.demo) return;
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(SOURCE_GLOBAL_KEY) || '{}') || {}; } catch (_) {}
+    const entry = all[source.provider] || {success:0,failure:0};
+    entry[success ? 'success' : 'failure'] = Math.min(100,Math.max(0,Number(entry[success ? 'success' : 'failure']) || 0)+1);
+    all[source.provider] = entry;
+    try { localStorage.setItem(SOURCE_GLOBAL_KEY,JSON.stringify(all)); } catch (_) {}
+  }
   function readSourceMemory() {
     try {
       const parsed = JSON.parse(localStorage.getItem(SOURCE_MEMORY_KEY) || '{}');
@@ -197,6 +243,8 @@
   function smartSourceOrder(sources, preferredProvider) {
     const states = readSourceMemory()[key()] || {};
     const now = Date.now();
+    let global = {};
+    try { global = JSON.parse(localStorage.getItem(SOURCE_GLOBAL_KEY) || '{}') || {}; } catch (_) {}
     const scored = sources.map((source, index) => {
       const state = states[source.provider] || {};
       const success = Number(state.successAt) || 0;
@@ -204,8 +252,10 @@
       const cooling = failure > success && now - failure < SOURCE_FAILURE_COOLDOWN_MS;
       const verified = success > failure && now - success < SOURCE_SUCCESS_MAX_AGE_MS;
       // Explicit episode carryover is only a tie-breaker, below proven per-title success.
+      const g = global[source.provider] || {};
+      const globalEvidence = Math.min(5, Number(g.success) || 0) - Math.min(5, Number(g.failure) || 0);
       const score = (cooling ? -1000 : 0) + (verified ? 100 : 0) +
-        (!cooling && source.provider === preferredProvider ? 10 : 0) - index / 100;
+        (!cooling && source.provider === preferredProvider ? 10 : 0) + globalEvidence - index / 100;
       return { source, score };
     });
     return scored.sort((a, b) => b.score - a.score).map(item => item.source);
@@ -216,6 +266,8 @@
     const failed = currentSource;
     rememberSource(failed, false);
     automaticRecoveryTried.add(failed.provider);
+    recordPlaybackFailure(failed, 'provider_error');
+    rememberGlobalOutcome(failed, false);
     const options = smartSourceOrder(configuredForCurrent().filter(item =>
       !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)));
     if (!options.length) {
@@ -224,6 +276,7 @@
     }
     const next = options[0];
     automaticRecoveryTried.add(next.provider);
+    telemetry('switch', failed);
     status(`${reason || 'Source failed.'} Switching to ${next.name || next.provider}…`);
     play(next, false);
   }
@@ -231,7 +284,7 @@
   function hideUnconfirmedHelp() { overlay?.querySelector('.zpv-auto-help')?.remove(); overlay?.querySelector('.zpv-finder-strip')?.remove(); }
   function sourceFinderNext(reason) {
     if (!overlay) return;
-    const options = configuredForCurrent().filter(item => !item.demo && !premiumLocked(item) && !sourceFinderTried.has(item.provider));
+    const options = smartSourceOrder(configuredForCurrent().filter(item => !item.demo && !premiumLocked(item) && !sourceFinderTried.has(item.provider)));
     const next = options[0];
     if (!next) {
       sourceFinderActive = false;
@@ -240,6 +293,7 @@
     }
     sourceFinderActive = true;
     sourceFinderTried.add(next.provider);
+    if (currentSource) telemetry('switch', currentSource);
     play(next, false);
     status(`${reason || 'Checking another configured source.'} ${next.name || next.provider} selected.`);
   }
@@ -283,10 +337,19 @@
       if (sourceFinderActive) sourceFinderNext('Trying'); else startSourceFinder();
     });
     find.classList.add('primary');
+    actions.append(button('↻ Retry', () => retryCurrentSource()));
     actions.append(find);
+    if (!sourceFinderActive) actions.append(button('Not playing', () => {
+      if (currentSource !== source) return;
+      recordPlaybackFailure(source, 'reported_failure');
+      rememberSource(source, false);
+      rememberGlobalOutcome(source, false);
+      status('Thanks for reporting. Trying the next available source.');
+      startSourceFinder();
+    }));
     if (sourceFinderActive) actions.append(button('This one works', () => {
       sourceFinderActive = false;
-      rememberSource(source, true);
+      markSourceStarted(source, true);
       hideUnconfirmedHelp();
       status(`${source.name || source.provider} saved as working for this title.`);
     }));
@@ -313,7 +376,12 @@
     if (autoSourceTimer) clearTimeout(autoSourceTimer);
     autoSourceTimer = null;
   }
-  function markSourceStarted(source) {
+  function markSourceStarted(source, manuallyConfirmed = false) {
+    verifiedStart(source, manuallyConfirmed);
+    if (activeAttempt && activeAttempt.provider === source?.provider && !activeAttempt.savedSuccess) {
+      activeAttempt.savedSuccess = true;
+      rememberGlobalOutcome(source, true);
+    }
     hideUnconfirmedHelp();
     cancelSourceTimer();
     rememberSource(source, true);
@@ -558,7 +626,7 @@
     const actions = make('div', 'zpv-unavailable-actions');
     const change = button('Find working source for me', startSourceFinder);
     change.classList.add('zpv-primary');
-    const retry = button('↻ Retry this source', () => play(failedSource));
+    const retry = button('↻ Retry this source', () => { if (currentSource === failedSource) retryCurrentSource(); else play(failedSource); });
     actions.append(change, retry);
     panel.append(actions);
     screen.append(panel);
@@ -692,6 +760,13 @@
       continueToNext(provider);
     },NEXT_EPISODE_DELAY_SECONDS*1000);
   }
+  function retryCurrentSource() {
+    const target = currentSource;
+    if (!target) return loadPreferredServer();
+    telemetry('retry', target);
+    status(`Retrying ${target.name || target.provider}…`);
+    play(target, false);
+  }
   function play(source, automatic = false) {
     if (!overlay) return;
     if (premiumLocked(source)) { openPremiumUnlock(); return; }
@@ -704,6 +779,7 @@
     } else autoSourceActive = true;
     triedSources.add(source.provider);
     currentSource = source;
+    newAttempt(source);
     reportPlaybackState('unconfirmed');
     toggleSourceMenu(false);
     renderServers();
@@ -730,6 +806,7 @@
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected &&
             frame.src === frameUrl) {
+          telemetry('embed_loaded', source); // Load is NOT successful playback.
           status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
         }
       }, { once: true });
@@ -774,7 +851,13 @@
       if (mediaId?.startsWith('tv-')) onEpisodeCompleted(source);
       else status('Playback ended.');
     });
-    video.addEventListener('waiting', () => status('Buffering… You can retry or switch to another configured source.'));
+    video.addEventListener('waiting', () => {
+      if (activeAttempt && activeAttempt.provider === source.provider && !activeAttempt.buffering) {
+        activeAttempt.buffering = true;
+        telemetry('buffering', source);
+      }
+      status('Buffering… You can retry or switch to another configured source.');
+    });
     video.addEventListener('playing', () => { markSourceStarted(source); status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'); });
     video.addEventListener('error', () => {
       if (autoSourceActive) nextSource('Video failed.');
@@ -814,6 +897,14 @@
         const option = make('button', 'zpv-source', name);
         option.type = 'button';
         option.dataset.provider = source.provider;
+        const evidence = readSourceMemory()[key()]?.[source.provider] || {};
+        const confirmedAt = Number(evidence.successAt) || 0;
+        const failedAt = Number(evidence.failureAt) || 0;
+        if (confirmedAt > failedAt && Date.now() - confirmedAt < SOURCE_SUCCESS_MAX_AGE_MS) {
+          option.append(make('small','','✓ Worked for this title'));
+        } else if (recentlyFailed(source)) {
+          option.append(make('small','','⚠ Recently failed'));
+        }
         option.setAttribute('aria-pressed', String(currentSource?.provider === source.provider && currentSource?.url === source.url));
         if (premiumLocked(source)) {
           option.classList.add('zpv-source-locked');
@@ -826,6 +917,7 @@
             if (tvPlayback) tvPlayback.setPreferredProvider?.(source.provider);
             else storeUserPreferredProvider(source.provider);
           }
+          if (currentSource && currentSource.provider !== source.provider) telemetry('switch', currentSource);
           play(source);
         });
         host.append(option);
@@ -839,14 +931,13 @@
     const effectivePreference = tvPlayback
       ? (tvPreference || 'cinesrc')
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
-    // Prefer the requested server unless a genuine error recently occurred.
-    // Loading an iframe is never proof that its video can play.
+    // Manual choices win unless their own provider explicitly failed recently.
+    // Otherwise reuse sources confirmed for THIS title before the website default.
     const preferred = accessible.find(item => item.provider === effectivePreference);
-    // TV's explicit CineSrc preference must override stale failure records
-    // left behind by earlier provider builds.
-    if (tvPlayback && preferred) return preferred;
-    return (preferred && !recentlyFailed(preferred) ? preferred : null) ||
-      smartSourceOrder(accessible, effectivePreference)[0];
+    if (tvPlayback && preferred) return preferred; // CineSrc only: remote commands.
+    const explicit = preferredProvider || userPreferredProvider();
+    if (explicit && preferred && !recentlyFailed(preferred)) return preferred;
+    return smartSourceOrder(accessible, effectivePreference)[0];
   }
   function loadPreferredServer(preferredProvider) {
     const source = initialSource(preferredProvider);
@@ -1018,6 +1109,7 @@
     overlay = null;
     syncEpisodePicker = null;
     currentSource = null;
+    activeAttempt = null;
     const detail = $('detailOverlay');
     if (hiddenDetail && detail) detail.hidden = false;
     else document.body.classList.remove('modal-open');
@@ -1148,7 +1240,7 @@
     if (tvPlayback) findSourceButton.hidden = configuredForCurrent().length < 2;
     actions.append(sourceAnchor,
       findSourceButton,
-      button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),
+      button('↻ Retry', retryCurrentSource),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
     toolbar.append(state, actions);

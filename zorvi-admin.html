@@ -33,8 +33,10 @@
 
 <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
 <script src="/assets/zorvi-invites.js?v=1" defer></script>
-<link rel="stylesheet" href="/assets/zorvi-responsive.css?v=20261120-allpages-v1"></head><body class="zresp zresp-admin">
-<div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button><button type="button" class="nav-action" data-tab="requests"><span>✧</span> Requests <b id="requestNavCount" class="request-nav-count" hidden>0</b></button></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
+<link rel="stylesheet" href="/assets/zorvi-responsive.css?v=20261120-allpages-v1"><style>
+.playback-panel{padding:24px}.playback-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.playback-tools label{color:#aaa1bf;font-size:12px}.playback-tools select{min-height:40px;background:#282039;border:1px solid #9b84bf70;color:#fff;border-radius:10px;padding:8px 12px;font:inherit}.playback-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}.playback-summary>div{border:1px solid #af96dd33;border-radius:13px;padding:15px 17px;background:linear-gradient(140deg,#28204080,#13172a)}.playback-summary small{display:block;color:#b9aaca;font-size:11px}.playback-summary strong{display:block;font-size:26px;margin-top:4px;color:#f4eeff;font-weight:800}.playback-updated{color:#a7e9d9;font-size:12px;margin:10px 0}.playback-note{color:#b6aacc;font-size:12px;line-height:1.6;margin-top:19px}.playback-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}.playback-table th,.playback-table td{text-align:left;padding:12px 13px;border-bottom:1px solid #ffffff16}.playback-table th{color:#d0bfff;font-size:10px;letter-spacing:.02em}.playback-table td{color:#e5dcef}.playback-table tr:hover td{background:#8d6cc113}@media(max-width:850px){.playback-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.playback-panel{padding:15px}}@media(max-width:480px){.playback-summary{gap:7px}.playback-summary>div{padding:12px}.playback-summary strong{font-size:21px}}
+</style><script src="/assets/zorvi-playback-admin.js?v=phase1-20261121" defer></script></head><body class="zresp zresp-admin">
+<div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button><button type="button" class="nav-action" data-tab="playback"><span>▶</span> Playback</button><button type="button" class="nav-action" data-tab="requests"><span>✧</span> Requests <b id="requestNavCount" class="request-nav-count" hidden>0</b></button></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
 <div class="main"><div class="topbar"><div class="path">ZORVI <span>/</span> ADMIN STUDIO <span>/</span> <span id="breadcrumb">OVERVIEW</span></div><div class="top-actions"><span class="private-label"><span class="status-dot"></span> PRIVATE ACCESS</span><button class="refresh" id="refreshBtn" type="button">↻ Refresh</button></div></div>
 <header class="page-header"><div><div class="eyebrow">INSIDE YOUR UNIVERSE <span>✦</span> REAL-TIME INSIGHTS</div><h1 id="pageTitle">Control room<em>.</em></h1><p id="pageSubtitle">Your platform at a glance. Real accounts, activity and time on watch pages.</p></div><div class="updated"><span class="pulse-dot"></span><span id="lastUpdated">Loading live data…</span></div></header><div class="error" id="error" role="alert" hidden></div>
 <section id="overviewPage" aria-label="Admin dashboard overview"><div class="stat-grid">
@@ -45,6 +47,23 @@
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active members across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active members</span><span class="muted">Registration counts shown below each day</span></div></section>
 <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
 <section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most visited watch pages</h2><p>Sorted by time spent on watch pages</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading watch-page activity…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active counts require a signed-in browser with a visible tab. Watch-page time measures how long signed-in members keep a movie or episode viewer open in a visible tab, even if playback never starts. It is <strong>not actual playback time</strong>. Hidden tabs and closed viewing pages stop the timer.</p></section>
+<section id="playbackPage" hidden aria-label="Playback reliability and server health">
+  <div class="panel playback-panel">
+    <div class="panel-heading"><div><div class="small-kicker">PLAYBACK HEALTH</div><h2>Server reliability</h2><p>Measured from first-party playback events. A loaded external iframe is not proof that a movie started.</p></div>
+      <div class="playback-tools"><label for="playbackDays">Period</label><select id="playbackDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select><button class="refresh" id="playbackRefresh" type="button">↻ Refresh</button></div></div>
+    <div class="playback-summary">
+      <div><small>Source selections</small><strong id="pbSelections">—</strong></div>
+      <div><small>Confirmed starts</small><strong id="pbStarted">—</strong></div>
+      <div><small>Provider errors</small><strong id="pbErrors">—</strong></div>
+      <div><small>Viewer reports</small><strong id="pbReports">—</strong></div>
+      <div><small>Retries</small><strong id="pbRecovery">—</strong></div>
+      <div><small>Reporting members</small><strong id="pbMembers">—</strong></div>
+    </div>
+    <p id="playbackUpdated" class="playback-updated" role="status">Loading playback diagnostics…</p>
+    <div class="table-scroll"><table class="playback-table"><thead id="playbackTableHead"></thead><tbody id="playbackTableBody"><tr><td>Loading…</td></tr></tbody></table></div>
+    <p class="playback-note">Only signed-in sessions are counted. External embeds may not report video starts or buffering; these remain unverified, not failed. A viewer confirmation is shown separately from a verified play event. Average start time is measured only where the player reports a start. Raw diagnostics are automatically deleted after 30 days.</p>
+  </div>
+</section>
 <section id="usersPage" hidden aria-label="Users and activity"><div class="panel user-panel"><div class="panel-heading users-heading"><div><div class="small-kicker">ACCOUNT DIRECTORY</div><h2>Members and activity</h2><p>Search all registered accounts. Private to your administrator account.</p></div><label class="search"><span>⌕</span><input id="userSearch" type="search" maxlength="120" placeholder="Search by email or name" autocomplete="off" aria-label="Search accounts"></label></div><div class="table-scroll"><table><thead><tr><th>MEMBER</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>WATCH TRACKER</th><th>JOINED</th><th class="admin-owner-only" id="memberActionsHeading" hidden>MANAGE</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Loading accounts…</td></tr></tbody></table></div><div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="userCount" role="status">Loading…</span><span class="admin-pagination"><button class="refresh" id="usersPrev" type="button" aria-label="Previous page" disabled>← Previous</button> <span id="usersPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="usersNext" type="button" aria-label="Next page" disabled>Next →</button></span></div></div></section>
 <section id="requestsPage" hidden aria-label="Requested movies and series">
   <div class="panel request-panel">
@@ -364,6 +383,7 @@
       const unavailable=Array.isArray(data.unavailable)?[...data.unavailable]:[];
       if(state.tab==='users') await loadUsers(state.page);
       if(state.tab==='requests') await loadRequests(state.requestsPage);
+      if(state.tab==='playback') await window.zorviLoadPlayback?.();
       $('serviceStatus').textContent=unavailable.length?'Some metrics unavailable':'Connected to Zorvi';
       $('lastUpdated').textContent=`Updated ${new Date(data.as_of).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
       if(unavailable.length)error(`Some statistics could not be loaded (${unavailable.join(', ')}). Your available figures are shown. Check Render logs for the underlying database error.`);
@@ -371,12 +391,12 @@
     finally{state.busy=false;btn.disabled=false;}
   }
   async function switchTab(tab){
-    if(!['overview','users','requests'].includes(tab))return;
+    if(!['overview','users','requests','playback'].includes(tab))return;
     state.tab=tab;
-    $('overviewPage').hidden=tab!=='overview';$('usersPage').hidden=tab!=='users';$('requestsPage').hidden=tab!=='requests';
-    $('pageTitle').innerHTML=tab==='overview'?'Control room<em>.</em>':tab==='users'?'Your community<em>.</em>':'Title requests<em>.</em>';
-    $('pageSubtitle').textContent=tab==='overview'?'Your platform at a glance. Real accounts, activity and time on watch pages.':tab==='users'?'Your signed-in members and time on watch pages, securely stored in Zorvi.':'Review the movies and TV series your viewers want to see.';
-    $('breadcrumb').textContent=tab==='overview'?'OVERVIEW':tab==='users'?'USERS':'REQUESTS';
+    $('overviewPage').hidden=tab!=='overview';$('usersPage').hidden=tab!=='users';$('requestsPage').hidden=tab!=='requests';$('playbackPage').hidden=tab!=='playback';
+    $('pageTitle').innerHTML=tab==='overview'?'Control room<em>.</em>':tab==='users'?'Your community<em>.</em>':tab==='playback'?'Playback health<em>.</em>':'Title requests<em>.</em>';
+    $('pageSubtitle').textContent=tab==='overview'?'Your platform at a glance. Real accounts, activity and time on watch pages.':tab==='users'?'Your signed-in members and time on watch pages, securely stored in Zorvi.':tab==='playback'?'Confirmed starts, provider errors and viewer recovery for the last 7 or 30 days.':'Review the movies and TV series your viewers want to see.';
+    $('breadcrumb').textContent=tab==='overview'?'OVERVIEW':tab==='users'?'USERS':tab==='playback'?'PLAYBACK':'REQUESTS';
     document.querySelectorAll('[data-tab]').forEach(button=>{
       const selected=button.dataset.tab===tab;
       button.classList.toggle('selected',selected);
@@ -384,6 +404,7 @@
     });
     if(tab==='users'){ clearError(); await loadUsers(1); if(state.owner)void loadAudit(); }
     if(tab==='requests'){ clearError(); await loadRequests(1); }
+    if(tab==='playback'){ clearError(); await window.zorviLoadPlayback?.(); }
   }
   document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{void switchTab(button.dataset.tab);}));
   let searchTimer;

@@ -529,6 +529,9 @@ if (!process.env.DATABASE_URL) {
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler
   });
+  const playbackDiagnostics = require('./zorvi-playback-routes')({
+    app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
+  });
 
   const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb });
 
@@ -585,6 +588,7 @@ if (!process.env.DATABASE_URL) {
     await initDatabase();
     await initPasswordReset();
     await admin.initialize();
+    await playbackDiagnostics.initialize();
     await initializeRetention();
     await social.init();
     await query('ALTER TABLE zorvi_watch_progress ADD COLUMN IF NOT EXISTS continue_hidden BOOLEAN NOT NULL DEFAULT FALSE');

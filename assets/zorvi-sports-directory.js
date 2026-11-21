@@ -72,7 +72,7 @@
   }
 
   function listingUrl() {
-    const url = new URL('/sports', location.origin);
+    const url = new URL('/sports-ppv', location.origin);
     if (view !== 'all') url.searchParams.set('view', view);
     if (sport) url.searchParams.set('sport', sport);
     return url;

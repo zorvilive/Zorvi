@@ -1,5 +1,5 @@
 'use strict';
-/* Web/mobile Live TV only. No route changes to /tv, /sports, or native APK APIs.
+/* Web/mobile Live TV only. Canonical page /livetv; legacy /sports redirects. /tv and APK APIs are unchanged.
  * Existing Famelack/IPTV-org streams retain priority unless the owner marks an
  * approved source verified. DaddyLive directory access needs an API key and
  * playback permission; TheTVApp.st does not expose a documented channel API.
@@ -189,6 +189,29 @@ function publicRow(c,programmes) {
     guide:guideFor(c,programmes)};
 }
 module.exports=function installWebLiveRoutes(app) {
+  // Mounted before the legacy /sports and /live-tv handlers in server.js.
+  // Keep the public web URL stable on both the Render and custom domains.
+  const webPage = path.join(__dirname, 'zorvi-web-live.html');
+  const legacySportsPage = path.join(__dirname, 'zorvi-sports.html');
+  const querySuffix = req => {
+    const url = new URL(req.originalUrl, 'http://localhost');
+    return url.search;
+  };
+  app.get(['/livetv', '/livetv/'], (_req, res) => {
+    res.set('Cache-Control', 'no-store').sendFile(webPage);
+  });
+  app.get(['/live-tv', '/live-tv/'], (req, res) => {
+    res.set('Cache-Control', 'no-store').redirect(302, '/livetv' + querySuffix(req));
+  });
+  app.get(['/sports', '/sports/'], (req, res) => {
+    // Existing bookmarked event links still work on the preserved sports page.
+    const legacyEvent = ['watch', 'view', 'sport'].some(k => Object.prototype.hasOwnProperty.call(req.query || {}, k));
+    const dest = legacyEvent ? '/sports-ppv' : '/livetv';
+    res.set('Cache-Control', 'no-store').redirect(302, dest + querySuffix(req));
+  });
+  app.get(['/sports-ppv', '/sports-ppv/'], (_req, res) => {
+    res.set('Cache-Control', 'no-store').sendFile(legacySportsPage);
+  });
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
   app.get('/api/web-live/channels',async(req,res)=>{
     const country=clean(req.query.country,3).toUpperCase();

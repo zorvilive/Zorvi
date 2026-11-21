@@ -48,7 +48,7 @@
     if (path.startsWith('/party')) return 'watch_party';
     if (path.startsWith('/profile')) return 'profile';
     if (path === '/admin' || path === '/live/admin') return 'admin';
-    if (['/live', '/sports'].includes(path)) return 'live';
+    if (['/live', '/livetv', '/live-tv', '/sports', '/sports-ppv'].includes(path)) return 'live';
     if (['/lists', '/my-list'].includes(path)) return 'lists';
     if (path === '/music') return 'music';
     if (path === '/help') return 'help';

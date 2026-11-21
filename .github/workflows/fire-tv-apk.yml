@@ -32,6 +32,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Check download server and installation page syntax
+        run: |
+          node --check server.js
+          node --check assets/tv-install-center.js
       - name: Compile Android TV APK
         working-directory: sources/android-tv
         run: gradle --no-daemon --stacktrace :app:assembleDebug

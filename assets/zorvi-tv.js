@@ -560,9 +560,10 @@ let currentEpisode = 1;
       recent = [];
       for (const row of progress.results || []) {
         const key = row.media_type + '-' + row.media_id;
-        if (seen.has(key)) continue;
+        if (seen.has(key) || row.completed || row.continue_hidden ||
+            !(row.duration_seconds > 0 && row.position_seconds >= 5 &&
+              row.position_seconds / row.duration_seconds < 0.93)) continue;
         seen.add(key);
-        if (row.completed || row.continue_hidden) continue;
         recent.push({ type:row.media_type, id:Number(row.media_id), name:row.title, poster:row.poster_path,
           season:row.season_number, episode:row.episode_number, episodeName:row.episode_title,
           time:row.position_seconds, duration:row.duration_seconds, resume:true,

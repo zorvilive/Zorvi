@@ -127,6 +127,8 @@
   const panel = $('releaseBell');
   let followed = new Set();
   let episodeRows = [];
+  let notices = [];
+  let notifyPreferences = {email_weekly:false,email_available:false};
   let version = 0;
   let pendingFollow = false;
   let unavailable = 0;
@@ -151,34 +153,43 @@
       host.append(row);
     }
   }
-  const seenKey = () => 'zorvi-release-seen:' + (currentUser?.id || 'guest');
   function render() {
-    const aired = episodeRows.filter(ep => ep.status === 'aired').reverse();
-    let seen = [];
-    try { seen = JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch {}
-    const count = aired.filter(ep => !Array.isArray(seen) || !seen.includes(ep.key)).length;
+    const unread = notices.filter(ep => ep.unread);
+    const count = unread.length;
     bell.querySelector('.notice-dot').hidden = count === 0;
-    bell.setAttribute('aria-label', count ? 'Notifications, ' + count + ' new episodes' : 'Notifications');
+    bell.setAttribute('aria-label', count ? `Notifications, ${count} unread episode updates` : 'Notifications');
     const empty = unavailable ? 'Some release dates could not be loaded. Try again later.' :
       followed.size ? 'No episodes in this window.' : 'Follow a show to see its releases here.';
     episodeLinks($('upcomingReleases'), episodeRows.filter(ep => ep.status === 'upcoming'), empty);
-    episodeLinks($('releaseNotices'), aired, currentUser ? empty : 'Sign in to see episode updates.');
+    episodeLinks($('releaseNotices'), notices, currentUser ? empty : 'Sign in to see episode updates.');
     $('followCalendar').hidden = !currentUser;
     if (!currentUser) $('followedTitles').replaceChildren();
     if (unavailable) $('releaseStatus').textContent = 'Some release dates are temporarily unavailable.';
+    const digest = $('releaseDigest');
+    if (digest) {
+      digest.checked = Boolean(notifyPreferences.email_weekly);
+      digest.disabled = !currentUser || !notifyPreferences.email_available;
+      const hint = $('releaseDigestHint');
+      if(hint) hint.textContent = notifyPreferences.email_available
+        ? 'One optional email per week about newly announced episodes.'
+        : 'Email updates are not configured. In-site notifications still work.';
+    }
   }
   async function refresh() {
     const request = ++version;
     if (!currentUser) {
-      followed = new Set(); episodeRows = []; unavailable = 0;
+      followed = new Set(); episodeRows = []; notices = []; unavailable = 0;
+      notifyPreferences = {email_weekly:false,email_available:false};
       updateButton(); render(); return;
     }
     try {
       const [shows, feed] = await Promise.all([api('/api/follows'), api('/api/releases')]);
       if (request !== version) return;
       followed = new Set(shows.ids);
-      episodeRows = feed.results;
-      unavailable = feed.unavailable;
+      episodeRows = feed.results || [];
+      notices = feed.notifications || [];
+      notifyPreferences = feed.preferences || {email_weekly:false,email_available:false};
+      unavailable = feed.unavailable || 0;
       $('releaseStatus').textContent = '';
     } catch {
       if (request !== version) return;
@@ -213,8 +224,28 @@
     panel.showModal();
     await refresh();
     if (!panel.open || !currentUser) return;
-    try { localStorage.setItem(seenKey(), JSON.stringify(episodeRows.filter(ep => ep.status === 'aired').map(ep => ep.key))); } catch {}
-    render();
+    const keys = notices.filter(ep => ep.unread).map(ep => ep.key);
+    if (!keys.length) return;
+    try {
+      await api('/api/notifications/read', 'POST', { keys });
+      for (const ep of notices) if (keys.includes(ep.key)) ep.unread = false;
+      render();
+    } catch {
+      $('releaseStatus').textContent = 'Could not save notification read status. Try again later.';
+    }
+  });
+  const digest = $('releaseDigest');
+  if (digest) digest.addEventListener('change',async () => {
+    const requested = digest.checked;
+    digest.disabled = true;
+    try {
+      const result = await api('/api/notifications/preferences','PUT',{email_weekly:requested});
+      notifyPreferences = result.preferences;
+      $('releaseStatus').textContent = requested ? 'Weekly emails enabled.' : 'Weekly emails disabled.';
+    } catch (error) {
+      digest.checked = !requested;
+      $('releaseStatus').textContent = error.message;
+    } finally { render(); }
   });
   $('releaseClose').addEventListener('click', () => panel.close());
   $('followingShows').addEventListener('click', async () => {
@@ -239,4 +270,6 @@
   updateButton();
   render();
   void refresh();
+  // The server also refreshes metadata periodically; client refresh is for the visible bell.
+  setInterval(() => { if (!document.hidden && currentUser) void refresh(); }, 15*60*1000);
 })();

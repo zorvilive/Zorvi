@@ -32,14 +32,14 @@
     const name = document.createElement('strong');
     name.textContent = row.title || 'Untitled';
     const detail = document.createElement('span');
-    const episode = kind === 'tv' ? `S${row.season_number} · E${row.episode_number}` : 'Movie';
+    const episode = kind === 'tv' ? `S${row.season_number} · E${row.episode_number}${row.episode_title ? ' · ' + row.episode_title : ''}` : 'Movie';
     detail.textContent = row.duration_seconds > 0 && row.position_seconds >= 5
-      ? `${episode} · ${Math.floor(row.position_seconds / 60)} min in` : episode;
+      ? `${episode} · Resume at ${Math.floor(row.position_seconds / 60)} min · ${Math.round(100*row.position_seconds/row.duration_seconds)}%` : episode;
     label.append(name, detail);
     if (row.duration_seconds > 0) {
       const progress = document.createElement('progress');
       progress.max = row.duration_seconds;
-      progress.value = row.position_seconds;
+      progress.value = Math.min(row.position_seconds, row.duration_seconds);
       progress.setAttribute('aria-label', 'Playback progress');
       label.append(progress);
     }
@@ -51,7 +51,7 @@
     if (!continueItems) return;
     const version = ++refreshVersion;
     try {
-      const response = await fetch('/api/progress', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      const response = await fetch('/api/progress/continue', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (version !== refreshVersion) return;
       if (response.status === 401) {
         signedIn = false;
@@ -185,6 +185,30 @@
     return typeof authReady !== 'undefined' && authReady ? Boolean(currentUser) : signedIn;
   }
 
+  // Secure time data from providers that expose a documented player event API.
+  // The player validates message origin and iframe identity before emitting this event.
+  const reported = new WeakMap();
+  document.addEventListener('zorvi:provider-progress', event => {
+    const overlay = event.target;
+    const data = event.detail;
+    if (!overlay?.matches?.('.zpv-overlay') || !data || !hasAccount()) return;
+    const identity = mediaIdentity(overlay);
+    if (!identity || !['stellar','cinesrc','vidcore'].includes(data.source_id)) return;
+    const position=Number(data.position_seconds),duration=Number(data.duration_seconds);
+    if (!Number.isFinite(position) || !Number.isFinite(duration) || duration<1 ||
+        duration>86400 || position<0 || position>duration+2 || position<5) return;
+    const key=[identity.media_type,identity.media_id,identity.season_number,identity.episode_number,data.source_id].join(':');
+    const previous=reported.get(overlay);
+    const now=Date.now();
+    if (!data.completed && previous?.key === key &&
+        (now-previous.time<20000 || Math.abs(position-previous.position)<3)) return;
+    reported.set(overlay,{key,time:now,position});
+    void fetch('/api/progress', {method:'PUT',credentials:'same-origin',keepalive:Boolean(data.completed),
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({...identity,
+        position_seconds:Math.min(position,duration),duration_seconds:duration,
+        completed:data.completed===true,source_id:data.source_id})
+    }).then(response=>{if(response.ok)void refreshContinue();}).catch(()=>{});
+  });
   let pendingOpen = Promise.resolve();
   let lastOpened = null;
   document.addEventListener('zorvi:embed-opened', event => {

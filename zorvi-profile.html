@@ -119,7 +119,7 @@
         fill.style.width = `${percentage}%`;
         track.append(fill);
         box.append(track, elt('p', 'muted', row.completed ? 'Completed'
-          : `${Math.floor(row.position_seconds / 60)} min of ${Math.ceil(row.duration_seconds / 60)} min`));
+          : `${Math.floor(row.position_seconds / 60)} of ${Math.ceil(row.duration_seconds / 60)} min · ${Math.round(percentage)}%`));
       }
       box.append(elt('span', 'action', row.completed ? 'Watch again' : 'Continue watching'));
     }
@@ -144,9 +144,11 @@
     const seen = new Set();
     return history.filter(row => {
       const key = `${row.media_type}-${row.media_id}`;
-      if (seen.has(key)) return false;
+      if (seen.has(key) || row.completed || row.continue_hidden ||
+          !(row.duration_seconds > 0 && row.position_seconds >= 5 &&
+            row.position_seconds / row.duration_seconds < .93)) return false;
       seen.add(key);
-      return !row.completed && !row.continue_hidden;
+      return true;
     });
   }
   function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No unfinished movies or episodes yet.','/profile/continue','continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
@@ -163,6 +165,27 @@
     form.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;status.textContent='Saving…';try{const result=await api('/api/profile/settings',{method:'PUT',body:JSON.stringify({display_name:name.value,autoplay_next:elements.autoplay_next.checked,reduced_motion:elements.reduced_motion.checked})});status.textContent='Settings saved';settings=result.settings;document.documentElement.classList.toggle('reduce-motion',Boolean(settings.reduced_motion)); $('profileName').textContent=settings.display_name||profile.email.split('@')[0];}catch(e){status.textContent=e.message;}finally{submit.disabled=false;}});
 
 area.append(form);
+    const notifyBox = elt('section','settings-form glass');
+    notifyBox.style.marginTop='20px';
+    notifyBox.append(elt('h3','','Episode notifications'),elt('p','muted','New episode alerts appear in the Zorvi notification bell. Weekly emails are optional.'));
+    const notifyLabel=elt('label','check');
+    const notifyToggle=elt('input');notifyToggle.type='checkbox';notifyToggle.disabled=true;
+    notifyLabel.append(notifyToggle,elt('span','','Email me one weekly episode roundup'));
+    const notifyStatus=elt('p','form-message');notifyStatus.setAttribute('role','status');
+    notifyBox.append(notifyLabel,notifyStatus);area.append(notifyBox);
+    api('/api/notifications/preferences').then(result=>{
+      notifyToggle.checked=Boolean(result.preferences.email_weekly);
+      notifyToggle.disabled=!result.preferences.email_available;
+      if(!result.preferences.email_available) notifyStatus.textContent='Email updates are not configured; in-site notifications still work.';
+    }).catch(()=>{notifyStatus.textContent='Could not load notification preferences.';});
+    notifyToggle.addEventListener('change',async()=>{
+      notifyToggle.disabled=true;
+      try{const r=await api('/api/notifications/preferences',{method:'PUT',body:JSON.stringify({email_weekly:notifyToggle.checked})});
+        notifyToggle.checked=Boolean(r.preferences.email_weekly);
+        notifyStatus.textContent=notifyToggle.checked?'Weekly emails enabled.':'Weekly emails disabled.';
+      }catch(e){notifyToggle.checked=!notifyToggle.checked;notifyStatus.textContent=e.message;}
+      finally{notifyToggle.disabled=false;}
+    });
 // Zorvi appearance preferences are scoped to this account on this browser.
 const appearance=elt('section','appearance-settings');
 const apIntro=elt('div','appearance-intro');

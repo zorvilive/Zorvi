@@ -1,11 +1,17 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 
-module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
+module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin }) => {
   const route = (method, path, handler) => app[method](path, requireUser, asyncHandler(handler));
   const validShow = id => /^[1-9]\d{0,9}$/.test(id);
   const validTitle = id => typeof id === 'string' && /^(movie|tv)-[1-9]\d{0,9}$/.test(id);
   const cache = new Map();
+  const mailKey = process.env.RESEND_API_KEY?.trim();
+  const mailFrom = (process.env.NOTIFICATIONS_FROM || process.env.PASSWORD_RESET_FROM || '').trim();
+  const origin = String(publicOrigin || process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || '').trim();
+  const DAY = 86400000;
+  const validKey = id => /^[1-9]\d{0,9}:[1-9]\d{0,2}:[1-9]\d{0,3}$/.test(id);
+
   const upcomingCache = new Map();
 
   function loadUpcoming(kind, start, end) {
@@ -128,6 +134,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
     const args = [req.user.id, Number(req.params.id)];
     if (method === 'delete') {
       await query('DELETE FROM zorvi_follows WHERE user_id=$1 AND show_id=$2', args);
+      await query('DELETE FROM zorvi_release_notices WHERE user_id=$1 AND show_id=$2', args);
     } else {
       const show = await loadShow(args[1]).catch(() => null);
       if (!show?.name) return res.status(503).json({ error: 'Could not verify this show. Try again shortly.' });
@@ -139,28 +146,157 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
     res.status(204).end();
   });
 
-  route('get', '/api/releases', async (req, res) => {
-    const { rows } = await query('SELECT show_id FROM zorvi_follows WHERE user_id=$1 ORDER BY followed_at DESC LIMIT 30', [req.user.id]);
-    const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-    const today = day(0), cutoff = day(-7), upcoming = day(7);
-    const releases = new Map();
-    let unavailable = 0;
-    for (let offset = 0; offset < rows.length; offset += 5) {
-      await Promise.all(rows.slice(offset, offset + 5).map(async row => {
-        const id = Number(row.show_id);
-        const show = await loadShow(id).catch(() => null);
-        if (!show) { unavailable++; return; }
-        for (const ep of show.episodes) {
-          if (!ep || !(ep.season_number > 0 && ep.episode_number > 0) ||
-              !/^\d{4}-\d{2}-\d{2}$/.test(ep.air_date || '') || ep.air_date < cutoff || ep.air_date > upcoming) continue;
-          const key = [id, ep.season_number, ep.episode_number].join(':');
-          releases.set(key, { key, id, title: show.name, name: ep.name, date: ep.air_date,
-            season: ep.season_number, episode: ep.episode_number, status: ep.air_date <= today ? 'aired' : 'upcoming' });
+  // Episode notifications are stored per account. Client-side localStorage cannot
+  // reliably synchronize unread badges between browsers or Fire TV devices.
+  const dates = () => {
+    const today = new Date().toISOString().slice(0,10);
+    return { today, cutoff: new Date(Date.now()-30*DAY).toISOString().slice(0,10),
+      upcoming: new Date(Date.now()+14*DAY).toISOString().slice(0,10) };
+  };
+
+  async function syncUserReleases(userId, knownFollows) {
+    const follows = knownFollows || (await query(
+      'SELECT show_id,followed_at FROM zorvi_follows WHERE user_id=$1 ORDER BY followed_at DESC LIMIT 30', [userId])).rows;
+    const {today,cutoff,upcoming}=dates();
+    const episodes=new Map();
+    let unavailable=0;
+    // Bounded concurrency, TMDB responses shared across accounts by the existing cache.
+    for(let i=0;i<follows.length;i+=5){
+      await Promise.all(follows.slice(i,i+5).map(async row=>{
+        const id=Number(row.show_id);
+        const show=await loadShow(id).catch(()=>null);
+        if(!show?.name){unavailable++;return;}
+        const followedOn=new Date(Number(row.followed_at)||Date.now()).toISOString().slice(0,10);
+        for(const ep of show.episodes){
+          if(!(ep?.season_number>0 && ep?.episode_number>0) ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(ep.air_date||'') ||
+              ep.air_date<cutoff || ep.air_date>upcoming) continue;
+          const key=[id,ep.season_number,ep.episode_number].join(':');
+          const isAired=ep.air_date<=today;
+          episodes.set(key,{key,id,title:show.name,name:ep.name||'',date:ep.air_date,
+            season:ep.season_number,episode:ep.episode_number,status:isAired?'aired':'upcoming'});
+          // Never back-notify someone about episodes already released before following.
+          if(isAired && ep.air_date>=followedOn){
+            await query(`INSERT INTO zorvi_release_notices
+              (user_id,show_id,season_number,episode_number,show_title,episode_title,air_date,created_at)
+              VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+              [userId,id,ep.season_number,ep.episode_number,show.name.slice(0,250),
+                String(ep.name||'').slice(0,250),ep.air_date,Date.now()]);
+          }
         }
       }));
     }
-    res.json({ results: [...releases.values()].sort((a,b) => a.date.localeCompare(b.date)), unavailable });
+    return {results:[...episodes.values()].sort((a,b)=>a.date.localeCompare(b.date)),unavailable};
+  }
+
+  async function getNotices(userId){
+    const {rows}=await query(`SELECT show_id,season_number,episode_number,show_title,episode_title,air_date,
+      created_at,seen_at FROM zorvi_release_notices WHERE user_id=$1
+      ORDER BY air_date DESC,created_at DESC LIMIT 60`,[userId]);
+    return rows.map(row=>({key:[row.show_id,row.season_number,row.episode_number].join(':'),
+      id:Number(row.show_id),season:row.season_number,episode:row.episode_number,
+      title:row.show_title,name:row.episode_title,date:row.air_date,status:'aired',
+      unread:row.seen_at===null}));
+  }
+  async function getPreferences(userId){
+    const {rows}=await query('SELECT email_weekly FROM zorvi_notification_preferences WHERE user_id=$1',[userId]);
+    return {email_weekly:rows[0]?.email_weekly===true, email_available:Boolean(mailKey&&mailFrom&&origin.startsWith('https://'))};
+  }
+
+  route('get','/api/releases',async(req,res)=>{
+    const feed=await syncUserReleases(req.user.id);
+    const notifications=await getNotices(req.user.id);
+    const preferences=await getPreferences(req.user.id);
+    res.json({...feed,notifications,unread_count:notifications.filter(ep=>ep.unread).length,preferences});
   });
+
+  route('post','/api/notifications/read',async(req,res)=>{
+    const keys=req.body?.keys;
+    if(!Array.isArray(keys)||keys.length>60||!keys.every(k=>typeof k==='string'&&validKey(k)))
+      return res.status(400).json({error:'Invalid notification selection.'});
+    const unique=[...new Set(keys)];
+    if(unique.length){
+      const chunks=unique.map(k=>k.split(':').map(Number));
+      for(const [showId,season,episode] of chunks){
+        await query(`UPDATE zorvi_release_notices SET seen_at=COALESCE(seen_at,$5)
+          WHERE user_id=$1 AND show_id=$2 AND season_number=$3 AND episode_number=$4`,
+          [req.user.id,showId,season,episode,Date.now()]);
+      }
+    }
+    res.status(204).end();
+  });
+  route('get','/api/notifications/preferences',async(req,res)=>{res.json({preferences:await getPreferences(req.user.id)});});
+  route('put','/api/notifications/preferences',async(req,res)=>{
+    const enabled=req.body?.email_weekly;
+    if(typeof enabled!=='boolean')return res.status(400).json({error:'Invalid email preference.'});
+    if(enabled && !(mailKey&&mailFrom&&origin.startsWith('https://')))
+      return res.status(503).json({error:'Email digests are not configured yet.'});
+    await query(`INSERT INTO zorvi_notification_preferences(user_id,email_weekly,last_digest_at)
+       VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET email_weekly=EXCLUDED.email_weekly,
+       last_digest_at=CASE WHEN NOT zorvi_notification_preferences.email_weekly AND EXCLUDED.email_weekly
+       THEN EXCLUDED.last_digest_at ELSE zorvi_notification_preferences.last_digest_at END`,
+       [req.user.id,enabled,Date.now()]);
+    res.json({preferences:await getPreferences(req.user.id)});
+  });
+
+  // Best-effort scheduled digest sweep. Requires a running server; on sleeping hosts,
+  // email schedules need an external job runner. Never email without explicit opt-in.
+  let sweeping=false;
+  async function sendWeeklyDigests(){
+    if(sweeping||!mailKey||!mailFrom||!origin.startsWith('https://'))return;
+    sweeping=true;
+    try{
+      const now=Date.now();
+      const {rows}=await query(`SELECT p.user_id,u.email FROM zorvi_notification_preferences p
+        JOIN users u ON u.id=p.user_id
+        WHERE p.email_weekly=TRUE AND p.last_digest_at < $1 AND p.claim_until < $2
+        ORDER BY p.last_digest_at ASC LIMIT 15`,[now-7*DAY,now]);
+      for(const row of rows){
+        const locked=await query(`UPDATE zorvi_notification_preferences SET claim_until=$3
+          WHERE user_id=$1 AND email_weekly=TRUE AND claim_until < $2 AND last_digest_at < $4
+          RETURNING last_digest_at`,[row.user_id,Date.now(),Date.now()+15*60000,Date.now()-7*DAY]);
+        if(!locked.rowCount)continue;
+        try{
+          const since=Number(locked.rows[0].last_digest_at);
+          const notices=(await query(`SELECT show_title,episode_title,season_number,episode_number,air_date
+            FROM zorvi_release_notices WHERE user_id=$1 AND created_at>$2 ORDER BY created_at DESC LIMIT 20`,
+            [row.user_id,since])).rows;
+          if(!notices.length){
+            await query('UPDATE zorvi_notification_preferences SET last_digest_at=$2,claim_until=0 WHERE user_id=$1',[row.user_id,Date.now()]);
+            continue;
+          }
+          const body=['Your followed shows have new episode announcements:', '',
+            ...notices.map(ep=>`${ep.show_title} — S${ep.season_number} E${ep.episode_number}${ep.episode_title?' · '+ep.episode_title:''} (aired ${ep.air_date}; playback not verified)`),
+            '',`Manage notifications or turn off weekly emails: ${new URL('/profile/settings',origin).href}`].join('\n');
+          const response=await fetch('https://api.resend.com/emails',{
+            method:'POST',headers:{Authorization:'Bearer '+mailKey,'Content-Type':'application/json'},
+            signal:AbortSignal.timeout(12000),body:JSON.stringify({from:mailFrom,to:[row.email],
+              subject:'Your weekly Zorvi episode updates',text:body})
+          });
+          await response.body?.cancel();
+          if(!response.ok)throw new Error('Notification provider rejected request '+response.status);
+          await query('UPDATE zorvi_notification_preferences SET last_digest_at=$2,claim_until=0 WHERE user_id=$1',[row.user_id,Date.now()]);
+        }catch(error){
+          console.warn('Zorvi weekly digest delivery could not be confirmed:',error.message);
+          await query('UPDATE zorvi_notification_preferences SET claim_until=0 WHERE user_id=$1',[row.user_id]).catch(()=>{});
+        }
+      }
+    }finally{sweeping=false;}
+  }
+  let sweepingReleases=false;
+  async function scheduledSweep(){
+    if(sweepingReleases)return;
+    sweepingReleases=true;
+    try{
+      const {rows}=await query('SELECT DISTINCT user_id FROM zorvi_follows ORDER BY user_id LIMIT 500');
+      for(let i=0;i<rows.length;i+=4){
+        await Promise.all(rows.slice(i,i+4).map(row=>syncUserReleases(row.user_id).catch(error=>{
+          console.warn('Zorvi release refresh failed:',error.message);
+        })));
+      }
+      await sendWeeklyDigests();
+    }finally{sweepingReleases=false;}
+  }
 
   route('get', '/api/shared-lists', async (req, res) => {
     const { rows } = await query(`SELECT l.id,l.title,l.user_id=$1 AS owned,l.created_at,jsonb_array_length(l.items) AS item_count,l.items->0->>'image' AS cover_image,l.items->1->>'image' AS cover_image_2,l.items->2->>'image' AS cover_image_3 FROM zorvi_shared_lists l LEFT JOIN zorvi_saved_lists s ON s.list_id=l.id AND s.user_id=$1 WHERE l.user_id=$1 OR s.user_id=$1 ORDER BY l.created_at DESC`, [req.user.id]);
@@ -253,8 +389,25 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb }) => {
 
   return async () => {
     await query('CREATE TABLE IF NOT EXISTS zorvi_follows (user_id BIGINT REFERENCES users(id) ON DELETE CASCADE, show_id BIGINT, followed_at BIGINT NOT NULL, PRIMARY KEY(user_id,show_id))');
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_release_notices (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      show_id BIGINT NOT NULL, season_number INTEGER NOT NULL, episode_number INTEGER NOT NULL,
+      show_title TEXT NOT NULL,episode_title TEXT NOT NULL,air_date TEXT NOT NULL,
+      created_at BIGINT NOT NULL,seen_at BIGINT,
+      PRIMARY KEY(user_id,show_id,season_number,episode_number))`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_notices_recent ON zorvi_release_notices(user_id,created_at DESC)`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_notification_preferences (
+      user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      email_weekly BOOLEAN NOT NULL DEFAULT FALSE,last_digest_at BIGINT NOT NULL DEFAULT 0,
+      claim_until BIGINT NOT NULL DEFAULT 0)`);
+
     await query('CREATE TABLE IF NOT EXISTS zorvi_shared_lists (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, items JSONB NOT NULL, created_at BIGINT NOT NULL)');
     await query('CREATE TABLE IF NOT EXISTS zorvi_saved_lists (user_id BIGINT REFERENCES users(id) ON DELETE CASCADE, list_id TEXT REFERENCES zorvi_shared_lists(id) ON DELETE CASCADE, PRIMARY KEY(user_id,list_id))');
+    // This timer supplements, but does not replace, a proper always-on scheduler.
+    const startSweep=setTimeout(()=>scheduledSweep().catch(error=>console.warn('Zorvi release sweep:',error.message)),90000);
+    startSweep.unref?.();
+    const recurring=setInterval(()=>scheduledSweep().catch(error=>console.warn('Zorvi release sweep:',error.message)),6*60*60*1000);
+    recurring.unref?.();
   };
 };
 

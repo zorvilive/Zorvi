@@ -423,6 +423,20 @@ if (!process.env.DATABASE_URL) {
       FROM zorvi_watch_progress WHERE user_id=$1 ORDER BY last_watched_at DESC LIMIT 500`, [req.user.id]);
     res.json({ results: result.rows.map(readProgress) });
   }));
+  // Resume cards contain only verified playback positions; visiting an embed is not playback.
+  // Rank episodes by most recent actual watch, then group each series to its latest unfinished episode.
+  app.get('/api/progress/continue', requireUser, asyncHandler(async (req, res) => {
+    const { rows } = await query(`SELECT * FROM (
+        SELECT DISTINCT ON (media_type,media_id)
+          media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
+          position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at,continue_hidden
+        FROM zorvi_watch_progress
+        WHERE user_id=$1 AND completed=0 AND continue_hidden=FALSE
+          AND position_seconds>=5 AND duration_seconds>0 AND position_seconds/duration_seconds<0.93
+        ORDER BY media_type,media_id,last_watched_at DESC
+      ) latest ORDER BY last_watched_at DESC LIMIT 60`, [req.user.id]);
+    res.json({ results: rows.map(readProgress) });
+  }));
   const validNumber = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
   const safeText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
   app.delete('/api/progress/continue/:type/:id', requireUser, asyncHandler(async (req, res) => {
@@ -459,7 +473,7 @@ if (!process.env.DATABASE_URL) {
       (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,created_at,last_watched_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
       ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
-      DO UPDATE SET continue_hidden=FALSE, last_watched_at=GREATEST(zorvi_watch_progress.last_watched_at,EXCLUDED.last_watched_at)`,
+      DO NOTHING`,
       [req.user.id, type, id, season, episode, title, episodeTitle, poster, now]);
     res.status(204).end();
   }));
@@ -533,7 +547,7 @@ if (!process.env.DATABASE_URL) {
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
   });
 
-  const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb });
+  const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb, publicOrigin });
 
   // Restore persistent Friends, username requests, and private watch-party invitations.
   const social = require('./zorvi-social-routes')({ app, query, transaction, requireUser, userFromRequest, asyncHandler, tmdb });

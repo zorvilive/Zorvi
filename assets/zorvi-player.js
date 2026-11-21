@@ -1326,6 +1326,21 @@
       reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :
         ['cinesrc:ended', 'vidcore:ended', 'ended'].includes(playbackEvent) ? 'ended' : 'unconfirmed');
     }
+    // Forward only origin-checked provider timestamps to account progress.
+    // Iframe load and guessed player positions are never interpreted as playback.
+    const timeline = currentSource.provider === 'stellar' ? data.data : data;
+    const eventType = currentSource.provider === 'stellar' ? stellarEvent : playbackEvent;
+    if (['timeupdate','time_update','progress','cinesrc:timeupdate',
+      'vidcore:timeupdate','ended','cinesrc:ended','vidcore:ended'].includes(eventType)) {
+      const seconds = Number(timeline?.currentTime ?? timeline?.current_time ?? timeline?.time);
+      const duration = Number(timeline?.duration);
+      if (Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0 &&
+          duration <= 86400 && seconds >= 0 && seconds <= duration + 2) {
+        overlay?.dispatchEvent(new CustomEvent('zorvi:provider-progress', { bubbles: true,
+          detail: { position_seconds: Math.min(seconds,duration),duration_seconds: duration,
+            source_id:currentSource.provider,completed:/ended$/.test(eventType) } }));
+      }
+    }
     if (currentSource.provider === 'stellar' && data.type === 'PLAYER_EVENT') {
       if (stellarEvent === 'play') status('Stellar reports playback started.');
       if (stellarEvent === 'ended') onEpisodeCompleted(currentSource);

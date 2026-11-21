@@ -21,3 +21,11 @@
 .follow-status:empty,#releaseStatus:empty { display:none; }
 #followCalendar { margin-top:14px; padding-top:12px; border-top:1px solid #65467f; }
 #followCalendar h3 { margin:0 0 4px; }
+
+/* Phase 2: compact account-scoped notification controls. */
+.zret-digest{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:11px;background:rgba(163,105,221,.12);border:1px solid rgba(196,138,255,.23);font-size:13px;font-weight:700;cursor:pointer}
+.zret-digest input{width:18px;height:18px;accent-color:#b785e9}
+.zret-note{font-size:12px;line-height:1.4;color:#c7b6d7;margin:7px 2px}
+.zret-dialog .zret-episode a{font-weight:650;text-decoration:none}
+.zret-dialog .zret-episode{border-bottom:1px solid rgba(199,151,248,.12)}
+.zret-dialog .zret-episode:last-child{border-bottom:0}

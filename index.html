@@ -60,7 +60,7 @@
 <script src="/assets/zorvi-help.js?v=expanded-1" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-continue-actions.css">
 <script src="/assets/zorvi-continue-actions.js" defer></script>
-<link rel="stylesheet" href="/assets/zorvi-retention.css?v=coming-soon">
+<link rel="stylesheet" href="/assets/zorvi-retention.css?v=phase2-20261121">
 <link rel="manifest" href="/assets/zorvi.webmanifest">
 <link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -311,10 +311,10 @@
   <script src="/assets/zorvi-mobile.js?v=desktop-more-livetv-20261120" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
   <script id="zorvi-main-app" src="/app.js?v=partyplayback2" defer></script>
-  <script src="/assets/zorvi-retention.js?v=coming-soon" defer></script>
-  <script src="/assets/zorvi-player.js?v=phase1-20261121" defer></script>
+  <script src="/assets/zorvi-retention.js?v=phase2-20261121" defer></script>
+  <script src="/assets/zorvi-player.js?v=phase2-20261121" defer></script>
   <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
-  <script src="/assets/zorvi-progress.js?v=3" defer></script>
+  <script src="/assets/zorvi-progress.js?v=phase2-20261121" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
   <script src="/assets/zorvi-activity.js?v=activity-20261119b" defer></script>
@@ -323,6 +323,9 @@
   <header><h2 id="releaseBellHeading">Episode notifications</h2><button type="button" id="releaseClose">Close</button></header>
   <p id="releaseStatus" role="status"></p>
   <div id="releaseNotices"></div>
+  <p class="zret-note">Episode dates are announcements, not confirmation that a stream is playable.</p>
+  <label class="zret-digest"><input id="releaseDigest" type="checkbox"><span>Weekly episode email</span></label>
+  <p id="releaseDigestHint" class="zret-note"></p>
   <section id="followCalendar" hidden aria-labelledby="followCalendarTitle">
     <h3 id="followCalendarTitle">This Week</h3>
     <div id="upcomingReleases"></div>

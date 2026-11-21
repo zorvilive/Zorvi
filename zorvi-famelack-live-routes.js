@@ -51,6 +51,40 @@ function youtubeId(raw) {
   }
   return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
 }
+// Treat provider-supplied quality metadata as a *hint*, never as a measured stream result.
+// Do not guess HD from a hostname or filename. Stream manifests may offer lower levels.
+function qualityFor(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { height: 0, bitrate: 0, label: '' };
+  const text = [raw.quality, raw.resolution, raw.label, raw.name, raw.videoQuality]
+    .filter(x => typeof x === 'string' || typeof x === 'number').join(' ').slice(0, 240);
+  const numberHeight = Number(raw.height || raw.videoHeight || 0);
+  let height = Number.isFinite(numberHeight) && numberHeight >= 144 && numberHeight <= 4320 ? Math.round(numberHeight) : 0;
+  if (!height) {
+    const dimension = text.match(/\b(?:[1-9]\d{2,3})\s*[x×]\s*([1-9]\d{2,3})\b/i);
+    if (dimension) height = Math.min(4320, Number(dimension[1]));
+    else {
+      const explicit = text.match(/\b(2160|1440|1080|720|576|540|480|360|240)p\b/i);
+      if (explicit) height = Number(explicit[1]);
+    }
+  }
+  // 'HD' is ambiguous (720p or 1080p), so show it verbatim only if supplied.
+  let label = height ? height + 'p' : /\b(?:uhd|4k)\b/i.test(text) ? '4K (reported)' :
+    /\bfhd\b/i.test(text) ? 'FHD (reported)' :
+    /\bhd\b/i.test(text) ? 'HD (reported)' : /\bsd\b/i.test(text) ? 'SD (reported)' : '';
+  const rawRate = Number(raw.bandwidth || raw.bitrate || 0);
+  const bitrate = Number.isFinite(rawRate) && rawRate > 0 && rawRate < 100000000 ? rawRate : 0;
+  return { height, bitrate, label };
+}
+function orderSources(sources) {
+  // Only prefer a higher stream when its *advertised* resolution/bitrate says so.
+  // Unknown quality stays in its original order for reproducible fallback.
+  return sources.map((source, index) => ({source,index})).sort((a,b) =>
+    b.source._height-a.source._height || b.source._bitrate-a.source._bitrate || a.index-b.index
+  ).map(({source}) => {
+    const { _height, _bitrate, ...publicSource } = source;
+    return publicSource;
+  });
+}
 function sourcesFor(entry) {
   if (!entry || typeof entry !== 'object') return [];
   if (entry.drm || entry.requiresAuth || entry.requiresLogin || entry.subscriptionRequired ||
@@ -73,8 +107,10 @@ function sourcesFor(entry) {
     }
     if (seen.has(href)) return;
     seen.add(href);
+    const quality = qualityFor(meta);
     sources.push({ type, url: href, label: type === 'youtube' ? 'Official YouTube player' : 'Live stream',
-      geoRestricted: entry.isGeoBlocked === true });
+      geoRestricted: entry.isGeoBlocked === true, ...(quality.label ? { advertisedQuality:quality.label } : {}),
+      _height:quality.height, _bitrate:quality.bitrate });
   };
   const base = entry.sources && typeof entry.sources === 'object' ? entry.sources : {};
   for (const s of Array.isArray(base.streams) ? base.streams.slice(0, 8) : []) add(s);
@@ -84,7 +120,7 @@ function sourcesFor(entry) {
     if (typeof value === 'string') add(value);
     else if (Array.isArray(value)) for (const s of value.slice(0, 4)) add(s);
   }
-  return sources.slice(0, 5);
+  return orderSources(sources).slice(0, 5);
 }
 function unwrapChannels(data) {
   if (Array.isArray(data)) return data;
@@ -231,4 +267,4 @@ module.exports = function installFamelackLiveRoutes(app) {
       geoRestricted:channel.geoRestricted, sources:channel.sources });
   });
 };
-module.exports._test = { sourcesFor, normaliseCountry, youtubeId, validateCode, streamType, fetchCountry, loadCountry, unwrapChannels };
+module.exports._test = { sourcesFor, normaliseCountry, youtubeId, validateCode, streamType, qualityFor, orderSources, fetchCountry, loadCountry, unwrapChannels };

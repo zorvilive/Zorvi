@@ -19,8 +19,8 @@ header{border-bottom:1px solid var(--line);background:#100c1bd9}.bar{min-height:
 <link rel="stylesheet" href="/assets/zorvi-help.css">
 <script src="/assets/zorvi-help.js" defer></script>
 <script src="/assets/zorvi-sports-directory.js?v=1" defer></script>
-<link rel="stylesheet" href="/assets/zorvi-live-tv.css?v=1">
-<script src="/assets/zorvi-live-tv.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-live-tv.css?v=20261120-quality-v2">
+<script src="/assets/zorvi-live-tv.js?v=20261120-quality-v2" defer></script>
 <link rel="manifest" href="/assets/zorvi.webmanifest">
 <link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -67,13 +67,16 @@ header{border-bottom:1px solid var(--line);background:#100c1bd9}.bar{min-height:
           <button type="button" class="zltv-control-primary" id="zltvPlay">▶ Play</button>
           <button type="button" id="zltvMute">Mute</button>
           <button type="button" id="zltvRetry">Try next source</button>
+          <label for="zltvQuality" class="zltv-quality-label">Quality
+            <select id="zltvQuality" aria-label="Live TV picture quality" disabled><option value="auto">Auto</option></select>
+          </label>
           <button type="button" id="zltvFullscreen">Fullscreen</button>
         </div>
       </div>
-      <p class="zltv-playback-note">Playback depends on the broadcaster, region and device. Some feeds may be unavailable or require permission.</p>
+      <p class="zltv-playback-note" id="zltvQualityInfo" role="status">Select a channel to check the available picture quality.</p>
     </div>
     <div class="zltv-grid" id="zltvGrid" aria-live="polite"></div>
-    <div class="zltv-bottom"><button type="button" id="zltvLoadMore" class="zltv-action" hidden>Show more channels</button><a href="https://github.com/famelack/famelack-data" target="_blank" rel="noopener noreferrer" class="zltv-credit">Channel directory: Famelack</a></div>
+    <div class="zltv-bottom"><button type="button" id="zltvLoadMore" class="zltv-action" hidden>Show more channels</button></div>
   </section>
   <h2 class="zltv-sports-heading">Sports &amp; scheduled events</h2>
   <div class="toolbar">

@@ -11,3 +11,10 @@
 @media(max-width:720px){.zltv{padding:17px;border-radius:17px}.zltv-top{align-items:stretch}.zltv-country-box{flex:1 1 100%;min-width:0}.zltv-toolbar{align-items:stretch}.zltv-find{flex:1 1 100%;min-width:0}.zltv-browse-status{flex:1 1 100%}.zltv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zltv-card{gap:7px;padding:9px;min-height:67px}.zltv-logo{width:37px;height:37px;flex-basis:37px}.zltv-card-title{font-size:12px}.zltv-player-head h3{font-size:19px}.zltv-video-controls{gap:6px;padding:25px 8px 8px}.zltv-video-controls button{min-height:38px;padding:7px 9px;font-size:11px}}
 @media(max-width:350px){.zltv-grid{grid-template-columns:1fr}.zltv-card{min-height:58px}}
 @media(prefers-reduced-motion:reduce){.zltv-card,.zltv-video-controls{transition:none!important}}
+
+/* Live-quality controls. Styles are scoped to this player only. */
+.zltv-video-controls .zltv-quality-label{display:inline-flex;align-items:center;gap:7px;background:#342049e8;border:1px solid #7f5a98;border-radius:10px;padding:0 10px;color:#f5e7ff;font-size:12px;font-weight:800;min-height:43px}
+.zltv-video-controls #zltvQuality{background:#21172f;color:#f8ebff;border:1px solid #79539a;border-radius:7px;min-height:32px;max-width:155px;font-size:12px;font-weight:700;padding:4px 8px;cursor:pointer}
+.zltv-video-controls #zltvQuality:disabled{opacity:.65;cursor:default}
+.zltv-playback-note{min-height:36px}
+@media(max-width:720px){.zltv-video-controls .zltv-quality-label{min-height:38px;padding:0 7px;font-size:11px}.zltv-video-controls #zltvQuality{min-height:29px;max-width:118px;font-size:11px}}

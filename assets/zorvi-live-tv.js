@@ -17,9 +17,12 @@
   const playButton = $('zltvPlay');
   const muteButton = $('zltvMute');
   const retryButton = $('zltvRetry');
+  const qualitySelect = $('zltvQuality');
+  const qualityInfo = $('zltvQualityInfo');
   const playerStatus = $('zltvPlayerStatus');
   const state = { country: '', page: 1, hasMore: false, query: '', current: null,
-    sources: [], sourceIndex: 0, controller: null, hls: null, timer: null, listJob: 0 };
+    sources: [], sourceIndex: 0, controller: null, hls: null, timer: null, listJob: 0,
+    streamJob: 0, qualityPreference: 'auto', bestHeight: 0, shownHeight: 0 };
 
   function option(value, label) { const o = document.createElement('option'); o.value = value; o.textContent = label; return o; }
   function node(tag, cls, text) { const el = document.createElement(tag); if(cls)el.className=cls; if(text!==undefined)el.textContent=text; return el; }
@@ -28,13 +31,18 @@
   function saveCountry(value) { try { localStorage.setItem('zorvi-live-tv-country', value); } catch {} }
   function humanCountry(code) { return [...select.options].find(o => o.value === code)?.textContent || code; }
   function cleanupStream() {
+    state.streamJob++;
     if(state.hls) { try { state.hls.destroy(); } catch {} state.hls=null; }
     video.pause(); video.removeAttribute('src'); video.load();
     embed.replaceChildren(); embed.hidden=true; video.hidden=false;
+    qualitySelect.replaceChildren(option('auto', 'Auto'));
+    qualitySelect.value = 'auto'; qualitySelect.disabled = true;
+    state.bestHeight = 0; state.shownHeight = 0;
   }
   function closePlayer() {
     cleanupStream(); player.hidden=true; state.current=null; state.sources=[];
     grid.querySelectorAll('[aria-pressed="true"]').forEach(el=>el.setAttribute('aria-pressed','false'));
+    qualityInfo.textContent = 'Select a channel to check the available picture quality.';
   }
   async function fetchJSON(url, signal) {
     const r=await fetch(url, { signal });
@@ -50,6 +58,18 @@
     try { const u = new URL(input); return u.protocol === 'https:' && !u.username && !u.password && !u.port
       && u.hostname.includes('.') && !/^(?:localhost|127\.|10\.|192\.168\.|172\.)/.test(u.hostname)
       ? u : null; } catch { return null; }
+  }
+  function advertisedHeight(meta) {
+    if (!meta || typeof meta !== 'object') return 0;
+    const n = Number(meta.height || meta.videoHeight || 0);
+    if (Number.isFinite(n) && n >= 144 && n <= 4320) return Math.round(n);
+    const hints = [meta.quality, meta.resolution, meta.label, meta.name].filter(x => x != null).join(' ');
+    const match = hints.match(/\b(2160|1440|1080|720|576|540|480|360|240)p\b/i);
+    return match ? Number(match[1]) : 0;
+  }
+  function advertisedQuality(meta) {
+    const height = advertisedHeight(meta);
+    return height ? height + 'p' : '';
   }
   function backupSources(channel) {
     if(!channel || typeof channel !== 'object' || channel.drm || channel.requiresAuth || channel.requiresLogin
@@ -83,9 +103,12 @@
         type='youtube'; href='https://www.youtube-nocookie.com/embed/'+id;
       }
       if(seen.has(href))continue;seen.add(href);
-      found.push({type,url:href,label:'Live stream',geoRestricted:channel.isGeoBlocked===true});
+      const meta = candidate && typeof candidate === 'object' ? candidate : {};
+      found.push({type,url:href,label:'Live stream',geoRestricted:channel.isGeoBlocked===true,
+        advertisedQuality:advertisedQuality(meta), _height:advertisedHeight(meta), _index:found.length});
     }
-    return found;
+    return found.sort((a,b)=>b._height-a._height || a._index-b._index)
+      .map(({_height,_index,...source})=>source);
   }
   function unpackBackup(json) {
     if(Array.isArray(json))return json;
@@ -181,6 +204,71 @@
     playButton.textContent=video.paused?'▶ Play':'❚❚ Pause';
     muteButton.textContent=video.muted?'Unmute':'Mute';
   }
+  function showQuality(text) { qualityInfo.textContent=text; }
+  function currentSourceInfo() {
+    const source = state.sources[state.sourceIndex];
+    return source && state.sources.length > 1 ? 'Source '+(state.sourceIndex+1)+' of '+state.sources.length+' · ' : '';
+  }
+  function sourceHint() {
+    const src=state.sources[state.sourceIndex];
+    return src?.advertisedQuality ? ' · Listed '+src.advertisedQuality+' (not verified)' : '';
+  }
+  function updateQualityNotice() {
+    const source = state.sources[state.sourceIndex]; if (!source) return;
+    const prefix=currentSourceInfo();
+    if(source.type==='youtube') {showQuality(prefix+'YouTube controls the available quality.');return;}
+    const hls=state.hls;
+    if (hls && Array.isArray(hls.levels) && hls.levels.length) {
+      const best=Math.max(0,...hls.levels.map(level=>Number(level.height)||0));
+      let selected = Number(hls.currentLevel);
+      if(selected<0 || !hls.levels[selected])selected = Number(hls.loadLevel);
+      const now=selected>=0 && hls.levels[selected] ? Number(hls.levels[selected].height)||0 : 0;
+      const mode = qualitySelect.value==='auto' ? 'Auto' : qualitySelect.selectedOptions[0]?.textContent||'Selected';
+      const range=best ? 'Up to '+best+'p available' : 'Multiple stream qualities';
+      showQuality(prefix+range+' · '+mode+(now?' · Now '+now+'p':'')+sourceHint());
+      return;
+    }
+    const height=Number(video.videoHeight)||0;
+    showQuality(prefix+(height ? 'Video '+height+'p (measured)' :
+      source.type==='hls' ? 'Quality managed by your browser' : 'Fixed-quality source; resolution not reported')+sourceHint());
+  }
+  function setupQualityLevels(hls) {
+    const levels=Array.isArray(hls.levels)?hls.levels:[];
+    const ranked=levels.map((l,i)=>({i,height:Number(l.height)||0,bitrate:Number(l.bitrate)||0}))
+      .sort((a,b)=>b.height-a.height || b.bitrate-a.bitrate);
+    const options=[option('auto','Auto (recommended)')];
+    if(ranked.length>1) {
+      options.push(option('best','Best available'));
+      const seen=new Set();
+      for(const level of ranked) {
+        if(level.height<144||seen.has(level.height))continue;
+        seen.add(level.height);
+        options.push(option('level-'+level.i,level.height+'p'));
+      }
+    }
+    qualitySelect.replaceChildren(...options);
+    qualitySelect.disabled=ranked.length<=1;
+    const requested=state.qualityPreference;
+    if(requested==='best' && ranked.length>1) qualitySelect.value='best';
+    else if(requested.startsWith('level-') && [...qualitySelect.options].some(o=>o.value===requested)) qualitySelect.value=requested;
+    else qualitySelect.value='auto';
+    applyQualityPreference();
+    updateQualityNotice();
+  }
+  function applyQualityPreference() {
+    const hls=state.hls; if(!hls)return;
+    const selection=qualitySelect.value;
+    if(selection==='auto') hls.nextLevel=-1;
+    else if(selection==='best') {
+      const levels=hls.levels||[];
+      const ranked=levels.map((l,i)=>({i,h:Number(l.height)||0,b:Number(l.bitrate)||0}))
+        .sort((a,b)=>b.h-a.h||b.b-a.b);
+      if(ranked[0]) hls.nextLevel=ranked[0].i;
+    } else if(/^level-\d+$/.test(selection)) {
+      const i=Number(selection.slice(6));if(i>=0&&i<(hls.levels||[]).length) hls.nextLevel=i;
+    }
+    updateQualityNotice();
+  }
   function loadHlsLibrary() {
     if(window.Hls)return Promise.resolve(window.Hls);
     if(window.__zltvHlsPromise)return window.__zltvHlsPromise;
@@ -195,10 +283,12 @@
   }
   async function loadSource(index) {
     const src=state.sources[index];if(!src)return setMessage('No compatible player is available for this channel.');
-    state.sourceIndex=index;
     cleanupStream();
+    const streamJob=state.streamJob;
+    state.sourceIndex=index;
     showControls();
     setMessage('Connecting to '+state.current.name+'…');
+    updateQualityNotice();
     try {
       if(src.type==='youtube'){
         video.hidden=true; embed.hidden=false;
@@ -213,24 +303,43 @@
       }
       playButton.disabled=false;muteButton.disabled=false;
       video.autoplay=true;video.controls=false;video.playsInline=true;
-      if(src.type==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')) {
-        const Hls=await loadHlsLibrary();
-        if(state.sources[state.sourceIndex]!==src || player.hidden)return;
-        if(!Hls.isSupported())throw new Error('This TV stream is not supported by your browser.');
-        const hls=new Hls({enableWorker:true,lowLatencyMode:true,maxBufferLength:20});state.hls=hls;
-        hls.loadSource(src.url);hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, async () => {
-          if (state.hls !== hls || player.hidden) return;
-          try { await video.play();setMessage('',false); }
-          catch { setMessage('Press Play to start this channel.'); }
-          setPlayingUI();
+      if(src.type==='hls') {
+        const nativeSupport=Boolean(video.canPlayType('application/vnd.apple.mpegurl'));
+        let Hls=null;
+        try { Hls=await loadHlsLibrary(); } catch(err) { if(!nativeSupport)throw err; }
+        if(streamJob!==state.streamJob || player.hidden)return;
+        if(Hls && Hls.isSupported()) {
+        // Automatic HLS adaptation is the safest default; do not cap quality to a small player box.
+        const hls=new Hls({enableWorker:true,lowLatencyMode:false,capLevelToPlayerSize:false,
+          maxBufferLength:30});state.hls=hls;
+        hls.on(Hls.Events.MANIFEST_PARSED,async()=>{
+          if(state.hls!==hls || streamJob!==state.streamJob || player.hidden)return;
+          setupQualityLevels(hls);
+          try {await video.play();setMessage('',false)}
+          catch {setMessage('Press Play to start this channel.');}
+          setPlayingUI();updateQualityNotice();
         });
-        hls.on(Hls.Events.ERROR,(_ev,data)=>{ if(data.fatal) setMessage('This channel failed to play. Try the next source.'); });
-      } else video.src=src.url;
-      try { await video.play(); setMessage('',false); }
-      catch { setMessage('Press Play to start this channel. Your browser may block automatic playback.'); }
-      setPlayingUI();
-    }catch(err){setMessage(err.message||'Unable to play this channel. Try another source.');}
+        if(Hls.Events.LEVEL_SWITCHED)hls.on(Hls.Events.LEVEL_SWITCHED,()=>{
+          if(state.hls===hls)updateQualityNotice();
+        });
+        hls.on(Hls.Events.ERROR,(_ev,data)=>{if(data.fatal && state.hls===hls)
+          setMessage('This channel failed to play. Try the next source.');});
+        hls.loadSource(src.url);hls.attachMedia(video);
+        // Do not call video.play() before the HLS manifest is attached.
+        } else if(nativeSupport) {
+          video.src=src.url;
+          try { await video.play();setMessage('',false); }
+          catch {setMessage('Press Play to start this channel.');}
+          if(streamJob===state.streamJob){setPlayingUI();updateQualityNotice();}
+        } else throw new Error('This TV stream is not supported by your browser.');
+      } else {
+        video.src=src.url;
+        try {await video.play();setMessage('',false)}
+        catch {setMessage('Press Play to start this channel. Your browser may block automatic playback.');}
+        if(streamJob===state.streamJob) {setPlayingUI();updateQualityNotice();}
+      }
+    }catch(err){if(streamJob===state.streamJob)
+      setMessage(err.message||'Unable to play this channel. Try another source.');}
   }
   async function openChannel(channel,button) {
     closePlayer(); state.current=channel; player.hidden=false;
@@ -244,6 +353,8 @@
         await fetchJSON('/api/live-tv/channels/'+encodeURIComponent(chosenCountry)+'/'+channel.id+'/sources');
       if(state.current?.id!==channel.id || state.country!==chosenCountry)return;
       state.sources=Array.isArray(data.sources)?data.sources:[];
+      // The backend puts a higher *advertised* resolution first when the dataset supplies it.
+      // A source without metadata is not falsely labelled HD.
       if(!state.sources.length)return setMessage('No playable source is available for this channel.');
       await loadSource(0);
     } catch {if(state.current?.id===channel.id)setMessage('The channel cannot be loaded right now. Please try another.');}
@@ -268,8 +379,15 @@
     if(!state.sources.length)return;
     void loadSource((state.sourceIndex+1)%state.sources.length);
   });
+  qualitySelect.addEventListener('change',()=>{
+    state.qualityPreference=qualitySelect.value;
+    applyQualityPreference();
+    showControls();
+  });
   $('zltvFullscreen').addEventListener('click',()=>{if(document.fullscreenElement)void document.exitFullscreen();else if(wrap.requestFullscreen)void wrap.requestFullscreen();showControls()});
-  video.addEventListener('playing',()=>{setMessage('',false);setPlayingUI();showControls()});
+  video.addEventListener('playing',()=>{setMessage('',false);setPlayingUI();updateQualityNotice();showControls()});
+  video.addEventListener('loadedmetadata',updateQualityNotice);
+  video.addEventListener('resize',updateQualityNotice);
   video.addEventListener('pause',setPlayingUI);
   video.addEventListener('error',()=>{if(state.current)setMessage('This feed is unavailable or blocked here. Try next source.');setPlayingUI()});
   ['mousemove','pointerdown','touchstart','focusin','keydown'].forEach(evt=>wrap.addEventListener(evt,showControls,{passive:evt!=='keydown'}));

@@ -53,8 +53,8 @@ public final class MainActivity extends Activity {
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
             @Override public GeckoResult<Integer> onContentPermissionRequest(
                     GeckoSession browser, ContentPermission permission) {
-                if (permission.type == PERMISSION_AUTOPLAY_AUDIBLE ||
-                        permission.type == PERMISSION_AUTOPLAY_INAUDIBLE) {
+                if (permission.permission == PERMISSION_AUTOPLAY_AUDIBLE ||
+                        permission.permission == PERMISSION_AUTOPLAY_INAUDIBLE) {
                     // Play comes from the TV remote and can be triggered by Zorvi's
                     // CineSrc iframe adapter rather than a direct HTML click.
                     return GeckoResult.fromValue(ContentPermission.VALUE_ALLOW);

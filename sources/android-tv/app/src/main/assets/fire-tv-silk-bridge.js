@@ -17,7 +17,7 @@
       const validNumber = number => Number.isInteger(number) && number >= 1 && number <= 500 ? number : 1;
       const season = validNumber(typeof currentSeason === 'number' ? currentSeason : 1);
       const episode = validNumber(typeof currentEpisode === 'number' ? currentEpisode : 1);
-      const route = 'zorvi-silk://watch?media=' + encodeURIComponent(key) +
+      const route = 'https://zorvi.live/__zorvi_native_silk?media=' + encodeURIComponent(key) +
         '&season=' + season + '&episode=' + episode;
       window.location.assign(route);
     }, 0);

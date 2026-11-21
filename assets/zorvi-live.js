@@ -157,7 +157,6 @@
     if(type==='iframe'){
       const frame=el('iframe');frame.title=(state.selected?.title||'Live')+' playback · '+sourceLabel(source);
       frame.src=source.url;frame.allowFullscreen=true;frame.loading='eager';frame.referrerPolicy='strict-origin-when-cross-origin';
-      frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');
       frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
       $('playerScreen').append(frame);status('Third-party players may have their own restrictions. Use Change source if playback fails.');return;
     }

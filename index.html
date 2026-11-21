@@ -76,8 +76,6 @@
 <script src="/assets/zorvi-tv-downloads-config.js?v=1" defer></script>
 <script src="/assets/zorvi-tv-downloads.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-welcome.css?v=1">
-<link rel="stylesheet" href="/assets/zorvi-ad-shield.css?v=1">
-<script src="/assets/zorvi-ad-shield.js?v=1" defer></script>
   <link rel="stylesheet" href="/assets/zorvi-personal-rails.css?v=1">
   <link rel="stylesheet" href="/assets/zorvi-christmas.css?v=1">
   <script src="/assets/zorvi-christmas.js?v=1" defer></script>
@@ -298,10 +296,6 @@
     <section class="account-dialog glass" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
       <div class="dialog-top"><div><p class="kicker">THE ZORVI UNIVERSE</p><h2 id="accountHeading">Welcome back.</h2></div><button class="round-btn" data-close="account" aria-label="Close account"><svg><use href="#i-close"/></svg></button></div>
       <p class="muted" id="accountSubhead">Sign in to sync your saved stories across devices.</p>
-      <div class="zorvi-shield-benefit" role="note">
-        <div class="zorvi-shield-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 3v6c0 5.4-3.4 8.8-8 11-4.6-2.2-8-5.6-8-11V5l8-3Z"/><path d="m8.5 12 2.5 2.5 4.7-5"/></svg></div>
-        <div class="zorvi-shield-copy"><div class="zorvi-shield-heading"><strong>Ad Shield</strong><span class="zorvi-shield-tag">AUTOMATIC</span></div><p>Built-in protection against known ad links and pop-ups on Zorvi. No extension or setup.</p><small>Third-party video players may still show their own ads.</small></div>
-      </div>
       <div id="accountGuest">
         <div class="account-switch" role="tablist" aria-label="Account action"><button id="tabLogin" role="tab" aria-selected="true">Sign in</button><button id="tabRegister" role="tab" aria-selected="false">Create account</button></div>
         <form id="accountForm" autocomplete="on"><label for="emailInput">Email address</label><input type="email" id="emailInput" name="email" placeholder="you@example.com" maxlength="254" required autocomplete="email"><label for="passwordInput">Password</label><input type="password" id="passwordInput" name="password" placeholder="At least 12 characters" minlength="12" maxlength="128" required autocomplete="current-password"><button id="accountSubmit" type="submit" class="btn btn-primary full-width">Sign in</button></form>
@@ -318,7 +312,7 @@
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
   <script id="zorvi-main-app" src="/app.js?v=partyplayback2" defer></script>
   <script src="/assets/zorvi-retention.js?v=coming-soon" defer></script>
-  <script src="/assets/zorvi-player.js?v=stellar-bridge-20261120" defer></script>
+  <script src="/assets/zorvi-player.js?v=stellar-direct-20261121" defer></script>
   <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
   <script src="/assets/zorvi-progress.js?v=3" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
@@ -345,13 +339,12 @@
       <p id="zorviWelcomeDesc" class="zorvi-welcome-desc">Create a free account to unlock Premium Servers on Zorvi. No payment required to sign up.</p>
       <ul class="zorvi-welcome-benefits">
         <li>Unlock Premium Servers when signed in</li>
-        <li>Automatic Ad Shield protection on Zorvi — no install needed</li>
         <li>Save movies and shows to your watchlist</li>
         <li>Sign in across mobile and laptop</li>
       </ul>
       <button id="zorviWelcomeCreate" class="zorvi-welcome-primary" type="button">Create my free account</button>
       <button id="zorviWelcomeSkip" class="zorvi-welcome-skip" type="button">Skip for now — continue as guest</button>
-      <p class="zorvi-welcome-fineprint">Ad Shield is already active on Zorvi. Embedded video providers may still serve ads. Premium Servers require sign-in.</p>
+      <p class="zorvi-welcome-fineprint">Premium Servers require a free Zorvi account. External video providers control their own playback and advertisements.</p>
     </div>
   </dialog>
   <script src="/assets/zorvi-welcome.js?v=1" defer></script>

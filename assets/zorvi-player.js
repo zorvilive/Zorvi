@@ -107,105 +107,8 @@
     PROVIDERS.filter(p => p.host).map(p => p.host)
   );
 
-  // Protect Stellar using a sandboxed same-origin bridge with an UNSANDBOXED
-  // nested provider frame. This avoids putting a sandbox attribute directly on
-  // the Stellar iframe while inheriting browser-enforced navigation restrictions.
-  // Other third-party providers keep their existing compatibility behavior.
-  // This is NOT browser-wide ad blocking or a guarantee of working playback.
-  const SHIELD_PREFERENCE_KEY = 'zorvi:shield:mode';
-  const STELLAR_SHIELD_PREFERENCE_KEY = 'zorvi:shield:stellar';
-  const SHIELD_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock';
-  const STELLAR_BRIDGE_PATH = '/assets/zorvi-stellar-shield.html';
-  let shieldEnabled = (() => {
-    try { return localStorage.getItem(SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
-    catch (_) { return true; }
-  })();
-  // Stellar gets a fresh protected-by-default preference. Old global
-  // compatibility settings should not silently turn off Stellar protection.
-  let stellarShieldEnabled = (() => {
-    try { return localStorage.getItem(STELLAR_SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
-    catch (_) { return true; }
-  })();
-  function isStellarEmbed(source) {
-    return source?.provider === 'stellar' && source?.kind === 'iframe';
-  }
-  function requiresCompatibilityEmbed(source) {
-    return source?.kind === 'iframe' && !isStellarEmbed(source) &&
-      PROVIDERS.some(provider => provider.id === source.provider && Boolean(provider.host));
-  }
-  function activeShieldEnabled(source = currentSource) {
-    return isStellarEmbed(source) ? stellarShieldEnabled : shieldEnabled;
-  }
-  function applyShieldToFrame(frame, source = currentSource) {
-    if (!(frame instanceof HTMLIFrameElement)) return;
-    if (isStellarEmbed(source)) {
-      if (stellarShieldEnabled) frame.setAttribute('sandbox', SHIELD_SANDBOX);
-      else frame.removeAttribute('sandbox');
-      return;
-    }
-    if (requiresCompatibilityEmbed(source)) {
-      frame.removeAttribute('sandbox');
-      return;
-    }
-    if (shieldEnabled) frame.setAttribute('sandbox', SHIELD_SANDBOX);
-    else frame.removeAttribute('sandbox');
-  }
-  function updateShieldControl() {
-    const toggle = overlay?.querySelector('.zpv-shield-toggle');
-    if (!toggle) return;
-    if (requiresCompatibilityEmbed(currentSource)) {
-      toggle.textContent = '◈ Player Compatibility';
-      toggle.disabled = true;
-      toggle.setAttribute('aria-pressed', 'false');
-      toggle.title = 'This external player requires compatibility mode. Its own pop-ups and redirects may still be possible.';
-    } else {
-      const protectedMode = activeShieldEnabled();
-      toggle.disabled = false;
-      toggle.textContent = protectedMode ? '◈ Shield On' : '◈ Compatibility';
-      toggle.setAttribute('aria-pressed', String(protectedMode));
-      toggle.title = protectedMode
-        ? 'Stellar uses a protected bridge to restrict pop-ups and navigation without sandboxing the provider iframe directly. Some embedded players may still reject inherited restrictions.'
-        : 'Compatibility permits external player pop-ups and redirects. Switch Shield on to restrict them.';
-    }
-  }
-  function shieldControl() {
-    const toggle = button('', () => {
-      if (requiresCompatibilityEmbed(currentSource)) return;
-      const stellar = isStellarEmbed(currentSource);
-      if (stellar) {
-        stellarShieldEnabled = !stellarShieldEnabled;
-        try { localStorage.setItem(STELLAR_SHIELD_PREFERENCE_KEY, stellarShieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
-      } else {
-        shieldEnabled = !shieldEnabled;
-        try { localStorage.setItem(SHIELD_PREFERENCE_KEY, shieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
-      }
-      updateShieldControl();
-      // Stellar's protection changes its embedding layout, so reload the
-      // source rather than changing sandbox on an already-loaded document.
-      if (stellar && currentSource) {
-        const selected = currentSource;
-        play(selected, true);
-        status(stellarShieldEnabled
-          ? 'Stellar Shield: nested protection enabled. Player reloaded.'
-          : 'Stellar compatibility mode: provider pop-ups or redirects may occur. Player reloaded.');
-        return;
-      }
-      // Sandbox policies only take effect after the iframe navigates.
-      const iframe = overlay?.querySelector('.zpv-screen iframe');
-      if (iframe) {
-        applyShieldToFrame(iframe);
-        iframe.src = iframe.src;
-        status(activeShieldEnabled()
-          ? 'Shield on: external pop-ups and redirects away from Zorvi restricted. Player reloaded.'
-          : 'Compatibility mode: external pop-ups and redirects may occur. Player reloaded.');
-      }
-    });
-    toggle.classList.add('zpv-shield-toggle');
-    toggle.textContent = '◈ Shield On';
-    toggle.setAttribute('aria-pressed', 'true');
-    toggle.title = 'Restricts new windows and navigation away from Zorvi. Does not remove in-player video ads.';
-    return toggle;
-  }
+  // Embed each documented third-party source directly, with its supported
+  // playback permissions. External players control their own navigation and ads.
 
   const DEMO = {
     provider: 'demo', name: 'Test player', group: 'Beta / Testing',
@@ -801,7 +704,6 @@
     } else autoSourceActive = true;
     triedSources.add(source.provider);
     currentSource = source;
-    updateShieldControl();
     reportPlaybackState('unconfirmed');
     toggleSourceMenu(false);
     renderServers();
@@ -811,18 +713,12 @@
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
-      const bridgeStellar = isStellarEmbed(source) && stellarShieldEnabled;
-      if (bridgeStellar) frame.dataset.zorviStellarBridge = '1';
-      // Configure iframe permissions and the referrer BEFORE navigation.
-      // Stellar requires a referrer and encrypted-media permission per its API.
-      // Stellar is protected by default; other providers retain compatibility mode.
-      applyShieldToFrame(frame, source);
+      // External players require their own origin and an unsandboxed iframe.
+      // Stellar requires an origin referrer and encrypted-media permission.
       frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;
-      frame.src = bridgeStellar
-        ? `${STELLAR_BRIDGE_PATH}?embed=${encodeURIComponent(frameUrl)}`
-        : frameUrl;
+      frame.src = frameUrl;
       if (source.provider === 'stellar') {
         frame.addEventListener('load', () => initializeStellar(frame, source));
       }
@@ -833,7 +729,7 @@
       frame.addEventListener('error', () => { if (currentSource === source) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected &&
-            (bridgeStellar ? frame.dataset.zorviStellarBridge === '1' : frame.src === frameUrl)) {
+            frame.src === frameUrl) {
           status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
         }
       }, { once: true });
@@ -940,7 +836,7 @@
     const accessible = configuredForCurrent().filter(item => !premiumLocked(item));
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
-      ? (tvPreference || preferredProvider || 'cinesrc')
+      ? (tvPreference || preferredProvider || 'stellar')
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
     // Prefer the requested server unless a genuine error recently occurred.
     // Loading an iframe is never proof that its video can play.
@@ -1243,9 +1139,10 @@
     menu.id = 'zpv-source-menu';
     menu.hidden = true;
     sourceAnchor.append(sourceButton, menu);
+    const findSourceButton = button('Find working source for me', startSourceFinder);
+    findSourceButton.id = 'zpv-find-source';
     actions.append(sourceAnchor,
-      shieldControl(),
-      button('Find working source for me', startSourceFinder),
+      findSourceButton,
       button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
@@ -1303,13 +1200,8 @@
     if (source.provider !== 'stellar' || currentSource !== source ||
         !frame.isConnected || frame.contentWindow !== overlay?.querySelector('.zpv-screen iframe')?.contentWindow) return;
     try {
-      if (frame.dataset.zorviStellarBridge === '1') {
-        frame.contentWindow.postMessage({ type: 'ZORVI_STELLAR_INIT' }, location.origin);
-      } else {
-        frame.contentWindow.postMessage({ type: 'STELLAR_EMBED_INIT' }, STELLAR_ORIGIN);
-      }
-    }
-    catch (_) { /* Provider may be unavailable; other sources remain selectable. */ }
+      frame.contentWindow.postMessage({ type: 'STELLAR_EMBED_INIT' }, STELLAR_ORIGIN);
+    } catch (_) { /* Provider may be unavailable; other sources remain selectable. */ }
   }
 
   // Optional status updates, only if the currently loaded iframe sends them.
@@ -1317,14 +1209,8 @@
     const iframe = overlay?.querySelector('.zpv-screen iframe');
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;
-    const stellarBridge = currentSource.provider === 'stellar' && iframe.dataset.zorviStellarBridge === '1';
-    // The first-party bridge validates provider origin + exact inner frame
-    // before forwarding only Stellar events to this one outer iframe.
-    if (stellarBridge) {
-      if (event.origin !== location.origin || event.data?.type !== 'ZORVI_STELLAR_EVENT' ||
-          !event.data.payload || typeof event.data.payload !== 'object') return;
-    } else if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
-    const data = stellarBridge ? event.data.payload : event.data;
+    if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
+    const data = event.data;
     if (currentSource.provider === 'stellar' && data.type === 'STELLAR_EMBED_READY') {
       initializeStellar(iframe, currentSource);
       return;

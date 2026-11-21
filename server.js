@@ -72,15 +72,8 @@ if (!process.env.DATABASE_URL) {
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // Zorvi's Stellar protection bridge must be embeddable by Zorvi itself.
-    // Keep every other route unframeable, including sign-in and account pages.
-    // Express req.path excludes the query string used to select the video.
-    const isStellarBridge = (req.method === 'GET' || req.method === 'HEAD') &&
-      req.path === '/assets/zorvi-stellar-shield.html';
-    res.set('X-Frame-Options', isStellarBridge ? 'SAMEORIGIN' : 'DENY');
-    res.set('Content-Security-Policy', isStellarBridge
-      ? "frame-ancestors 'self'; base-uri 'none'; object-src 'none'"
-      : "frame-ancestors 'none'");
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Content-Security-Policy', "frame-ancestors 'none'");
     res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {

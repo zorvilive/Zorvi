@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.zorvi.tv'
-    compileSdk 37
+    compileSdk 36
 
     defaultConfig {
         // Side-by-side TEST app; do not replace the existing Zorvi install.
@@ -23,5 +23,5 @@ android {
 }
 dependencies {
     // Stable GeckoView, shipped inside the APK: no separate browser installation.
-    implementation 'org.mozilla.geckoview:geckoview:160.0.20261116130455'
+    implementation 'org.mozilla.geckoview:geckoview:153.0.20260810162159'
 }

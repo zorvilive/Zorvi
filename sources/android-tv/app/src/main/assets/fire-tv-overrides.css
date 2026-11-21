@@ -120,3 +120,15 @@ html.zorvi-tv.zorvi-fire-native.tv-playing .zpv-overlay .tv-player-transport {
   background: rgba(11,9,21,.88) !important;
   border-color: rgba(238,216,255,.24) !important;
 }
+
+/* Prevent the hero and poster rails from panning into place during first launch.
+   Fire TV shows the completed layout immediately after the native splash. */
+html.zorvi-tv.zorvi-fire-native .tv-backdrop,
+html.zorvi-tv.zorvi-fire-native .tv-row,
+html.zorvi-tv.zorvi-fire-native .tv-shelves,
+html.zorvi-tv.zorvi-fire-native .tv-card,
+html.zorvi-tv.zorvi-fire-native .tv-hero-copy,
+html.zorvi-tv.zorvi-fire-native .tv-header {
+  animation: none !important;
+  transition: none !important;
+}

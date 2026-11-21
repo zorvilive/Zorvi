@@ -107,25 +107,40 @@
     PROVIDERS.filter(p => p.host).map(p => p.host)
   );
 
-  // Zorvi Shield restricts what third-party embedded players can do to the
-  // surrounding website. It is NOT a browser extension and cannot filter ads
-  // rendered inside an unrelated origin or baked into media streams.
+  // Restrict top-level redirects and new windows from Stellar's third-party
+  // iframe without removing the permissions needed for ordinary playback.
+  // Other third-party providers keep their existing compatibility behavior.
+  // This is NOT browser-wide ad blocking or a guarantee of working playback.
   const SHIELD_PREFERENCE_KEY = 'zorvi:shield:mode';
+  const STELLAR_SHIELD_PREFERENCE_KEY = 'zorvi:shield:stellar';
   const SHIELD_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock';
   let shieldEnabled = (() => {
     try { return localStorage.getItem(SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
     catch (_) { return true; }
   })();
-  // All supported third-party embeds can require unrestricted iframe
-  // capabilities to load and use media storage in browser and TV WebViews.
-  // This is NOT ad blocking: third-party pop-ups/redirects may be possible.
-  // First-party native video remains outside this exception.
+  // Stellar gets a fresh protected-by-default preference. Old global
+  // compatibility settings should not silently turn off Stellar protection.
+  let stellarShieldEnabled = (() => {
+    try { return localStorage.getItem(STELLAR_SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
+    catch (_) { return true; }
+  })();
+  function isStellarEmbed(source) {
+    return source?.provider === 'stellar' && source?.kind === 'iframe';
+  }
   function requiresCompatibilityEmbed(source) {
-    return source?.kind === 'iframe' &&
+    return source?.kind === 'iframe' && !isStellarEmbed(source) &&
       PROVIDERS.some(provider => provider.id === source.provider && Boolean(provider.host));
+  }
+  function activeShieldEnabled(source = currentSource) {
+    return isStellarEmbed(source) ? stellarShieldEnabled : shieldEnabled;
   }
   function applyShieldToFrame(frame, source = currentSource) {
     if (!(frame instanceof HTMLIFrameElement)) return;
+    if (isStellarEmbed(source)) {
+      if (stellarShieldEnabled) frame.setAttribute('sandbox', SHIELD_SANDBOX);
+      else frame.removeAttribute('sandbox');
+      return;
+    }
     if (requiresCompatibilityEmbed(source)) {
       frame.removeAttribute('sandbox');
       return;
@@ -140,39 +155,43 @@
       toggle.textContent = '◈ Player Compatibility';
       toggle.disabled = true;
       toggle.setAttribute('aria-pressed', 'false');
-      toggle.title = 'This external player needs compatibility mode. Pop-ups and redirects controlled by the provider may remain possible.';
+      toggle.title = 'This external player requires compatibility mode. Its own pop-ups and redirects may still be possible.';
     } else {
+      const protectedMode = activeShieldEnabled();
       toggle.disabled = false;
-      toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
-      toggle.setAttribute('aria-pressed', String(shieldEnabled));
-      toggle.title = shieldEnabled
-        ? 'Restrict pop-ups and redirects from external players. Does not remove in-video ads.'
-        : 'Compatibility allows external players to open pop-ups or navigate; use only if playback requires it.';
+      toggle.textContent = protectedMode ? '◈ Shield On' : '◈ Compatibility';
+      toggle.setAttribute('aria-pressed', String(protectedMode));
+      toggle.title = protectedMode
+        ? 'Restricts new windows and navigation away from Zorvi. Does not remove in-player video ads.'
+        : 'Compatibility permits external player pop-ups and redirects. Switch Shield on to restrict them.';
     }
   }
   function shieldControl() {
     const toggle = button('', () => {
       if (requiresCompatibilityEmbed(currentSource)) return;
-      shieldEnabled = !shieldEnabled;
-      try { localStorage.setItem(SHIELD_PREFERENCE_KEY, shieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
+      const stellar = isStellarEmbed(currentSource);
+      if (stellar) {
+        stellarShieldEnabled = !stellarShieldEnabled;
+        try { localStorage.setItem(STELLAR_SHIELD_PREFERENCE_KEY, stellarShieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
+      } else {
+        shieldEnabled = !shieldEnabled;
+        try { localStorage.setItem(SHIELD_PREFERENCE_KEY, shieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
+      }
       updateShieldControl();
-      // Reload the embedded source to apply any sandbox change on navigation.
+      // Sandbox policies only take effect after the iframe navigates.
       const iframe = overlay?.querySelector('.zpv-screen iframe');
       if (iframe) {
         applyShieldToFrame(iframe);
         iframe.src = iframe.src;
-        status(shieldEnabled
-          ? 'Shield enabled: pop-ups and page redirects are restricted. Player reloaded.'
-          : 'Compatibility mode: fewer iframe restrictions. Player reloaded.');
+        status(activeShieldEnabled()
+          ? 'Shield on: external pop-ups and redirects away from Zorvi restricted. Player reloaded.'
+          : 'Compatibility mode: external pop-ups and redirects may occur. Player reloaded.');
       }
     });
     toggle.classList.add('zpv-shield-toggle');
-    // This control is created before it is added to the overlay.
-    toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
-    toggle.setAttribute('aria-pressed', String(shieldEnabled));
-    toggle.title = shieldEnabled
-      ? 'Restrict pop-ups and redirects from external players. Does not remove in-video ads.'
-      : 'Compatibility allows external players to open pop-ups or navigate; use only if playback requires it.';
+    toggle.textContent = '◈ Shield On';
+    toggle.setAttribute('aria-pressed', 'true');
+    toggle.title = 'Restricts new windows and navigation away from Zorvi. Does not remove in-player video ads.';
     return toggle;
   }
 
@@ -782,7 +801,7 @@
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
       // Configure iframe permissions and the referrer BEFORE navigation.
       // Stellar requires a referrer and encrypted-media permission per its API.
-      // Compatibility sources must not inherit the old restrictive sandbox.
+      // Stellar is protected by default; other providers retain compatibility mode.
       applyShieldToFrame(frame, source);
       frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
       frame.referrerPolicy = 'strict-origin-when-cross-origin';

@@ -77,7 +77,7 @@ let currentEpisode = 1;
   // This also permits directly opening a movie/episode from an approved TV link.
   const silkWatchLink = (() => {
     const params = new URLSearchParams(location.search);
-    const match = /^(movie|tv)-([1-9]\\d{0,9})$/.exec(params.get('watch') || '');
+    const match = /^(movie|tv)-([1-9]\d{0,9})$/.exec(params.get('watch') || '');
     if (!match) return null;
     const number = (name) => {
       const value = Number(params.get(name));

@@ -112,14 +112,16 @@
     try { return localStorage.getItem(SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
     catch (_) { return true; }
   })();
-  // Free providers require an unrestricted iframe on browsers that reject
-  // sandboxed embeds. Keep Premium sources on their existing Shield path.
-  function isFreeSource(source) {
+  // Some external providers cannot complete their video bootstrapping inside
+  // a sandboxed iframe. Preserve Shield for other Premium providers; CineSrc
+  // and More Servers use the compatibility embed path.
+  function requiresCompatibilityEmbed(source) {
+    if (source?.provider === 'cinesrc') return true;
     return PROVIDERS.some(provider => provider.id === source?.provider && provider.group === 'More Servers');
   }
   function applyShieldToFrame(frame, source = currentSource) {
     if (!(frame instanceof HTMLIFrameElement)) return;
-    if (isFreeSource(source)) {
+    if (requiresCompatibilityEmbed(source)) {
       frame.removeAttribute('sandbox');
       return;
     }
@@ -129,11 +131,11 @@
   function updateShieldControl() {
     const toggle = overlay?.querySelector('.zpv-shield-toggle');
     if (!toggle) return;
-    if (isFreeSource(currentSource)) {
-      toggle.textContent = '◈ Free Player Compatibility';
+    if (requiresCompatibilityEmbed(currentSource)) {
+      toggle.textContent = currentSource?.provider === 'cinesrc' ? '◈ CineSrc Compatibility' : '◈ Free Player Compatibility';
       toggle.disabled = true;
       toggle.setAttribute('aria-pressed', 'false');
-      toggle.title = 'Free players require an unrestricted embed. External player pop-ups and redirects may be possible.';
+      toggle.title = 'This provider uses an unrestricted embed for compatibility. External player pop-ups and redirects may be possible.';
     } else {
       toggle.disabled = false;
       toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
@@ -145,7 +147,7 @@
   }
   function shieldControl() {
     const toggle = button('', () => {
-      if (isFreeSource(currentSource)) return;
+      if (requiresCompatibilityEmbed(currentSource)) return;
       shieldEnabled = !shieldEnabled;
       try { localStorage.setItem(SHIELD_PREFERENCE_KEY, shieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
       updateShieldControl();
@@ -752,8 +754,8 @@
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
-      // Set sandbox BEFORE src/navigation so an external provider cannot open
-      // popup tabs or navigate Zorvi while Shield is enabled.
+      // Apply provider-specific frame restrictions before navigation.
+      // Other Premium providers preserve their existing Shield behavior.
       applyShieldToFrame(frame, source);
       frame.src = frameUrl;
       frame.allow = 'autoplay; fullscreen; picture-in-picture';

@@ -5,7 +5,7 @@ android {
 
     defaultConfig {
         // Side-by-side TEST app; do not replace the existing Zorvi install.
-        applicationId 'com.zorvi.tv.geckopolish'
+        applicationId 'com.zorvi.tv.official'
         minSdk 26
         targetSdk 28
         versionCode 2

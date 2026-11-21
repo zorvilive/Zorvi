@@ -5,8 +5,8 @@
 <meta name="color-scheme" content="dark">
 <title>Live TV | Zorvi Fire TV</title>
 <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/zorvi-tv-live.css?v=1">
-<script src="/assets/zorvi-tv-live.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-tv-live.css?v=fullscreen-20261121">
+<script src="/assets/zorvi-tv-live.js?v=fullscreen-20261121" defer></script>
 </head>
 <body>
 <div class="zfl-app" id="zflApp">
@@ -27,7 +27,7 @@
       <div class="zfl-list-footer"><button type="button" id="zflLoadMore" data-zone="list" hidden>Load more channels ↓</button></div>
     </section>
     <section class="zfl-viewer-panel" aria-label="Channel and playback">
-      <div class="zfl-stage" id="zflStage">
+      <div class="zfl-stage" id="zflStage" tabindex="-1" aria-label="Live TV video">
         <div class="zfl-empty" id="zflEmpty"><span class="zfl-empty-mark">✦</span><h2>Choose a channel</h2><p>Pick a channel on the left, then press OK to watch. All options stay accessible with your remote.</p></div>
         <video id="zflVideo" playsinline preload="none" hidden></video>
         <div id="zflEmbedHost" hidden></div>
@@ -43,8 +43,10 @@
         <button type="button" id="zflStop" data-zone="controls" disabled>■ Stop</button>
         <button type="button" id="zflFavorite" data-zone="controls" disabled>☆ Save</button>
         <button type="button" id="zflFocusList" data-zone="controls">☰ Channels</button>
+        <button type="button" id="zflFullscreen" data-zone="controls" disabled>⛶ Fullscreen</button>
+        <button type="button" id="zflExitFullscreen" data-zone="controls" hidden>✕ Exit fullscreen</button>
       </div>
-      <div class="zfl-help">◀ ▶ Move &nbsp; · &nbsp; ▲ ▼ Browse &nbsp; · &nbsp; <strong>OK</strong> Select &nbsp; · &nbsp; <strong>Back</strong> Return &nbsp; · &nbsp; Source changes are always in <strong>Sources</strong></div>
+      <div class="zfl-help">◀ ▶ Move &nbsp; · &nbsp; ▲ ▼ Browse &nbsp; · &nbsp; <strong>OK</strong> Select &nbsp; · &nbsp; <strong>Back</strong> Return &nbsp; · &nbsp; In fullscreen, controls fade after 5s; press any arrow/OK to show them. <strong>Back</strong> exits fullscreen.</div>
     </section>
   </main>
   <footer class="zfl-footer"><span id="zflFooterState">Channel guide is ready.</span><span>Registered Zorvi accounts · No ads added by Zorvi</span></footer>

@@ -1,0 +1,3 @@
+/* Fire TV only. Global website announcements keep their original behaviour. */
+.ztv-announcement-fading #zorvi-announcement {opacity:0 !important;transition:opacity .6s ease-out !important;pointer-events:none !important}
+.ztv-announcement-dismissed #zorvi-announcement {display:none !important;pointer-events:none !important}

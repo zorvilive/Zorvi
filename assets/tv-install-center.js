@@ -4,6 +4,9 @@
   var APK = 'https://github.com/zorvilive/Zorvi-TV-Downloads/releases/latest/download/Zorvi-TV.apk';
   var CODE = '6361974';
   var SHORT = 'aftv.news/' + CODE;
+  // Silk/Fire TV browsers may refuse APK downloads before Android can install them.
+  // Never send a Fire TV browser's primary install button straight to GitHub.
+  var fireTVBrowser = /(?:\bAFT[A-Z0-9]+\b|Fire[ -]?TV|ZorviTV\/|\bSilk\/|AmazonWebAppPlatform)/i.test(navigator.userAgent || '') || /(?:^|[?&])tvremote=1(?:&|$)/.test(location.search);
   var HELP = {
     fire: 'https://www.developer.amazon.com/docs/fire-tv/connecting-adb-to-device',
     android: 'https://developer.android.com/distribute/marketing-tools/alternative-distribution',
@@ -13,18 +16,20 @@
   function step(text) { return text; }
   var platforms = {
     fireos: {
-      name: 'Amazon Fire TV & Fire Stick', sub: 'Fire OS · TV / Stick / Cube', icon: '🔥', group: 'apk', status: 'Fire TV tested · APK',
-      tag: 'FIRE OS', description: 'The official Fire TV build, installed from an APK. This is the platform on which v1.7.0 was tested with picture and sound.',
+      name: 'Amazon Fire TV & Fire Stick', sub: 'Fire OS · TV / Stick / Cube', icon: '🔥', group: 'apk', status: 'Fire TV · Downloader setup',
+      tag: 'FIRE OS', description: 'On Fire TV, install Zorvi with the Downloader app. The Silk browser cannot reliably download the installer. The current Zorvi TV release was tested on Fire TV with picture and sound.',
       note: 'Requires an Android-based Fire OS device. Newer Amazon Vega OS devices cannot install Android APKs. Your Fire TV must allow installation from Downloader or another trusted installer.',
       code: true, help: HELP.fire,
       steps: [
-        step('Open Settings → My Fire TV (or Device & Software) → About. Make sure your device uses Fire OS, not Vega OS.'),
-        step('From the Amazon Appstore, install Downloader (if available on your Fire TV). Open the Downloader app.'),
-        step('Type 6361974 in Downloader and choose Go. You can also use aftv.news/6361974, or open zorvi.live/assets/tv.html and select Download Zorvi APK.'),
-        step('If asked, allow Downloader to install unknown apps. The setting is often under Settings → My Fire TV → Developer Options → Install Unknown Apps. On some Fire OS versions Developer Options is hidden until you select the device name under About seven times; menus and availability vary by model.'),
-        step('When Zorvi-TV.apk finishes downloading, select Install, then Open. You can delete the downloaded installer afterward to recover storage.')
+        step('STEP 1 — Confirm Fire OS: Open Settings → My Fire TV (or Device & Software) → About. Your device must run Fire OS, not Vega OS.'),
+        step('STEP 2 — Get Downloader: On the Fire TV Home screen, open Find/Search. Search for “Downloader” in the Amazon Appstore, install it, and open it once.'),
+        step('STEP 3 — Show Developer Options (if hidden): Go to Settings → My Fire TV → About. Highlight your Fire TV device name and press OK on the remote SEVEN times. If it says “You are already a developer”, you can move on.'),
+        step('STEP 4 — Allow app installations: Press Back once to My Fire TV → Developer Options → Install Unknown Apps. Find Downloader and switch it ON. Some versions call this “Apps from Unknown Sources”. If Downloader is not listed, open the Downloader app once, then return to these settings.'),
+        step('STEP 5 — Use Downloader: Leave Settings and open the Downloader app (NOT Silk). Enter 6361974 in its URL/search field, press Go, and let the official Zorvi APK finish downloading.'),
+        step('STEP 6 — Install Zorvi: When Downloader shows the Android install screen, choose Install, then Open. If Fire TV asks to grant Downloader installation permission, allow it and return to Downloader to install.'),
+        step('STEP 7 — Free up storage: After Zorvi opens successfully, return to Downloader and delete the downloaded installer file if it offers that option. Your installed Zorvi app remains.' )
       ],
-      after: 'If the Downloader code fails or points to an old version, use the Download Zorvi APK button above. It points to the latest official release under zorvilive.'
+      after: 'Need help? Developer Options is hidden until the device-name OK press is repeated seven times. ADB Debugging is NOT required. If installation is blocked, make sure Install Unknown Apps → Downloader is ON. If the file will not download, check Wi-Fi and storage and retry in Downloader—not the Silk browser. These instructions apply only to Android-based Fire OS, not Vega OS.'
     },
     android: {
       name: 'Android TV & Google TV', sub: 'Google TV · Android TV · NVIDIA SHIELD · Google TV Streamer', icon: '📺', group: 'apk', status: 'APK · not hardware-verified',
@@ -103,6 +108,7 @@
   function byId(id) { return document.getElementById(id); }
   var apkList = byId('ziDevices'), otherList = byId('ziOtherDevices'), cta = byId('ziCTA');
   var copyCode = byId('ziCopyCode'), codePanel = byId('ziCodePanel'), note = byId('ziNote');
+  var highlight = byId('ziHighlightCTA'), browserWarning = byId('ziFireBrowserWarning');
   var current = 'fireos';
   function element(tag, className, text, parent) {
     var e = document.createElement(tag);
@@ -140,17 +146,36 @@
     clearChildren(byId('ziSteps'));
     platform.steps.forEach(function (s) { element('li', '', s, byId('ziSteps')); });
     codePanel.hidden = !platform.code;
-    copyCode.hidden = !platform.code;
+    copyCode.hidden = !platform.code || fireTVBrowser;
     var after = byId('ziAfter'); after.hidden = !platform.after; after.textContent = platform.after || '';
     var help = byId('ziOfficialHelp'); help.hidden = !platform.help;
     if (platform.help) help.href = platform.help;
     if (platform.group === 'apk') {
-      cta.href = APK; cta.textContent = '↓ Download Zorvi APK'; cta.classList.remove('zi-not-ready');
-      cta.setAttribute('aria-label', 'Download official Zorvi TV Android APK');
-      cta.removeAttribute('download');
+      if (key === 'fireos') {
+        cta.href = '#ziCodePanel'; cta.textContent = 'View Downloader instructions ↓';
+        cta.setAttribute('aria-label', 'Show Downloader code and Fire TV installation steps');
+      } else {
+        cta.href = APK; cta.textContent = '↓ Download Zorvi APK';
+        cta.setAttribute('aria-label', 'Download official Zorvi TV Android APK');
+      }
+      cta.classList.remove('zi-not-ready'); cta.removeAttribute('download');
     } else {
       cta.href = 'https://zorvi.live/tv'; cta.textContent = '↗ Open Zorvi TV website'; cta.classList.add('zi-not-ready');
       cta.setAttribute('aria-label', 'Open Zorvi TV in a browser');
+    }
+    // The Fire TV browser cannot reliably save APKs; do not advertise an
+    // impossible direct-download button there. Other browsers retain APK access.
+    if (fireTVBrowser && platform.group === 'apk') {
+      cta.href = '#ziCodePanel'; cta.textContent = 'Use Fire TV Downloader instead ↓';
+      cta.setAttribute('aria-label', 'Show Fire TV Downloader installation instructions');
+    }
+    browserWarning.hidden = !(fireTVBrowser && key === 'fireos');
+    if (fireTVBrowser) document.documentElement.classList.add('zi-firetv-browser');
+    // This header always goes to instructions. No global APK download button.
+    if (highlight) {
+      highlight.href = '#ziCodePanel';
+      highlight.textContent = 'View Fire TV setup steps ↓';
+      highlight.setAttribute('aria-label','Show Fire TV Downloader installation instructions');
     }
     try { if (location.hash.slice(1) !== key) history.replaceState(null, '', '#' + key); } catch (_) { /* embedded browsers may disallow */ }
     byId('ziFeedback').textContent = '';
@@ -164,11 +189,27 @@
       navigator.clipboard.writeText(value).then(function () { feedback.textContent = success; }, function () { feedback.textContent = 'Copy unavailable. Select the text on the page and copy it manually.'; });
     } else { feedback.textContent = 'Copy unavailable. Select the text on the page and copy it manually.'; }
   }
+  // Keep remote focus on visible instructions rather than launching an APK
+  // download from Silk or from the Fire TV GeckoView app.
+  function focusDownloaderInstructions(event) {
+    if (event) event.preventDefault();
+    if (current !== 'fireos') select('fireos', false);
+    codePanel.scrollIntoView({behavior:'auto',block:'center'});
+    try { codePanel.focus({preventScroll:true}); } catch (_) { codePanel.focus(); }
+  }
+  cta.addEventListener('click', function (event) {
+    if (cta.getAttribute('href') === '#ziCodePanel') focusDownloaderInstructions(event);
+  });
+  highlight.addEventListener('click', function (event) {
+    if (highlight.getAttribute('href') === '#ziCodePanel') focusDownloaderInstructions(event);
+  });
   Object.keys(platforms).forEach(function (key) { renderButton(key, platforms[key]); });
   copyCode.addEventListener('click', function () { copyText(CODE, 'Downloader code ' + CODE + ' copied.'); });
   byId('ziCopyGuide').addEventListener('click', function () {
     var p = platforms[current];
-    var lines = ['Zorvi • ' + p.name, p.description, '', p.group === 'apk' ? ('APK: ' + APK) : 'TV site: https://zorvi.live/tv'];
+    var lines = ['Zorvi • ' + p.name, p.description, '',
+      (current === 'fireos' || fireTVBrowser) ? 'Fire TV: install using Downloader code ' + CODE + ' (not the Silk browser)' :
+      p.group === 'apk' ? 'APK for other compatible devices: ' + APK : 'TV site: https://zorvi.live/tv'];
     if (p.code) lines.push('Downloader code: ' + CODE, 'Short link: https://' + SHORT);
     lines.push('', 'Steps:', ...p.steps.map(function (s, i) { return (i + 1) + '. ' + s; }), '', 'Note: ' + p.note);
     copyText(lines.join('\n'), 'Installation guide copied.');

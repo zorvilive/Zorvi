@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#100b1c">
   <meta name="description" content="Download the official Zorvi TV APK and follow clear installation steps for Fire TV, Android TV, Android phones, tablets and supported Chromebooks.">
   <title>Get the Zorvi App · Device Install Guide</title>
-  <link rel="stylesheet" href="/assets/tv-install-center.css?v=official-apk-20261121">
+  <link rel="stylesheet" href="/assets/tv-install-center.css?v=firetv-developer-guide-20261121-3">
   <link rel="stylesheet" href="/assets/tv-install-remote.css?v=remote-focus-20261121">
-  <script defer src="/assets/tv-install-center.js?v=official-apk-20261121"></script>
+  <script defer src="/assets/tv-install-center.js?v=firetv-developer-guide-20261121-3"></script>
   <script defer src="/assets/tv-install-remote.js?v=remote-focus-20261121"></script>
 </head>
 <body>
@@ -21,20 +21,20 @@
     <section class="zi-hero" aria-labelledby="ziHeadline">
       <div class="zi-eyebrow"><span class="zi-sparkle">✦</span> THE ZORVI EXPERIENCE · ON YOUR DEVICES</div>
       <h1 id="ziHeadline">Your next movie night <em>starts here.</em></h1>
-      <p>Choose your device, get the official app file when it's supported, and follow a simple step-by-step installation guide.</p>
-      <div class="zi-hero-meta"><span>✓ Direct APK download</span><span>✓ Simple setup guides</span><span>✓ Same Zorvi sign-in</span></div>
+      <p>Choose your device and follow the right installation steps. Fire TV users install through the Downloader app, not the Silk browser.</p>
+      <div class="zi-hero-meta"><span>✓ Downloader setup for Fire TV</span><span>✓ Simple setup guides</span><span>✓ Same Zorvi sign-in</span></div>
     </section>
 
     <section class="zi-highlight" aria-label="Latest Fire TV release">
       <div class="zi-highlight-symbol">▶</div>
-      <div class="zi-highlight-copy"><strong>Official Zorvi TV APK</strong><span>Current release download · v1.7.0 last verified on Fire TV · approximately 245 MB</span></div>
-      <a class="zi-highlight-link" href="https://github.com/zorvilive/Zorvi-TV-Downloads/releases/latest/download/Zorvi-TV.apk" rel="noopener" aria-label="Download Zorvi TV APK">Download .APK <span aria-hidden="true">↓</span></a>
+      <div class="zi-highlight-copy"><strong>Fire TV: install with Downloader</strong><span>Open the Downloader app and enter <b class="zi-hero-code">6361974</b> · Then follow the steps below.</span></div>
+      <a class="zi-highlight-link" id="ziHighlightCTA" href="#ziCodePanel" aria-label="See Fire TV Downloader code and installation steps">See 7-step Fire TV install guide <span aria-hidden="true">↓</span></a>
     </section>
 
     <div class="zi-layout">
       <section class="zi-pick" aria-labelledby="ziPickTitle">
         <div class="zi-section-heading"><div><span class="zi-section-counter">01 / CHOOSE</span><h2 id="ziPickTitle">Which device do you have?</h2></div><span class="zi-section-hint">Choose below</span></div>
-        <h3 class="zi-group-label">Devices that use Android APKs</h3>
+        <h3 class="zi-group-label">Android and Fire TV devices</h3>
         <div class="zi-devices" id="ziDevices" role="group" aria-label="APK device selection"></div>
         <h3 class="zi-group-label zi-other-label">Other TV systems</h3>
         <div class="zi-devices zi-devices-other" id="ziOtherDevices" role="group" aria-label="Other TV system selection"></div>
@@ -45,13 +45,14 @@
       <section class="zi-guide" aria-labelledby="ziGuideTitle">
         <div class="zi-section-heading"><div><span class="zi-section-counter">02 / INSTALL</span><h2 id="ziGuideTitle">Your setup guide</h2></div><span class="zi-section-hint" id="ziGuideTag">Fire OS</span></div>
         <button type="button" id="ziChangeDevice" aria-controls="ziDevices">← Choose another device</button>
-        <div class="zi-device-head"><span class="zi-icon" id="ziIcon" aria-hidden="true">🔥</span><div><span class="zi-status" id="ziStatus">Official Fire TV APK</span><h3 id="ziName">Amazon Fire TV & Fire Stick</h3><p id="ziSub">Fire OS devices</p></div></div>
-        <p class="zi-description" id="ziDescription">Install the official Zorvi TV APK on a compatible device.</p>
-        <a class="zi-primary" id="ziCTA" href="https://github.com/zorvilive/Zorvi-TV-Downloads/releases/latest/download/Zorvi-TV.apk" rel="noopener">↓ Download Zorvi APK</a>
-        <div id="ziCodePanel" class="zi-code-panel">
-          <div class="zi-code-title"><span>Using Downloader on Fire TV?</span><small>Enter this code</small></div>
+        <div class="zi-device-head"><span class="zi-icon" id="ziIcon" aria-hidden="true">🔥</span><div><span class="zi-status" id="ziStatus">Fire TV · Downloader setup</span><h3 id="ziName">Amazon Fire TV & Fire Stick</h3><p id="ziSub">Fire OS devices</p></div></div>
+        <p class="zi-description" id="ziDescription">Install Zorvi on Fire TV through Downloader. Do not download the installer in Silk.</p>
+        <a class="zi-primary" id="ziCTA" href="#ziCodePanel" aria-label="View Fire TV installation instructions">View Downloader instructions ↓</a>
+        <div id="ziCodePanel" class="zi-code-panel" tabindex="0" aria-label="Fire TV: use the Downloader app and enter code 6361974">
+          <div class="zi-code-title"><span>Fire TV installation — Downloader app</span><small>Do not enter this code in Silk or Fire TV search</small></div>
           <div class="zi-code-line"><span class="zi-code" id="ziDownloaderCode">6361974</span><button id="ziCopyCode" type="button" class="zi-copy-btn" aria-label="Copy Downloader code">Copy code</button></div>
-          <div class="zi-short-link">Or enter <strong>aftv.news/6361974</strong> in Downloader</div>
+          <div class="zi-short-link">Or enter <strong>aftv.news/6361974</strong> in the Downloader app</div>
+          <p class="zi-firetv-browser-warning" id="ziFireBrowserWarning" hidden>Fire TV browser showing “Download not supported”? This is why Zorvi uses Downloader for Fire OS installation. Leave the browser, launch <strong>Downloader</strong> from your apps, and enter the code above.</p>
         </div>
         <div class="zi-note" id="ziNote" role="note"></div>
         <div class="zi-steps-section" id="ziGuideSection">

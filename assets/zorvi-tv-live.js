@@ -13,6 +13,57 @@
     listJob: 0, sourceJob: 0, hls: null, activeType: '', modal: '', modalFocus: null,
     playing: false, busy: false, favorites: [], lastRowId: '', lastFocus: null
   };
+  const app = $('zflApp');
+  let fullscreenTimer = 0;
+  let fullscreenRestoreFocus = null;
+  let fullscreenControlsFocus = null;
+  const fullscreenVisible = () => app.classList.contains('zfl-fullscreen');
+  function clearFullscreenTimer() { clearTimeout(fullscreenTimer); fullscreenTimer = 0; }
+  function showFullscreenControls({focusControl=false}={}) {
+    if (!fullscreenVisible()) return;
+    app.classList.remove('zfl-controls-idle');
+    if (focusControl) {
+      const target = fullscreenControlsFocus?.isConnected && !fullscreenControlsFocus.disabled && !fullscreenControlsFocus.hidden
+        ? fullscreenControlsFocus : (!$('zflPlay').disabled ? $('zflPlay') : (!$('zflSources').disabled ? $('zflSources') : $('zflExitFullscreen')));
+      focus(target);
+    }
+    clearFullscreenTimer();
+    if (!state.modal && !document.hidden) fullscreenTimer = setTimeout(hideFullscreenControls, 5000);
+  }
+  function hideFullscreenControls() {
+    if (!fullscreenVisible() || state.modal || document.hidden) return;
+    const focused=document.activeElement;
+    if (focused && $('zflControls').contains(focused)) fullscreenControlsFocus=focused;
+    app.classList.add('zfl-controls-idle');
+    // Return focus to the stage before controls become non-interactive.
+    try { $('zflStage').focus({preventScroll:true}); } catch (_) {}
+  }
+  function enterFullscreen() {
+    if (fullscreenVisible() || !state.selected || ($('zflVideo').hidden && $('zflEmbedHost').hidden)) return;
+    fullscreenRestoreFocus = document.activeElement;
+    fullscreenControlsFocus = $('zflExitFullscreen');
+    app.classList.add('zfl-fullscreen');
+    $('zflFullscreen').hidden=true;
+    $('zflExitFullscreen').hidden=false;
+    $('zflFullscreen').setAttribute('aria-pressed','true');
+    showFullscreenControls({focusControl:true});
+  }
+  function exitFullscreen({restoreFocus=true}={}) {
+    if (!fullscreenVisible()) return false;
+    clearFullscreenTimer();
+    app.classList.remove('zfl-fullscreen','zfl-controls-idle');
+    $('zflExitFullscreen').hidden=true;
+    $('zflFullscreen').hidden=false;
+    $('zflFullscreen').setAttribute('aria-pressed','false');
+    if (restoreFocus) focus(fullscreenRestoreFocus?.isConnected && !fullscreenRestoreFocus.disabled
+      ? fullscreenRestoreFocus : $('zflFullscreen'));
+    fullscreenRestoreFocus=null;
+    return true;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearFullscreenTimer();
+    else if (fullscreenVisible() && !state.modal) showFullscreenControls();
+  });
   const fallback = name => (String(name || 'TV').trim().split(/\s+/).map(s => s[0] || '').slice(0,2).join('').toUpperCase() || 'TV');
   const https = value => { try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } };
   const safeText = value => String(value == null ? '' : value).slice(0,300);
@@ -145,9 +196,11 @@
     $('zflDialogOptions').replaceChildren();$('zflKeyboard').replaceChildren();
     $('zflSearchPanel').hidden=true;
     if(restore)focus(previous||$('zflCountry'));
+    if (fullscreenVisible()) showFullscreenControls();
   }
   function openModal(type,trigger) {
     state.modal=type;state.modalFocus=trigger||document.activeElement;
+    if (fullscreenVisible()) {clearFullscreenTimer();showFullscreenControls();clearFullscreenTimer();}
     $('zflDialog').hidden=false;$('zflApp').inert=true;
     $('zflSearchPanel').hidden=type!=='search';$('zflDialogOptions').replaceChildren();
     $('zflDialogEyebrow').textContent='ZORVI LIVE TV';
@@ -226,9 +279,9 @@
     $('zflEmbedHost').replaceChildren();$('zflEmbedHost').hidden=true;
     $('zflEmpty').hidden=false;
     state.playing=false;state.activeType='';$('zflStreamType').hidden=true;
-    $('zflPlay').disabled=true;$('zflStop').disabled=true;
+    $('zflPlay').disabled=true;$('zflStop').disabled=true;$('zflFullscreen').disabled=true;
   }
-  function resetPlayer() {destroyVideo();status('Choose a channel to watch.');$('zflEmpty').querySelector('h2').textContent='Choose a channel';}
+  function resetPlayer() {exitFullscreen({restoreFocus:false});destroyVideo();status('Choose a channel to watch.');$('zflEmpty').querySelector('h2').textContent='Choose a channel';}
   async function loadHls() {
     if(window.Hls)return window.Hls;
     if(!window.__zflHls){window.__zflHls=new Promise((resolve,reject)=>{
@@ -240,9 +293,9 @@
     return window.__zflHls;
   }
   async function selectChannel(row) {
-    state.selected=row;state.sources=[];state.sourceIndex=-1;
+    exitFullscreen({restoreFocus:false});state.selected=row;state.sources=[];state.sourceIndex=-1;
     destroyVideo();displayInfo(row);updateFavButton();
-    $('zflSources').disabled=true;status('Checking available sources for '+row.name+'…');
+    $('zflSources').disabled=true;$('zflFullscreen').disabled=true;status('Checking available sources for '+row.name+'…');
     for(const b of $('zflList').querySelectorAll('.zfl-channel'))b.setAttribute('aria-selected',String(b.dataset.channelId===row.id));
     const job=state.sourceJob,country=state.country;
     try{
@@ -261,8 +314,10 @@
   }
   async function playSource(index) {
     const src=state.sources[index];if(!src)return;
+    showFullscreenControls();
     destroyVideo();state.sourceIndex=index;$('zflSources').disabled=false;
     const job=state.sourceJob;const direct=!['iframe','youtube'].includes(src.type);
+    $('zflFullscreen').disabled=false;state.activeType=src.type;
     $('zflStreamType').hidden=false;$('zflStreamType').textContent=direct?'LIVE · DIRECT':'EXTERNAL SOURCE';
     $('zflEmpty').hidden=true;
     if(!direct){
@@ -295,7 +350,7 @@
     if(video.paused){video.play().then(()=>{state.playing=true;$('zflPlay').textContent='Ⅱ Pause';status('Playing '+state.selected.name)}).catch(()=>status('Unable to start playback. Try Sources or another channel.'))}
     else{video.pause();state.playing=false;$('zflPlay').textContent='▶ Play';status('Paused '+state.selected.name)}
   }
-  function stopPlayback(){if(!state.selected)return;destroyVideo();$('zflSources').disabled=!state.sources.length;
+  function stopPlayback(){if(!state.selected)return;exitFullscreen({restoreFocus:false});destroyVideo();$('zflSources').disabled=!state.sources.length;
     status('Playback stopped. Choose Play or Sources to restart.');$('zflEmpty').querySelector('h2').textContent='Playback stopped';
     if(state.sources.length){$('zflPlay').disabled=true;focus($('zflSources'))}
   }
@@ -306,17 +361,20 @@
   }
   function back() {
     if(state.modal){if(state.modal==='country'&&!state.country){window.location.assign('/tv');return true}closeModal();return true}
+    if (fullscreenVisible()){exitFullscreen();return true}
     if(state.activeType || !$('zflVideo').hidden || !$('zflEmbedHost').hidden){stopPlayback();focus($('zflFocusList'));return true}
     window.location.assign('/tv');return true;
   }
   window.zorviTvBack=back;
-  window.zorviTvRestoreFocus=()=>{if(state.modal)focus($('zflDialog').querySelector(':focus')||document.querySelector('#zflDialogOptions button')||$('zflModalClose'));
+  window.zorviTvRestoreFocus=()=>{if(fullscreenVisible() && !state.modal){showFullscreenControls({focusControl:true});return true}
+    if(state.modal)focus($('zflDialog').querySelector(':focus')||document.querySelector('#zflDialogOptions button')||$('zflModalClose'));
     else if(!document.activeElement || document.activeElement===document.body)focus(document.querySelector('#zflList .zfl-channel')||$('zflCountry'));return true};
   function zoneItems(zone) {
+    if (fullscreenVisible() && !state.modal && zone !== 'controls') return [];
     const root=state.modal?$('zflDialog'):$('zflApp');
     return [...root.querySelectorAll('[data-zone="'+zone+'"]')].filter(x=>!x.disabled && !x.closest('[hidden]') && x.getClientRects().length && getComputedStyle(x).visibility!=='hidden');
   }
-  function visibleItems() {const root=state.modal?$('zflDialog'):$('zflApp');
+  function visibleItems() {const root=state.modal?$('zflDialog'):(fullscreenVisible() ? $('zflControls') : $('zflApp'));
     return [...root.querySelectorAll('button:not([disabled]),input:not([disabled])')].filter(x=>!x.closest('[hidden]')&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');}
   function spatial(from,key,items) {
     if(!from||!from.getBoundingClientRect)return items[0];
@@ -332,6 +390,10 @@
   function handleKey(key,event,bridge=false) {
     const now=Date.now();if(bridge){lastBridgeKey=key;lastBridgeTime=now}
     else if(lastBridgeKey===key && now-lastBridgeTime<75){event?.preventDefault?.();return true}
+    if(fullscreenVisible() && !state.modal && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','NumpadEnter'].includes(key) && app.classList.contains('zfl-controls-idle')) {
+      showFullscreenControls({focusControl:true});event?.preventDefault?.();return true;
+    }
+    if(fullscreenVisible() && !state.modal && !event?.repeat) showFullscreenControls();
     if(['MediaPlayPause','MediaPlay','MediaPause','MediaStop'].includes(key) && !state.modal){
       const video=$('zflVideo');
       if(key==='MediaStop'){if(!video.hidden){stopPlayback();return true}return false}
@@ -364,7 +426,7 @@
       }else if(zone==='controls'){
         if(key==='ArrowUp'||key==='ArrowLeft'&&el===controls[0])target=list.find(x=>x.dataset.channelId===state.lastRowId)||list[0]||top[1];
         else target=spatial(el,key,controls);
-      }else target=list[0]||top[0];
+      }else target=controls[0]||list[0]||top[0];
       if(!target){target=spatial(el,key,all);if(!all.includes(el))target=all[0]}
     }
     event?.preventDefault?.();if(target)focus(target);return true;
@@ -373,6 +435,8 @@
   document.addEventListener('keydown',event=>{if(event.repeat && ['Enter','GoBack','Escape','BrowserBack'].includes(translate(event))){event.preventDefault();return}
     handleKey(translate(event),event)},true);
   window.zorviTvRemoteKey=key=>handleKey(key,null,true);
+  document.addEventListener('pointermove',()=>{if(fullscreenVisible())showFullscreenControls()},{passive:true});
+  $('zflControls').addEventListener('focusin',e=>{if(fullscreenVisible()){fullscreenControlsFocus=e.target;showFullscreenControls()} });
   $('zflBack').addEventListener('click',()=>window.location.assign('/tv'));
   $('zflCountry').addEventListener('click',()=>openModal('country',$('zflCountry')));
   $('zflCategory').addEventListener('click',()=>openModal('category',$('zflCategory')));
@@ -382,8 +446,10 @@
   $('zflPlay').addEventListener('click',togglePlayback);
   $('zflSources').addEventListener('click',()=>openModal('sources',$('zflSources')));
   $('zflStop').addEventListener('click',stopPlayback);
+  $('zflFullscreen').addEventListener('click',enterFullscreen);
+  $('zflExitFullscreen').addEventListener('click',()=>exitFullscreen());
   $('zflFavorite').addEventListener('click',toggleFavorite);
-  $('zflFocusList').addEventListener('click',()=>focus(document.querySelector('#zflList .zfl-channel')||$('zflCountry')));
+  $('zflFocusList').addEventListener('click',()=>{exitFullscreen({restoreFocus:false});focus(document.querySelector('#zflList .zfl-channel')||$('zflCountry'));});
   $('zflModalClose').addEventListener('click',()=>{if(state.modal==='country'&&!state.country)window.location.assign('/tv');else closeModal()});
   $('zflSearchApply').addEventListener('click',()=>{state.q=$('zflSearchInput').value.trim();state.favoritesOnly=false;
     $('zflFavorites').textContent='☆ Favourites';$('zflListHeading').textContent=state.q?'Search results':'Live channels';

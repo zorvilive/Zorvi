@@ -19,6 +19,8 @@ const countryCache = new Map();
 const COUNTRY_TTL = 12 * 60 * 1000;
 const ERROR_TTL = 45 * 1000;
 const MAX_ENTRIES = 4000;
+// Famelack and IPTV-org use UK, whereas the UI uses ISO country GB.
+function feedCountryCode(code) { return code === 'GB' ? 'uk' : code.toLowerCase(); }
 
 function safeUrl(raw) {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
@@ -88,13 +90,13 @@ function orderSources(sources) {
 function sourcesFor(entry) {
   if (!entry || typeof entry !== 'object') return [];
   if (entry.drm || entry.requiresAuth || entry.requiresLogin || entry.subscriptionRequired ||
-    entry.loginRequired || entry.referrer || entry.user_agent || entry.paywalled) return [];
+      entry.loginRequired || entry.referrer || entry.user_agent || entry.paywalled) return [];
   const sources = [];
   const seen = new Set();
   const add = raw => {
     const meta = typeof raw === 'object' && raw !== null ? raw : {};
     if (meta.drm || meta.referrer || meta.user_agent || meta.requiresAuth || meta.subscriptionRequired) return;
-    const input = typeof raw === 'string' ? raw : raw?.url;
+    const input = typeof raw === 'string' ? raw : (raw?.url || raw?.src || raw?.stream_url);
     const url = safeUrl(input);
     if (!url) return;
     let type = streamType(url);
@@ -108,17 +110,20 @@ function sourcesFor(entry) {
     if (seen.has(href)) return;
     seen.add(href);
     const quality = qualityFor(meta);
-    sources.push({ type, url: href, label: type === 'youtube' ? 'Official YouTube player' : 'Live stream',
-      geoRestricted: entry.isGeoBlocked === true, ...(quality.label ? { advertisedQuality:quality.label } : {}),
-      _height:quality.height, _bitrate:quality.bitrate });
+    sources.push({type, url: href, label: type === 'youtube' ? 'Official YouTube player' : 'Live stream',
+      geoRestricted: entry.isGeoBlocked === true || entry.geoRestricted === true,
+      ...(quality.label ? { advertisedQuality: quality.label } : {}),
+      _height: quality.height, _bitrate: quality.bitrate });
   };
-  const base = entry.sources && typeof entry.sources === 'object' ? entry.sources : {};
-  for (const s of Array.isArray(base.streams) ? base.streams.slice(0, 8) : []) add(s);
-  // Some country files include verified YouTube live embeds separately.
-  for (const key of ['youtube', 'youtubes', 'embeds']) {
-    const value = base[key];
-    if (typeof value === 'string') add(value);
-    else if (Array.isArray(value)) for (const s of value.slice(0, 4)) add(s);
+  const nested = entry.sources && typeof entry.sources === 'object' ? entry.sources : {};
+  // 2026 Famelack data uses stream_urls/youtube_urls directly. Older records
+  // use sources.streams and sources.youtube. Accept both without guessing fields.
+  const all = [nested.streams, nested.youtube, nested.youtubes, nested.embeds,
+    entry.stream_urls, entry.youtube_urls, entry.streams, entry.youtube,
+    entry.youtubes, entry.embeds];
+  for (const group of all) {
+    if (typeof group === 'string') add(group);
+    else if (Array.isArray(group)) for (const value of group.slice(0, 12)) add(value);
   }
   return orderSources(sources).slice(0, 5);
 }
@@ -160,34 +165,71 @@ async function getJson(url, signal) {
   return JSON.parse(body);
 }
 async function fetchCountry(code) {
-  const candidates = [];
-  // The official repository documents tv/countries/<2-letter-code>.json.
-  // Support the older raw/countries layout as a fallback for older snapshots.
-  for (const root of upstreamRoots) {
-    candidates.push(root + 'countries/' + code.toLowerCase() + '.json');
-  }
-  for (const root of upstreamRoots) {
-    candidates.push(root + 'raw/countries/' + code.toLowerCase() + '.json');
-  }
+  const slug = feedCountryCode(code);
+  const codes = slug === 'uk' ? ['uk', 'gb'] : [slug];
+  const paths = codes.flatMap(c => ['countries/' + c + '.json', 'raw/countries/' + c + '.json']);
+  const candidates = paths.flatMap(path => upstreamRoots.map(root => root + path));
   const failures = [];
-  // Race a CDN and the original GitHub host; one outage must not blank every country.
-  async function pair(urls) {
-    return Promise.any(urls.map(async url => {
+  // Raw GitHub and the CDN are both public, but either can fail temporarily.
+  // Race endpoints so one outage cannot block the whole country directory.
+  try {
+    return await Promise.any(candidates.map(async url => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8500);
-      try { return unwrapChannels(await getJson(url, controller.signal)).slice(0, MAX_ENTRIES); }
-      catch (error) { failures.push(error.message); throw error; }
+      const timer = setTimeout(() => controller.abort(), 6500);
+      try {
+        const value = unwrapChannels(await getJson(url, controller.signal));
+        if (!value.length) throw new Error('Empty country data');
+        return value.slice(0, MAX_ENTRIES);
+      } catch (error) { failures.push(error.message); throw error; }
       finally { clearTimeout(timer); }
     }));
+  } catch {
+    const err = new Error('Live TV country feed unavailable');
+    err.reasons = failures.slice(0, 6);
+    throw err;
   }
-  try { return await pair(candidates.slice(0, 2)); }
-  catch {
-    try { return await pair(candidates.slice(2)); }
-    catch {
-      const err = new Error('Live TV country feed unavailable');
-      err.reasons = failures.slice(0, 4); throw err;
+}
+// Famelack uses IPTV-org as a major upstream source. When the Famelack
+// directory is unreachable, load IPTV-org's public country playlist instead.
+// This reads playlist metadata only; it does not proxy video, bypass CORS,
+// authentication, DRM, subscription rules or regional access restrictions.
+function parseM3uCountry(raw, code) {
+  if (typeof raw !== 'string' || !raw.startsWith('#EXTM3U')) throw new Error('Invalid M3U playlist');
+  const entries = [];
+  let meta = null;
+  for (const line of raw.split(/\r?\n/)) {
+    const item = line.trim();
+    if (item.startsWith('#EXTINF:')) {
+      const attr = key => {
+        const match = item.match(new RegExp('(?:^|\\s)' + key + '="([^"]{0,250})"', 'i'));
+        return match ? match[1] : '';
+      };
+      const comma = item.indexOf(',');
+      meta = {name: (comma >= 0 ? item.slice(comma + 1) : attr('tvg-name')).trim(),
+        logo_url: attr('tvg-logo'), group: attr('group-title'), country: feedCountryCode(code)};
+    } else if (item && !item.startsWith('#') && meta) {
+      if (safeUrl(item) && streamType(new URL(item))) {
+        entries.push({...meta, stream_urls: [item]});
+      }
+      meta = null;
+      if (entries.length >= MAX_ENTRIES) break;
     }
   }
+  return entries;
+}
+async function fetchBackupCountry(code) {
+  const url = 'https://iptv-org.github.io/iptv/countries/' + feedCountryCode(code) + '.m3u';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch(url, {signal: controller.signal, headers: {Accept: 'text/plain'}});
+    if (!response.ok) throw new Error('Country playlist HTTP ' + response.status);
+    const body = await response.text();
+    if (Buffer.byteLength(body) > 8 * 1024 * 1024) throw new Error('Playlist exceeds size limit');
+    const channels = parseM3uCountry(body, code);
+    if (!channels.length) throw new Error('No playable streams in backup playlist');
+    return channels;
+  } finally { clearTimeout(timer); }
 }
 function normaliseCountry(data, code) {
   const entries = new Map();
@@ -199,11 +241,11 @@ function normaliseCountry(data, code) {
     if (!streams.length) continue;
     const rawId = str(entry.nanoid || entry.id || title, 140);
     const id = crypto.createHash('sha256').update(code + '\0' + rawId).digest('hex').slice(0, 20);
-    const logo = safeUrl(entry.logo || entry.image || entry.thumbnail)?.href || null;
+    const logo = safeUrl(entry.logo_url || entry.logo || entry.image || entry.thumbnail)?.href || null;
     const categories = Array.isArray(entry.categories) ? entry.categories : [];
-    const category = str(entry.category || categories[0] || entry.group || 'Live TV', 50);
+    const category = str(entry.category || categories[0] || entry.group || entry.group_title || 'Live TV', 50);
     if (!entries.has(id)) entries.set(id, { id, name: title, logo, category, country: code,
-      geoRestricted: entry.isGeoBlocked === true, sources: streams });
+      geoRestricted: entry.isGeoBlocked === true || entry.geoRestricted === true, sources: streams });
   }
   return [...entries.values()].sort((a,b) => a.name.localeCompare(b.name));
 }
@@ -215,18 +257,26 @@ async function loadCountry(code) {
     if (cached.promise) return cached.promise;
     if (cached.lastGood) return { channels: cached.lastGood, stale: true };
   }
-  const promise = fetchCountry(code).then(data => {
-    const channels = normaliseCountry(data, code);
+  const promise = (async () => {
+    let fallback = false;
+    let channels;
+    try {
+      channels = normaliseCountry(await fetchCountry(code), code);
+      if (!channels.length) throw new Error('Country feed contained no browser-playable streams');
+    } catch (primaryError) {
+      console.warn('Zorvi Live TV primary directory for ' + code + ': ' + primaryError.message);
+      channels = normaliseCountry(await fetchBackupCountry(code), code);
+      fallback = true;
+    }
+    if (!channels.length) throw new Error('No compatible streams found');
     countryCache.set(code, { data: channels, lastGood: channels,
       expires: Date.now() + COUNTRY_TTL });
-    return { channels, stale: false };
-  }).catch(error => {
-    console.warn('Zorvi Live TV feed for ' + code + ': ' + error.message,
-      (error.reasons || []).join('; ').slice(0, 250));
-    // A stale last-good result is preferable to a blank page during an outage.
+    return { channels, stale: false, fallback };
+  })().catch(error => {
+    console.warn('Zorvi Live TV feed for ' + code + ': ' + error.message);
     const lastGood = cached?.data || cached?.lastGood || null;
     countryCache.set(code, { lastGood, expires: Date.now() + ERROR_TTL });
-    if (lastGood) return { channels: lastGood, stale: true };
+    if (lastGood) return { channels: lastGood, stale: true, fallback: false };
     throw error;
   });
   countryCache.set(code, { promise, lastGood: cached?.data || cached?.lastGood || null,
@@ -244,7 +294,8 @@ module.exports = function installFamelackLiveRoutes(app) {
     if (!validateCode(code)) return res.status(400).json({error:'Choose a supported country.'});
     let channels;
     let stale = false;
-    try { ({ channels, stale } = await loadCountry(code)); }
+    let fallback = false;
+    try { ({ channels, stale, fallback = false } = await loadCountry(code)); }
     catch { return res.status(503).json({ error:'Live TV listings could not load. Please try again.', channels:[], code:'UPSTREAM_UNAVAILABLE' }); }
     if (!channels) return res.status(503).json({ error:'Live TV listings could not load. Please try again.', channels:[], code:'UPSTREAM_UNAVAILABLE' });
     const q = str(req.query.q, 80).toLocaleLowerCase();
@@ -253,7 +304,7 @@ module.exports = function installFamelackLiveRoutes(app) {
     const limit = 48;
     const result = match.slice((page-1)*limit, page*limit).map(({sources, ...c}) => c);
     return res.set('Cache-Control', 'public, max-age=120').json({country:code, countryName: countryMap.get(code),
-      channels:result, page, hasMore:page*limit<match.length, count:match.length, stale, source:'Famelack'});
+      channels:result, page, hasMore:page*limit<match.length, count:match.length, stale, fallback, source:fallback ? 'IPTV-org' : 'Famelack'});
   });
   app.get('/api/live-tv/channels/:country/:id/sources', async (req,res) => {
     const code = String(req.params.country || '').toUpperCase();
@@ -267,4 +318,4 @@ module.exports = function installFamelackLiveRoutes(app) {
       geoRestricted:channel.geoRestricted, sources:channel.sources });
   });
 };
-module.exports._test = { sourcesFor, normaliseCountry, youtubeId, validateCode, streamType, qualityFor, orderSources, fetchCountry, loadCountry, unwrapChannels };
+module.exports._test = { sourcesFor, normaliseCountry, youtubeId, validateCode, streamType, qualityFor, orderSources, fetchCountry, fetchBackupCountry, parseM3uCountry, feedCountryCode, loadCountry, unwrapChannels };

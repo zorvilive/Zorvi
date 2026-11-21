@@ -263,6 +263,6 @@ module.exports = function installSportsRoutes(app) {
       res.json({ stream: source, sources: [source] });
     } catch (err) { next(err); }
   });
-  // Famelack worldwide Live TV catalog and selected-channel playback sources.
+  // Worldwide Live TV routes, available to desktop, mobile and TV clients.
   require('./zorvi-famelack-live-routes')(app);
 };

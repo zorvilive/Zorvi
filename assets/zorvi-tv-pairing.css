@@ -1,0 +1,39 @@
+/* Fire TV application onboarding and safe-area locale layout. */
+.tv-pair-dialog[hidden]{display:none!important}
+.tv-pair-dialog{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3vh,34px) clamp(14px,4vw,70px);background:radial-gradient(ellipse at 22% 18%,#3d205acc,#080514 75%);font-family:'DM Sans',system-ui,sans-serif;color:#f9f5ff}
+.tv-pair-panel{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);gap:clamp(18px,3vw,45px);width:min(1050px,92vw);max-height:92vh;max-height:calc(100dvh - 4vh);overflow-y:auto;box-sizing:border-box;padding:clamp(16px,2.8vw,37px);border:1px solid #b490ec66;border-radius:clamp(18px,2.4vw,28px);background:linear-gradient(125deg,#251336 0%,#151023 68%,#110a1e);box-shadow:0 26px 75px #0009}
+.tv-pair-left,.tv-pair-right{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.tv-pair-kicker,.tv-pair-step{margin:0 0 10px;color:#cb9bff;font:800 clamp(12px,1.15vw,17px)/1.25 'DM Sans',sans-serif;letter-spacing:.10em}
+.tv-pair-left h1{font:800 clamp(28px,3.2vw,47px)/1.03 'Outfit',sans-serif;margin:0 0 12px}
+#tvPairIntro{font-size:clamp(15px,1.35vw,20px);color:#d3c7df;margin:0 0 15px;line-height:1.38}
+.tv-pair-qrframe{padding:10px;border-radius:17px;background:white;box-shadow:0 7px 30px #0008;max-width:100%}
+.tv-pair-qrframe img{display:block;width:clamp(148px,20vh + 4vw,260px);height:auto;aspect-ratio:1/1}
+.tv-pair-qr-caption{color:#d2c7e2;font-size:clamp(13px,1.15vw,17px);margin:13px 0 0}
+.tv-pair-right .tv-pair-step{margin-top:16px}
+.tv-pair-right .tv-pair-step:first-child{margin-top:0}
+.tv-pair-guide{font-size:clamp(16px,1.6vw,23px);line-height:1.36;color:#f0e4ff;margin:0 0 11px}
+.tv-pair-code{max-width:100%;color:white;font:800 clamp(25px,3.45vw,47px)/1.16 'Outfit',sans-serif;letter-spacing:.12em;overflow-wrap:anywhere;background:#412365b8;border:1px solid #a47ee2;border-radius:13px;padding:12px 16px;text-align:center}
+.tv-pair-expiry{font-size:clamp(12px,1.1vw,15px);line-height:1.4;color:#baadc9;margin:8px 0}
+.tv-pair-status{font-size:clamp(13px,1.18vw,17px);line-height:1.4;min-height:1.4em;margin:3px 0 15px;color:#dcc5ff}
+.tv-pair-actions{display:flex;gap:12px;flex-wrap:wrap}
+.tv-pair-actions button{border:1px solid #a882dd96;border-radius:12px;padding:12px clamp(15px,1.6vw,24px);font:800 clamp(15px,1.27vw,19px)/1.3 'DM Sans',sans-serif;cursor:pointer;min-height:48px;color:white;background:#2f2045}
+.tv-pair-actions .tv-pair-primary{background:linear-gradient(110deg,#8f55f6,#b16bf5);color:white;border-color:#d2b1ff}
+.tv-pair-actions button:disabled{opacity:.55}
+.tv-pair-actions button:focus-visible,.tv-pair-actions button:focus{outline:4px solid #fff;outline-offset:3px;box-shadow:0 0 16px #a475f4}
+body.tv-auth-locked{overflow:hidden}
+@media(max-width:780px),(max-height:540px){.tv-pair-dialog{padding:10px 14px;place-items:start center}.tv-pair-panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:96vw;max-height:calc(100vh - 18px);max-height:calc(100dvh - 18px);gap:15px;padding:16px}.tv-pair-left h1{font-size:25px}.tv-pair-qrframe img{width:clamp(125px,24vh,175px)}.tv-pair-guide{font-size:15px}.tv-pair-code{font-size:clamp(19px,3vw,30px)}.tv-pair-status{font-size:13px}}
+@media(max-width:500px){.tv-pair-panel{grid-template-columns:1fr}.tv-pair-left{align-items:center;text-align:center}.tv-pair-right{padding:0 5px}.tv-pair-qrframe img{width:150px}}
+/* Remove oversized default setup spacing at 720p: panel never exceeds TV safe height. */
+html.zorvi-tv .tv-locale-modal{box-sizing:border-box;padding:clamp(10px,3vh,26px) clamp(12px,5vw,60px);overflow-y:auto;overscroll-behavior:contain;align-items:center}
+html.zorvi-tv .tv-locale-panel{box-sizing:border-box;width:min(780px,94vw);max-height:95vh;max-height:calc(100dvh - 5vh);overflow-y:auto;overscroll-behavior:contain;gap:clamp(6px,1.1vh,12px);padding:clamp(16px,2.6vh,26px) clamp(20px,3vw,36px);border-radius:18px}
+html.zorvi-tv .tv-locale-panel h2{font-size:clamp(24px,3.1vh,37px);line-height:1.16}
+html.zorvi-tv .tv-locale-panel p{font-size:clamp(13px,1.45vh,17px);line-height:1.35;margin:0}
+html.zorvi-tv .tv-locale-panel label{font-size:clamp(13px,1.55vh,17px);margin-top:0}
+html.zorvi-tv .tv-locale-panel select{box-sizing:border-box;min-height:clamp(42px,6vh,54px);padding:7px 13px;font-size:clamp(15px,1.85vh,19px)}
+html.zorvi-tv .tv-locale-panel .tv-locale-note{font-size:clamp(11px,1.3vh,15px);margin:0}
+html.zorvi-tv .tv-locale-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px}
+html.zorvi-tv .tv-locale-actions button{margin:0;min-height:45px;font-size:clamp(14px,1.8vh,19px)}
+html.zorvi-tv .tv-locale-signout{padding:11px 17px;border:1px solid #a67bca;border-radius:10px;color:#f8f1ff;background:#372442;font:700 15px 'DM Sans',sans-serif}
+@media(max-height:650px){html.zorvi-tv .tv-locale-modal{align-items:flex-start}html.zorvi-tv .tv-locale-panel{padding:14px 20px;gap:5px}html.zorvi-tv .tv-locale-panel h2{font-size:25px}}
+html.zorvi-tv .tv-locale-actions .tv-play{background:linear-gradient(115deg,#8748e9,#b06cf2)!important;color:#fff!important;border:1px solid #ca9eff!important;border-radius:10px;box-shadow:none!important;padding:10px 20px;cursor:pointer}
+html.zorvi-tv .tv-locale-actions button:focus{outline:3px solid #fff;outline-offset:3px}

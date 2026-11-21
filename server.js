@@ -200,7 +200,15 @@ if (!process.env.DATABASE_URL) {
       (req, res, next) => Promise.resolve(fn(req, res)).catch(next), production
   });
   // Register TV pairing API and the /tv/activate website route.
-  require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
+  require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit,
+    setBrowserSession: (req, res, token) => {
+      // Only a same-origin TV website may turn successful pairing into a browser login.
+      const origin = req.get('origin');
+      if (origin && !isZorviOrigin(req, origin)) return;
+      res.cookie(cookieName, token, { httpOnly: true, secure: production,
+        sameSite: 'strict', path: '/', maxAge: sessionAge });
+    }
+  });
   async function requireUser(req, res, next) {
     try {
       req.user = await userFromRequest(req);

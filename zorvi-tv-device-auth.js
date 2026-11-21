@@ -12,7 +12,7 @@ function makeCode() {
   for (let i=0; i<10; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)];
   return code.slice(0,5) + '-' + code.slice(5);
 }
-function installTVAuth(app, {pool, query, userFromRequest, limit}) {
+function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSession}) {
   if (!app || !pool || !query || !userFromRequest) throw Error('Missing Zorvi auth dependencies');
   const safeLimit=(name,n,period)=>limit?limit(name,n,period):(_req,_res,next)=>next();
   const startLimit=safeLimit('tv-pair-start',12,15*60*1000), pollLimit=safeLimit('tv-pair-poll',120,60*1000), approveLimit=safeLimit('tv-pair-approve',10,15*60*1000);
@@ -89,6 +89,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit}) {
       await client.query(`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)`,[h(token),row.user_id,Date.now()+SESSION_AGE]);
       await client.query(`UPDATE zorvi_tv_pairing SET consumed_at=$2 WHERE secret_hash=$1`,[h(secret),Date.now()]);
       await client.query('COMMIT');
+      if (setBrowserSession) setBrowserSession(req, res, token);
       res.json({status:'approved',accessToken:token,tokenType:'Bearer',expiresIn:SESSION_AGE/1000});
     } catch(e){await client.query('ROLLBACK').catch(()=>{});next(e)}
     finally {client.release()}

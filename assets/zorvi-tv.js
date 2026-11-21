@@ -714,6 +714,7 @@ let currentEpisode = 1;
   }
 
   function closeView() {
+    if (window.ZorviTVPairing?.isLocked()) { window.ZorviTVPairing.focus(); return true; }
     if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); return true; }
     if (!modal.hidden) {
       // Back cancels Language & Region (unsaved). On first run a choice is required, so keep it open.
@@ -778,6 +779,7 @@ let currentEpisode = 1;
   // Called by the Fire TV app after Back, fullscreen exit, resume or relaunch: make sure a
   // visible control owns focus so the remote never lands on <body> or a removed element.
   window.zorviTvRestoreFocus = () => {
+    if (window.ZorviTVPairing?.isLocked()) { window.ZorviTVPairing.focus(); return true; }
     if (overlay && !overlay.isConnected) updatePlayer();
     if (overlay) showControls();
     const active = document.activeElement;
@@ -1519,6 +1521,7 @@ let currentEpisode = 1;
   }
 
   document.addEventListener('keydown', event => {
+    if (window.ZorviTVPairing?.isLocked()) return;
     const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat) showControls();
@@ -1616,10 +1619,20 @@ let currentEpisode = 1;
 
   restoreMyList();
   restoreRecent();
-  void refreshAccountRecent();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshAccountRecent(); });
+  if (!window.ZorviTVPairing?.isLocked()) void refreshAccountRecent();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !window.ZorviTVPairing?.isLocked()) void refreshAccountRecent(); });
   renderView();
-  document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
-  if (preferences) void loadCatalog();
-  else openLanguageSettings(true);
+  function beginTvExperience() {
+    void refreshAccountRecent();
+    if (preferences) void loadCatalog();
+    else openLanguageSettings(true);
+    if (preferences) document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
+  }
+  if (window.ZorviTVPairing?.isLocked()) window.ZorviTVPairing.onUnlock(beginTvExperience);
+  else beginTvExperience();
+  const tvSignOut = $('tvAppSignOut');
+  if (tvSignOut && window.ZorviTVPairing?.isApp) {
+    tvSignOut.hidden = false;
+    tvSignOut.addEventListener('click', () => { modal.hidden = true; void window.ZorviTVPairing.signOut(); });
+  }
 })();

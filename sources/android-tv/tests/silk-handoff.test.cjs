@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-const root = path.resolve(__dirname, '../../../..');
+const root = path.resolve(__dirname, '../../..');
 const tvJs = fs.readFileSync(path.join(root, 'assets/zorvi-tv.js'), 'utf8');
 const bridgeJs = fs.readFileSync(path.join(root, 'sources/android-tv/app/src/main/assets/fire-tv-silk-bridge.js'), 'utf8');
 

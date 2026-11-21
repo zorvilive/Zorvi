@@ -19,6 +19,8 @@ header{border-bottom:1px solid var(--line);background:#100c1bd9}.bar{min-height:
 <link rel="stylesheet" href="/assets/zorvi-help.css">
 <script src="/assets/zorvi-help.js" defer></script>
 <script src="/assets/zorvi-sports-directory.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-live-tv.css?v=1">
+<script src="/assets/zorvi-live-tv.js?v=1" defer></script>
 <link rel="manifest" href="/assets/zorvi.webmanifest">
 <link rel="apple-touch-icon" sizes="192x192" href="/assets/zorvi-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,8 +40,45 @@ header{border-bottom:1px solid var(--line);background:#100c1bd9}.bar{min-height:
 <body class="zresp zresp-sports">
 <header><div class="wrap bar"><a class="brand" href="/sports">ZORVI<span>✦</span></a><nav class="toplinks" aria-label="Zorvi"><a href="/">Home</a><a href="/movies">Movies</a><a href="/profile">Profile</a></nav></div></header>
 <main class="wrap" id="directory">
-  <div class="intro"><h1>Live TV</h1><label class="search"><span aria-hidden="true">⌕</span><input id="eventSearch" type="search" placeholder="Search teams, events or channels" aria-label="Search teams, events or channels" autocomplete="off"></label></div>
+  <div class="intro"><h1>Live TV</h1></div>
+  <section class="zltv" id="zltv" aria-labelledby="zltvTitle">
+    <div class="zltv-top">
+      <div class="zltv-intro">
+        <span class="zltv-eyebrow">✦ WORLDWIDE CHANNELS</span>
+        <h2 id="zltvTitle">Live TV from around the world</h2>
+        <p>Choose a country, select a channel, and watch available public broadcasts.</p>
+      </div>
+      <label class="zltv-country-box" for="zltvCountry">
+        <span>Change Live TV Location</span>
+        <select id="zltvCountry" aria-label="Change Live TV location"><option value="">Choose a country…</option></select>
+      </label>
+    </div>
+    <div class="zltv-toolbar">
+      <label class="zltv-find" for="zltvFind"><span aria-hidden="true">⌕</span><input id="zltvFind" type="search" placeholder="Search channels in this country" autocomplete="off"></label>
+      <span class="zltv-browse-status" id="zltvBrowseStatus" role="status">Choose a country to browse its channels.</span>
+    </div>
+    <div id="zltvPlayer" class="zltv-player" hidden>
+      <div class="zltv-player-head"><div><span class="zltv-eyebrow">● LIVE TV</span><h3 id="zltvPlayingTitle">Channel</h3><span class="zltv-player-meta" id="zltvPlayingMeta"></span></div><button type="button" class="zltv-action zltv-close" id="zltvClose">Close player ✕</button></div>
+      <div class="zltv-video-wrap" id="zltvVideoWrap">
+        <video id="zltvVideo" playsinline preload="none" aria-label="Live TV player"></video>
+        <div id="zltvEmbed" hidden></div>
+        <p class="zltv-overlay-message" id="zltvPlayerStatus" role="status">Select a channel to play.</p>
+        <div class="zltv-video-controls" id="zltvControls">
+          <button type="button" class="zltv-control-primary" id="zltvPlay">▶ Play</button>
+          <button type="button" id="zltvMute">Mute</button>
+          <button type="button" id="zltvRetry">Try next source</button>
+          <button type="button" id="zltvFullscreen">Fullscreen</button>
+        </div>
+      </div>
+      <p class="zltv-playback-note">Playback depends on the broadcaster, region and device. Some feeds may be unavailable or require permission.</p>
+    </div>
+    <div class="zltv-grid" id="zltvGrid" aria-live="polite"></div>
+    <div class="zltv-bottom"><button type="button" id="zltvLoadMore" class="zltv-action" hidden>Show more channels</button><a href="https://github.com/famelack/famelack-data" target="_blank" rel="noopener noreferrer" class="zltv-credit">Channel directory: Famelack</a></div>
+  </section>
+  <h2 class="zltv-sports-heading">Sports &amp; scheduled events</h2>
   <div class="toolbar">
+    <label class="search"><span aria-hidden="true">⌕</span><input id="eventSearch" type="search" placeholder="Search sports events" aria-label="Search sports events" autocomplete="off"></label>
+
     <nav class="views" id="views" aria-label="Listing type"><button type="button" data-view="all">All listings</button><button type="button" data-view="live">Live now</button><button type="button" data-view="schedule">Schedule</button><button type="button" data-view="channels">24/7 Channels</button><button type="button" data-view="ppv">PPV</button></nav>
     <nav class="sports" id="sportFilters" aria-label="Filter by sport"></nav>
     <p class="message" id="listingStatus" role="status">Loading listings…</p>
@@ -48,7 +87,7 @@ header{border-bottom:1px solid var(--line);background:#100c1bd9}.bar{min-height:
   <noscript><p>Enable JavaScript to browse events and channels.</p></noscript>
 </main>
 <main class="wrap viewer" id="viewer" hidden>
-  <a class="action" id="backLink" href="/sports">← Back to Live TV</a>
+  <a class="action" id="backLink" href="/sports">← Back to Sports</a>
   <h1 id="watchTitle">Event player</h1>
   <p class="message" id="watchMeta" role="status"></p>
   <div class="stage" id="watchStage"><p>Loading player…</p></div>

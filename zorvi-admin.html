@@ -35,6 +35,10 @@
 @media(max-width:850px){.admin-activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.admin-audience-tab{flex:1;padding:9px 8px;font-size:11px}.admin-audience-tabs{gap:3px}.admin-activity-metric{padding:12px}.admin-activity-metric strong{font-size:23px}}
 @media(max-width:850px){.sidebar{max-width:100vw;overflow:hidden}.section-nav{width:100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.section-nav::-webkit-scrollbar{display:none}.nav-action{flex:0 0 auto}.main{max-width:100vw}body{overflow-x:hidden}}
+/* Presence badges: green for a recently reported visible session, grey otherwise. */
+.presence-offline,.presence-unavailable{display:inline-block;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:700}
+.presence-offline{color:#b8b4c8;background:#b8b4c80b;border:1px solid #b8b4c834}
+.presence-unavailable{color:#d4ba93;background:#d4ba9310;border:1px solid #d4ba9338}
 </style><style id="admin-member-tools-css">
 .member-actionset{display:flex;gap:6px;flex-wrap:wrap;min-width:280px}.member-actionset button{border:1px solid #74629b;background:#25213d;color:#e9deff;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700}.member-actionset button:hover,.member-actionset button:focus-visible{border-color:#dfb4ff;background:#3d2c67}.member-actionset .danger{border-color:#ae626f;color:#ffcbda}.member-role{display:inline-flex;margin-top:3px;padding:2px 8px;border-radius:12px;background:#302947;color:#e8d7ff;font-size:11px;font-weight:700}.member-role.owner{color:#fff0c1}.member-role.admin{color:#d7ceff}.member-role.member{color:#aaa7c2}.member-sessions{display:block;color:#b2a9ce;font-size:11px;margin-top:4px}.admin-audit{margin-top:18px}.admin-audit-list{max-height:350px;overflow:auto}.admin-audit-row{padding:11px 14px;border-bottom:1px solid #392f52;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.admin-audit-row small{color:#a8a0ba}.admin-notice{padding:12px 16px;margin:10px 0;border:1px solid #8066a8;border-radius:12px;background:#221b34;color:#ebe0ff}.admin-notice[hidden]{display:none}.admin-warning{color:#ffcad4;font-size:12px}.admin-owner-only[hidden]{display:none!important}
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
@@ -160,6 +164,19 @@
     if(className)node.className=className;
     if(text!==undefined)node.textContent=String(text);
     return node;
+  };
+  // Match the backend's five-minute Active now window. This represents a
+  // recent visible-tab heartbeat, not a verified persistent connection.
+  const PRESENCE_WINDOW_MS = 5 * 60 * 1000;
+  const isActivePresence = timestamp => Number(timestamp) > 0 &&
+    Date.now() - Number(timestamp) < PRESENCE_WINDOW_MS;
+  const presenceBadge = (timestamp, unavailable = false) => {
+    const active = !unavailable && isActivePresence(timestamp);
+    const badge = el('span', unavailable ? 'presence-unavailable' : active ? 'live' : 'presence-offline',
+      unavailable ? 'Unavailable' : active ? 'Active' : 'Offline');
+    badge.title = unavailable ? 'Activity status cannot be determined right now.' :
+      `${active ? 'Recent activity' : 'Last activity'}: ${lastSeen(timestamp)}. Status is based on a heartbeat within five minutes, not a guaranteed live connection.`;
+    return badge;
   };
   async function api(url){
     const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});
@@ -346,7 +363,7 @@
       if (row.former_guest_tag) account.append(el('div','sub','Previously ' + row.former_guest_tag));
       const role=el('span','member-role '+(row.role||'member'),(row.role||'member').toUpperCase());
       account.append(role);
-      const online=Boolean(row.last_seen_at&&Date.now()-row.last_seen_at<5*60*1000);
+      const online=!row.stats_unavailable && isActivePresence(row.last_seen_at);
       // Report only page categories, never URLs, movie titles or personal data.
       // A recent heartbeat isn't proof that the user is still on that page.
       const pageNames={home:'Homepage',tv:'Fire TV',friends:'Friends',watch_party:'Watch Together',
@@ -393,8 +410,7 @@
       account.append(deviceInfo);
       if(row.active_sessions!=null) account.append(el('small','member-sessions',`${row.active_sessions} signed-in session(s)`));
       const seen=el('td');
-      // 'Active' is a recent heartbeat, not confirmation of an open session.
-      seen.append(el('span',online?'live':'',row.stats_unavailable?'Unavailable':online?'Active recently':lastSeen(row.last_seen_at)));
+      seen.append(presenceBadge(row.last_seen_at, row.stats_unavailable));
       const heartbeat=Number(row.watch_heartbeat_at)||0;
       const creditedAt=Number(row.watch_last_credited_at)||0;
       const trackerStatus=row.stats_unavailable ? 'Unavailable' :
@@ -432,8 +448,8 @@
     for(const guest of state.guests){
       const tr=el('tr');const label=el('td');
       label.append(el('strong','',guest.tag),el('div','sub','GUEST · No account yet'));
-      const online=Number(guest.last_seen_at)>Date.now()-5*60000;
-      const last=el('td','',online?'Active recently':lastSeen(guest.last_seen_at));
+      const last=el('td');
+      last.append(presenceBadge(guest.last_seen_at));
       const device=el('td','',guest.last_device_label || 'Unknown device');
       const page=el('td','',guest.last_page ? guest.last_page.replaceAll('_',' ') : 'Unknown');
       if(guest.last_media_title && ['watch_movie','watch_series','movie_detail','series_detail'].includes(guest.last_page)){

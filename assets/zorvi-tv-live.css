@@ -21,3 +21,6 @@
 @media(max-height:640px){.zfl-app.zfl-fullscreen .zfl-info{padding-top:13px}.zfl-app.zfl-fullscreen .zfl-controls{padding-bottom:12px}.zfl-app.zfl-fullscreen .zfl-controls button{min-height:42px}}
 @media(max-width:900px){.zfl-app.zfl-fullscreen .zfl-controls{flex-wrap:wrap;padding:20px 18px 15px}.zfl-app.zfl-fullscreen .zfl-controls button{min-height:42px}.zfl-app.zfl-fullscreen .zfl-info{padding:12px 18px 20px}}
 @media(prefers-reduced-motion:reduce){.zfl-app.zfl-fullscreen .zfl-info,.zfl-app.zfl-fullscreen .zfl-controls{transition:none}}
+
+/* Standalone Sports Replays category link lives in the Live TV top bar. */
+#zflReplays{border-color:#af82eb;background:linear-gradient(110deg,#61379e,#4b2c7a);color:#fff;font-weight:800;white-space:nowrap}#zflReplays:focus-visible{outline:3px solid #ffe6a9;outline-offset:3px}

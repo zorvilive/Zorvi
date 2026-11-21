@@ -329,8 +329,7 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   });
   // Mounted before the legacy /sports and /live-tv handlers in server.js.
   // Keep the public web URL stable on both the Render and custom domains.
-  // Separate large-screen Fire TV guide. Uses the existing authenticated web-live API;
-  // /tv home, the cinema player, and native APK binaries remain unchanged.
+  // Existing native Fire TV Live TV route retained when web/mobile files are updated.
   const tvLivePage = path.join(__dirname, 'assets', 'zorvi-tv-live.html');
   app.get(['/tv/live', '/tv/live/'], (_req, res) => {
     res.set('Cache-Control', 'no-store').sendFile(tvLivePage);
@@ -356,6 +355,8 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   app.get(['/sports-ppv', '/sports-ppv/'], (_req, res) => {
     res.set('Cache-Control', 'no-store').sendFile(legacySportsPage);
   });
+  // Separate replay category: same account gate; live channel endpoints remain unchanged.
+  require('./zorvi-sports-replay-routes')(app);
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
   // Independent logo request avoids delaying the channel guide or player.
   app.get('/api/web-live/logos',async(req,res)=>{

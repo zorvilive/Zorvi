@@ -438,6 +438,7 @@
   document.addEventListener('pointermove',()=>{if(fullscreenVisible())showFullscreenControls()},{passive:true});
   $('zflControls').addEventListener('focusin',e=>{if(fullscreenVisible()){fullscreenControlsFocus=e.target;showFullscreenControls()} });
   $('zflBack').addEventListener('click',()=>window.location.assign('/tv'));
+  $('zflReplays').addEventListener('click',()=>window.location.assign('/tv/live/replays'));
   $('zflCountry').addEventListener('click',()=>openModal('country',$('zflCountry')));
   $('zflCategory').addEventListener('click',()=>openModal('category',$('zflCategory')));
   $('zflSearch').addEventListener('click',()=>openModal('search',$('zflSearch')));

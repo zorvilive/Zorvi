@@ -17,6 +17,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    // Direct Fire TV sideloading; retain target SDK 28 proven with this GeckoView build.
+    // Google Play's newer-target requirement is not applicable to this release channel.
+    lint { disable 'ExpiredTargetSdkVersion' }
+
     packaging {
         jniLibs { useLegacyPackaging = true }
     }

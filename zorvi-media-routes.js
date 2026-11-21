@@ -2,7 +2,7 @@
 /* Extra TMDB read-only routes for Zorvi movie/series/episode detail pages.
  * Mounted into the EXISTING Express backend, preserving accounts and SQLite.
  */
-module.exports = function installZorviMediaRoutes(app, tmdb) {
+module.exports = function installZorviMediaRoutes(app, tmdb, query) {
   if (typeof tmdb !== 'function') throw new Error('Missing existing TMDB helper');
   const validId = v => /^[1-9]\d{0,9}$/.test(String(v||''));
 
@@ -72,14 +72,48 @@ async function buildCollections() {
     ? [r.value] : (console.warn('Zorvi collection unavailable:', i, r.reason?.message||'empty'), [])),
     generatedAt: new Date().toISOString() };
 }
+const customItemCache=new Map();
+async function customItem(mediaId){
+  const now=Date.now(),cached=customItemCache.get(mediaId);
+  if(cached && cached.until>now)return cached.value;
+  const [type,id]=mediaId.split('-');
+  const item=await tmdb(`/${type}/${id}`);
+  const valid=verifiedItems({results:[item]},type)[0]||null;
+  customItemCache.set(mediaId,{value:valid,until:now+45*60*1000});
+  if(customItemCache.size>80)customItemCache.delete(customItemCache.keys().next().value);
+  return valid;
+}
+async function applyHomepageLayout(base){
+  if(typeof query!=='function')return base;
+  const db=await query('SELECT layout FROM zorvi_homepage_layout WHERE singleton=TRUE');
+  const layout=db.rows[0]?.layout;
+  if(!Array.isArray(layout))return base;
+  const built=new Map(base.collections.map(item=>[item.id,item]));
+  const output=[],seen=new Set();
+  for(const entry of layout.slice(0,16)){
+    if(!entry || typeof entry.id!=='string' || seen.has(entry.id))continue;
+    seen.add(entry.id);
+    if(entry.enabled===false)continue;
+    const title=typeof entry.title==='string'&&entry.title.trim()?entry.title.slice(0,70):null;
+    const description=typeof entry.description==='string'&&entry.description.trim()?entry.description.slice(0,130):null;
+    const original=built.get(entry.id);
+    if(original){output.push({...original,title:title||original.title,description:description||original.description});continue;}
+    if(!/^custom-[a-z0-9-]{4,24}$/.test(entry.id) || !title || !description)continue;
+    const ids=Array.isArray(entry.media_ids)?entry.media_ids.filter(id=>/^(movie|tv)-[1-9]\d{0,9}$/.test(id)).slice(0,12):[];
+    const results=(await Promise.allSettled(ids.map(customItem))).flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]);
+    if(results.length)output.push({id:entry.id,title,description,type:'mixed',seasonal:false,results});
+  }
+  for(const original of base.collections)if(!seen.has(original.id))output.push(original);
+  return {...base,collections:output};
+}
 app.get('/api/collections', async (req, res) => {
   try {
-    if (catalogCache.data && Date.now()<catalogCache.expires) return res.json(catalogCache.data);
+    if (catalogCache.data && Date.now()<catalogCache.expires) return res.json(await applyHomepageLayout(catalogCache.data));
     if (!catalogCache.pending) catalogCache.pending=buildCollections()
       .then(data => { catalogCache.data=data;catalogCache.expires=Date.now()+60*60*1000;return data; })
       .finally(()=>{catalogCache.pending=null;});
     res.set('Cache-Control','public, max-age=60');
-    res.json(await catalogCache.pending);
+    res.json(await applyHomepageLayout(await catalogCache.pending));
   } catch (err) { error(res,err); }
 });
 

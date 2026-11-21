@@ -345,7 +345,7 @@ if (!process.env.DATABASE_URL) {
     res.json(await tmdb('/search/multi', { query: search, include_adult: 'false' }));
   }));
   // Existing movie/series/episode metadata routes are API-compatible with PostgreSQL mode.
-  require('./zorvi-media-routes')(app, tmdb);
+  require('./zorvi-media-routes')(app, tmdb, query);
 
   function mediaRecord(type, id, data) {
     const title = data.title || data.name || 'Untitled';
@@ -543,6 +543,9 @@ if (!process.env.DATABASE_URL) {
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler
   });
+  const discovery = require('./zorvi-discovery-routes')({
+    app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
+  });
   const playbackDiagnostics = require('./zorvi-playback-routes')({
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
   });
@@ -603,6 +606,7 @@ if (!process.env.DATABASE_URL) {
     await initPasswordReset();
     await admin.initialize();
     await playbackDiagnostics.initialize();
+    await discovery.initialize();
     await initializeRetention();
     await social.init();
     await query('ALTER TABLE zorvi_watch_progress ADD COLUMN IF NOT EXISTS continue_hidden BOOLEAN NOT NULL DEFAULT FALSE');

@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.zorvi.tv'
-    compileSdk 35
+    compileSdk 37
 
     defaultConfig {
         // Side-by-side TEST app; do not replace the existing Zorvi install.

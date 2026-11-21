@@ -296,11 +296,15 @@ public final class MainActivity extends Activity {
         final int episode = boundedEpisode(route.getQueryParameter("episode"));
         final String url = TV_URL + "?watch=" + Uri.encode(media) +
             "&season=" + season + "&episode=" + episode;
-        // Stop the background embedded WebView player before handing playback
-        // over to Silk. Never play two copies of a movie simultaneously.
-        browser.evaluateJavascript(
-            "try { if (window.zorviTvBack) window.zorviTvBack(); } catch(e) {}", null);
-        openInBrowser(url);
+        // Stop the current embedded player before handing playback to Silk.
+        // Native Back can merely reveal hidden controls, so click the real
+        // close button instead to avoid a second audio stream in the background.
+        if (browser != null) {
+            browser.evaluateJavascript(
+                "(function(){ try { var close=document.querySelector('.zpv-overlay .zpv-utilities button');" +
+                "if(close) close.click(); } catch(e){} })();",
+                ignored -> openInBrowser(url));
+        } else openInBrowser(url);
     }
 
     private static int boundedEpisode(String value) {

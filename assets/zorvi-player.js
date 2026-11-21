@@ -328,7 +328,7 @@
     const next = available[0];
     if (!next) {
       autoSourceActive = false;
-      status('Unable to verify playback with available sources. Open Change Source to select manually or try the test clip.');
+      status(tvPlayback ? 'No other remote-controllable source is available for this title.' : 'Unable to verify playback with available sources. Open Change Source to select manually or try the test clip.');
       return;
     }
     status(`${reason} Trying ${next.name || next.provider}…`);
@@ -342,7 +342,7 @@
     // or loading iframe and silently swapping sources on Fire TV.
     if (media.tagName === 'IFRAME') {
       autoSourceActive = false;
-      status('Player loaded. Use its own Play control; switch source if it stays black.');
+      status('CineSrc opened. Use Zorvi Play/Pause; playback is not yet confirmed.');
       return;
     }
     autoSourceTimer = setTimeout(() => {
@@ -805,7 +805,8 @@
     const sources = configuredForCurrent();
     for (const group of GROUPS) {
       const choices = sources.filter(source => PROVIDERS.find(provider => provider.id === source.provider)?.group === group);
-      if (group === 'Beta / Testing') choices.push(DEMO);
+      // Never offer a demo video as a TV movie/episode server.
+      if (!tvPlayback && group === 'Beta / Testing') choices.push(DEMO);
       if (!choices.length) continue;
       host.append(make('div', 'zpv-source-heading', group === 'Premium' && !tvPlayback && !premiumSignedIn ? 'Sign in to unlock' : group));
       for (const source of choices) {
@@ -836,11 +837,14 @@
     const accessible = configuredForCurrent().filter(item => !premiumLocked(item));
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
-      ? (tvPreference || preferredProvider || 'stellar')
+      ? (tvPreference || 'cinesrc')
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
     // Prefer the requested server unless a genuine error recently occurred.
     // Loading an iframe is never proof that its video can play.
     const preferred = accessible.find(item => item.provider === effectivePreference);
+    // TV's explicit CineSrc preference must override stale failure records
+    // left behind by earlier provider builds.
+    if (tvPlayback && preferred) return preferred;
     return (preferred && !recentlyFailed(preferred) ? preferred : null) ||
       smartSourceOrder(accessible, effectivePreference)[0];
   }
@@ -1141,6 +1145,7 @@
     sourceAnchor.append(sourceButton, menu);
     const findSourceButton = button('Find working source for me', startSourceFinder);
     findSourceButton.id = 'zpv-find-source';
+    if (tvPlayback) findSourceButton.hidden = configuredForCurrent().length < 2;
     actions.append(sourceAnchor,
       findSourceButton,
       button('↻ Retry', () => currentSource ? play(currentSource) : loadPreferredServer()),

@@ -7,19 +7,17 @@ let currentEpisode = 1;
 
 (() => {
   const embedOrigin = 'https://cinesrc.st';
-  const trustedOrigins = new Set([
-    'https://cinesrc.st', 'https://stellar.rip', 'https://vidlink.pro',
-    'https://embedwave.cc', 'https://vidcore.org', 'https://vixsrc.to',
-    'https://vidsrc.to', 'https://vidfast.vc', 'https://www.nontongo.win',
-    'https://vidnest.fun'
-  ]);
-  const defaultOrder = ['stellar', 'cinesrc', 'vidlink', 'embedwave', 'vidcore', 'vixsrc', 'vidfast', 'vidsrc', 'vidnest', 'nontongo'];
+  // The Fire TV remote controls (Play/Pause/Seek) currently have a verified
+  // command adapter only for CineSrc. Other iframe players may expose events
+  // or their own controls, but cannot be driven from the Zorvi remote bar.
+  const commandableOrigin = 'https://cinesrc.st';
+  const defaultOrder = ['cinesrc'];
   const preferredKey = 'zorvi:tv:preferred-provider-v1';
   function preferredProvider() {
     try {
       const name = localStorage.getItem(preferredKey);
-      return defaultOrder.includes(name) ? name : 'stellar';
-    } catch { return 'stellar'; }
+      return defaultOrder.includes(name) ? name : 'cinesrc';
+    } catch { return 'cinesrc'; }
   }
   function setPreferredProvider(name) {
     if (!defaultOrder.includes(name)) return;
@@ -40,14 +38,17 @@ let currentEpisode = 1;
   }
   window.zorviTvPlayback = {
     supports(source) {
-      if (source.kind !== 'iframe') return true;
-      try { return trustedOrigins.has(new URL(source.url).origin); } catch { return false; }
+      if (!source || typeof source !== 'object') return false;
+      // Native HTML5 players expose Zorvi's playback controls directly.
+      if (source.kind === 'mp4' || source.kind === 'webm') return true;
+      if (source.kind !== 'iframe' || source.provider !== 'cinesrc') return false;
+      try { return new URL(source.url).origin === commandableOrigin; }
+      catch { return false; }
     },
     rank(source) {
-      if (source.kind !== 'iframe') return -100;
-      const position = defaultOrder.indexOf(source.provider);
-      const score = Number(providerHealth()[source.provider]) || 0;
-      return (position < 0 ? 50 : position) - Math.max(-0.1, Math.min(0.1, score / 100));
+      // The selected CineSrc player must remain first when a TV has stored
+      // historical success records for unsupported external providers.
+      return source.provider === 'cinesrc' ? 0 : 1;
     },
     recordSource,
     preferredProvider,
@@ -1260,6 +1261,9 @@ let currentEpisode = 1;
         overlay.querySelector('#tvPlayerControls').focus({ preventScroll: true });
     }, 'Try Next');
     tryNext.id = 'tvTryNextServer';
+    // The TV source menu omits providers that cannot accept remote commands.
+    // Without a second compatible source, Try Next would be a dead button.
+    tryNext.hidden = overlay.querySelectorAll('#zpv-source-menu .zpv-source').length < 2;
     control(footer, 'Back to browsing', closeView, 'Back');
     transport = { primary, status, timeline, clock };
     if (media.tagName === 'VIDEO') {

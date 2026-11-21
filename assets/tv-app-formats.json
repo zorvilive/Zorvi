@@ -1,0 +1,68 @@
+{
+  "fireos": {
+    "file": "/assets/downloads/zorvi-fire-tv.apk",
+    "format": "Fire TV APK",
+    "release_ready": false,
+    "note": "Existing signed launcher APK. Runs on compatible Fire OS devices; it has not been verified as a full native TV player."
+  },
+  "android": {
+    "file": "/assets/downloads/zorvi-android-tv.apk",
+    "format": "Android TV APK",
+    "release_ready": false,
+    "note": "Existing signed launcher APK. Runs on compatible Android/Google TV models; it has not been verified as a full native TV player."
+  },
+  "samsung": {
+    "file": "/assets/downloads/zorvi-samsung-tizen.wgt",
+    "format": "Samsung Tizen WGT",
+    "release_ready": false,
+    "note": "Unsigned application package. Samsung TV Developer Mode, a Samsung TV certificate and Tizen Studio are required; browser or USB installation is not supported."
+  },
+  "lg": {
+    "file": "/assets/downloads/zorvi-lg-webos.ipk",
+    "format": "LG webOS IPK",
+    "release_ready": false,
+    "note": "Developer app package. Requires LG webOS Developer Mode and a computer-connected app installer; downloading this file directly on the TV is not sufficient."
+  },
+  "roku": {
+    "file": "/assets/downloads/zorvi-roku-channel.zip",
+    "format": "Roku channel ZIP",
+    "release_ready": false,
+    "note": "Roku developer-sideload channel. Install through a Roku device in Developer Mode using its web installer; real catalog playback requires Roku-compatible streams."
+  },
+  "apple": {
+    "file": null,
+    "format": "not built",
+    "release_ready": false,
+    "note": "No signed tvOS IPA exists in the supplied project. Apple TV requires a tvOS build and Apple provisioning before an installation file can be offered."
+  },
+  "vega": {
+    "file": null,
+    "format": "not built",
+    "release_ready": false,
+    "note": "No Vega VPKG has been compiled. Vega OS needs its own SDK-generated package; Android APKs cannot be installed on Vega OS."
+  },
+  "vidaa": {
+    "file": null,
+    "format": "not built",
+    "release_ready": false,
+    "note": "VIDAA app distribution requires its platform integration and approved publication; the available project ZIP is not an installable TV app."
+  },
+  "vizio": {
+    "file": null,
+    "format": "not built",
+    "release_ready": false,
+    "note": "VIZIO does not provide a general-purpose public APK-style sideload method. This app requires platform integration and publication."
+  },
+  "xumo": {
+    "file": null,
+    "format": "not built",
+    "release_ready": false,
+    "note": "Xumo app installation uses platform-specific distribution. No customer-installable Zorvi package exists yet."
+  },
+  "other": {
+    "file": null,
+    "format": "not built",
+    "release_ready": false,
+    "note": "Choose the operating system used by your TV. Different models from the same brand can use different platforms."
+  }
+}

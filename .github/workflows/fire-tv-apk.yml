@@ -38,6 +38,7 @@ jobs:
           node --check assets/tv-install-center.js
           node --check assets/zorvi-tv.js
           node --check sources/android-tv/app/src/main/assets/fire-tv-silk-bridge.js
+          node --test sources/android-tv/tests/silk-handoff.test.cjs
       - name: Protect Fire TV video and launch fixes
         run: |
           set -euo pipefail

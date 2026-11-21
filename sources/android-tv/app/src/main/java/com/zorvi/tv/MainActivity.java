@@ -119,7 +119,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri destination = request.getUrl();
-                if ("zorvi-silk".equalsIgnoreCase(destination.getScheme())) {
+                if (isSilkBridgeUrl(destination)) {
                     openSilkPlayback(destination);
                     return true;
                 }
@@ -129,7 +129,7 @@ public final class MainActivity extends Activity {
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 Uri destination = Uri.parse(url);
-                if ("zorvi-silk".equalsIgnoreCase(destination.getScheme())) {
+                if (isSilkBridgeUrl(destination)) {
                     openSilkPlayback(destination);
                     return true;
                 }
@@ -282,8 +282,14 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static boolean isSilkBridgeUrl(Uri uri) {
+        // Only an HTTPS main-frame navigation on our exact domain and
+        // purpose-specific path may launch Silk. No arbitrary browser URLs.
+        return isZorviUrl(uri) && "/__zorvi_native_silk".equals(uri.getPath());
+    }
+
     private void openSilkPlayback(Uri route) {
-        if (!"watch".equalsIgnoreCase(route.getHost())) return;
+        if (!isSilkBridgeUrl(route)) return;
         final String media = route.getQueryParameter("media");
         if (media == null || !media.matches("^(movie|tv)-[1-9][0-9]{0,9}$")) return;
         final int season = boundedEpisode(route.getQueryParameter("season"));

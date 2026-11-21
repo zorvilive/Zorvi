@@ -1,0 +1,56 @@
+/* Shared install guide layout safety and native TV D-pad treatment. */
+html { overflow-x: hidden; }
+.zi-page { min-width: 0; }
+.zi-pick, .zi-guide, .zi-layout, .zi-device, .zi-device-copy { min-width: 0; }
+.zi-remote-return { display: flex; align-items: center; justify-content: center; text-align: center; }
+.zi-device-copy, .zi-device-copy strong, .zi-device-copy small, .zi-guide, .zi-steps li { overflow-wrap: anywhere; }
+#ziGoToGuide, #ziChangeDevice { border: 1px solid #9870bc; background: #312143; color: #f1dcff; border-radius: 11px; padding: 10px 16px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; }
+#ziGoToGuide { margin-top: 16px; width: 100%; }
+#ziChangeDevice { margin-bottom: 13px; }
+.zi-remote-bar { display: none; }
+.zi-page button:focus, .zi-page a:focus, .zi-remote-bar a:focus,
+.zi-page button:focus-visible, .zi-page a:focus-visible, .zi-remote-bar a:focus-visible {
+  outline: 3px solid #fff0af !important; outline-offset: 3px; z-index: 2;
+}
+.zi-tv-remote body { padding-bottom: 100px; }
+.zi-tv-remote .zi-page { padding-left: max(26px, 3vw, env(safe-area-inset-left)); padding-right: max(26px, 3vw, env(safe-area-inset-right)); }
+.zi-tv-remote .zi-head { position: sticky; top: 0; z-index: 12; padding: 8px 12px; margin: -8px -12px 4px; background: rgba(14, 8, 25, .96); border-bottom: 1px solid #513568; border-radius: 8px; }
+.zi-tv-remote .zi-home { background: #63408d; color: white; border: 2px solid #bb90e2; font-size: clamp(12px, 1.25vw, 17px); padding: 9px 16px; }
+.zi-tv-remote .zi-hero { padding: 21px 0 19px; }
+.zi-tv-remote .zi-hero h1 { font-size: clamp(27px, 3.5vw, 46px); }
+.zi-tv-remote .zi-highlight { padding: 14px 17px; }
+.zi-tv-remote .zi-layout { gap: 16px; }
+.zi-tv-remote .zi-device { min-height: 68px; }
+.zi-tv-remote .zi-device:focus, .zi-tv-remote .zi-device[aria-pressed="true"]:focus { background: #7550a2; }
+.zi-tv-remote .zi-remote-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom)); z-index: 40;
+  min-height: 58px; border: 1px solid #9066be; border-radius: 13px;
+  background: rgba(20, 11, 34, .97); box-shadow: 0 14px 46px #000b;
+  padding: 10px 13px; color: #eee1fa; font-size: 13px;
+}
+.zi-remote-bar strong { color: #f2cdff; letter-spacing: .08em; font-size: 11px; white-space: nowrap; }
+.zi-remote-bar a { display: flex; align-items:center; justify-content:center; padding: 10px 14px; background: #8258ad; color: #fff; border-radius: 9px; text-decoration: none; font-weight: 800; white-space: nowrap; }
+.zi-tv-remote button, .zi-tv-remote a { scroll-margin-top: 80px; scroll-margin-bottom: 96px; }
+.zi-tv-remote .zi-footer { padding-bottom: 24px; }
+@media (max-width: 1000px) {
+  .zi-tv-remote .zi-highlight, .zi-tv-remote .zi-bottom { padding: 13px; }
+  .zi-tv-remote .zi-hero { padding: 12px 0; }
+  .zi-tv-remote .zi-hero-meta { display: none; }
+  .zi-tv-remote .zi-devices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zi-tv-remote .zi-remote-bar { font-size: 11px; }
+}
+@media (max-height: 620px) {
+  .zi-tv-remote .zi-head { padding-top: 5px; padding-bottom: 5px; }
+  .zi-tv-remote .zi-hero p { font-size: 12px; }
+  .zi-tv-remote .zi-hero h1 { margin: 6px 0; }
+  .zi-tv-remote .zi-device { min-height: 62px; }
+  .zi-tv-remote .zi-remote-bar { min-height: 46px; padding: 5px 10px; }
+  .zi-tv-remote button, .zi-tv-remote a { scroll-margin-bottom: 70px; }
+}
+@media (max-width: 580px) {
+  .zi-tv-remote .zi-remote-bar span { display: none; }
+  .zi-tv-remote .zi-remote-bar { bottom: 8px; }
+  .zi-tv-remote .zi-remote-bar a { font-size: 12px; padding: 8px 10px; }
+}

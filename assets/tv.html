@@ -7,13 +7,15 @@
   <meta name="description" content="Download the official Zorvi TV APK and follow clear installation steps for Fire TV, Android TV, Android phones, tablets and supported Chromebooks.">
   <title>Get the Zorvi App · Device Install Guide</title>
   <link rel="stylesheet" href="/assets/tv-install-center.css?v=official-apk-20261121">
+  <link rel="stylesheet" href="/assets/tv-install-remote.css?v=remote-focus-20261121">
   <script defer src="/assets/tv-install-center.js?v=official-apk-20261121"></script>
+  <script defer src="/assets/tv-install-remote.js?v=remote-focus-20261121"></script>
 </head>
 <body>
   <main class="zi-page" id="main">
     <header class="zi-head">
-      <a class="zi-brand" href="/" aria-label="Zorvi home"><span class="zi-brand-symbol">✦</span> ZORVI</a>
-      <a class="zi-home" href="/">← Back to Zorvi</a>
+      <a class="zi-brand" href="/tv" aria-label="Return to Zorvi TV"><span class="zi-brand-symbol">✦</span> ZORVI</a>
+      <a class="zi-home zi-remote-return" id="ziReturnTop" href="/tv" data-zi-return>← Back to Zorvi TV</a>
     </header>
 
     <section class="zi-hero" aria-labelledby="ziHeadline">
@@ -36,11 +38,13 @@
         <div class="zi-devices" id="ziDevices" role="group" aria-label="APK device selection"></div>
         <h3 class="zi-group-label zi-other-label">Other TV systems</h3>
         <div class="zi-devices zi-devices-other" id="ziOtherDevices" role="group" aria-label="Other TV system selection"></div>
+        <button type="button" id="ziGoToGuide" aria-controls="ziCTA">Continue to installation guide →</button>
         <p class="zi-help">Not sure? Check your device's <strong>Settings → About</strong> for its operating system. A TV's brand alone doesn't tell you whether it can install an APK.</p>
       </section>
 
       <section class="zi-guide" aria-labelledby="ziGuideTitle">
         <div class="zi-section-heading"><div><span class="zi-section-counter">02 / INSTALL</span><h2 id="ziGuideTitle">Your setup guide</h2></div><span class="zi-section-hint" id="ziGuideTag">Fire OS</span></div>
+        <button type="button" id="ziChangeDevice" aria-controls="ziDevices">← Choose another device</button>
         <div class="zi-device-head"><span class="zi-icon" id="ziIcon" aria-hidden="true">🔥</span><div><span class="zi-status" id="ziStatus">Official Fire TV APK</span><h3 id="ziName">Amazon Fire TV & Fire Stick</h3><p id="ziSub">Fire OS devices</p></div></div>
         <p class="zi-description" id="ziDescription">Install the official Zorvi TV APK on a compatible device.</p>
         <a class="zi-primary" id="ziCTA" href="https://github.com/zorvilive/Zorvi-TV-Downloads/releases/latest/download/Zorvi-TV.apk" rel="noopener">↓ Download Zorvi APK</a>
@@ -67,5 +71,10 @@
     </section>
     <footer class="zi-footer"><span>© Zorvi · Installation Center</span><span>Android APKs do not run on Samsung Tizen, LG webOS, Roku, Apple tvOS or Amazon Vega OS. Only install Zorvi from its official release link.</span></footer>
   </main>
+  <nav class="zi-remote-bar" aria-label="Fire TV remote navigation">
+    <strong>FIRE TV REMOTE</strong>
+    <span>↑ ↓ ← → Move focus &nbsp; · &nbsp; OK Select &nbsp; · &nbsp; Back Return to TV</span>
+    <a href="/tv" id="ziRemoteBack" data-zi-return>← Return to Zorvi TV</a>
+  </nav>
 </body>
 </html>

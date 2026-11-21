@@ -229,7 +229,24 @@ function publicRow(c,programmes) {
     geoRestricted:c.geoRestricted,sourceCount:c.sources.length,hasExternal:!!c.providerUrl,
     guide:guideFor(c,programmes)};
 }
-module.exports=function installWebLiveRoutes(app) {
+module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
+  // This gate applies only to /api/web-live. Do not change /api/live, /tv,
+  // native APK routes or the site's public login and account APIs.
+  // No channel metadata or source URLs are returned to anonymous guest cookies.
+  app.use('/api/web-live', async (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (typeof userFromRequest !== 'function') {
+      return res.status(503).json({ code: 'AUTH_UNAVAILABLE', error: 'Live TV sign-in is temporarily unavailable.' });
+    }
+    try {
+      const member = await userFromRequest(req);
+      if (!member) {
+        return res.status(401).json({ code: 'ACCOUNT_REQUIRED', error: 'Create a free Zorvi account or sign in to watch Live TV.' });
+      }
+      req.webLiveMember = member;
+      next();
+    } catch (error) { next(error); }
+  });
   // Mounted before the legacy /sports and /live-tv handlers in server.js.
   // Keep the public web URL stable on both the Render and custom domains.
   const webPage = path.join(__dirname, 'zorvi-web-live.html');

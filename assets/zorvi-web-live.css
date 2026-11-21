@@ -40,3 +40,32 @@
 .zwlt-selected-channel-description{max-width:560px;font-size:11px!important;line-height:1.4;color:#c2afd4!important;margin-top:6px!important}
 .zwlt-guide-headers,.zwlt-guide-row{grid-template-columns:minmax(250px,1.55fr) repeat(3,minmax(180px,1fr))}
 @media(max-width:700px){.zwlt-category-picker{width:100%;flex:1 1 auto}.zwlt-category-toggle{min-height:53px}.zwlt-category-panel{left:0;right:0;width:100%;max-height:min(420px,62vh)}.zwlt-guide-headers,.zwlt-guide-row{grid-template-columns:240px repeat(3,185px)}.zwlt-channel-summary{-webkit-line-clamp:3;line-clamp:3}.zwlt-guide-row{min-height:136px}}
+
+/* Web/mobile only: registered member gate for ad-free Zorvi Live TV. */
+.zwlt-auth-wall{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:42px;margin:44px auto 75px;min-height:565px;padding:55px clamp(26px,5vw,70px);border:1px solid #74539b;border-radius:29px;background:radial-gradient(ellipse at 85% 12%,#7134ad48 0,transparent 48%),linear-gradient(137deg,#1d122f,#120c20 80%);box-shadow:0 38px 120px #0008;overflow:hidden}
+.zwlt-auth-wall:before{content:'';position:absolute;inset:auto -10% -75% 24%;height:470px;background:radial-gradient(ellipse,#7c44cc2b,transparent 69%);pointer-events:none;z-index:-1}
+.zwlt-gate-eyebrow{font-size:11px;letter-spacing:.17em;color:#d8b1f8;font-weight:900;margin-bottom:19px}
+.zwlt-zero-box{display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;padding:5px 25px 8px 17px;background:linear-gradient(115deg,#7f40d0,#4f2b86);border:1px solid #b989f3;border-radius:20px;box-shadow:0 13px 39px #b253fe3b;margin-bottom:26px}
+.zwlt-zero-numeral{font:900 clamp(66px,7.5vw,106px)/1 var(--w-heading);color:#fff;letter-spacing:-.085em;text-shadow:0 2px 25px #bba2ff91}
+.zwlt-zero-words{display:flex;flex-direction:column;line-height:1.16}.zwlt-zero-words strong{font:900 clamp(28px,3.3vw,44px)/1 var(--w-heading);letter-spacing:.025em}.zwlt-zero-words small{font-size:10px;font-weight:900;letter-spacing:.105em;color:#e2d1f3;margin-top:6px}
+.zwlt-auth-copy h1{font:900 clamp(34px,3.5vw,50px)/1.10 var(--w-heading);letter-spacing:-.035em;max-width:680px;margin:0 0 16px}.zwlt-auth-copy h1 em{font-style:normal;color:#dfb4ff}
+.zwlt-gate-intro{font-size:14px;line-height:1.7;color:#c7bad7;max-width:595px;margin:0 0 18px}
+.zwlt-gate-perks{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 25px}.zwlt-gate-perks span{font-size:11px;font-weight:800;color:#dfc9f1;background:#39254e;border:1px solid #694787;border-radius:100px;padding:7px 11px}
+.zwlt-gate-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.zwlt-gate-actions a{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:13px;padding:12px 21px;border-radius:12px;font-size:13px;font-weight:900}.zwlt-gate-register{color:#1d1129;background:#e0b8ff;border:1px solid #f2d6ff}.zwlt-gate-register:hover{background:#f2d9ff}.zwlt-gate-login{border:1px solid #7d5ca2;background:#342146;color:#f3e7ff}.zwlt-gate-login:hover{border-color:#ddb5ff;background:#503069}
+.zwlt-gate-status{font-size:12px;color:#beadd0;margin:13px 0 0}.zwlt-gate-retry{border:1px solid #d6aeff;background:#42275d;border-radius:10px;color:#fff;font-weight:800;font-size:12px;padding:9px 15px;margin-top:11px}
+.zwlt-ads-disclaimer{font-size:10px;color:#a995ba;max-width:580px;line-height:1.55;margin:23px 0 0}
+.zwlt-gate-visual{position:relative;min-width:0;filter:drop-shadow(0 22px 26px #06030b80)}.zwlt-gate-screen{border:11px solid #342342;border-radius:28px;background:linear-gradient(135deg,#130d22,#231635);box-shadow:inset 0 0 0 1px #9567b94a,0 15px 0 -3px #120c20;padding:28px 22px 20px;transform:rotate(-4deg);position:relative}
+.zwlt-gate-screen-top{font-size:11px;font-weight:900;letter-spacing:.1em;color:#cba9e5;display:flex;align-items:center;gap:8px;margin-bottom:26px}.zwlt-gate-screen-top>span:last-child{margin-left:auto;font-size:9px;color:#84e5ba}
+.zwlt-gate-screen-line{display:flex;align-items:center;gap:12px;padding:13px 7px;border-bottom:1px solid #58406f66}.zwlt-gate-screen-line b{flex-shrink:0;display:grid;place-items:center;width:43px;height:43px;border-radius:11px;background:#59347a;color:#eccaff;font-size:22px}.zwlt-gate-screen-line div{display:flex;flex:1;flex-direction:column;min-width:0}.zwlt-gate-screen-line strong{font-size:13px;color:#f4eaff}.zwlt-gate-screen-line div span{font-size:10px;color:#a893bb}.zwlt-gate-screen-line i{font:900 9px var(--w-font);color:#84f7bb}.zwlt-gate-screen-foot{display:flex;align-items:center;justify-content:space-between;margin-top:27px;color:#8defc3;font-size:12px;font-weight:900;letter-spacing:.09em}.zwlt-gate-screen-foot span{color:#d9b7f2}
+.zwlt-js-note{text-align:center;margin:30px 0}.zwlt-js-note a{text-decoration:underline;color:#dfb4ff}
+@media(max-width:1030px){.zwlt-auth-wall{gap:20px;padding:42px 30px}.zwlt-gate-screen{padding:20px 15px 15px;border-width:8px}.zwlt-gate-screen-line i{display:none}}
+@media(max-width:760px){.zwlt-auth-wall{grid-template-columns:1fr;padding:32px 23px;margin:20px 0 100px;min-height:unset;gap:28px;border-radius:19px}.zwlt-gate-visual{display:none}.zwlt-auth-copy h1{font-size:36px}.zwlt-zero-numeral{font-size:85px}.zwlt-zero-words strong{font-size:36px}.zwlt-gate-actions{align-items:stretch;flex-direction:column}.zwlt-gate-actions a{width:100%}.zwlt-ads-disclaimer{font-size:11px}}
+@media(max-width:360px){.zwlt-auth-wall{padding:23px 16px}.zwlt-auth-copy h1{font-size:32px}.zwlt-zero-numeral{font-size:76px}}
+
+/* Keep mobile site navigation from covering the member signup gate. */
+@media(max-width:700px){body.zwlt-gated .zwlt-mobile-nav{display:none}}
+
+/* Premium servers and 0 Zorvi ads member benefit emphasis. */
+.zwlt-gate-intro strong{color:#f4dbff;font-weight:850}
+.zwlt-gate-screen-line strong{line-height:1.25}
+@media(max-width:760px){.zwlt-gate-perks span{font-size:10px}}

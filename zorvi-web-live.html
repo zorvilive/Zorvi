@@ -7,10 +7,10 @@
 <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261121-web-2">
-<script src="/assets/zorvi-web-live.js?v=20261121-web-2" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261121-members-benefits-v3">
+<script src="/assets/zorvi-web-live.js?v=20261121-members-benefits-v3" defer></script>
 </head>
-<body class="zwlt-body">
+<body class="zwlt-body zwlt-gated">
 <header class="zwlt-header">
   <div class="zwlt-shell zwlt-nav">
     <a href="/" class="zwlt-logo" aria-label="Zorvi home">ZORVI<span>✦</span></a>
@@ -19,7 +19,25 @@
   </div>
 </header>
 <main id="zwltApp" class="zwlt-shell">
-  <section class="zwlt-hero" aria-label="Live television">
+  <section id="zwltMemberGate" class="zwlt-auth-wall" aria-labelledby="zwltAuthTitle">
+    <div class="zwlt-auth-copy">
+      <div class="zwlt-gate-eyebrow"><span class="zwlt-dot"></span> ZORVI LIVE TV · FOR MEMBERS</div>
+      <div class="zwlt-zero-box" aria-label="Zero Zorvi ads"><span class="zwlt-zero-numeral">0</span><span class="zwlt-zero-words"><strong>ADS</strong><small>ADDED BY ZORVI</small></span></div>
+      <h1 id="zwltAuthTitle">One free account.<br><em>More to watch.</em></h1>
+      <p class="zwlt-gate-intro">Unlock <strong>premium servers for movies &amp; shows</strong> and enjoy <strong>Live TV with 0 Zorvi ads</strong> — all with a free account.</p>
+      <div class="zwlt-gate-perks" aria-label="Member features"><span>✦ Premium movie &amp; show servers</span><span>✦ 0 Zorvi ads on Live TV</span><span>✦ 24/7 channels</span></div>
+      <div class="zwlt-gate-actions" id="zwltGateActions" hidden>
+        <a class="zwlt-gate-register" href="/register?return=%2Flivetv">Sign up free · Unlock access <span aria-hidden="true">↗</span></a>
+        <a class="zwlt-gate-login" href="/login?return=%2Flivetv">Already a member? Sign in</a>
+      </div>
+      <p id="zwltGateStatus" class="zwlt-gate-status" role="status" aria-live="polite">Checking your account…</p>
+      <button id="zwltGateRetry" class="zwlt-gate-retry" type="button" hidden>Try checking again</button>
+      <p class="zwlt-ads-disclaimer">Zorvi does not add advertisements to the Live TV guide or player. Individual broadcasters may still include commercials within their streams.</p>
+    </div>
+    <div class="zwlt-gate-visual" aria-hidden="true"><div class="zwlt-gate-screen"><div class="zwlt-gate-screen-top"><span class="zwlt-dot"></span> MEMBER BENEFITS <span>FREE</span></div><div class="zwlt-gate-screen-line"><b>✦</b><div><strong>Premium movie &amp; show servers</strong><span>More viewing sources when you sign in</span></div><i>PLUS</i></div><div class="zwlt-gate-screen-line"><b>◉</b><div><strong>0 Zorvi ads on Live TV</strong><span>No ads added by Zorvi</span></div><i>LIVE</i></div><div class="zwlt-gate-screen-line"><b>▤</b><div><strong>24/7 channel guide</strong><span>Explore TV by country</span></div><i>LIVE</i></div><div class="zwlt-gate-screen-foot">SIGN UP FREE <span>✦ ZORVI</span></div></div></div>
+  </section>
+  <noscript><p class="zwlt-js-note">JavaScript is required for Live TV. <a href="/register?return=%2Flivetv">Sign up free to unlock premium servers and 0 Zorvi ads on Live TV</a> or <a href="/login?return=%2Flivetv">sign in</a>.</p></noscript>
+  <section class="zwlt-hero" id="zwltHero" hidden aria-label="Live television">
     <div class="zwlt-hero-text"><p class="zwlt-overline"><span class="zwlt-dot"></span> LIVE TELEVISION · WORLDWIDE</p>
       <h1>Your world.<br><em>Your channels.</em></h1>
       <p class="zwlt-description">Explore channels by country, see what's on, and switch between available sources without losing your place.</p>
@@ -56,7 +74,7 @@
     <section class="zwlt-sports-banner"><div><span class="zwlt-overline">MORE LIVE EVENTS</span><h3>Looking for tonight's games?</h3><p>Sports, scheduled matches, live events and PPV remain in their existing Zorvi section.</p></div><a href="/sports-ppv">Browse Sports &amp; PPV ↗</a></section>
   </div>
 </main>
-<div class="zwlt-country-cover" id="zwltCountryCover" role="dialog" aria-modal="true" aria-labelledby="zwltCountryTitle">
+<div class="zwlt-country-cover" id="zwltCountryCover" hidden role="dialog" aria-modal="true" aria-labelledby="zwltCountryTitle">
   <div class="zwlt-country-dialog"><div class="zwlt-country-top"><a href="/" class="zwlt-logo">ZORVI<span>✦</span></a><a href="/" class="zwlt-exit">← Back to Zorvi</a></div>
     <div class="zwlt-map-symbol" aria-hidden="true">◎</div><p class="zwlt-overline">MAKE LIVE TV YOURS</p><h2 id="zwltCountryTitle">Where are you watching from?</h2><p class="zwlt-country-description">Choose a country to see its available channels. You can change this whenever you like.</p>
     <div class="zwlt-countries-grid" id="zwltQuickCountries" role="group" aria-label="Popular countries"></div>

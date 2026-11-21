@@ -558,7 +558,7 @@ if (!process.env.DATABASE_URL) {
   require('./zorvi-cinevid-events')(app);
   require('./zorvi-sports-routes')(app);
   // Web/mobile-only Live TV guide. Does not modify /sports, /tv, or APK endpoints.
-  require('./zorvi-web-live-routes')(app);
+  require('./zorvi-web-live-routes')(app, { userFromRequest });
 
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler

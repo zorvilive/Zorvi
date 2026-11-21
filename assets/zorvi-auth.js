@@ -66,7 +66,12 @@
   }
 
   function render() {
-    const [heading, caption, label] = pageCopy[mode];
+    const fromLiveTv = new URLSearchParams(location.search).get('return') === '/livetv';
+    const [heading, caption, label] = fromLiveTv && mode === 'register'
+      ? ['Sign up for Zorvi Live TV', 'Create a free account for Live TV with 0 ads added by Zorvi. Broadcasters may still show commercials.', 'Sign up free']
+      : fromLiveTv && mode === 'login'
+        ? ['Welcome back to Live TV', 'Sign in to watch Live TV with 0 Zorvi-added ads.', 'Sign in']
+        : pageCopy[mode];
     title.textContent = heading;
     $('authCaption').textContent = caption;
     submit.textContent = label;
@@ -89,7 +94,11 @@
     resend.hidden = mode !== 'verify';
     $('authSwitchText').textContent = login ? 'New to Zorvi? ' : register ? 'Already have an account? ' : '';
     $('authSwitchLink').textContent = login ? 'Create an account' : register ? 'Sign in' : 'Back to sign in';
-    $('authSwitchLink').href = login ? '/register' : '/login';
+    // Preserve a safe internal destination when moving between login/signup.
+    const returnTo=new URLSearchParams(location.search).get('return');
+    const path=login ? '/register' : '/login';
+    $('authSwitchLink').href = returnTo && /^\/(?!\/)/.test(returnTo)
+      ? path+'?return='+encodeURIComponent(returnTo) : path;
   }
 
   function refreshResend() {

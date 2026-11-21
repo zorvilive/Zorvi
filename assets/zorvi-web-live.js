@@ -10,16 +10,50 @@
   const state = { country:'', name:'', page:1, query:'', category:'', filter:'all', rows:[],
     counts:0, hasMore:false, categories:[], listJob:0, streamJob:0, listAbort:null,
     channel:null, sources:[], sourceIndex:0, hls:null, searchTimer:null, refreshTimer:null,
-    favorites:{}, inFlight:false, countryFocus:null, categoryCounts:{}, categoryOpen:false };
+    favorites:{}, inFlight:false, countryFocus:null, categoryCounts:{}, categoryOpen:false, member:false };
   const el = (tag, cls, text) => { const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e; };
   const opt = (value,text) => {const e=document.createElement('option');e.value=value;e.textContent=text;return e;};
   const get = async (path, {signal}={}) => {
     const response=await fetch(path,{cache:'no-store',credentials:'same-origin',signal});
     const data=await response.json().catch(()=>({}));
+    if(response.status===401 && path.startsWith('/api/web-live/')) showMemberGate();
     if(!response.ok)throw Error(data.error || 'Live TV is temporarily unavailable.');
     return data;
   };
   const safeHref = value => {try{const u=new URL(value);return u.protocol==='https:' && !u.username && !u.password ? u.href : ''; }catch{return '';} };
+  // A guest cannot load country listings or source URLs, even if they bypass
+  // this interface: the server checks the real signed-in cookie for every API.
+  function showMemberGate() {
+    state.member=false;
+    document.body.classList.add('zwlt-gated');
+    resetPlayer();
+    $('zwltMemberGate').hidden=false;
+    $('zwltGateActions').hidden=false;
+    $('zwltGateRetry').hidden=true;
+    $('zwltGateStatus').textContent='A free account is required to use Zorvi Live TV.';
+    $('zwltHero').hidden=true;
+    $('zwltGuide').hidden=true;
+    $('zwltCountryCover').hidden=true;
+    document.body.style.overflow='';
+  }
+  function showVerificationError() {
+    state.member=false;
+    document.body.classList.add('zwlt-gated');
+    $('zwltGateActions').hidden=true;
+    $('zwltGateRetry').hidden=false;
+    $('zwltGateStatus').textContent='We could not check your sign-in. Check your connection and try again.';
+    $('zwltMemberGate').hidden=false;
+    $('zwltHero').hidden=true;
+    $('zwltCountryCover').hidden=true;
+    $('zwltGuide').hidden=true;
+    document.body.style.overflow='';
+  }
+  function revealMemberGuide() {
+    state.member=true;
+    document.body.classList.remove('zwlt-gated');
+    $('zwltMemberGate').hidden=true;
+    $('zwltHero').hidden=false;
+  }
   function readFavorites() {
     try {const value=JSON.parse(localStorage.getItem('zorvi-web-live-favorites-v1')||'{}');
       return value && typeof value==='object' && !Array.isArray(value) ? value : {};
@@ -280,7 +314,7 @@
   }
   function closePlayer() {resetPlayer();state.channel=null;state.sources=[];$('zwltViewer').hidden=true;}
   async function chooseCountry(code,name) {
-    if(!/^(?:ALL|[A-Z]{2})$/.test(code))return;
+    if(!state.member || !/^(?:ALL|[A-Z]{2})$/.test(code))return;
     state.country=code;state.name=name||code;state.page=1;state.query='';state.category='';state.filter='all';
     state.rows=[];state.counts=0;state.hasMore=false;state.categoryCounts={};closeCategoryMenu();
     $('zwltSearch').value='';$('zwltGuide').hidden=false;
@@ -290,6 +324,7 @@
     closePlayer();drawRows();await loadChannels(false);$('zwltSearch').focus({preventScroll:true});
   }
   function showCountryPicker() {
+    if(!state.member)return;
     state.countryFocus=document.activeElement;
     $('zwltCountryCover').hidden=false;document.body.style.overflow='hidden';
     $('zwltAllCountries').focus({preventScroll:true});
@@ -359,10 +394,25 @@
     if(state.channel)detailGuide(state.channel);
   },240000);
   readableTime();
-  (async()=>{
-    try {const data=await get('/api/web-live/countries');
+  async function startMemberGuide() {
+    // The anonymous guest tracking cookie is not proof of a registered account.
+    let member;
+    try {const auth=await get('/api/auth/me'); member=auth?.user && auth.user.id;}
+    catch {showVerificationError();return;}
+    if(!member){showMemberGate();return;}
+    revealMemberGuide();
+    try {
+      const data=await get('/api/web-live/countries');
       if(!Array.isArray(data.countries)||!data.countries.length)throw Error('No countries available');
-      setupCountries(data.countries);showCountryPicker();
-    }catch(error){$('zwltCountryError').textContent='Unable to load countries. Refresh the page to try again.';}
-  })();
+      $('zwltQuickCountries').replaceChildren();
+      setupCountries(data.countries);
+      showCountryPicker();
+    } catch(error) {
+      if(!state.member)return; // API returned 401: guest gate is already visible.
+      $('zwltCountryError').textContent='Unable to load countries. Please try again.';
+      showCountryPicker();
+    }
+  }
+  $('zwltGateRetry').addEventListener('click',()=>void startMemberGuide());
+  void startMemberGuide();
 })();

@@ -8,8 +8,10 @@ android {
         applicationId 'com.zorvi.tv.geckotest'
         minSdk 26
         targetSdk 28
-        versionCode 1
-        versionName '1.5.0-geckoview-test'
+        // AFTDEC012E runs 32-bit Android userland; do not pack arm64/x86 Gecko libraries.
+        ndk { abiFilters 'armeabi-v7a' }
+        versionCode 2
+        versionName '1.5.1-geckoview-arm32-test'
     }
 
     compileOptions {

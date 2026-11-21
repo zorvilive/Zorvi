@@ -73,6 +73,19 @@ let currentEpisode = 1;
   const tvShell = document.querySelector('.tv-shell');
   const listToggle = $('tvMyListToggle');
   const myListKey = 'zorvi:tv:my-list-v1';
+  // Fire TV -> Silk handoff. Only accept a typed, numeric TMDB title ID.
+  // This also permits directly opening a movie/episode from an approved TV link.
+  const silkWatchLink = (() => {
+    const params = new URLSearchParams(location.search);
+    const match = /^(movie|tv)-([1-9]\\d{0,9})$/.exec(params.get('watch') || '');
+    if (!match) return null;
+    const number = (name) => {
+      const value = Number(params.get(name));
+      return Number.isInteger(value) && value >= 1 && value <= 500 ? value : 1;
+    };
+    return { key: match[0], type: match[1], id: Number(match[2]),
+      season: number('season'), episode: number('episode'), consumed: false, started: false };
+  })();
   const genreNames = { 28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime',
     99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy', 36: 'History', 27: 'Horror',
     10402: 'Music', 9648: 'Mystery', 10749: 'Romance', 878: 'Sci-Fi', 10770: 'TV Movie', 53: 'Thriller',
@@ -310,8 +323,10 @@ let currentEpisode = 1;
     if (!selected || !event.target.closest?.('#detailWatch')) return;
     const source = recentEntry(selected) || selected;
     currentDetail = titleKey(selected);
-    currentSeason = source.season || 1;
-    currentEpisode = source.episode || 1;
+    currentSeason = silkWatchLink && !silkWatchLink.consumed && silkWatchLink.key === currentDetail
+      ? silkWatchLink.season : source.season || 1;
+    currentEpisode = silkWatchLink && !silkWatchLink.consumed && silkWatchLink.key === currentDetail
+      ? silkWatchLink.episode : source.episode || 1;
     pendingResume = source.time > 30 && source.duration > 0 && source.time < source.duration - 60
       ? { key: currentDetail, season: source.season || 0, episode: source.episode || 0, time: source.time } : null;
     rememberTitle(selected);
@@ -660,6 +675,36 @@ let currentEpisode = 1;
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search') renderView();
+    if (silkWatchLink) void openSilkRequestedTitle();
+  }
+
+  async function openSilkRequestedTitle() {
+    const request = silkWatchLink;
+    if (!request || request.started || request.consumed || !preferences || catalogLoading) return;
+    request.started = true;
+    try {
+      let item = byTitle.get(request.key);
+      if (!item) {
+        const raw = await api('/api/media/' + request.type + '/' + request.id);
+        item = catalogTitle(raw, request.type);
+        if (item) byTitle.set(request.key, item);
+      }
+      if (!item || request.consumed || !document.body.isConnected) return;
+      showTitle(item);
+      // The ordinary Play action preserves the existing source menu, resume,
+      // episode controls and provider selection, instead of opening an embed URL
+      // directly in the browser and losing Zorvi's UI.
+      watch.click();
+      request.consumed = true;
+      const clean = new URL(location.href);
+      clean.searchParams.delete('watch');
+      clean.searchParams.delete('season');
+      clean.searchParams.delete('episode');
+      history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash);
+    } catch (error) {
+      request.started = false;
+      console.warn('TV link unavailable; use search to select a title.', error);
+    }
   }
 
   function editSearch(value) {

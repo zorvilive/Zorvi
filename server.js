@@ -590,6 +590,21 @@ if (!process.env.DATABASE_URL) {
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
   // Fire TV startup routes: serve the dedicated remote-friendly interface.
   app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema'], (req, res) => res.sendFile(page('zorvi-tv.html')));
+  // The install page points only to a reviewed, production-signed release APK.
+  // The separate release filename prevents legacy/debug APKs being offered to viewers.
+  // Downloader on Fire OS saves this response locally and can hand it to Package Installer.
+  app.get('/downloads/zorvi-fire-tv.apk', (req, res) => {
+    const releaseFile = page('assets/downloads/zorvi-fire-tv-release.apk');
+    res.set('Cache-Control', 'public, max-age=300');
+    res.set('Content-Type', 'application/vnd.android.package-archive');
+    res.set('Content-Disposition', 'attachment; filename="Zorvi-Fire-TV.apk"');
+    res.sendFile(releaseFile, error => {
+      if (error && !res.headersSent) {
+        // No verified release shipped yet: do not silently fall back to legacy APK.
+        res.status(error.status === 404 || error.code === 'ENOENT' ? 404 : 500).end();
+      }
+    });
+  });
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));

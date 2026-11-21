@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native dark first frame; never show the Android default white launch window. -->
+    <style name="ZorviTVTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B0916</item>
+        <item name="android:colorAccent">#B78AF3</item>
+        <item name="android:statusBarColor">#0B0916</item>
+        <item name="android:navigationBarColor">#0B0916</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

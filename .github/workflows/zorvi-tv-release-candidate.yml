@@ -37,7 +37,7 @@ jobs:
           grep -Fq 'ZorviFullscreenTheme' app/src/main/AndroidManifest.xml
           grep -Fq 'geckoview:153.0.20260810162159' app/build.gradle
           grep -Fq 'https://zorvi.live/tv' app/src/main/java/com/zorvi/tv/MainActivity.java
-          grep -Fq "applicationId 'com.zorvi.tv.geckopolish'" app/build.gradle
+          grep -Fq "applicationId 'com.zorvi.tv.official'" app/build.gradle
           ! grep -Eq 'android.webkit.WebView|VideoView|Silk' app/src/main/java/com/zorvi/tv/MainActivity.java
       - name: Compile branded TV APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
@@ -50,7 +50,7 @@ jobs:
           unzip -l "$apk" | grep -F 'lib/armeabi-v7a/libxul.so'
           unzip -l "$apk" | grep -F 'lib/arm64-v8a/libxul.so'
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "application-label:'Zorvi TV'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='com.zorvi.tv.geckopolish'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='com.zorvi.tv.official'"
           mkdir -p release
           cp "$apk" release/Zorvi-TV.apk
           shasum -a 256 release/Zorvi-TV.apk

@@ -2,6 +2,12 @@ package com.zorvi.tv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.content.res.AssetManager;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -48,6 +54,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         showImmersive();
         root = new FrameLayout(this);
+        getWindow().setStatusBarColor(Color.BLACK);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         configureBrowser();
@@ -79,6 +86,8 @@ public final class MainActivity extends Activity {
     private void configureBrowser() {
         browser = new WebView(this);
         browser.setBackgroundColor(0xff0a0612);
+        // Keep the playback surface on a hardware-composited layer.
+        browser.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         browser.setFocusable(true);
         browser.setFocusableInTouchMode(true);
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -119,6 +128,7 @@ public final class MainActivity extends Activity {
 
             @Override public void onPageFinished(WebView view, String url) {
                 if (!loadFailed) {
+                    applyNativeTvTheme();
                     statusLayer.setVisibility(View.GONE);
                     browser.requestFocus();
                     restoreFocus();
@@ -149,7 +159,8 @@ public final class MainActivity extends Activity {
                 }
                 fullscreenVideo = view;
                 fullscreenCallback = callback;
-                browser.setVisibility(View.GONE);
+                // Keep the underlying WebView attached: Fire OS WebView video
+                // surfaces can stop painting when their owner is set to GONE.
                 statusLayer.setVisibility(View.GONE);
                 root.addView(view, new FrameLayout.LayoutParams(-1, -1));
                 view.requestFocus();
@@ -215,6 +226,62 @@ public final class MainActivity extends Activity {
         if (error) retryButton.requestFocus();
     }
 
+    private void applyNativeTvTheme() {
+        if (browser == null) return;
+        try (InputStream in = getAssets().open("fire-tv-overrides.css");
+             ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+            byte[] data = new byte[4096];
+            int read;
+            while ((read = in.read(data)) != -1) buffer.write(data, 0, read);
+            String css = buffer.toString("UTF-8");
+            String js = "(function(){if(!document.documentElement.classList.contains('zorvi-tv'))return;" +
+                "document.documentElement.classList.add('zorvi-fire-native');" +
+                "var el=document.getElementById('zorvi-native-theme');" +
+                "if(!el){el=document.createElement('style');el.id='zorvi-native-theme';document.head.appendChild(el);}" +
+                "el.textContent=" + JSONObject.quote(css) + ";})();";
+            browser.evaluateJavascript(js, null);
+        } catch (Exception ignored) {
+            // A missing optional theme must never prevent users from launching Zorvi.
+        }
+    }
+
+    private void openInBrowser() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(TV_URL));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(intent);
+        } catch (ActivityNotFoundException exception) {
+            new AlertDialog.Builder(this)
+                .setTitle("No browser found")
+                .setMessage("Open https://zorvi.live/tv in a browser such as Silk.")
+                .setPositiveButton("OK", (d, which) -> restoreFocus())
+                .show();
+        }
+    }
+
+    private void playbackHelp() {
+        final String[] options = {
+            "Try another source in Zorvi",
+            "Open Zorvi in Fire TV browser",
+            "Reload Zorvi TV",
+            "Cancel"
+        };
+        new AlertDialog.Builder(this)
+            .setTitle("Playback help")
+            .setMessage("If you hear audio but see a black picture, the Fire TV WebView " +
+                "or selected player may not render that source. Try another source or open Zorvi in Silk.")
+            .setItems(options, (dialog, which) -> {
+                if (which == 0) {
+                    if (browser != null) browser.evaluateJavascript(
+                        "(function(){var b=document.getElementById('tvServerButton') ||" +
+                        "document.getElementById('zpv-change');if(b)b.click();})()", null);
+                    restoreFocus();
+                } else if (which == 1) openInBrowser();
+                else if (which == 2 && browser != null) browser.reload();
+                else restoreFocus();
+            }).show();
+    }
+
     private void restoreFocus() {
         if (browser == null) return;
         browser.evaluateJavascript(
@@ -228,7 +295,6 @@ public final class MainActivity extends Activity {
         fullscreenVideo = null;
         fullscreenCallback = null;
         root.removeView(old);
-        browser.setVisibility(View.VISIBLE);
         if (callback != null) callback.onCustomViewHidden();
         restoreFocus();
         showImmersive();
@@ -284,6 +350,10 @@ public final class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
+        if (code == KeyEvent.KEYCODE_MENU) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) playbackHelp();
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) handleBack();
             return true;

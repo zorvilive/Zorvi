@@ -49,7 +49,7 @@
       <a href="/trending">Trending</a>
       <a href="/coming-soon">Coming Soon</a>
       <a href="/#continue-watching">Continue Watching</a>
-      <a href="/sports">Live TV</a>
+      <a href="/live-tv">Live TV</a>
       <a href="/music">Music</a>
       <a href="/lists">Shared Lists</a>
       <a href="/friends">✦ Friends &amp; Watch Together</a>

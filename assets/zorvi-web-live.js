@@ -1,0 +1,308 @@
+'use strict';
+/* Dedicated web/mobile TV guide. Never loaded by Fire TV, /tv or /sports. */
+(() => {
+  const $ = id => document.getElementById(id);
+  if (!$('zwltApp')) return;
+  const quick = [
+    ['US','🇺🇸','United States'],['GB','🇬🇧','United Kingdom'],['CA','🇨🇦','Canada'],['AU','🇦🇺','Australia'],
+    ['IN','🇮🇳','India'],['FR','🇫🇷','France'],['DE','🇩🇪','Germany'],['MX','🇲🇽','Mexico']
+  ];
+  const state = { country:'', name:'', page:1, query:'', category:'', filter:'all', rows:[],
+    counts:0, hasMore:false, categories:[], listJob:0, streamJob:0, listAbort:null,
+    channel:null, sources:[], sourceIndex:0, hls:null, searchTimer:null, refreshTimer:null,
+    favorites:{}, inFlight:false, countryFocus:null };
+  const el = (tag, cls, text) => { const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e; };
+  const opt = (value,text) => {const e=document.createElement('option');e.value=value;e.textContent=text;return e;};
+  const get = async (path, {signal}={}) => {
+    const response=await fetch(path,{cache:'no-store',credentials:'same-origin',signal});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(data.error || 'Live TV is temporarily unavailable.');
+    return data;
+  };
+  const safeHref = value => {try{const u=new URL(value);return u.protocol==='https:' && !u.username && !u.password ? u.href : ''; }catch{return '';} };
+  function readFavorites() {
+    try {const value=JSON.parse(localStorage.getItem('zorvi-web-live-favorites-v1')||'{}');
+      return value && typeof value==='object' && !Array.isArray(value) ? value : {};
+    }catch{return {};}
+  }
+  state.favorites=readFavorites();
+  function saveFavorites() {
+    try {localStorage.setItem('zorvi-web-live-favorites-v1',JSON.stringify(state.favorites));}catch{}
+  }
+  function favoriteRows() {
+    const value=state.favorites[state.country];return value && typeof value==='object' ? Object.values(value) : [];
+  }
+  function isFavorite(row) {return Boolean(state.favorites[state.country]?.[row.id]);}
+  function toggleFavorite(row) {
+    const bucket=state.favorites[state.country] || (state.favorites[state.country]={});
+    if(bucket[row.id])delete bucket[row.id];
+    else bucket[row.id]={id:row.id,name:row.name,category:row.category,country:row.country,
+      logo:row.logo,providers:row.providers,sourceCount:row.sourceCount,hasExternal:row.hasExternal,guide:row.guide||[]};
+    saveFavorites();drawRows();
+  }
+  function timeStr(date) {
+    try {return new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(new Date(date));}
+    catch{return '';}
+  }
+  function readableTime() {
+    $('zwltTimeLocal').textContent='Your time · '+timeStr(Date.now());
+    const now=new Date();
+    $('zwltSlot0').textContent='ON NOW · '+timeStr(now);
+    $('zwltSlot1').textContent='UP NEXT';
+    $('zwltSlot2').textContent='LATER TODAY';
+  }
+  function visibleRows() {
+    let list=state.filter==='favorites' ? favoriteRows():state.rows;
+    if(state.filter==='favorites') {
+      const search=state.query.trim().toLowerCase();
+      list=list.filter(r=>(!search || (r.name+' '+r.category).toLowerCase().includes(search)) &&
+        (!state.category||r.category===state.category));
+    }
+    if(state.filter==='playable')list=list.filter(r=>r.sourceCount>0);
+    return list;
+  }
+  function currentAndNext(row) {
+    const programmes=Array.isArray(row.guide)?row.guide:[];
+    const now=Date.now();
+    const cur=programmes.find(p=>new Date(p.start).getTime()<=now && new Date(p.end).getTime()>now);
+    const future=programmes.filter(p=>new Date(p.start).getTime()>now);
+    return [cur||null,future[0]||null,future[1]||null];
+  }
+  function progressWidth(p) {
+    if(!p)return 0;
+    const start=new Date(p.start).getTime(),end=new Date(p.end).getTime();
+    return end>start?Math.max(0,Math.min(100,Math.round((Date.now()-start)/(end-start)*100))):0;
+  }
+  function progCell(program,kind) {
+    const c=el('div','zwlt-programme'+(kind==='now' && program?' is-active':'')+(!program?' is-empty':''));
+    c.setAttribute('role','cell');
+    if(!program){c.textContent='Programme details unavailable';return c;}
+    c.append(el('span','zwlt-prog-title',program.title||'Untitled programme'),
+      el('span','zwlt-prog-time',timeStr(program.start)+' – '+timeStr(program.end)));
+    if(kind==='now'){const bar=el('span','zwlt-prog-progress');const inner=el('span');inner.style.width=progressWidth(program)+'%';bar.append(inner);c.append(bar);}
+    return c;
+  }
+  function logoFor(row){
+    const holder=el('span','zwlt-channel-icon zwlt-icon-fallback','✦');
+    const src=safeHref(row.logo);if(!src)return holder;
+    const img=el('img','zwlt-channel-icon');img.src=src;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
+    img.addEventListener('error',()=>img.replaceWith(holder),{once:true});return img;
+  }
+  function guideRow(row) {
+    const r=el('div','zwlt-guide-row');r.setAttribute('role','row');
+    const info=el('div','zwlt-channel-cell');info.setAttribute('role','cell');
+    const open=el('button','zwlt-channel-open');open.type='button';
+    open.setAttribute('aria-label','View '+row.name+' channel');
+    open.append(logoFor(row));
+    const copy=el('span','zwlt-channel-text');copy.append(el('span','zwlt-cell-name',row.name));
+    const label=Array.isArray(row.providers)?row.providers[0]:'Live TV';
+    copy.append(el('span','zwlt-cell-meta',[row.category,label,row.country==='INT'?'Region not confirmed':''].filter(Boolean).join(' · ')));
+    open.append(copy);open.addEventListener('click',()=>void selectChannel(row));
+    const fav=el('button','zwlt-favorite',isFavorite(row)?'★':'☆');fav.type='button';
+    fav.setAttribute('aria-label',isFavorite(row)?'Remove '+row.name+' from favorites':'Add '+row.name+' to favorites');
+    fav.setAttribute('aria-pressed',String(isFavorite(row)));fav.addEventListener('click',()=>toggleFavorite(row));
+    info.append(open,fav);r.append(info);
+    const programs=currentAndNext(row);
+    r.append(progCell(programs[0],'now'),progCell(programs[1],'next'),progCell(programs[2],'later'));
+    return r;
+  }
+  function drawRows() {
+    const visible=visibleRows();
+    const fragment=document.createDocumentFragment();
+    for(const row of visible)fragment.append(guideRow(row));
+    const parent=$('zwltGuideRows');parent.replaceChildren(fragment);
+    if(!visible.length){const empty=el('div','zwlt-programme is-empty','No matching channels in this view. Try another category or country.');
+      empty.style.padding='28px';parent.append(empty);}
+    const label=state.filter==='favorites'?'saved favorites':state.filter==='playable'?'playable channels':'channels';
+    $('zwltCount').textContent=(state.filter==='all'?state.counts:visible.length)+' '+label;
+    $('zwltMore').hidden=!state.hasMore || state.filter==='favorites';
+  }
+  function renderCategories() {
+    const box=$('zwltCategory');const current=state.category;
+    box.replaceChildren(opt('','All categories'));
+    for(const text of state.categories)box.append(opt(text,text));
+    if([...box.options].some(o=>o.value===current))box.value=current;
+    else {state.category='';box.value='';}
+  }
+  async function loadChannels(append=false,{quiet=false}={}) {
+    if(!state.country)return;
+    const job=++state.listJob;
+    if(state.listAbort)state.listAbort.abort();
+    const controller=new AbortController();state.listAbort=controller;
+    if(!quiet)$('zwltStatus').textContent='Loading channels in '+state.name+'…';
+    const p=new URLSearchParams({country:state.country,page:String(state.page)});
+    if(state.query && state.filter!=='favorites')p.set('q',state.query);
+    if(state.category && state.filter!=='favorites')p.set('category',state.category);
+    if(state.filter==='playable')p.set('playable','1');
+    $('zwltMore').disabled=true;
+    try{
+      const data=await get('/api/web-live/channels?'+p.toString(),{signal:controller.signal});
+      if(job!==state.listJob)return;
+      const entries=Array.isArray(data.channels)?data.channels:[];
+      const newSet=new Map((append?state.rows:[]).map(r=>[r.id,r]));
+      for(const channel of entries)newSet.set(channel.id,channel);
+      state.rows=[...newSet.values()];state.hasMore=Boolean(data.hasMore);state.counts=data.count||0;
+      state.categories=Array.isArray(data.categories)?data.categories:[];
+      renderCategories();drawRows();
+      $('zwltStatus').textContent=data.partial ? 'Showing available channels. One existing directory is temporarily unreachable.' :
+        state.counts+' channel listings in '+state.name+(data.stale?' · Some cached':'')+(data.fallback?' · Backup source active':'');
+      $('zwltTopStats').textContent=state.counts+' channels listed';
+    }catch(error){if(controller.signal.aborted||job!==state.listJob)return;
+      $('zwltStatus').textContent=error.message||'Unable to load channels.';
+      if(!append){state.rows=[];state.counts=0;drawRows();}
+    }finally{if(job===state.listJob){$('zwltMore').disabled=false;}}
+  }
+  function resetPlayer() {
+    state.streamJob++;
+    if(state.hls){try{state.hls.destroy();}catch{}state.hls=null;}
+    const video=$('zwltVideo');video.pause();video.removeAttribute('src');video.load();video.hidden=true;
+    $('zwltIframeHost').replaceChildren();$('zwltIframeHost').hidden=true;
+    $('zwltPlaceholder').hidden=false;
+  }
+  function status(message) {$('zwltPlaybackStatus').textContent=message;}
+  async function getHls() {
+    if(window.Hls)return window.Hls;
+    if(window.__zorviWebHls)return window.__zorviWebHls;
+    window.__zorviWebHls=new Promise((resolve,reject)=>{
+      const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js';s.async=true;
+      s.onload=()=>window.Hls?resolve(window.Hls):reject(Error('HLS library missing'));
+      s.onerror=()=>reject(Error('Could not load HLS playback library'));
+      document.head.append(s);
+    }).catch(err=>{window.__zorviWebHls=null;throw err;});return window.__zorviWebHls;
+  }
+  async function playSource(index) {
+    const src=state.sources[index];if(!src)return;
+    state.sourceIndex=index;resetPlayer();const job=state.streamJob;
+    $('zwltSource').value=String(index);
+    status('Connecting to '+(src.provider||src.label||'source')+'…');
+    const video=$('zwltVideo');const iframeHost=$('zwltIframeHost');
+    try {
+      if(['iframe','youtube'].includes(src.type)) {
+        const url=safeHref(src.url);if(!url)throw Error('Source URL is invalid.');
+        const frame=el('iframe');frame.src=url;frame.title=state.channel.name+' player';frame.loading='eager';
+        frame.allowFullscreen=true;frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+        frame.sandbox='allow-forms allow-scripts allow-same-origin allow-presentation';
+        frame.referrerPolicy='strict-origin-when-cross-origin';
+        iframeHost.hidden=false;iframeHost.append(frame);$('zwltPlaceholder').hidden=true;
+        status('External player loaded. If it does not start, try another source.');return;
+      }
+      const url=safeHref(src.url);if(!url)throw Error('Source URL is invalid.');
+      video.hidden=false;video.controls=true;video.autoplay=false;video.playsInline=true;
+      $('zwltPlaceholder').hidden=true;
+      if(src.type==='hls') {
+        if(video.canPlayType('application/vnd.apple.mpegurl')) {video.src=url;video.load();}
+        else {
+          const Hls=await getHls();
+          if(job!==state.streamJob)return;
+          if(!Hls.isSupported())throw Error('HLS is unsupported in this browser.');
+          const hls=new Hls({enableWorker:true,lowLatencyMode:false});state.hls=hls;
+          hls.on(Hls.Events.ERROR,(_evt,data)=>{
+            if(data.fatal && job===state.streamJob){
+              status('This source cannot play. Trying the next source…');
+              const next=state.sources.findIndex((_,i)=>i>state.sourceIndex);
+              if(next!==-1)void playSource(next);else status('No other available source. Try another channel.');
+            }
+          });
+          hls.loadSource(url);hls.attachMedia(video);
+        }
+      } else {video.src=url;video.load();}
+      status('Press Play on the video to begin. Browser autoplay restrictions may apply.');
+    }catch(error){if(job===state.streamJob)status(error.message||'Playback failed. Try another source.');}
+  }
+  function detailGuide(row) {
+    const [now,next]=currentAndNext(row);
+    $('zwltNowTitle').textContent=now?.title||'Programme information unavailable';
+    $('zwltProgress').style.width=progressWidth(now)+'%';
+    $('zwltNowTime').textContent=now?timeStr(now.start)+' – '+timeStr(now.end):'No verified guide for this channel';
+    $('zwltNextTitle').textContent=next?.title||'No verified schedule available';
+  }
+  async function selectChannel(row) {
+    resetPlayer();state.channel=row;state.sources=[];state.sourceIndex=0;
+    $('zwltViewer').hidden=false;$('zwltChannelTitle').textContent=row.name;
+    $('zwltChannelInfo').textContent=[row.category,row.country==='INT'?'Region unconfirmed':state.name,...(row.providers||[])].join(' · ');
+    detailGuide(row);const choose=$('zwltSource');choose.replaceChildren(opt('','Checking sources…'));
+    $('zwltExternal').hidden=true;status('Loading available streaming sources…');
+    $('zwltViewer').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+    const job=state.streamJob,country=state.country;
+    try {
+      const data=await get('/api/web-live/channels/'+encodeURIComponent(country)+'/'+encodeURIComponent(row.id)+'/sources');
+      if(state.streamJob!==job || state.channel?.id!==row.id || state.country!==country)return;
+      const sources=Array.isArray(data.sources)?data.sources:[];
+      state.sources=sources;
+      choose.replaceChildren();
+      for(let i=0;i<sources.length;i++)choose.add(opt(String(i),(sources[i].provider||sources[i].label||'Source')+(sources[i].verified?' · verified':'')+' · '+(i+1)));
+      choose.disabled=!sources.length;
+      const provider=safeHref(data.providerUrl);
+      if(provider){const a=$('zwltExternal');a.href=provider;a.hidden=false;}
+      if(sources.length)void playSource(0);
+      else status(provider?'No approved in-page stream. Open the provider to watch independently.':'No approved playback source for this channel yet.');
+    }catch(error){if(state.streamJob===job)status(error.message||'Could not load the channel.');}
+  }
+  function closePlayer() {resetPlayer();state.channel=null;state.sources=[];$('zwltViewer').hidden=true;}
+  async function chooseCountry(code,name) {
+    if(!/^(?:ALL|[A-Z]{2})$/.test(code))return;
+    state.country=code;state.name=name||code;state.page=1;state.query='';state.category='';state.filter='all';
+    state.rows=[];state.counts=0;state.hasMore=false;
+    $('zwltSearch').value='';$('zwltGuide').hidden=false;
+    $('zwltCountryLabel').textContent='📍 '+state.name;
+    document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='all')));
+    $('zwltCountryCover').hidden=true;document.body.style.overflow='';
+    closePlayer();drawRows();await loadChannels(false);$('zwltSearch').focus({preventScroll:true});
+  }
+  function showCountryPicker() {
+    state.countryFocus=document.activeElement;
+    $('zwltCountryCover').hidden=false;document.body.style.overflow='hidden';
+    $('zwltAllCountries').focus({preventScroll:true});
+  }
+  function setupCountries(countries) {
+    const names=new Map(countries.map(c=>[c.code,c.name]));
+    const target=$('zwltAllCountries');
+    target.replaceChildren(opt('','Select a country…'));
+    const common=new Set(quick.map(([code])=>code));
+    for(const entry of countries){if(!/^(?:ALL|[A-Z]{2})$/.test(entry.code))continue;target.append(opt(entry.code,entry.name));}
+    const quickGrid=$('zwltQuickCountries');
+    for(const [code,flag,label] of quick){if(!names.has(code))continue;
+      const b=el('button','zwlt-quick');b.type='button';b.append(el('span','zwlt-flag',flag),el('span','',label));
+      b.addEventListener('click',()=>void chooseCountry(code,names.get(code)));
+      quickGrid.append(b);
+    }
+    target.addEventListener('change',()=>{const code=target.value;if(code)void chooseCountry(code,names.get(code)||code);});
+  }
+  $('zwltChangeCountry').addEventListener('click',showCountryPicker);
+  $('zwltRefresh').addEventListener('click',()=>{state.page=1;void loadChannels(false);});
+  $('zwltCategory').addEventListener('change',()=>{state.category=$('zwltCategory').value;state.page=1;void loadChannels(false);});
+  $('zwltSearch').addEventListener('input',()=>{
+    clearTimeout(state.searchTimer);
+    state.searchTimer=setTimeout(()=>{state.query=$('zwltSearch').value.trim().slice(0,80);state.page=1;
+      if(state.filter==='favorites')drawRows();else void loadChannels(false);
+    },260);
+  });
+  document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
+    state.filter=b.dataset.filter;
+    document.querySelectorAll('[data-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button===b)));
+    if(state.filter==='favorites'){drawRows();$('zwltStatus').textContent='Your saved channels in '+state.name;}else{state.page=1;void loadChannels(false);}
+  }));
+  $('zwltMore').addEventListener('click',()=>{if(state.hasMore){state.page++;void loadChannels(true);}});
+  $('zwltClosePlayer').addEventListener('click',closePlayer);
+  $('zwltSource').addEventListener('change',()=>{const value=Number($('zwltSource').value);if(Number.isInteger(value))void playSource(value);});
+  $('zwltRetry').addEventListener('click',()=>{if(state.sources.length)void playSource(state.sourceIndex);});
+  const video=$('zwltVideo');video.addEventListener('error',()=>{
+    if(!state.channel || !state.sources.length)return;
+    const next=state.sourceIndex+1;
+    if(next<state.sources.length){status('Source unavailable; switching to the next available source…');void playSource(next);}
+    else status('This source is unavailable. Try another channel.');
+  });
+  window.addEventListener('pagehide',()=>{resetPlayer();clearInterval(state.refreshTimer);});
+  state.refreshTimer=setInterval(()=>{
+    readableTime();if(!document.hidden && state.country && state.filter!=='favorites' && state.page===1)
+      void loadChannels(false,{quiet:true});
+    if(state.channel)detailGuide(state.channel);
+  },240000);
+  readableTime();
+  (async()=>{
+    try {const data=await get('/api/web-live/countries');
+      if(!Array.isArray(data.countries)||!data.countries.length)throw Error('No countries available');
+      setupCountries(data.countries);showCountryPicker();
+    }catch(error){$('zwltCountryError').textContent='Unable to load countries. Refresh the page to try again.';}
+  })();
+})();

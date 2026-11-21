@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0914"><meta name="description" content="Explore live TV by country with channel search, sources and a TV guide on Zorvi.">
+<title>Live TV Guide | Zorvi</title>
+<link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261121-web-1">
+<script src="/assets/zorvi-web-live.js?v=20261121-web-1" defer></script>
+</head>
+<body class="zwlt-body">
+<header class="zwlt-header">
+  <div class="zwlt-shell zwlt-nav">
+    <a href="/" class="zwlt-logo" aria-label="Zorvi home">ZORVI<span>✦</span></a>
+    <nav class="zwlt-topnav" aria-label="Primary navigation"><a href="/">Discover</a><a href="/movies">Movies &amp; Shows</a><a href="/live-tv" aria-current="page">Live TV</a><a href="/sports">Sports &amp; PPV</a></nav>
+    <a class="zwlt-user" href="/profile" aria-label="Profile">My profile <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main id="zwltApp" class="zwlt-shell">
+  <section class="zwlt-hero" aria-label="Live television">
+    <div class="zwlt-hero-text"><p class="zwlt-overline"><span class="zwlt-dot"></span> LIVE TELEVISION · WORLDWIDE</p>
+      <h1>Your world.<br><em>Your channels.</em></h1>
+      <p class="zwlt-description">Explore channels by country, see what's on, and switch between available sources without losing your place.</p>
+      <div class="zwlt-hero-actions"><button type="button" class="zwlt-country-cta" id="zwltChangeCountry"><span aria-hidden="true">◎</span> <span id="zwltCountryLabel">Choose your country</span> <span aria-hidden="true">⌄</span></button><span id="zwltTopStats" aria-live="polite">Select a location to start watching</span></div>
+    </div>
+    <div class="zwlt-hero-art" aria-hidden="true"><div class="zwlt-orbit zwlt-orbit-a"></div><div class="zwlt-orbit zwlt-orbit-b"></div><span>24<span class="zwlt-orbit-slash">/</span>7</span><small>LIVE EVERY DAY</small></div>
+  </section>
+  <div id="zwltGuide" hidden>
+    <section class="zwlt-filters" aria-label="Browse channels">
+      <div class="zwlt-filter-head"><div><p class="zwlt-overline">THE LIVE TV GUIDE</p><h2>What's on TV</h2></div><button id="zwltRefresh" type="button" class="zwlt-ghost"><span aria-hidden="true">⟳</span> Refresh</button></div>
+      <div class="zwlt-find-row"><label class="zwlt-search" for="zwltSearch"><span aria-hidden="true">⌕</span><input id="zwltSearch" type="search" placeholder="Search channel names, providers or genres" autocomplete="off" spellcheck="false"></label><label class="zwlt-category" for="zwltCategory"><span>Category</span><select id="zwltCategory"><option value="">All categories</option></select></label></div>
+      <div class="zwlt-tabs" role="group" aria-label="Channel filters"><button type="button" data-filter="all" aria-pressed="true">All channels</button><button type="button" data-filter="favorites" aria-pressed="false">★ Favorites</button><button type="button" data-filter="playable" aria-pressed="false">Ready to play</button></div>
+      <div class="zwlt-results"><p id="zwltStatus" role="status" aria-live="polite">Loading your channels…</p><span id="zwltTimeLocal"></span></div>
+    </section>
+    <section id="zwltViewer" class="zwlt-viewer" hidden aria-labelledby="zwltChannelTitle">
+      <div class="zwlt-video-column">
+        <div class="zwlt-player-stage" id="zwltStage"><div class="zwlt-player-placeholder" id="zwltPlaceholder"><span aria-hidden="true">✦</span><p>Select a channel to start watching</p></div><video id="zwltVideo" playsinline preload="none" controls hidden></video><div id="zwltIframeHost" hidden></div></div>
+        <div class="zwlt-playback-row"><div class="zwlt-playing"><div class="zwlt-on-air"><span class="zwlt-dot"></span> LIVE CHANNEL</div><h3 id="zwltChannelTitle">Channel name</h3><p id="zwltChannelInfo"></p></div><button id="zwltClosePlayer" type="button" class="zwlt-ghost" aria-label="Close player">✕ Close</button></div>
+        <div class="zwlt-sources"><label for="zwltSource">Playback source</label><select id="zwltSource" aria-label="Choose streaming source"></select><button id="zwltRetry" class="zwlt-ghost" type="button">Try again</button><a id="zwltExternal" href="#" target="_blank" rel="noopener noreferrer" hidden>Open provider ↗</a></div>
+        <p class="zwlt-player-notice" id="zwltPlaybackStatus" role="status">Choose a channel to begin.</p>
+      </div>
+      <aside class="zwlt-onnow"><h3>On this channel</h3><p id="zwltNowTitle">Programme information unavailable</p><div class="zwlt-progress"><span id="zwltProgress"></span></div><div class="zwlt-now-time" id="zwltNowTime"></div><div class="zwlt-upnext"><span>UP NEXT</span><p id="zwltNextTitle">No verified schedule available</p></div><p class="zwlt-guide-disclosure">Programme details appear when a compatible guide is supplied. Channel availability varies by provider and region.</p></aside>
+    </section>
+    <section class="zwlt-guide-area" aria-label="TV guide">
+      <div class="zwlt-guide-title"><div><p class="zwlt-overline">BROWSE THE LINEUP</p><h2>Channel guide <span class="zwlt-live-pill"><span class="zwlt-dot"></span> LIVE</span></h2></div><span id="zwltCount" class="zwlt-guide-count"></span></div>
+      <div class="zwlt-guide-scroll" tabindex="0" aria-label="Channel programme guide; scroll horizontally on small screens">
+        <div class="zwlt-guide-table" id="zwltGuideTable" role="table" aria-label="Live channel schedule">
+          <div class="zwlt-guide-headers" role="row"><span role="columnheader">CHANNEL</span><span role="columnheader" id="zwltSlot0">NOW</span><span role="columnheader" id="zwltSlot1">NEXT</span><span role="columnheader" id="zwltSlot2">LATER</span></div>
+          <div id="zwltGuideRows" role="rowgroup"></div>
+        </div>
+      </div>
+      <div class="zwlt-bottom"><button type="button" class="zwlt-more" id="zwltMore" hidden>Show more channels <span aria-hidden="true">↓</span></button><p id="zwltGuideFootnote">Programme schedules are displayed only when guide data is available.</p></div>
+    </section>
+    <section class="zwlt-sports-banner"><div><span class="zwlt-overline">MORE LIVE EVENTS</span><h3>Looking for tonight's games?</h3><p>Sports, scheduled matches, live events and PPV remain in their existing Zorvi section.</p></div><a href="/sports">Browse Sports &amp; PPV ↗</a></section>
+  </div>
+</main>
+<div class="zwlt-country-cover" id="zwltCountryCover" role="dialog" aria-modal="true" aria-labelledby="zwltCountryTitle">
+  <div class="zwlt-country-dialog"><div class="zwlt-country-top"><a href="/" class="zwlt-logo">ZORVI<span>✦</span></a><a href="/" class="zwlt-exit">← Back to Zorvi</a></div>
+    <div class="zwlt-map-symbol" aria-hidden="true">◎</div><p class="zwlt-overline">MAKE LIVE TV YOURS</p><h2 id="zwltCountryTitle">Where are you watching from?</h2><p class="zwlt-country-description">Choose a country to see its available channels. You can change this whenever you like.</p>
+    <div class="zwlt-countries-grid" id="zwltQuickCountries" role="group" aria-label="Popular countries"></div>
+    <label for="zwltAllCountries" class="zwlt-all-country-label">Or choose another country</label><select id="zwltAllCountries"><option value="">Select a country…</option></select>
+    <p id="zwltCountryError" role="status"></p>
+    <p class="zwlt-region-note">Channel libraries depend on public source availability. Choosing a location does not bypass regional restrictions.</p>
+  </div>
+</div>
+<nav class="zwlt-mobile-nav" aria-label="Mobile site navigation"><a href="/">⌂<span>Home</span></a><a href="/movies">▣<span>Movies</span></a><a href="/live-tv" aria-current="page">◉<span>Live TV</span></a><a href="/sports">✦<span>Sports</span></a><a href="/profile">♙<span>Profile</span></a></nav>
+</body></html>

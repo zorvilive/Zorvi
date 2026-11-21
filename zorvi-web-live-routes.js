@@ -1,0 +1,225 @@
+'use strict';
+/* Web/mobile Live TV only. No route changes to /tv, /sports, or native APK APIs.
+ * Existing Famelack/IPTV-org streams retain priority unless the owner marks an
+ * approved source verified. DaddyLive directory access needs an API key and
+ * playback permission; TheTVApp.st does not expose a documented channel API.
+ * No video proxy, token extraction, DRM bypass, CORS bypass or invented EPG.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const countries = require('./assets/zorvi-live-countries.json');
+const world = require('./zorvi-famelack-live-routes')._test;
+const countryNames = new Map(countries.map(({code,name}) => [code,name]));
+const COUNTRY_TTL = 3 * 60 * 1000;
+const DADDY_TTL = 12 * 60 * 1000;
+const cached = new Map();
+let daddyCache = { expire:0, channels:[], problem:'' };
+const clean = (s, max=150) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max);
+const keyFor = s => clean(s,130).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/\b(?:hd|fhd|uhd|sd|4k|1080p|720p)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+function safeHttps(value) {
+  try {
+    if (typeof value !== 'string' || value.length > 2400) return '';
+    const u = new URL(value);
+    if(u.protocol !== 'https:' || u.username || u.password || u.port || u.hostname.length>250 ||
+       u.hostname==='localhost' || u.hostname.endsWith('.localhost') ||
+       u.hostname.endsWith('.local') || u.hostname.endsWith('.internal') ||
+       /^(?:\d+\.\d+\.\d+\.\d+|\[|0x)/i.test(u.hostname)) return '';
+    return u.href;
+  } catch { return ''; }
+}
+function validCountry(value) {
+  return value==='ALL' || countryNames.has(value);
+}
+function approvedSource(raw) {
+  if(!raw || raw.rightsCleared!==true || raw.publicAccess!==true || raw.available===false ||
+     raw.requiresAuth || raw.requiresLogin || raw.subscriptionRequired || raw.drm ||
+     raw.referrer || raw.user_agent || raw.geoBlockedWithoutAccess) return null;
+  const type=clean(raw.type,15).toLowerCase();
+  if(!['hls','mp4','webm','youtube','iframe'].includes(type))return null;
+  const url=safeHttps(raw.url);
+  if(!url)return null;
+  if(type==='iframe'){
+    // Owners can permit particular embed hosts only via environment variable;
+    // a JSON feed alone cannot authorize arbitrary third-party iframes.
+    const hosts=String(process.env.ZORVI_WEB_LIVE_ALLOWED_EMBED_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+    if(!hosts.length || !hosts.some(host=>new URL(url).hostname===host))return null;
+  }
+  return {type,url,label:clean(raw.label||'Approved channel',65),provider:clean(raw.provider||'Zorvi',45),
+    advertisedQuality:clean(raw.advertisedQuality,30),verified:raw.verified===true,
+    priority:Math.max(0,Math.min(10,Number(raw.priority)||0))};
+}
+function readOwnerConfig() {
+  try {
+    const src=JSON.parse(fs.readFileSync(path.join(__dirname,'zorvi-web-live-providers.json'),'utf8'));
+    return {channels:Array.isArray(src.channels)?src.channels.slice(0,2500):[],
+      programmes:Array.isArray(src.programmes)?src.programmes.slice(0,10000):[]};
+  } catch(error){if(error.code!=='ENOENT')console.warn('Web live TV provider configuration:',error.message);return {channels:[],programmes:[]};}
+}
+const idOf = (country,name) => crypto.createHash('sha256').update(country+'\0'+keyFor(name)).digest('hex').slice(0,24);
+function channelEntry({name,country,category,logo,provider,epgId,sources=[],providerUrl='',geoRestricted=false}) {
+  name=clean(name,110); country=clean(country,3).toUpperCase();
+  if(!name || !country || (country!=='INT' && !countryNames.has(country)))return null;
+  const verifiedSources=sources.filter(Boolean);
+  return {id:idOf(country,name),name,country,category:clean(category||'General',50),logo:safeHttps(logo)||'',
+    providers:[provider],epgId:clean(epgId,100),sources:verifiedSources,
+    providerUrl:safeHttps(providerUrl),geoRestricted:Boolean(geoRestricted)};
+}
+function fromFamelack(channels,country) {
+  return (channels||[]).map(x=>channelEntry({name:x.name,country,category:x.category,logo:x.logo,provider:'Existing Live TV',
+    geoRestricted:x.geoRestricted, sources:(x.sources||[]).filter(s=>safeHttps(s.url)).map(s=>({...s,
+      provider:'Existing Live TV',verified:false,priority:0}))})).filter(Boolean);
+}
+function fromConfig(config) {
+  return config.channels.map(x=>channelEntry({name:x.name,country:x.country||'INT',category:x.category,
+    logo:x.logo,provider:clean(x.provider||'Partner',50),epgId:x.epgId,
+    sources:Array.isArray(x.sources)?x.sources.map(approvedSource).filter(Boolean):[],
+    providerUrl:x.providerUrl,geoRestricted:x.geoRestricted})).filter(Boolean);
+}
+function daddyCountry(x) {
+  const explicit=clean(x.country||x.country_code||'',3).toUpperCase();
+  if(countryNames.has(explicit))return explicit;
+  const name=clean(x.channel_name||x.name||'',130);
+  // Only clear country tags are used. Unclassified channels stay international.
+  const marker=name.match(/(?:\s|\(|\[|^)(US|USA|UK|GB|CA|CAN|AU|AUS|DE|FR)(?:\s|\)|\]|:|$)/i)?.[1]?.toUpperCase();
+  const codes={USA:'US',UK:'GB',CAN:'CA',AUS:'AU'};
+  return codes[marker]|| (countryNames.has(marker)?marker:'INT');
+}
+async function getDaddyDirectory() {
+  if(Date.now()<daddyCache.expire)return daddyCache;
+  const key=process.env.ZORVI_WEB_LIVE_DADDY_API_KEY?.trim();
+  if(!key){daddyCache={expire:Date.now()+DADDY_TTL,channels:[],problem:'Provider API key not configured'};return daddyCache;}
+  const url=new URL('https://thedaddy.li/daddyapi.php');
+  url.searchParams.set('key',key); url.searchParams.set('endpoint','channels');
+  try {
+    const response=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(8500)});
+    if(!response.ok)throw Error('Partner API '+response.status);
+    const len=Number(response.headers.get('content-length')||0);
+    if(len>3000000)throw Error('Provider directory too large');
+    const body=await response.text();if(body.length>3000000)throw Error('Provider directory too large');
+    const raw=JSON.parse(body);
+    const list=Array.isArray(raw)?raw:Array.isArray(raw.data)?raw.data:Array.isArray(raw.channels)?raw.channels:[];
+    if(!list.length)throw Error('Provider returned no channel catalogue');
+    const permitted=process.env.ZORVI_WEB_LIVE_DADDY_EMBEDS_APPROVED==='1';
+    const channels=[];
+    for(const item of list.slice(0,2500)) {
+      const numeric=clean(item.channel_id||item.id,10);
+      if(!/^\d{1,7}$/.test(numeric))continue;
+      const name=clean(item.channel_name||item.name,110);
+      if(!name)continue;
+      const country=daddyCountry(item);
+      let logo=item.logo_url||item.logo||'';
+      if(typeof logo==='string' && !/^https?:\/\//i.test(logo))logo='https://thedaddy.li/'+logo.replace(/^\/+/, '');
+      const watch='https://thedaddy.li/stream/stream-'+numeric+'.php';
+      channels.push(channelEntry({name,country,logo,category:item.category||'Live TV',provider:'DaddyLive directory',
+        providerUrl:watch,sources:permitted?[{type:'iframe',url:watch,label:'DaddyLive player',provider:'DaddyLive',
+          verified:false,priority:0}]:[]}));
+    }
+    daddyCache={expire:Date.now()+DADDY_TTL,channels:channels.filter(Boolean),problem:''};
+  }catch(error) {
+    // Never expose a provider key or URL with secret parameters in responses/logs.
+    daddyCache={expire:Date.now()+75_000,channels:daddyCache.channels||[],problem:clean(error.message,80)};
+  }
+  return daddyCache;
+}
+function mergeChannels(channels) {
+  const map=new Map();
+  for(const c of channels) {
+    if(!c)continue;
+    // Merge unclassified partner channels only if name matches a country-specific
+    // channel. Otherwise keep international content labeled international.
+    const sameCountry=map.get(c.id);
+    const other=c.country!=='INT' ? map.get(idOf('INT',c.name)) :
+      [...map.values()].find(existing => existing.country!=='INT' && keyFor(existing.name)===keyFor(c.name));
+    const target=sameCountry||other;
+    if(!target){map.set(c.id,{...c,sources:[...c.sources],providers:[...c.providers]});continue;}
+    target.providers=[...new Set([...target.providers,...c.providers])];
+    if(!target.logo)target.logo=c.logo;
+    if(!target.epgId)target.epgId=c.epgId;
+    if(!target.providerUrl)target.providerUrl=c.providerUrl;
+    target.geoRestricted=target.geoRestricted||c.geoRestricted;
+    const known=new Set(target.sources.map(s=>s.url));
+    for(const source of c.sources)if(!known.has(source.url)){target.sources.push(source);known.add(source.url);}
+  }
+  for(const c of map.values())c.sources.sort((a,b)=>Number(b.verified)-Number(a.verified)||b.priority-a.priority);
+  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+async function listCountry(country) {
+  const cachedRecord=cached.get(country);
+  if(cachedRecord?.expires>Date.now())return cachedRecord;
+  let existing=[],stale=false,failed=false,backup=false;
+  if(country!=='ALL') {
+    try {const data=await world.loadCountry(country);existing=fromFamelack(data.channels,country);stale=Boolean(data.stale);backup=Boolean(data.fallback);}
+    catch{failed=true;}
+  }
+  const config=readOwnerConfig();
+  let partner=[];
+  let partnerProblem='';
+  try{const d=await getDaddyDirectory();partner=d.channels;partnerProblem=d.problem;}catch{partnerProblem='Partner catalogue unavailable';}
+  const partnerList=[...fromConfig(config),...partner];
+  const matches=country==='ALL'?partnerList:
+    partnerList.filter(c=>c.country===country);
+  // Do not present internationally unclassified partners as local channels.
+  const channels=mergeChannels([...existing,...matches]);
+  // Do not cache a total upstream outage as a permanent empty list.
+  const result={channels,config,stale,failed,backup,partnerProblem,expires:Date.now()+(failed?45000:COUNTRY_TTL)};
+  cached.set(country,result);if(cached.size>20)cached.delete(cached.keys().next().value);
+  return result;
+}
+function guideFor(c,entries,now=Date.now()) {
+  const choices=[];
+  const canonical=keyFor(c.name);
+  for(const p of entries) {
+    if(p.country && p.country!==c.country && p.country!=='ALL')continue;
+    const matched=clean(p.channelId,100)===c.id || (c.epgId && clean(p.epgId,100)===c.epgId) ||
+      (p.channelName && keyFor(p.channelName)===canonical);
+    if(!matched)continue;
+    const start=Date.parse(p.start),end=Date.parse(p.end);
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end<now-1800000||start>now+6*3600000)continue;
+    choices.push({title:clean(p.title,140),start:new Date(start).toISOString(),end:new Date(end).toISOString(),
+      description:clean(p.description,250)});
+  }
+  choices.sort((a,b)=>a.start.localeCompare(b.start));
+  return choices.slice(0,8);
+}
+function publicRow(c,programmes) {
+  return {id:c.id,name:c.name,country:c.country,category:c.category,logo:c.logo,providers:c.providers,
+    geoRestricted:c.geoRestricted,sourceCount:c.sources.length,hasExternal:!!c.providerUrl,
+    guide:guideFor(c,programmes)};
+}
+module.exports=function installWebLiveRoutes(app) {
+  app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
+  app.get('/api/web-live/channels',async(req,res)=>{
+    const country=clean(req.query.country,3).toUpperCase();
+    if(!validCountry(country))return res.status(400).json({error:'Select a supported country.'});
+    const q=clean(req.query.q,80).toLowerCase();
+    const category=clean(req.query.category,50).toLowerCase();
+    const page=Math.max(1,Math.min(100,Number.parseInt(req.query.page,10)||1));
+    const limit=48;
+    try {
+      const catalog=await listCountry(country);
+      const playable=String(req.query.playable||'')==='1';
+    const filtered=catalog.channels.filter(c=>(!q||[c.name,c.category,c.providers.join(' ')].join(' ').toLowerCase().includes(q)) &&
+        (!category || c.category.toLowerCase()===category) && (!playable || c.sources.length>0));
+      const chunk=filtered.slice((page-1)*limit,page*limit);
+      return res.json({country,page,limit,count:filtered.length,hasMore:page*limit<filtered.length,
+        categories:[...new Set(catalog.channels.map(c=>c.category))].sort().slice(0,100),
+        channels:chunk.map(c=>publicRow(c,catalog.config.programmes)),
+        checkedAt:new Date().toISOString(),stale:catalog.stale,partial:catalog.failed,
+        fallback:catalog.backup,partnerConfigured:Boolean(process.env.ZORVI_WEB_LIVE_DADDY_API_KEY)});
+    }catch{return res.status(503).json({error:'Live TV guide is temporarily unavailable.',channels:[]});}
+  });
+  app.get('/api/web-live/channels/:country/:id/sources',async(req,res)=>{
+    const country=clean(req.params.country,3).toUpperCase();
+    if(!validCountry(country)|| !/^[a-f0-9]{24}$/.test(req.params.id))return res.status(404).json({error:'Channel not found'});
+    try {
+      const data=await listCountry(country);
+      const c=data.channels.find(x=>x.id===req.params.id);
+      if(!c)return res.status(404).json({error:'Channel unavailable'});
+      return res.json({id:c.id,name:c.name,sources:c.sources.map(({priority,verified,...rest})=>({...rest,verified})),
+        providerUrl:c.providerUrl||null,providers:c.providers});
+    }catch{return res.status(503).json({error:'Channel sources temporarily unavailable'});}
+  });
+};
+module.exports._test={keyFor,mergeChannels,approvedSource,channelEntry,guideFor,daddyCountry,publicRow,validCountry};

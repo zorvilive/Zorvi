@@ -202,7 +202,7 @@ if (!process.env.DATABASE_URL) {
   // Register TV pairing API and the /tv/activate website route.
   require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit,
     setBrowserSession: (req, res, token) => {
-      // Only a same-origin TV website may turn successful pairing into a browser login.
+      // Preserve the newer website-to-TV sign-in pairing bridge.
       const origin = req.get('origin');
       if (origin && !isZorviOrigin(req, origin)) return;
       res.cookie(cookieName, token, { httpOnly: true, secure: production,
@@ -557,10 +557,17 @@ if (!process.env.DATABASE_URL) {
   });
   require('./zorvi-cinevid-events')(app);
   require('./zorvi-sports-routes')(app);
+  // Web/mobile-only Live TV guide. Does not modify /sports, /tv, or APK endpoints.
+  require('./zorvi-web-live-routes')(app);
 
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler
   });
+  // Retain the optional release-approval workflow from later Zorvi patches,
+  // without requiring it on installations that have not deployed that patch.
+  const releasePath = path.join(__dirname, 'zorvi-release-routes.js');
+  const releaseGate = require('node:fs').existsSync(releasePath)
+    ? require('./zorvi-release-routes')({ app, query, requireUser, asyncHandler }) : null;
   const discovery = require('./zorvi-discovery-routes')({
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
   });
@@ -594,6 +601,7 @@ if (!process.env.DATABASE_URL) {
     res.sendFile(page('zorvi-party.html'));
   }));
   app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
+  app.get(['/live-tv', '/live-tv/'], (req, res) => res.sendFile(page('zorvi-web-live.html')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
   // Fire TV startup routes: serve the dedicated remote-friendly interface.
@@ -624,6 +632,7 @@ if (!process.env.DATABASE_URL) {
     await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();
+    if (releaseGate) await releaseGate.initialize();
     await playbackDiagnostics.initialize();
     await discovery.initialize();
     await initializeRetention();

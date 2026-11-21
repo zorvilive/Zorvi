@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" class="zfl-tv">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Live TV | Zorvi Fire TV</title>
+<link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/zorvi-tv-live.css?v=1">
+<script src="/assets/zorvi-tv-live.js?v=1" defer></script>
+</head>
+<body>
+<div class="zfl-app" id="zflApp">
+  <header class="zfl-header">
+    <div class="zfl-brand">ZORVI <span>✦</span> <small>LIVE TV</small></div>
+    <div class="zfl-header-actions" id="zflTop" role="toolbar" aria-label="Live TV navigation">
+      <button type="button" data-zone="top" id="zflBack">← TV Home</button>
+      <button type="button" data-zone="top" id="zflCountry">🌐 <span id="zflCountryName">Choose country</span> <b>▾</b></button>
+      <button type="button" data-zone="top" id="zflCategory">☷ <span id="zflCategoryName">All categories</span> <b>▾</b></button>
+      <button type="button" data-zone="top" id="zflSearch">⌕ Search</button>
+      <button type="button" data-zone="top" id="zflFavorites">☆ Favourites</button>
+    </div>
+  </header>
+  <main class="zfl-main">
+    <section class="zfl-channel-panel" aria-label="Channels">
+      <div class="zfl-section-bar"><div><p class="zfl-eyebrow">BROWSE CHANNELS</p><h1 id="zflListHeading">Live channels</h1></div><span id="zflCount" aria-live="polite"></span></div>
+      <div class="zfl-list" id="zflList" role="listbox" aria-label="Available channels"><p class="zfl-loading">Choose your country to browse Live TV.</p></div>
+      <div class="zfl-list-footer"><button type="button" id="zflLoadMore" data-zone="list" hidden>Load more channels ↓</button></div>
+    </section>
+    <section class="zfl-viewer-panel" aria-label="Channel and playback">
+      <div class="zfl-stage" id="zflStage">
+        <div class="zfl-empty" id="zflEmpty"><span class="zfl-empty-mark">✦</span><h2>Choose a channel</h2><p>Pick a channel on the left, then press OK to watch. All options stay accessible with your remote.</p></div>
+        <video id="zflVideo" playsinline preload="none" hidden></video>
+        <div id="zflEmbedHost" hidden></div>
+      </div>
+      <div class="zfl-info">
+        <div class="zfl-info-title"><div class="zfl-logo" id="zflPreviewLogo" aria-hidden="true">TV</div><div class="zfl-info-copy"><h2 id="zflSelectedTitle">Your live TV, your choice</h2><p id="zflSelectedMeta">Country · Categories · 24/7 shows</p></div><span class="zfl-status-chip" id="zflStreamType" hidden></span></div>
+        <p class="zfl-description" id="zflDescription">Choose a country and highlight a channel to see its information here.</p>
+        <p class="zfl-playback-status" id="zflStatus" role="status" aria-live="polite">Ready</p>
+      </div>
+      <div class="zfl-controls" id="zflControls" role="toolbar" aria-label="Playback controls">
+        <button type="button" id="zflPlay" data-zone="controls" disabled>▶ Play</button>
+        <button type="button" id="zflSources" data-zone="controls" disabled>☷ Sources</button>
+        <button type="button" id="zflStop" data-zone="controls" disabled>■ Stop</button>
+        <button type="button" id="zflFavorite" data-zone="controls" disabled>☆ Save</button>
+        <button type="button" id="zflFocusList" data-zone="controls">☰ Channels</button>
+      </div>
+      <div class="zfl-help">◀ ▶ Move &nbsp; · &nbsp; ▲ ▼ Browse &nbsp; · &nbsp; <strong>OK</strong> Select &nbsp; · &nbsp; <strong>Back</strong> Return &nbsp; · &nbsp; Source changes are always in <strong>Sources</strong></div>
+    </section>
+  </main>
+  <footer class="zfl-footer"><span id="zflFooterState">Channel guide is ready.</span><span>Registered Zorvi accounts · No ads added by Zorvi</span></footer>
+</div>
+<section class="zfl-modal" id="zflDialog" role="dialog" aria-modal="true" aria-labelledby="zflDialogTitle" hidden>
+  <div class="zfl-dialog-panel">
+    <div class="zfl-dialog-header"><div><p class="zfl-eyebrow" id="zflDialogEyebrow">ZORVI LIVE</p><h2 id="zflDialogTitle">Choose country</h2><p id="zflDialogSubtitle"></p></div></div>
+    <div class="zfl-dialog-options" id="zflDialogOptions"></div>
+    <div class="zfl-search-panel" id="zflSearchPanel" hidden>
+      <label for="zflSearchInput">Search channel names</label>
+      <input type="search" id="zflSearchInput" placeholder="Channel name" maxlength="80" autocomplete="off" spellcheck="false" data-zone="modal">
+      <div class="zfl-keyboard" id="zflKeyboard" aria-label="Remote on-screen keyboard"></div>
+      <div class="zfl-search-actions"><button type="button" id="zflSearchApply" data-zone="modal">Search channels</button><button type="button" id="zflSearchClear" data-zone="modal">Clear search</button></div>
+    </div>
+    <button id="zflModalClose" type="button" class="zfl-close" data-zone="modal">✕ Close</button>
+    <p class="zfl-dialog-hint">Use the remote arrows to choose, OK to select, or Back to return.</p>
+  </div>
+</section>
+</body>
+</html>

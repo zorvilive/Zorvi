@@ -141,13 +141,20 @@
     follow.querySelector('span').textContent = followed.has(Number(id)) ? 'Following' : 'Follow Show';
     follow.setAttribute('aria-pressed', String(followed.has(Number(id))));
   }
-  function episodeLinks(host, rows, empty) {
+  function episodeLinks(host, rows, emptyTitle, emptyDetail = '') {
     host.replaceChildren();
-    if (!rows.length) host.append(node('p', empty));
+    if (!rows.length) {
+      const empty = node('div');
+      empty.className = 'zret-empty';
+      empty.append(node('strong', emptyTitle));
+      if (emptyDetail) empty.append(node('span', emptyDetail));
+      host.append(empty);
+      return;
+    }
     for (const ep of rows) {
       const date = new Date(ep.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
       const row = node('div');
-      row.className = 'zret-episode';
+      row.className = 'zret-episode' + (ep.unread ? ' is-unread' : '');
       row.append(link(ep.title + ' · S' + ep.season + ' E' + ep.episode, ep.status === 'aired' ? watch(ep) : '/series/' + ep.id),
         node('small', [date, ep.status === 'aired' ? 'Aired · playback unverified' : 'Upcoming', ep.name].filter(Boolean).join(' · ')));
       host.append(row);
@@ -158,21 +165,32 @@
     const count = unread.length;
     bell.querySelector('.notice-dot').hidden = count === 0;
     bell.setAttribute('aria-label', count ? `Notifications, ${count} unread episode updates` : 'Notifications');
-    const empty = unavailable ? 'Some release dates could not be loaded. Try again later.' :
-      followed.size ? 'No episodes in this window.' : 'Follow a show to see its releases here.';
-    episodeLinks($('upcomingReleases'), episodeRows.filter(ep => ep.status === 'upcoming'), empty);
-    episodeLinks($('releaseNotices'), notices, currentUser ? empty : 'Sign in to see episode updates.');
-    $('followCalendar').hidden = !currentUser;
-    if (!currentUser) $('followedTitles').replaceChildren();
+    const signedIn = Boolean(currentUser);
+    const hasFollows = signedIn && followed.size > 0;
+    const alertTitle = !signedIn ? 'Sign in to see your updates' :
+      !hasFollows ? 'No updates yet' : 'You’re all caught up';
+    const alertDetail = !signedIn ? 'Your followed shows and alerts will appear here.' :
+      !hasFollows ? 'Follow a series to receive new-episode alerts.' :
+      'New episode announcements will appear here.';
+    episodeLinks($('releaseNotices'), notices, alertTitle, alertDetail);
+    const upcoming = episodeRows.filter(ep => ep.status === 'upcoming');
+    episodeLinks($('upcomingReleases'), upcoming, 'Nothing scheduled yet', 'Check back for upcoming episodes.');
+    $('followCalendar').hidden = !hasFollows;
+    if (!hasFollows) $('followedTitles').replaceChildren();
+    const counter = $('releaseNoticesCount');
+    if (counter) {
+      counter.hidden = notices.length === 0;
+      counter.textContent = notices.length === 1 ? '1 update' : `${notices.length} updates`;
+    }
     if (unavailable) $('releaseStatus').textContent = 'Some release dates are temporarily unavailable.';
     const digest = $('releaseDigest');
     if (digest) {
       digest.checked = Boolean(notifyPreferences.email_weekly);
-      digest.disabled = !currentUser || !notifyPreferences.email_available;
+      digest.disabled = !signedIn || !notifyPreferences.email_available;
       const hint = $('releaseDigestHint');
-      if(hint) hint.textContent = notifyPreferences.email_available
-        ? 'One optional email per week about newly announced episodes.'
-        : 'Email updates are not configured. In-site notifications still work.';
+      if (hint) hint.textContent = notifyPreferences.email_available
+        ? ''
+        : 'Email delivery is unavailable right now. In-site alerts still work.';
     }
   }
   async function refresh() {

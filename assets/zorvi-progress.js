@@ -29,19 +29,35 @@
       card.append(art);
     }
     const label = document.createElement('div');
+    label.className = 'zcontinue-info';
     const name = document.createElement('strong');
+    name.className = 'zcontinue-title';
     name.textContent = row.title || 'Untitled';
+    name.title = name.textContent;
     const detail = document.createElement('span');
-    const episode = kind === 'tv' ? `S${row.season_number} · E${row.episode_number}${row.episode_title ? ' · ' + row.episode_title : ''}` : 'Movie';
-    detail.textContent = row.duration_seconds > 0 && row.position_seconds >= 5
-      ? `${episode} · Resume at ${Math.floor(row.position_seconds / 60)} min · ${Math.round(100*row.position_seconds/row.duration_seconds)}%` : episode;
+    detail.className = 'zcontinue-episode';
+    detail.textContent = kind === 'tv'
+      ? `S${row.season_number} · E${row.episode_number}${row.episode_title ? ' · ' + row.episode_title : ''}`
+      : 'Movie';
     label.append(name, detail);
-    if (row.duration_seconds > 0) {
+    const duration = Number(row.duration_seconds);
+    const position = Number(row.position_seconds);
+    if (Number.isFinite(duration) && duration > 0 && Number.isFinite(position) && position >= 5) {
+      const percent = Math.max(0, Math.min(100, Math.round(100 * position / duration)));
+      const resume = document.createElement('span');
+      resume.className = 'zcontinue-resume';
+      resume.textContent = `Resume · ${Math.floor(position / 60)} min  ·  ${percent}%`;
+      label.append(resume);
       const progress = document.createElement('progress');
-      progress.max = row.duration_seconds;
-      progress.value = Math.min(row.position_seconds, row.duration_seconds);
-      progress.setAttribute('aria-label', 'Playback progress');
+      progress.max = duration;
+      progress.value = Math.max(0, Math.min(position, duration));
+      progress.setAttribute('aria-label', `${percent}% watched`);
       label.append(progress);
+    } else {
+      const resume = document.createElement('span');
+      resume.className = 'zcontinue-resume zcontinue-start';
+      resume.textContent = 'Continue watching';
+      label.append(resume);
     }
     card.append(label);
     return window.zorviContinueActions(card, row, refreshContinue);

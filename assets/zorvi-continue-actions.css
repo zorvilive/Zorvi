@@ -1,54 +1,19 @@
+/* Actions stay outside the resume link to avoid nested interactive controls. */
 .zcontinue-card-wrap { position:relative; min-width:0; }
-.zorvi-continue-items .zcontinue-card-wrap { flex:0 0 min(224px,76vw); }
-.zcontinue-card-wrap > a { box-sizing:border-box; padding-right:44px; }
-.zcontinue-trigger {
-  position:absolute;
-  right:7px;
-  bottom:8px;
-  min-width:36px;
-  min-height:34px;
-  padding:0 5px;
-  border:1px solid transparent;
-  border-radius:10px;
-  background:#2d2042;
-  color:#f6e8ff;
-  font:700 14px/1 system-ui,sans-serif;
-  letter-spacing:1px;
-  cursor:pointer;
-}
-.zcontinue-trigger:hover, .zcontinue-trigger:focus-visible { background:#523474; border-color:#c39ae8; }
-.zcontinue-options {
-  box-sizing:border-box;
-  width:min(340px,calc(100vw - 28px));
-  padding:0;
-  border:1px solid #9d76be;
-  border-radius:16px;
-  background:#211631;
-  color:#fff0ff;
-  font:500 14px/1.4 system-ui,sans-serif;
-  box-shadow:0 16px 50px #080510aa;
-}
-.zcontinue-options::backdrop { background:#0b061777; }
-.zcontinue-options > div { padding:12px; }
-.zcontinue-options header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.zcontinue-options h2 { margin:0; padding-left:9px; font-size:16px; }
-.zcontinue-options button, .zcontinue-options a {
-  display:block;
-  box-sizing:border-box;
-  width:100%;
-  padding:9px 10px;
-  border:0;
-  border-radius:8px;
-  background:transparent;
-  color:inherit;
-  font:inherit;
-  text-align:left;
-  text-decoration:none;
-  cursor:pointer;
-}
-.zcontinue-options button:hover, .zcontinue-options a:hover { background:#3b2853; }
-.zcontinue-options .zcontinue-close { width:auto; font-size:20px; }
+.zorvi-continue-items .zcontinue-card-wrap { flex:0 0 clamp(300px,29vw,362px); scroll-snap-align:start; }
+.zcontinue-card-wrap > .zorvi-continue-card { width:100%; }
+.zcontinue-trigger { position:absolute; right:13px; top:14px; display:flex; align-items:center; justify-content:center; width:34px; height:34px; padding:0; border:1px solid rgba(185,143,224,.25); border-radius:10px; background:rgba(75,48,99,.48); color:#f6e8ff; font:800 17px/1 system-ui,sans-serif; letter-spacing:1px; cursor:pointer; }
+.zcontinue-trigger:hover,.zcontinue-trigger:focus-visible { background:#523474; border-color:#c39ae8; outline:2px solid transparent; }
+.zcontinue-options { box-sizing:border-box; width:min(370px,calc(100vw - 28px)); padding:0; border:1px solid #825ba6; border-radius:18px; background:#20152f; color:#fff0ff; font:500 14px/1.45 'DM Sans',system-ui,sans-serif; box-shadow:0 22px 70px #060410bb; }
+.zcontinue-options::backdrop { background:#0b0617ae; }
+.zcontinue-options > div { padding:16px; }
+.zcontinue-options header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 2px 12px; border-bottom:1px solid #4e3766; margin-bottom:8px; }
+.zcontinue-options h2 { margin:0; padding:0; font-size:16px; line-height:1.35; }
+.zcontinue-options button,.zcontinue-options a { display:block; box-sizing:border-box; width:100%; padding:12px 11px; border:0; border-radius:9px; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:none; cursor:pointer; }
+.zcontinue-options button:hover,.zcontinue-options a:hover,.zcontinue-options button:focus-visible,.zcontinue-options a:focus-visible { background:#3b2853; }
+.zcontinue-options .zcontinue-close { width:38px; min-width:38px; text-align:center; font-size:22px; }
 .zcontinue-options .zcontinue-remove { color:#ffc2d8; }
-.zcontinue-options p { margin:4px 10px 0; color:#e2c6f6; }
+.zcontinue-options p { margin:8px 2px 0; color:#e2c6f6; }
 .zcontinue-options p:empty { display:none; }
 .zcontinue-options input { box-sizing:border-box; width:100%; }
+@media(max-width:600px) { .zorvi-continue-items .zcontinue-card-wrap { flex-basis:min(326px,86vw); } .zcontinue-trigger { right:10px; top:10px; width:32px; height:32px; } }

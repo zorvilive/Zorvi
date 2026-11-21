@@ -1,15 +1,32 @@
-.zorvi-continue { margin: 0 0 22px; scroll-margin-top: 85px; }
-.zorvi-continue-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.zorvi-continue h2 { margin: 0 0 8px; color: #f5edff; font: 700 clamp(18px,3vw,25px)/1.2 Outfit,system-ui,sans-serif; }
-.zorvi-continue a { color: inherit; }
-.zorvi-continue-heading a, #zorvi-continue-status a { text-decoration: underline; text-underline-offset: 3px; }
-#zorvi-continue-status { margin: 0; color: #c9bcda; }
-.zorvi-continue-items { display: flex; gap: 9px; overflow: auto; padding: 3px 2px 6px; scrollbar-width: thin; }
-.zorvi-continue-items:empty { display: none; }
-.zorvi-continue-card { display: flex; flex: 0 0 min(224px,76vw); align-items: center; gap: 10px; min-height: 82px; padding: 8px; border: 1px solid #ab8ed94a; border-radius: 11px; background: #211632; text-decoration: none; }
-.zorvi-continue-card:hover { border-color: #d1a4fd; }
-.zorvi-continue-card img { width: 44px; aspect-ratio: 2/3; object-fit: cover; border-radius: 5px; }
-.zorvi-continue-card div { display: grid; gap: 4px; min-width: 0; }
-.zorvi-continue-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zorvi-continue-card span { color: #c9bcda; font-size: 12px; }
-.zorvi-continue-card progress { width: 100%; height: 5px; accent-color: #c592fc; }
+/* Continue Watching: calm, readable cards across desktop and mobile. */
+.zorvi-continue { margin:0 0 clamp(30px,4vw,46px); scroll-margin-top:85px; }
+.zorvi-continue-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 14px; }
+.zorvi-continue h2 { margin:0; color:#f5edff; font:750 clamp(21px,2.1vw,28px)/1.2 Outfit,system-ui,sans-serif; letter-spacing:-.03em; }
+.zorvi-continue a { color:inherit; }
+.zorvi-continue-heading a { padding:6px 2px; font:650 13px/1.3 'DM Sans',system-ui,sans-serif; color:#dcbaff; text-decoration:none; white-space:nowrap; }
+.zorvi-continue-heading a:hover,.zorvi-continue-heading a:focus-visible { color:#fff; text-decoration:underline; text-underline-offset:4px; }
+#zorvi-continue-status { margin:0; color:#bcaaca; font-size:14px; }
+#zorvi-continue-status a { color:#e4c6ff; text-underline-offset:3px; }
+.zorvi-continue-items { display:flex; gap:16px; overflow-x:auto; overflow-y:hidden; padding:2px 3px 12px; scrollbar-width:thin; scrollbar-color:#6e4f8b transparent; }
+.zorvi-continue-items:empty { display:none; }
+.zorvi-continue-card { box-sizing:border-box; display:flex; align-items:center; gap:15px; width:100%; min-height:140px; padding:14px 52px 14px 14px; border:1px solid rgba(195,156,237,.22); border-radius:16px; background:linear-gradient(135deg,#241831 0%,#1b1429 100%); box-shadow:0 8px 30px rgba(0,0,0,.12); text-decoration:none; transition:border-color .16s ease,background .16s ease,transform .16s ease; }
+.zorvi-continue-card:hover,.zorvi-continue-card:focus-visible { border-color:rgba(202,154,255,.78); background:linear-gradient(135deg,#2d1c40,#201631); transform:translateY(-2px); outline:none; }
+.zorvi-continue-card img { flex:0 0 74px; width:74px; height:110px; object-fit:cover; border-radius:9px; background:#332445; box-shadow:0 5px 14px #09061155; }
+.zorvi-continue-card .zcontinue-info { display:flex; flex:1 1 auto; flex-direction:column; align-items:stretch; justify-content:center; gap:7px; min-width:0; }
+.zorvi-continue-card .zcontinue-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; max-width:100%; font:750 16px/1.28 'DM Sans',Outfit,system-ui,sans-serif; color:#fff7ff; overflow-wrap:anywhere; }
+.zorvi-continue-card .zcontinue-episode { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; font:500 12px/1.4 'DM Sans',system-ui,sans-serif; color:#bdaacd; }
+.zorvi-continue-card .zcontinue-resume { display:block; max-width:100%; font:700 12px/1.3 'DM Sans',system-ui,sans-serif; color:#e5bcff; letter-spacing:.01em; }
+.zorvi-continue-card .zcontinue-start { color:#bca8db; }
+.zorvi-continue-card progress { appearance:none; -webkit-appearance:none; display:block; width:100%; height:5px; margin:2px 0 0; border:0; border-radius:99px; overflow:hidden; background:#51435e; }
+.zorvi-continue-card progress::-webkit-progress-bar { border-radius:99px; background:#51435e; }
+.zorvi-continue-card progress::-webkit-progress-value { border-radius:99px; background:linear-gradient(90deg,#a56eff,#dc9fff); }
+.zorvi-continue-card progress::-moz-progress-bar { background:#b982fa; border-radius:99px; }
+@media(max-width:600px) {
+  .zorvi-continue { margin-bottom:30px; }
+  .zorvi-continue-items { gap:12px; }
+  .zorvi-continue-card { min-height:124px; padding:12px 46px 12px 12px; gap:11px; }
+  .zorvi-continue-card img { flex-basis:62px; width:62px; height:94px; }
+  .zorvi-continue-card .zcontinue-title { font-size:14px; }
+  .zorvi-continue-card .zcontinue-info { gap:6px; }
+}
+@media(prefers-reduced-motion:reduce){ .zorvi-continue-card { transition:none; } }

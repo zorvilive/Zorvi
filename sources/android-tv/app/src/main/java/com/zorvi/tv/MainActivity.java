@@ -86,9 +86,13 @@ public final class MainActivity extends Activity {
 
     private void configureBrowser() {
         browser = new WebView(this);
-        browser.setBackgroundColor(0xff0a0612);
-        // Keep the playback surface on a hardware-composited layer.
-        browser.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // The previous APK made the ENTIRE WebView opaque (#0a0612),
+        // defeating Zorvi's earlier .tv-playing transparent CSS workaround.
+        // Keep the NATIVE root black, but make WebView's backing surface clear
+        // so Fire OS can composite a video surface underneath the HTML layer.
+        browser.setBackgroundColor(Color.TRANSPARENT);
+        // Let Fire OS choose the WebView compositor layer. Forcing a hardware
+        // layer here can obscure the independent video decoder SurfaceView.
         browser.setFocusable(true);
         browser.setFocusableInTouchMode(true);
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);

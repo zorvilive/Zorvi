@@ -10,7 +10,7 @@
   const safeUrl=s=>{try{const x=new URL(s);return x.protocol==='https:'&&!x.username&&!x.password?x.href:''}catch{return ''}};
   async function get(url){const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});const json=await r.json().catch(()=>({}));if(r.status===401){$('zrGate').hidden=false;throw Error('Please sign in to browse Sports Replays.')}if(!r.ok)throw Error(json.error||json.notice||'Replay catalogue is unavailable.');return json;}
   function formatDate(date){if(!date)return 'Date not provided';const d=new Date(date);return Number.isNaN(d.getTime())?'Date unavailable':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});}
-  function icon(s){return s==='football'?'⚽':'🏀'};
+  function icon(s){return ({football:'⚽',basketball:'🏀',nba:'🏀',nfl:'🏈',nhl:'🏒',mlb:'⚾'})[s]||'🏆'};
   function setControls(enabled){for(const id of ['zrPlay','zrPause','zrFull','zrStop'])$(id).disabled=!enabled;$('zrSource').disabled=!enabled;}
   function destroyPlayer(){state.playId++;if(state.hls){try{state.hls.destroy()}catch{}state.hls=null;}try{video.pause()}catch{}video.removeAttribute('src');video.load();video.hidden=true;embed.replaceChildren();embed.hidden=true;setControls(false);}
   function clearFullscreen(){clearTimeout(hideTimer);hideTimer=0;}
@@ -32,7 +32,11 @@
       if(src.type==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){
         const Hls=await loadHls();if(job!==state.playId)return;if(!Hls.isSupported())throw Error('This browser cannot play HLS. Try another source.');const h=new Hls();state.hls=h;h.loadSource(url);h.attachMedia(video);
       }else{video.src=url;video.load()}
-      setControls(true);playStatus('Replay ready. Press Play.');
+      setControls(true);
+      // Selecting a replay starts permitted direct media when the browser allows it.
+      // Fire TV and mobile browsers may require a second user gesture; keep Play available.
+      try { await video.play(); if(job===state.playId)playStatus('Playing replay.'); }
+      catch { if(job===state.playId)playStatus('Replay ready. Press Play to start if your device blocked autoplay.'); }
     }catch(e){if(job===state.playId){setControls(false);playStatus(e.message||'Replay player unavailable');}}
   }
   async function selectMatch(row){state.selected=row;state.sources=[];state.selectedSource=-1;destroyPlayer();$('zrTitle').textContent=row.title;$('zrMeta').textContent=[row.league,formatDate(row.date),row.score].filter(Boolean).join(' · ');playStatus('Checking full-match replay availability…');
@@ -41,13 +45,13 @@
       state.sources=Array.isArray(payload.sources)?payload.sources.filter(s=>safeUrl(s.url)&&['hls','mp4','webm','iframe'].includes(s.type)):[];
       $('zrSource').replaceChildren();if(!state.sources.length){const o=document.createElement('option');o.textContent='No replay available';$('zrSource').append(o);playStatus(payload.message||'Replay not available for this match.');return;}
       state.sources.forEach((s,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=s.label||'Server '+(i+1);$('zrSource').append(o)});$('zrEmpty').hidden=true;await playSource(0);
-      if(tv)$('zrPlay').focus({preventScroll:true});else $('zrStage').scrollIntoView({block:'center',behavior:'smooth'});
+      if(tv)($('zrPlay').disabled?$('zrFull'):$('zrPlay')).focus({preventScroll:true});else $('zrStage').scrollIntoView({block:'center',behavior:'smooth'});
     }catch(e){if(job===state.fetchId)playStatus(e.message||'Unable to check replay.');}
   }
   function card(row){const b=document.createElement('button');b.type='button';b.className='zr-match';b.dataset.match=row.sport+'|'+row.id;b.setAttribute('aria-pressed','false');const emblem=document.createElement('span');emblem.className='zr-match-icon';emblem.textContent=icon(row.sport);const copy=document.createElement('span');copy.className='zr-match-text';const title=document.createElement('strong');title.className='zr-match-title';title.textContent=row.title;const details=document.createElement('small');details.className='zr-match-sub';details.textContent=[row.league,formatDate(row.date),row.score].filter(Boolean).join(' · ');copy.append(title,details);const go=document.createElement('span');go.className='zr-match-go';go.textContent='Check replay ›';b.append(emblem,copy,go);b.addEventListener('click',()=>void selectMatch(row));return b;}
   async function load(){const job=++state.fetchId;state.selected=null;state.rows=[];destroyPlayer();$('zrTitle').textContent='Your replays, in one place';$('zrMeta').textContent='Select a match to get started.';playStatus('');$('zrEmpty').hidden=false;list.replaceChildren();$('zrCount').textContent='–';setStatus('Loading finished matches…');
     const params=new URLSearchParams({sport:state.sport});const date=$('zrDate').value,q=$('zrSearch').value.trim();if(date)params.set('date',date);if(q)params.set('q',q.slice(0,80));
-    try{const d=await get('/api/web-live/replays?'+params.toString());if(job!==state.fetchId)return;state.rows=d.items||[];$('zrCount').textContent=state.rows.length+' matches';setStatus(d.notice&&d.partial?d.notice:(state.rows.length?'Choose a match to check replay availability.':'No finished matches were returned. Try another date or sport.'));
+    try{const d=await get('/api/web-live/replays?'+params.toString());if(job!==state.fetchId)return;state.rows=d.items||[];$('zrCount').textContent=state.rows.length+' matches';setStatus(d.notice&&d.partial?d.notice:(state.rows.length?'Choose a match to check replay availability. Compatible sources open in the Zorvi player.':'No finished matches were returned. Try another date or sport.'));
       for(const row of state.rows)list.append(card(row));
     }catch(e){if(job===state.fetchId){setStatus(e.message);$('zrCount').textContent='Unavailable';}}
   }

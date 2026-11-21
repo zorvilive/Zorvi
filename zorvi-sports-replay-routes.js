@@ -6,6 +6,7 @@
  */
 const path = require('node:path');
 const net = require('node:net');
+const watchReplay = require('./zorvi-watchreplay-provider');
 const API_BASE = 'https://apimovie.runflix.name.ng/v1';
 const CACHE_MS = 2 * 60 * 1000;
 const PAGE_LIMIT = 100;
@@ -49,7 +50,7 @@ async function request(endpoint, params){const key=process.env.ZORVI_DARATECH_AP
  if(!resp.ok)throw Error('Replay provider unavailable');if(Number(resp.headers.get('content-length')||0)>1500000)throw Error('Replay provider response too large');
  const body=await resp.text();if(body.length>1500000)throw Error('Replay provider response too large');return JSON.parse(body);
 }
-function errorMessage(code){return {NOT_CONFIGURED:'Replay provider setup required. Add your DaraTech API key to the server.',INVALID_KEY:'The replay provider rejected the configured API key.',RATE_LIMITED:'Replay provider rate limit reached. Try again later.',NOT_FOUND:'No replay was found for this match.'}[code]||'Replay provider is temporarily unavailable.';}
+function errorMessage(code){if(typeof code==='string'&&code.startsWith('WatchReplay'))return code;return {NOT_CONFIGURED:'Replay provider setup required. Add your DaraTech API key to the server.',INVALID_KEY:'The replay provider rejected the configured API key.',RATE_LIMITED:'Replay provider rate limit reached. Try again later.',NOT_FOUND:'No replay was found for this match.'}[code]||'Replay provider is temporarily unavailable.';}
 async function fetchList(sport,date){const cacheKey=sport+'|'+(date||'recent');const current=cache.get(cacheKey);if(current&&current.expires>Date.now())return current.value;
  const result=await request('/'+sport+'/finished',date?{date,limit:PAGE_LIMIT}:{limit:PAGE_LIMIT});if(result.error)return result;
  const rows=listFrom(result).map(m=>matchRow(m,sport)).filter(Boolean);const value={items:rows};cache.set(cacheKey,{value,expires:Date.now()+CACHE_MS});if(cache.size>100)cache.clear();return value;
@@ -59,19 +60,23 @@ module.exports=function installSportsReplayRoutes(app){
  app.get(['/livetv/replays','/livetv/replays/','/tv/live/replays','/tv/live/replays/'],(req,res)=>res.set('Cache-Control','no-store').sendFile(page));
  app.get('/api/web-live/replays',async(req,res)=>{
   const sport=safeStr(req.query.sport,20).toLowerCase(),date=safeStr(req.query.date,12),q=safeStr(req.query.q,80).toLowerCase();
-  if(!['all','football','basketball',''].includes(sport))return res.status(400).json({error:'Unknown sport'});
+  if(!['all','football','basketball','nba','nfl','nhl','mlb',''].includes(sport))return res.status(400).json({error:'Unknown sport'});
   if(date&&!validDate(date))return res.status(400).json({error:'Choose a valid past date'});
-  const sports=sport&&sport!=='all'?[sport]:['football','basketball'];
-  try{const results=await Promise.allSettled(sports.map(s=>fetchList(s,date)));
+  const sports=sport&&sport!=='all'?[sport]:['football','basketball','nba','nfl','nhl','mlb'];
+  try{const results=await Promise.allSettled(sports.map(s=>watchReplay.SPORTS.has(s)?watchReplay.list(s,date,q):fetchList(s,date)));
    const errors=results.filter(x=>x.status==='rejected'||x.value.error).map(x=>x.status==='rejected'?'UNAVAILABLE':x.value.error);
    const items=results.flatMap(x=>x.status==='fulfilled'&&!x.value.error?x.value.items:[]).filter(x=>!q||[x.title,x.league,x.home,x.away].join(' ').toLowerCase().includes(q));
    items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));const unique=new Set();
    return res.status(!items.length&&errors.length===sports.length?(errors.includes('NOT_CONFIGURED')?503:502):200).json({items:items.filter(x=>{const k=x.sport+'|'+x.id;if(unique.has(k))return false;unique.add(k);return true;}).slice(0,100),
-      sport:sport||'all',date:date||null,provider:'DaraTech',partial:errors.length>0,notice:errors.length?errorMessage(errors[0]):'Replay availability is checked when you select a finished match.'});
+      sport:sport||'all',date:date||null,provider:'DaraTech',partial:errors.length>0,notice:errors.length?(items.length?'Some replay catalogues are unavailable. Available matches can still be selected.':errorMessage(errors[0])):'Replay availability is checked when you select a finished match.'});
   }catch{return res.status(502).json({items:[],error:'Replay provider is temporarily unavailable.'});}
  });
  app.get('/api/web-live/replays/:sport/:id/sources',async(req,res)=>{
   const sport=safeStr(req.params.sport,20).toLowerCase(),id=safeStr(req.params.id,100);
+  if(watchReplay.SPORTS.has(sport) && /^wr-[a-f0-9]{22}$/.test(id)){
+    const replay=await watchReplay.sources(sport,id);
+    return res.json(replay);
+  }
   if(!['football','basketball'].includes(sport)||!/^[\w:-]{1,100}$/.test(id))return res.status(404).json({error:'Match not found'});
   // Only serve media for a fixture already returned from a recent finished-match listing.
   const known=[...cache.entries()].some(([key,val])=>key.startsWith(sport+'|')&&val.expires>Date.now()&&!val.value.error&&val.value.items.some(x=>x.id===id));

@@ -337,7 +337,9 @@ let currentEpisode = 1;
     const episode = item.type === 'tv' && item.resume && item.season ? `S${item.season} · E${item.episode}` : '';
     button.setAttribute('aria-label', `${item.resume ? 'Resume' : 'Play'} ${item.name}${episode ? ', season ' + item.season + ' episode ' + item.episode : ''}`);
     const artwork = element('span', 'tv-card-art');
-    const source = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w780') || image(item.poster, 'w342');
+    const backdrop = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w780');
+    const source = backdrop || image(item.poster, 'w342');
+    if (source && !backdrop) artwork.classList.add('tv-card-art--poster');
     if (source) {
       const thumbnail = element('img');
       thumbnail.src = source;

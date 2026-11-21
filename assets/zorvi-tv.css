@@ -228,6 +228,8 @@ button { cursor: pointer; }
 .tv-card-art, .tv-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tv-card-art { background: linear-gradient(135deg, #3b1d6e, #170c2a); }
 .tv-card-art img { object-fit: cover; }
+/* TV search and catalog: show full portrait art when a widescreen backdrop is unavailable. */
+.tv-card-art--poster img { object-fit: contain; object-position: center; }
 .tv-card-art::after {
   position: absolute; inset: 0; content: '';
   background: linear-gradient(180deg, #0805100d 20%, #080510a6 58%, #080510f2 100%);

@@ -117,13 +117,23 @@ public final class MainActivity extends Activity {
 
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Embedded providers remain in their own frames. Prevent a main-frame
-                // redirect or popup from replacing the trusted Zorvi TV application.
-                return request.isForMainFrame() && !isZorviUrl(request.getUrl());
+                if (!request.isForMainFrame()) return false;
+                Uri destination = request.getUrl();
+                if ("zorvi-silk".equalsIgnoreCase(destination.getScheme())) {
+                    openSilkPlayback(destination);
+                    return true;
+                }
+                // External sites are not permitted to replace the Zorvi home screen.
+                return !isZorviUrl(destination);
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return !isZorviUrl(Uri.parse(url));
+                Uri destination = Uri.parse(url);
+                if ("zorvi-silk".equalsIgnoreCase(destination.getScheme())) {
+                    openSilkPlayback(destination);
+                    return true;
+                }
+                return !isZorviUrl(destination);
             }
 
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
@@ -252,9 +262,19 @@ public final class MainActivity extends Activity {
                 "if(!el){el=document.createElement('style');el.id='zorvi-native-theme';document.head.appendChild(el);}" +
                 "el.textContent=" + JSONObject.quote(css) + ";})();";
             browser.evaluateJavascript(js, result -> {
-                // Allow the WebView compositor to produce a styled frame before
-                // revealing the site; avoids the default white HTML flash.
-                browser.postDelayed(onReady, 220);
+                // The local script installs a trusted MAIN-FRAME click listener.
+                // It navigates to an internal custom URI which this Activity
+                // intercepts; it never exposes an Android JavascriptInterface
+                // to untrusted cross-origin video iframes.
+                try (InputStream bridgeStream = getAssets().open("fire-tv-silk-bridge.js");
+                     ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                    byte[] chunk = new byte[4096];
+                    int length;
+                    while ((length = bridgeStream.read(chunk)) != -1) bytes.write(chunk, 0, length);
+                    browser.evaluateJavascript(bytes.toString("UTF-8"), ignored -> browser.postDelayed(onReady, 220));
+                } catch (Exception missingBridge) {
+                    browser.postDelayed(onReady, 220);
+                }
             });
         } catch (Exception ignored) {
             // Missing optional CSS must not make the startup screen permanent.
@@ -262,17 +282,45 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void openInBrowser() {
+    private void openSilkPlayback(Uri route) {
+        if (!"watch".equalsIgnoreCase(route.getHost())) return;
+        final String media = route.getQueryParameter("media");
+        if (media == null || !media.matches("^(movie|tv)-[1-9][0-9]{0,9}$")) return;
+        final int season = boundedEpisode(route.getQueryParameter("season"));
+        final int episode = boundedEpisode(route.getQueryParameter("episode"));
+        final String url = TV_URL + "?watch=" + Uri.encode(media) +
+            "&season=" + season + "&episode=" + episode;
+        // Stop the background embedded WebView player before handing playback
+        // over to Silk. Never play two copies of a movie simultaneously.
+        browser.evaluateJavascript(
+            "try { if (window.zorviTvBack) window.zorviTvBack(); } catch(e) {}", null);
+        openInBrowser(url);
+    }
+
+    private static int boundedEpisode(String value) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(TV_URL));
-            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            int number = Integer.parseInt(value);
+            return number >= 1 && number <= 500 ? number : 1;
+        } catch (Exception ignored) { return 1; }
+    }
+
+    private void openInBrowser(String target) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(target));
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        intent.setPackage("com.amazon.cloud9"); // Amazon Silk on Fire TV.
+        try {
             startActivity(intent);
         } catch (ActivityNotFoundException exception) {
-            new AlertDialog.Builder(this)
-                .setTitle("No browser found")
-                .setMessage("Open https://zorvi.live/tv in a browser such as Silk.")
-                .setPositiveButton("OK", (d, which) -> restoreFocus())
-                .show();
+            // Other Android TV devices may use a different browser.
+            intent.setPackage(null);
+            try { startActivity(intent); }
+            catch (ActivityNotFoundException missingBrowser) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Browser unavailable")
+                    .setMessage("Open " + TV_URL + " in a supported TV browser.")
+                    .setPositiveButton("OK", (d, which) -> restoreFocus())
+                    .show();
+            }
         }
     }
 
@@ -293,7 +341,7 @@ public final class MainActivity extends Activity {
                         "(function(){var b=document.getElementById('tvServerButton') ||" +
                         "document.getElementById('zpv-change');if(b)b.click();})()", null);
                     restoreFocus();
-                } else if (which == 1) openInBrowser();
+                } else if (which == 1) openInBrowser(TV_URL);
                 else if (which == 2 && browser != null) browser.reload();
                 else restoreFocus();
             }).show();

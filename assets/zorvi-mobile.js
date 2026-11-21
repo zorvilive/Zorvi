@@ -11,11 +11,11 @@
     <a href="/" ${browsePage ? 'data-page="home"' : ''}>
       ${icon('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>')}<span>Home</span>
     </a>
+    <a href="/livetv">
+      ${icon('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M9 3l3 3 3-3M8 22h8"/>')}<span>Live TV</span>
+    </a>
     <a href="/?search=1" id="openMobileSearch" ${browsePage ? 'aria-haspopup="dialog" aria-controls="searchOverlay"' : ''}>
       ${icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>')}<span>Search</span>
-    </a>
-    <a href="/my-list" ${browsePage ? 'data-page="list"' : ''}>
-      ${icon('<path d="M6 4h12v17l-6-4-6 4z"/>')}<span>My List</span>
     </a>
     <a href="/profile">
       ${icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8"/>')}<span>Profile</span>
@@ -26,6 +26,7 @@
 
   const moreToggle = dock.querySelector('button');
   const path = location.pathname.replace(/\/$/, '') || '/';
+  if (path === '/livetv') dock.querySelector('[href="/livetv"]').setAttribute('aria-current','page');
   if (['/login', '/register', '/forgot-password', '/reset-password'].includes(path) ||
       path === '/profile' || path.startsWith('/profile/')) {
     dock.querySelector('[href="/profile"]').setAttribute('aria-current', 'page');
@@ -49,7 +50,7 @@
       <a href="/trending">Trending</a>
       <a href="/coming-soon">Coming Soon</a>
       <a href="/#continue-watching">Continue Watching</a>
-      <a href="/livetv">Live TV</a>
+      <a href="/my-list">My List</a>
       <a href="/music">Music</a>
       <a href="/lists">Shared Lists</a>
       <a href="/friends">✦ Friends &amp; Watch Together</a>

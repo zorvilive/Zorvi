@@ -125,10 +125,39 @@
     return c;
   }
   function logoFor(row){
-    const holder=el('span','zwlt-channel-icon zwlt-icon-fallback','✦');
+    const words=String(row.name||'TV').trim().replace(/\s+(?:HD|FHD|UHD|4K)$/i,'').split(/\s+/).filter(Boolean);
+    const symbol=(words[0] && /\d/.test(words[0])) ? words[0].slice(0,5).toUpperCase() :
+      (words.length===1 ? words[0].slice(0,5).toUpperCase() : words.slice(0,4).map(w=>w[0]).join('').toUpperCase());
+    const holder=el('span','zwlt-channel-icon zwlt-icon-fallback',symbol||'TV');
+    holder.setAttribute('aria-hidden','true');
+    holder.title=row.name;
     const src=safeHref(row.logo);if(!src)return holder;
-    const img=el('img','zwlt-channel-icon');img.src=src;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
-    img.addEventListener('error',()=>img.replaceWith(holder),{once:true});return img;
+    const img=el('img','zwlt-channel-icon zwlt-channel-logo');img.src=src;img.alt='';
+    img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+    img.addEventListener('error',()=>{if(img.isConnected)img.replaceWith(holder);},{once:true});
+    return img;
+  }
+  // Logo metadata is fetched separately so a slow logo catalogue cannot delay TV channels.
+  async function enrichLogos(rows,country){
+    const missing=rows.filter(row=>!safeHref(row.logo));
+    if(!missing.length)return;
+    const ids=missing.map(row=>row.id).filter(id=>/^[a-f0-9]{24}$/.test(id));
+    if(!ids.length)return;
+    try{
+      const data=await get('/api/web-live/logos?'+new URLSearchParams({country,ids:ids.join(',')}));
+      if(state.country!==country || !data.logos || typeof data.logos!=='object')return;
+      let changed=false, savedChanged=false;
+      for(const row of missing){
+        const current=state.rows.find(item=>item.id===row.id);
+        const saved=state.favorites[country]?.[row.id];
+        const href=safeHref(data.logos[row.id]);
+        if(!href)continue;
+        if(current && !current.logo){current.logo=href;changed=true;}
+        if(saved && !saved.logo){saved.logo=href;savedChanged=true;}
+      }
+      if(savedChanged)saveFavorites();
+      if(changed || savedChanged)drawRows();
+    }catch{/* Lack of third-party artwork must never block channel playback. */}
   }
   function guideRow(row) {
     const r=el('div','zwlt-guide-row');r.setAttribute('role','row');
@@ -210,6 +239,7 @@
       const entries=Array.isArray(data.channels)?data.channels:[];
       const newSet=new Map((append?state.rows:[]).map(r=>[r.id,r]));
       for(const channel of entries)newSet.set(channel.id,channel);
+      void enrichLogos(entries,state.country);
       state.rows=[...newSet.values()];state.hasMore=Boolean(data.hasMore);state.counts=data.count||0;
       state.categories=Array.isArray(data.categories)?data.categories:[];
       state.categoryCounts=data.categoryCounts&&typeof data.categoryCounts==='object'?data.categoryCounts:{};
@@ -373,7 +403,7 @@
   document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
     state.filter=b.dataset.filter;
     document.querySelectorAll('[data-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button===b)));
-    if(state.filter==='favorites'){drawRows();$('zwltStatus').textContent='Your saved channels in '+state.name;}else{state.page=1;void loadChannels(false);}
+    if(state.filter==='favorites'){drawRows();void enrichLogos(favoriteRows(),state.country);$('zwltStatus').textContent='Your saved channels in '+state.name;}else{state.page=1;void loadChannels(false);}
   }));
   $('zwltMore').addEventListener('click',()=>{if(state.hasMore){state.page++;void loadChannels(true);}});
   $('zwltClosePlayer').addEventListener('click',closePlayer);

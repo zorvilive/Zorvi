@@ -14,6 +14,86 @@ const countryNames = new Map(countries.map(({code,name}) => [code,name]));
 const COUNTRY_TTL = 3 * 60 * 1000;
 const DADDY_TTL = 12 * 60 * 1000;
 const cached = new Map();
+
+// Web-only channel artwork directory. Official IPTV-org logo records are matched
+// conservatively by exact channel name + country; never guess based on a prefix.
+const LOGO_REFRESH_MS=24*60*60*1000;
+let logoDirectory={expires:0,byName:new Map(),inFlight:null};
+function logoKey(name,country){
+  const code=String(country||'').toUpperCase()==='GB'?'UK':String(country||'').toUpperCase();
+  return code+'|'+keyFor(name).replace(/\s+/g,'');
+}
+async function readPublicJson(url,limit=12*1024*1024) {
+  const response=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(7500)});
+  if(!response.ok)throw Error('Logo directory temporarily unavailable');
+  if(Number(response.headers.get('content-length')||0)>limit)throw Error('Logo directory too large');
+  const body=await response.text();
+  if(Buffer.byteLength(body)>limit)throw Error('Logo directory too large');
+  const parsed=JSON.parse(body);
+  if(!Array.isArray(parsed))throw Error('Unexpected logo directory format');
+  return parsed;
+}
+function buildLogoDirectory(logos,officialChannels=[]) {
+  const best=new Map();
+  for(const item of logos){
+    if(!item || typeof item.channel!=='string')continue;
+    const src=safeHttps(item.url);if(!src)continue;
+    // Prefer the current broadcaster logo, without requiring a PNG-only feed.
+    const rank=(item.in_use===true?100:0)+(Array.isArray(item.tags)&&item.tags.includes('horizontal')?10:0)+
+      (/^(?:PNG|WebP)$/i.test(String(item.format||''))?2:0);
+    const current=best.get(item.channel);
+    if(!current || rank>current.rank)best.set(item.channel,{url:src,rank});
+  }
+  const resolved=new Map(),ambiguous=new Set();
+  function add(country,name,url){
+    if(!country || !name || !url)return;
+    const key=logoKey(name,country);
+    if(!keyFor(name) || ambiguous.has(key))return;
+    if(resolved.has(key)&&resolved.get(key)!==url){resolved.delete(key);ambiguous.add(key);return;}
+    resolved.set(key,url);
+  }
+  for(const c of officialChannels){
+    if(!c || !c.id || !c.country)continue;
+    const logo=best.get(c.id)?.url;
+    if(!logo)continue;
+    add(c.country,c.name,logo);
+    for(const alias of Array.isArray(c.alt_names)?c.alt_names.slice(0,8):[])add(c.country,alias,logo);
+  }
+  // The direct channel-ID slug fallback works even if the names API is offline.
+  // E.g. BBCOne.uk matches BBC One in the United Kingdom.
+  for(const [id,obj] of best){
+    const match=id.match(/^(.+)\.([a-z]{2})$/i);
+    if(!match)continue;
+    add(match[2],match[1],obj.url);
+  }
+  return resolved;
+}
+function ensureLogoDirectory(){
+  if(logoDirectory.expires>Date.now())return Promise.resolve(logoDirectory.byName);
+  if(logoDirectory.inFlight)return logoDirectory.inFlight;
+  logoDirectory.inFlight=(async()=>{
+    try{
+      const [logos,channels]=await Promise.all([
+        readPublicJson('https://iptv-org.github.io/api/logos.json'),
+        readPublicJson('https://iptv-org.github.io/api/channels.json').catch(()=>[])
+      ]);
+      const byName=buildLogoDirectory(logos,channels);
+      if(byName.size)logoDirectory.byName=byName;
+      logoDirectory.expires=Date.now()+LOGO_REFRESH_MS;
+    }catch{
+      // A failed artwork fetch must not become a source outage.
+      logoDirectory.expires=Date.now()+5*60*1000;
+    }
+    return logoDirectory.byName;
+  })().finally(()=>{logoDirectory.inFlight=null;});
+  return logoDirectory.inFlight;
+}
+function logoForChannel(c,logos){
+  if(c.logo)return c.logo;
+  if(!c || c.country==='INT' || c.country==='ALL')return '';
+  return logos.get(logoKey(c.name,c.country))||'';
+}
+
 let daddyCache = { expire:0, channels:[], problem:'' };
 const clean = (s, max=150) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max);
 const keyFor = s => clean(s,130).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
@@ -271,6 +351,25 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     res.set('Cache-Control', 'no-store').sendFile(legacySportsPage);
   });
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
+  // Independent logo request avoids delaying the channel guide or player.
+  app.get('/api/web-live/logos',async(req,res)=>{
+    const country=clean(req.query.country,3).toUpperCase();
+    if(!validCountry(country))return res.status(400).json({error:'Unsupported country.'});
+    const ids=clean(req.query.ids,1300).split(',').filter(id=>/^[a-f0-9]{24}$/.test(id)).slice(0,48);
+    if(!ids.length)return res.json({logos:{}});
+    try{
+      const [catalog,logos]=await Promise.all([listCountry(country),ensureLogoDirectory()]);
+      const allowed=new Set(ids);
+      const mapped={};
+      for(const c of catalog.channels){
+        if(!allowed.has(c.id))continue;
+        const url=logoForChannel(c,logos);
+        if(url)mapped[c.id]=url;
+      }
+      return res.set('Cache-Control','private, max-age=3600').json({logos:mapped});
+    }catch{return res.json({logos:{}});}
+  });
+
   app.get('/api/web-live/channels',async(req,res)=>{
     const country=clean(req.query.country,3).toUpperCase();
     if(!validCountry(country))return res.status(400).json({error:'Select a supported country.'});
@@ -306,4 +405,4 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     }catch{return res.status(503).json({error:'Channel sources temporarily unavailable'});}
   });
 };
-module.exports._test={keyFor,mergeChannels,approvedSource,channelEntry,guideFor,daddyCountry,publicRow,validCountry};
+module.exports._test={keyFor,mergeChannels,approvedSource,channelEntry,guideFor,daddyCountry,publicRow,validCountry,logoKey,buildLogoDirectory,logoForChannel};

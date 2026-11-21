@@ -87,3 +87,9 @@
   .zwlt-programme.is-active{border-left:0;border-top:2px solid #af76ee}
   .zwlt-programme::before{content:'ON NOW / CHANNEL DETAILS';display:block;font-size:9px;letter-spacing:.10em;font-weight:900;color:#a38ab8;margin-bottom:6px}
 }
+
+/* Channel-brand logos: visible where providers or the official directory supply one. */
+.zwlt-channel-icon{width:56px;height:56px;flex:0 0 56px;border-radius:12px}
+.zwlt-channel-logo{object-fit:contain;padding:5px;background:#21172f;border:1px solid #4b365d}
+.zwlt-icon-fallback{font:900 12px/1.1 var(--w-heading);letter-spacing:-.02em;overflow:hidden;text-align:center;padding:6px;word-break:break-word;background:linear-gradient(145deg,#39234f,#20152d);color:#e4bcff}
+@media(max-width:700px){.zwlt-channel-icon{width:55px;height:55px;flex-basis:55px}}

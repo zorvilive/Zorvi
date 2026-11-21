@@ -18,6 +18,15 @@ const MAX_BYTES = 30 * 1024 * 1024;
 const countryCache = new Map();
 const COUNTRY_TTL = 12 * 60 * 1000;
 const ERROR_TTL = 45 * 1000;
+const recentCountries = new Map();
+function feedVersion(channels) {
+  const digest = crypto.createHash('sha256');
+  for (const c of channels) {
+    digest.update(c.id + '\0' + c.name + '\0');
+    for (const src of c.sources || []) digest.update(src.type + '\0' + src.url + '\0');
+  }
+  return digest.digest('hex').slice(0, 18);
+}
 const MAX_ENTRIES = 4000;
 // Famelack and IPTV-org use UK, whereas the UI uses ISO country GB.
 function feedCountryCode(code) { return code === 'GB' ? 'uk' : code.toLowerCase(); }
@@ -251,6 +260,8 @@ function normaliseCountry(data, code) {
 }
 async function loadCountry(code) {
   const now = Date.now();
+  recentCountries.set(code, now);
+  if (recentCountries.size > 30) recentCountries.delete(recentCountries.keys().next().value);
   const cached = countryCache.get(code);
   if (cached?.expires > now) {
     if (cached.data) return { channels: cached.data, stale: false };
@@ -270,7 +281,7 @@ async function loadCountry(code) {
     }
     if (!channels.length) throw new Error('No compatible streams found');
     countryCache.set(code, { data: channels, lastGood: channels,
-      expires: Date.now() + COUNTRY_TTL });
+      expires: Date.now() + COUNTRY_TTL, updatedAt: new Date().toISOString() });
     return { channels, stale: false, fallback };
   })().catch(error => {
     console.warn('Zorvi Live TV feed for ' + code + ': ' + error.message);
@@ -286,6 +297,26 @@ async function loadCountry(code) {
 }
 function validateCode(code) { return /^[A-Z]{2}$/.test(code) && countryMap.has(code); }
 module.exports = function installFamelackLiveRoutes(app) {
+  // Keep recently visited countries refreshed even when nobody changes the selector.
+  // Only refresh a few recently requested countries, not all 250+ upstream files.
+  const refreshTimer = setInterval(() => {
+    const active = [...recentCountries].filter(([,time]) => Date.now()-time < 45*60*1000).slice(-4);
+    for (const [code] of active) loadCountry(code).catch(err =>
+      console.warn('Live TV scheduled refresh ' + code + ':', err.message));
+  }, 15*60*1000);
+  refreshTimer.unref?.();
+  // Cheap version endpoint. The client can detect added channels without
+  // refetching the full catalog and without interrupting the playing video.
+  app.get('/api/live-tv/updates', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const code = str(req.query.country, 2).toUpperCase();
+    if (!validateCode(code)) return res.status(400).json({error:'Choose a supported country.'});
+    try {
+      const {channels,stale,fallback} = await loadCountry(code);
+      return res.json({country:code,count:channels.length,version:feedVersion(channels),
+        checkedAt:new Date().toISOString(),stale:Boolean(stale),fallback:Boolean(fallback)});
+    } catch {return res.status(503).json({error:'Live TV feed temporarily unavailable'});}
+  });
   app.get('/api/live-tv/countries', (_req,res) => {
     res.set('Cache-Control', 'public, max-age=43200').json({ countries, source: 'Famelack' });
   });
@@ -303,7 +334,8 @@ module.exports = function installFamelackLiveRoutes(app) {
     const page = Math.min(100, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
     const limit = 48;
     const result = match.slice((page-1)*limit, page*limit).map(({sources, ...c}) => c);
-    return res.set('Cache-Control', 'public, max-age=120').json({country:code, countryName: countryMap.get(code),
+    return res.set('Cache-Control', 'no-store').json({country:code, countryName: countryMap.get(code),
+      version:feedVersion(channels),checkedAt:new Date().toISOString(),
       channels:result, page, hasMore:page*limit<match.length, count:match.length, stale, fallback, source:fallback ? 'IPTV-org' : 'Famelack'});
   });
   app.get('/api/live-tv/channels/:country/:id/sources', async (req,res) => {

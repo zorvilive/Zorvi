@@ -22,7 +22,8 @@
   const playerStatus = $('zltvPlayerStatus');
   const state = { country: '', page: 1, hasMore: false, query: '', current: null,
     sources: [], sourceIndex: 0, controller: null, hls: null, timer: null, listJob: 0,
-    streamJob: 0, qualityPreference: 'auto', bestHeight: 0, shownHeight: 0 };
+    streamJob: 0, qualityPreference: 'auto', bestHeight: 0, shownHeight: 0,
+    catalogVersion: '', lastCountry: '', currentPageIds: [], refreshJob: 0 };
 
   function option(value, label) { const o = document.createElement('option'); o.value = value; o.textContent = label; return o; }
   function node(tag, cls, text) { const el = document.createElement(tag); if(cls)el.className=cls; if(text!==undefined)el.textContent=text; return el; }
@@ -82,6 +83,7 @@
       else if(typeof x === 'string') candidates.push(x);
     };
     push(src.streams); push(src.youtube); push(src.youtubes); push(src.embeds);
+    push(channel.stream_urls); push(channel.youtube_urls); push(channel.streams); push(channel.youtube); push(channel.youtubes);
     if(!candidates.length) push(channel.streams);
     const found = []; const seen = new Set();
     for(const candidate of candidates) {
@@ -120,9 +122,10 @@
   }
   async function backupCountry(code, signal) {
     if(backupCache.has(code))return backupCache.get(code);
+    const slug=code==='GB'?'uk':code.toLowerCase();
     const urls=[
-      'https://cdn.jsdelivr.net/gh/famelack/famelack-data@main/tv/countries/'+code.toLowerCase()+'.json',
-      'https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries/'+code.toLowerCase()+'.json'
+      'https://cdn.jsdelivr.net/gh/famelack/famelack-data@main/tv/countries/'+slug+'.json',
+      'https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries/'+slug+'.json'
     ];
     let lastError;
     for(const url of urls) {
@@ -136,8 +139,8 @@
           if(!name || item?.closed || item?.is_nsfw)continue;
           const sources=backupSources(item);
           if(!sources.length)continue;
-          list.push({id:'backup-'+code+'-'+index,name,category:String(item.category || item.categories?.[0] || 'Live TV').slice(0,50),
-            logo:publicHttps(item.logo || item.image || item.thumbnail)?.href || '',
+          list.push({id:'backup-'+code+'-'+index,name,category:String(item.category || item.categories?.[0] || item.group || 'Live TV').slice(0,50),
+            logo:publicHttps(item.logo_url || item.logo || item.image || item.thumbnail)?.href || '',
             geoRestricted:item.isGeoBlocked===true,_sources:sources});
         }
         list.sort((a,b)=>a.name.localeCompare(b.name));
@@ -145,7 +148,41 @@
         return list;
       } catch(err) {if(signal?.aborted)throw err;lastError=err;}
     }
-    throw lastError || new Error('Live TV backup unavailable');
+    // Final browser-side recovery using IPTV-org public country playlists.
+    // No stream proxying, geo-unblocking or DRM workarounds.
+    try {
+      const slug=code==='GB'?'uk':code.toLowerCase();
+      const response=await fetch('https://iptv-org.github.io/iptv/countries/'+slug+'.m3u',
+        {signal,mode:'cors'});
+      if(!response.ok)throw new Error('Alternate country feed unavailable');
+      const body=await response.text();
+      if(body.length>8*1024*1024 || !body.startsWith('#EXTM3U'))throw new Error('Invalid country playlist');
+      const entries=[];
+      let meta=null;
+      for(const line of body.split(/\r?\n/)){
+        const raw=line.trim();
+        if(raw.startsWith('#EXTINF:')){
+          const value=key=>raw.match(new RegExp('(?:^|\\s)'+key+'="([^"]{0,200})"','i'))?.[1]||'';
+          meta={name:raw.slice(raw.indexOf(',')+1).trim(),logo:value('tvg-logo'),category:value('group-title')};
+        }else if(raw && !raw.startsWith('#') && meta){
+          const url=publicHttps(raw);
+          if(url && /\.(?:m3u8?|mp4|webm)$/i.test(url.pathname) && meta.name){
+            entries.push({id:'backup-'+code+'-iptv-'+entries.length,
+              name:meta.name.slice(0,110),logo:publicHttps(meta.logo)?.href||'',
+              category:meta.category.slice(0,50)||'Live TV',
+              geoRestricted:false,_sources:[{url:url.href,
+                type:/\.m3u8?$/i.test(url.pathname)?'hls':/\.mp4$/i.test(url.pathname)?'mp4':'webm',
+                label:'Live stream'}]});
+          }
+          meta=null;
+          if(entries.length>=4000)break;
+        }
+      }
+      if(!entries.length)throw new Error('No playable channels in alternate feed');
+      entries.sort((a,b)=>a.name.localeCompare(b.name));
+      backupCache.set(code,entries);
+      return entries;
+    }catch(err){if(signal?.aborted)throw err;throw lastError || err;}
   }
   async function fallbackPage(country, query, page, signal) {
     const channels=await backupCountry(country,signal);
@@ -182,16 +219,56 @@
         catch {throw apiError;}
       }
       if(job!==state.listJob)return;
+      // A 200 response with no entries can mean that an older backend parser
+      // discarded all stream_urls fields. Try the client fallback before blanking.
+      if(!data.count && !data.channels?.length && !data.backup) {
+        try { const alternative=await fallbackPage(state.country,state.query,state.page,controller.signal);
+          if(alternative.count) data=alternative; } catch {}
+      }
+      if(job!==state.listJob)return;
+      const oldIds = !append && state.lastCountry === state.country ? state.currentPageIds : [];
+      const incoming = Array.isArray(data.channels) ? data.channels : [];
       if(!append)grid.replaceChildren();
-      for(const ch of data.channels || [])grid.append(card(ch));
+      for(const ch of incoming)grid.append(card(ch));
+      if(!append) {
+        const ids = incoming.map(c=>c.id);
+        const newCount = oldIds.length && !state.query ? ids.filter(id=>!oldIds.includes(id)).length : 0;
+        state.currentPageIds = ids;
+        state.lastCountry = state.country;
+        if(newCount)state.newChannels = newCount;
+      }
+      if(typeof data.version === 'string' && data.version)state.catalogVersion = data.version;
       state.hasMore=Boolean(data.hasMore);
       more.hidden=!state.hasMore;
-      browse.textContent=data.count ? data.count+' available channels · '+humanCountry(state.country)+(data.stale?' · Cached listings':data.backup?' · Backup feed':'') : 'No compatible streams listed for '+humanCountry(state.country)+'. Try another location.';
+      browse.textContent=data.count ? (state.newChannels ? state.newChannels+' newly available · ' : '') + data.count+' available channels · '+humanCountry(state.country)+(data.stale?' · Cached listings':data.fallback || data.backup?' · Backup feed':'') : 'No compatible streams listed for '+humanCountry(state.country)+'. Try another location.';
+      state.newChannels = 0;
     } catch(err) {
       if(controller.signal.aborted || job!==state.listJob)return;
       browse.textContent=err.message || 'Unable to load live channels.';
       if(!append){ grid.replaceChildren(); const btn=node('button','zltv-action','Try again');btn.type='button';btn.addEventListener('click',()=>void loadChannels(false));grid.append(btn); }
     }
+  }
+  // Refresh the selected country's catalog automatically. The current video
+  // source is never replaced mid-playback; only the channel cards are updated.
+  async function checkForNewChannels() {
+    if(document.hidden || !state.country || state.controller?.signal?.aborted) return;
+    const thisJob = ++state.refreshJob;
+    const country = state.country;
+    try {
+      const data = await fetchJSON('/api/live-tv/updates?country='+encodeURIComponent(country));
+      if(thisJob!==state.refreshJob || country!==state.country || data.stale) return;
+      if(!state.catalogVersion) {
+        state.catalogVersion = data.version || '';
+        // A browser-only fallback can recover to the site's proper API later.
+        if(state.currentPageIds.length) await loadChannels(false);
+        return;
+      }
+      if(data.version && data.version !== state.catalogVersion) {
+        state.catalogVersion = data.version;
+        state.page=1;
+        await loadChannels(false);
+      }
+    }catch{/* preserve the last good grid when the upstream directory is down */}
   }
   function showControls() {
     controls.classList.remove('zltv-controls-hidden');
@@ -369,7 +446,9 @@
   find.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{state.query=find.value.trim().slice(0,80);state.page=1;void loadChannels(false)},280)});
   select.addEventListener('change',()=>{
     const code=select.value;if(!code)return;
-    state.country=code;saveCountry(code);state.page=1;state.query='';find.value='';closePlayer();void loadChannels(false);
+    state.country=code;saveCountry(code);state.page=1;state.query='';find.value='';
+    state.catalogVersion='';state.lastCountry='';state.currentPageIds=[];state.refreshJob++;
+    closePlayer();void loadChannels(false);
   });
   more.addEventListener('click',()=>{state.page++;void loadChannels(true)});
   $('zltvClose').addEventListener('click',()=>{closePlayer();select.focus()});
@@ -398,6 +477,12 @@
     if(event.key.toLowerCase()==='m') {video.muted=!video.muted;setPlayingUI()}
     if(event.key.toLowerCase()==='f') $('zltvFullscreen').click();
   });
+  // No manual Refresh button needed: check every four minutes and when the
+  // viewer returns to Zorvi. Browser throttling may delay backgrounded tabs.
+  const catalogTimer=setInterval(()=>void checkForNewChannels(),4*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkForNewChannels()});
+  window.addEventListener('focus',()=>void checkForNewChannels());
+  window.addEventListener('pagehide',()=>clearInterval(catalogTimer),{once:true});
   void(async()=>{
     try{
       const data=await fetchJSON('/api/live-tv/countries');

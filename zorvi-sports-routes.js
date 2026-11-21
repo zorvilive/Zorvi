@@ -24,6 +24,8 @@ const SPORT_SET = new Set([...LEAGUES.map(l => l.sport), 'Boxing', 'Other']);
 const STATUS_SET = new Set(['live', 'scheduled', 'finished']);
 const MAX_EVENTS = 180;
 const FEED_TTL = 2 * 60 * 1000;
+// PPV classification is based on explicit provider/organiser metadata, never guessed.
+const isExplicitPpv = value => /\b(?:ppv|pay[- ]per[- ]view)\b/i.test(String(value || ''));
 const safeString = (s, max = 200) => typeof s === 'string' ? s.trim().slice(0, max) : '';
 const isoDate = value => {
   if (typeof value !== 'string') return null;
@@ -67,7 +69,8 @@ function normalizeEspn(e, league) {
     venue: safeString(competition.venue?.fullName || '', 100),
     image: webUrl(e.competitions?.[0]?.competitors?.[0]?.team?.logo) || null,
     detailsUrl: webUrl(e.links?.find(x => x.isExternal === false)?.href || e.links?.[0]?.href, ['espn.com']) || null,
-    ppv: false, broadcast: safeString(competition.broadcasts?.map(b => (b.names || []).join(', ')).filter(Boolean).join(', '), 110),
+    ppv: isExplicitPpv([e.name, e.shortName, competition.broadcasts?.map(b => (b.names || []).join(' ')).join(' '), e.status?.type?.detail].join(' ')),
+    broadcast: safeString(competition.broadcasts?.map(b => (b.names || []).join(', ')).filter(Boolean).join(', '), 110),
     video: false
   };
 }
@@ -82,7 +85,8 @@ function normaliseSportsDB(e) {
     home: { name: safeString(e.strHomeTeam || '', 90), short: '', logo: webUrl(e.strHomeTeamBadge) || null, score: e.intHomeScore == null ? '' : String(e.intHomeScore) },
     away: { name: safeString(e.strAwayTeam || '', 90), short: '', logo: webUrl(e.strAwayTeamBadge) || null, score: e.intAwayScore == null ? '' : String(e.intAwayScore) },
     venue: safeString(e.strVenue || '', 100), image: webUrl(e.strThumb || e.strBanner || '') || null, detailsUrl: null,
-    ppv: false, broadcast: '', video: false
+    ppv: isExplicitPpv([e.strEvent, e.strTVStation, e.strDescriptionEN].join(' ')),
+    broadcast: safeString(e.strTVStation || '', 110), video: false
   };
 }
 function loadConfig() {
@@ -156,9 +160,11 @@ module.exports = function installSportsRoutes(app) {
     if (cache.job) return cache.job;
     cache.job = (async () => {
       const now = new Date();
-      const later = new Date(now.getTime() + 4 * 86400e3);
-      const dates = toDay(now) + '-' + toDay(later);
+      // Wider discovery horizon for newly announced future fixtures.
+      // UFC events are checked further ahead because major cards are announced early.
       const providerResults = await Promise.allSettled(LEAGUES.map(async league => {
+        const horizonDays = league.key === 'ufc' ? 35 : 10;
+        const dates = toDay(now) + '-' + toDay(new Date(now.getTime() + horizonDays * 86400e3));
         const api = `https://site.api.espn.com/apis/site/v2/sports/${league.path}/scoreboard?dates=${dates}&limit=60`;
         const json = await getJSON(api);
         return (json.events || []).slice(0, 90).map(e => normalizeEspn(e, league)).filter(Boolean);
@@ -179,12 +185,18 @@ module.exports = function installSportsRoutes(app) {
         const e = customEvent(custom);
         if (e) events.push(e);
       }
+      if (!events.length && cache.data?.events?.length) {
+        // Keep the last known schedule briefly during a provider outage.
+        cache.until = Date.now() + 60_000;
+        cache.data = {...cache.data, stale: true};
+        return cache.data;
+      }
       const sourceIds = new Set();
       const unique = events.filter(e => {
         if (sourceIds.has(e.id)) return false;
         sourceIds.add(e.id);
         return true;
-      }).sort((a,b) => a.start.localeCompare(b.start)).slice(0, MAX_EVENTS);
+      }).sort((a,b) => a.start.localeCompare(b.start));
       const streamsById = new Map();
       for (const stream of config.streams) {
         const id = safeString(stream.id, 90);
@@ -197,7 +209,9 @@ module.exports = function installSportsRoutes(app) {
       const hiddenEventIds = new Set(config.streams
         .filter(stream => requiresAccount(stream))
         .map(stream => safeString(stream.id, 90)));
-      const output = { events: unique.filter(e => !hiddenEventIds.has(e.id)).map(e => {
+      // Preserve PPV events even if a busy match day fills the generic schedule.
+      const ordered = [...unique.filter(e => e.ppv), ...unique.filter(e => !e.ppv)].filter((e,i,arr) => arr.findIndex(x => x.id === e.id) === i).slice(0, MAX_EVENTS);
+      const output = { events: ordered.filter(e => !hiddenEventIds.has(e.id)).map(e => {
         const stream = streamsById.get(e.id);
         return { ...e, video: Boolean(stream), access: stream?.access || null,
           geoRestricted: stream?.geoRestricted === true };
@@ -249,6 +263,28 @@ module.exports = function installSportsRoutes(app) {
     try{const sources=await world.getWorldSources(req.params.channelId);if(!sources.length)return res.status(404).json({error:'Channel unavailable'});res.json({stream:sources[0],sources});}
     catch(e){res.status(503).json({error:'Channel feed unavailable'});}
   });
+  // Read-only discovery endpoint for live clients. New events appear as feeds update;
+  // do not equate a scheduled PPV with a playable stream.
+  app.get('/api/sports/updates', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const { streamsById, ...feed } = await loadFeed();
+      const current = Date.now();
+      const ppv = feed.events.filter(e => e.ppv && e.status !== 'finished' &&
+        Date.parse(e.start) >= current - 12 * 3600e3).slice(0, 100);
+      return res.json({ ppv, updatedAt: feed.updatedAt, partial: feed.partial,
+        source: feed.source, stale:Boolean(feed.stale), refreshSeconds: Math.round(FEED_TTL / 1000) });
+    } catch (err) {
+      console.warn('Sports discovery refresh:', err.message);
+      return res.status(503).json({ error: 'Sports discovery temporarily unavailable' });
+    }
+  });
+  // Background warmup while the Render web process is running. The ordinary
+  // request path still refreshes on demand after a sleeping process wakes.
+  const sportsRefreshTimer = setInterval(() => {
+    loadFeed().catch(err => console.warn('Sports scheduled refresh:', err.message));
+  }, 4 * 60 * 1000);
+  sportsRefreshTimer.unref?.();
   app.get('/api/sports/events', async (req, res, next) => {
     try {
       const { streamsById, ...feed } = await loadFeed();

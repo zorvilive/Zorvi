@@ -10,6 +10,47 @@
   const alphabetic = (a, b) => a.localeCompare(b);
   const byStart = (a, b) => (a.start || '9999').localeCompare(b.start || '9999') || alphabetic(a.title, b.title);
   let entries = [];
+  let raptorEntries = [];
+  let discoveredPpv = [];
+  const PPV_SEEN_KEY = 'zorvi-ppv-seen-v2';
+  let newPpv = [];
+  function readSeen() {
+    try { const ids=JSON.parse(localStorage.getItem(PPV_SEEN_KEY));
+      return Array.isArray(ids)?new Set(ids.filter(x=>typeof x==='string').slice(-500)):null;
+    } catch {return null;}
+  }
+  function saveSeen(ids) {
+    try {localStorage.setItem(PPV_SEEN_KEY,JSON.stringify([...ids].slice(-500)));} catch {}
+  }
+  let seenPpv = readSeen();
+  function rebuildEntries() {
+    // Distinct source IDs avoid multiple Watch actions for a single event.
+    const merged = new Map();
+    for(const e of [...raptorEntries,...discoveredPpv]) { if(e?.id && !merged.has(e.id))merged.set(e.id,e); }
+    entries = [...merged.values()];
+  }
+  function updatePpvNotice() {
+    const ppvs=entries.filter(e=>e.ppv && !e.channel && e.start && Date.parse(e.start)>Date.now()-12*3600e3);
+    const keys=ppvs.map(e=>e.id);
+    if(seenPpv === null){seenPpv = new Set(keys);saveSeen(seenPpv);return;}
+    newPpv = ppvs.filter(e=>!seenPpv.has(e.id)).slice(0,30);
+    const notice=$('zliveNewPPV');
+    const count=$('zliveNewPPVCount');
+    if(notice && count){
+      count.textContent=newPpv.length ? newPpv.length+' newly listed PPV event'+(newPpv.length===1?'':'s') : '';
+      notice.hidden=!newPpv.length;
+    }
+    const ppvButton=document.querySelector('#views button[data-view="ppv"]');
+    if(ppvButton){
+      ppvButton.textContent = newPpv.length?'PPV · '+newPpv.length+' new':'PPV';
+    }
+  }
+  function acknowledgePpv() {
+    if(!seenPpv)seenPpv=new Set();
+    for(const e of entries.filter(e=>e.ppv))seenPpv.add(e.id);
+    saveSeen(seenPpv);newPpv=[];updatePpvNotice();
+  }
+
   let view = 'all';
   let sport = '';
   let loaded = false;
@@ -43,7 +84,7 @@
     const when = entry.live ? 'Live' : entry.channel ? '24/7' : date || 'Time TBD';
     const details = element('div', 'event-text');
     details.append(element('span', 'match-title', entry.title));
-    const meta = [...new Set([entry.category, entry.league].filter(Boolean))].join(' · ');
+    const meta = [...new Set([entry.category, entry.league, entry.ppv ? 'PPV event' : '', entry.broadcast].filter(Boolean))].join(' · ');
     if (meta) details.append(element('span', 'match-meta', meta));
     row.append(element('span', entry.live ? 'when live' : 'when', when), details);
     if (entry.video && (entry.live || entry.channel)) {
@@ -53,8 +94,14 @@
       link.href = url.pathname + url.search;
       link.setAttribute('aria-label', 'Watch ' + entry.title);
       row.append(link);
+    } else if(entry.detailsUrl && /^https:\/\//.test(entry.detailsUrl)) {
+      const info=element('a','watch',entry.live?'Event details':'Event info');
+      info.href=entry.detailsUrl;info.target='_blank';info.rel='noopener noreferrer';
+      row.append(info);
     } else if (entry.live || entry.channel) {
-      row.append(element('span', 'status', 'Unavailable'));
+      row.append(element('span', 'status', 'No player'));
+    } else if(entry.ppv) {
+      row.append(element('span','status','Upcoming'));
     }
     return row;
   }
@@ -142,24 +189,42 @@
   }
 
   async function refresh() {
-    if (loading) return;
+    if (loading || document.hidden) return;
     loading = true;
     const status = $('listingStatus');
-    status.replaceChildren('Refreshing listings…');
+    if(!loaded)status.textContent='Loading sports and PPV listings…';
     try {
-      const data = await fetchJson('/api/sports/raptor');
-      entries = data.entries;
-      loaded = true;
-      status.textContent = '';
+      // Existing live listings keep their current provider; publicly announced
+      // PPV metadata is merged independently, so a failed stream feed does not
+      // erase upcoming event announcements (and vice versa).
+      const [liveResult, ppvResult]=await Promise.allSettled([
+        fetchJson('/api/sports/raptor'),
+        fetchJson('/api/sports/updates')
+      ]);
+      if(liveResult.status==='fulfilled' && Array.isArray(liveResult.value.entries))
+        raptorEntries=liveResult.value.entries;
+      if(ppvResult.status==='fulfilled' && Array.isArray(ppvResult.value.ppv)) {
+        discoveredPpv=ppvResult.value.ppv.map(e=>({
+          id:'official:'+e.id, title:e.title, category:e.sport || 'Sports',
+          league:e.league || '', start:e.start, channel:false,
+          live:e.status==='live', ppv:true, video:false,
+          broadcast:e.broadcast || '', detailsUrl:e.detailsUrl || null
+        }));
+      }
+      if(liveResult.status==='rejected' && ppvResult.status==='rejected' && !loaded)
+        throw new Error('Sports data providers unavailable');
+      rebuildEntries();
+      loaded=true;
+      updatePpvNotice();
       render();
+      if(liveResult.status==='rejected' || ppvResult.status==='rejected')
+        status.textContent='Showing available listings; one event source is temporarily unavailable.';
+      else status.textContent='Listings update automatically · Last checked '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
     } catch {
       const retry = element('button', 'action', 'Retry');
-      retry.type = 'button';
-      retry.addEventListener('click', refresh);
-      status.replaceChildren(loaded ? 'Showing the last loaded schedule. ' : 'Sports listings are temporarily unavailable. ', retry);
-    } finally {
-      loading = false;
-    }
+      retry.type = 'button';retry.addEventListener('click',refresh);
+      status.replaceChildren(loaded?'Showing recently loaded listings. ':'Event listings are temporarily unavailable. ', retry);
+    } finally {loading=false;}
   }
 
   async function watch(id) {
@@ -208,7 +273,17 @@
     limits.clear();
     render();
   });
+  // Clicking a new-PPV notification opens the PPV filter without interrupting playback.
+  $('zliveViewPPV')?.addEventListener('click',()=>{
+    view='ppv';sport='';limits.clear();acknowledgePpv();
+    history.replaceState(null,'',listingUrl());render();
+    $('views').scrollIntoView({behavior:'smooth',block:'nearest'});
+  });
+  $('zliveDismissPPV')?.addEventListener('click',acknowledgePpv);
   render();
   void refresh();
-  setInterval(() => { if (!document.hidden) void refresh(); }, 60_000);
+  const updateTimer=setInterval(()=>{if(!document.hidden)void refresh();},60_000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  window.addEventListener('focus',()=>{if(!document.hidden)void refresh();});
+  window.addEventListener('pagehide',()=>clearInterval(updateTimer),{once:true});
 })();

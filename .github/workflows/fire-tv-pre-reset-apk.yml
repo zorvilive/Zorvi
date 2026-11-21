@@ -1,0 +1,60 @@
+name: Build pre-reset Zorvi Fire TV WebView test
+
+on:
+  push:
+    branches:
+      - feature/fire-tv-pre-reset-webview-restore
+    paths:
+      - 'sources/android-tv/**'
+      - '.github/workflows/fire-tv-pre-reset-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 4 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Verify original WebView playback implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="sources/android-tv/app/src/main/java/com/zorvi/tv/MainActivity.java"
+          grep -Fq 'setMediaPlaybackRequiresUserGesture(true)' "$file"
+          grep -Fq 'new WebView(this)' "$file"
+          grep -Fq 'web.loadUrl("https://zorvi.live/tv")' "$file"
+          ! grep -Eq 'VideoView|WebChromeClient|setLayerType|setBackgroundColor|openInBrowser|Silk|silk|JavascriptInterface' "$file"
+          node --check assets/zorvi-tv.js
+      - name: Compile pre-reset Android WebView APK
+        working-directory: sources/android-tv
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Validate APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="sources/android-tv/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          unzip -t "$apk" >/dev/null
+          shasum -a 256 "$apk"
+      - name: Upload private diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zorvi-pre-reset-webview-diagnostic
+          path: sources/android-tv/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

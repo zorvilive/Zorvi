@@ -35,10 +35,12 @@ jobs:
         run: |
           set -euo pipefail
           file="sources/android-tv/app/src/main/java/com/zorvi/tv/MainActivity.java"
-          grep -Fq 'setMediaPlaybackRequiresUserGesture(true)' "$file"
+          grep -Fq 'setMediaPlaybackRequiresUserGesture(false)' "$file"
           grep -Fq 'new WebView(this)' "$file"
           grep -Fq 'web.loadUrl("https://zorvi.live/tv")' "$file"
-          ! grep -Eq 'VideoView|WebChromeClient|setLayerType|setBackgroundColor|openInBrowser|Silk|silk|JavascriptInterface' "$file"
+          grep -Fq 'ZorviTV/1.4 FireOS' "$file"
+          grep -Fq 'zorviTvRemoteKey' "$file"
+          ! grep -Eq 'VideoView|WebChromeClient|setLayerType|setBackgroundColor|openInBrowser|JavascriptInterface' "$file"
           node --check assets/zorvi-tv.js
       - name: Compile pre-reset Android WebView APK
         working-directory: sources/android-tv

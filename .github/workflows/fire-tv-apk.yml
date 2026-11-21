@@ -36,6 +36,8 @@ jobs:
         run: |
           node --check server.js
           node --check assets/tv-install-center.js
+          node --check assets/zorvi-tv.js
+          node --check sources/android-tv/app/src/main/assets/fire-tv-silk-bridge.js
       - name: Protect Fire TV video and launch fixes
         run: |
           set -euo pipefail
@@ -43,6 +45,8 @@ jobs:
           ! grep -Fq 'browser.setLayerType(View.LAYER_TYPE_HARDWARE' sources/android-tv/app/src/main/java/com/zorvi/tv/MainActivity.java
           grep -Fq 'android:theme="@style/ZorviTVTheme"' sources/android-tv/app/src/main/AndroidManifest.xml
           grep -Fq 'android:windowBackground' sources/android-tv/app/src/main/res/values/styles.xml
+          grep -Fq 'zorvi-silk' sources/android-tv/app/src/main/java/com/zorvi/tv/MainActivity.java
+          grep -Fq 'fire-tv-silk-bridge.js' sources/android-tv/app/src/main/java/com/zorvi/tv/MainActivity.java
           grep -Fq "statusLayer.setVisibility(View.GONE)" sources/android-tv/app/src/main/java/com/zorvi/tv/MainActivity.java
       - name: Compile Android TV APK
         working-directory: sources/android-tv

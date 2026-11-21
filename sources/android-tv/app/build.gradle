@@ -8,8 +8,8 @@ android {
         applicationId 'com.zorvi.tv.geckopolish'
         minSdk 26
         targetSdk 28
-        versionCode 1
-        versionName '1.6.0-geckoview-fullscreen'
+        versionCode 2
+        versionName '1.6.1-zorvi-tv'
     }
 
     compileOptions {

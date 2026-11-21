@@ -69,3 +69,21 @@
 .zwlt-gate-intro strong{color:#f4dbff;font-weight:850}
 .zwlt-gate-screen-line strong{line-height:1.25}
 @media(max-width:760px){.zwlt-gate-perks span{font-size:10px}}
+
+/* Web-only simplified channel guide. Future programme slots were intentionally
+ * removed until a reliable, regularly refreshed EPG becomes available. */
+.zwlt-guide-table{min-width:0;width:100%}
+.zwlt-guide-headers,.zwlt-guide-row{grid-template-columns:minmax(270px,1fr) minmax(280px,1fr)}
+.zwlt-guide-headers>span:nth-child(2){border-left:1px solid #352640}
+.zwlt-programme{padding:15px 22px}
+.zwlt-programme .zwlt-prog-title{white-space:normal;line-height:1.4}
+.zwlt-onnow .zwlt-progress[hidden]{display:none}
+@media(max-width:700px){
+  .zwlt-guide-scroll{overflow-x:hidden}
+  .zwlt-guide-headers{display:none}
+  .zwlt-guide-row{display:flex;flex-direction:column;min-height:unset}
+  .zwlt-channel-cell{padding:14px 14px 10px}
+  .zwlt-programme{min-height:0;padding:10px 15px 14px;border-left:0;border-top:1px solid #30243c}
+  .zwlt-programme.is-active{border-left:0;border-top:2px solid #af76ee}
+  .zwlt-programme::before{content:'ON NOW / CHANNEL DETAILS';display:block;font-size:9px;letter-spacing:.10em;font-weight:900;color:#a38ab8;margin-bottom:6px}
+}

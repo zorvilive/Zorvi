@@ -81,10 +81,7 @@
   }
   function readableTime() {
     $('zwltTimeLocal').textContent='Your time · '+timeStr(Date.now());
-    const now=new Date();
-    $('zwltSlot0').textContent='ON NOW · '+timeStr(now);
-    $('zwltSlot1').textContent='UP NEXT';
-    $('zwltSlot2').textContent='LATER TODAY';
+    $('zwltSlot0').textContent='ON NOW / CHANNEL DETAILS';
   }
   function visibleRows() {
     let list=state.filter==='favorites' ? favoriteRows():state.rows;
@@ -96,12 +93,14 @@
     if(state.filter==='playable')list=list.filter(r=>r.sourceCount>0);
     return list;
   }
-  function currentAndNext(row) {
+  function currentProgramme(row) {
     const programmes=Array.isArray(row.guide)?row.guide:[];
     const now=Date.now();
-    const cur=programmes.find(p=>new Date(p.start).getTime()<=now && new Date(p.end).getTime()>now);
-    const future=programmes.filter(p=>new Date(p.start).getTime()>now);
-    return [cur||null,future[0]||null,future[1]||null];
+    return programmes.find(p=>
+      p.title && p.title.trim() &&
+      Number.isFinite(Date.parse(p.start)) && Number.isFinite(Date.parse(p.end)) &&
+      Date.parse(p.start)<=now && Date.parse(p.end)>now
+    ) || null;
   }
   function progressWidth(p) {
     if(!p)return 0;
@@ -147,8 +146,7 @@
     fav.setAttribute('aria-label',isFavorite(row)?'Remove '+row.name+' from favorites':'Add '+row.name+' to favorites');
     fav.setAttribute('aria-pressed',String(isFavorite(row)));fav.addEventListener('click',()=>toggleFavorite(row));
     info.append(open,fav);r.append(info);
-    const programs=currentAndNext(row);
-    r.append(progCell(programs[0],'now',row),progCell(programs[1],'next',row),progCell(programs[2],'later',row));
+    r.append(progCell(currentProgramme(row),'now',row));
     return r;
   }
   function drawRows() {
@@ -282,12 +280,12 @@
     }catch(error){if(job===state.streamJob)status(error.message||'Playback failed. Try another source.');}
   }
   function detailGuide(row) {
-    const [now,next]=currentAndNext(row);
+    const now=currentProgramme(row);
     $('zwltNowTitle').textContent=now?.title||'Channel overview';
     $('zwltProgress').style.width=progressWidth(now)+'%';
-    $('zwltNowTime').textContent=now?timeStr(now.start)+' – '+timeStr(now.end):'No verified programme schedule supplied';
+    $('zwltProgress').parentElement.hidden=!now;
+    $('zwltNowTime').textContent=now?timeStr(now.start)+' – '+timeStr(now.end):'Channel information · No current schedule supplied';
     $('zwltNowDescription').textContent=now?.description||describeChannel(row);
-    $('zwltNextTitle').textContent=next?.title||'No verified schedule available';
   }
   async function selectChannel(row) {
     resetPlayer();state.channel=row;state.sources=[];state.sourceIndex=0;

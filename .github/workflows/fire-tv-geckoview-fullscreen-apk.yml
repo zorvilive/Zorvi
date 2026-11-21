@@ -1,0 +1,66 @@
+name: Zorvi Fire TV GeckoView Fullscreen APK
+on:
+  push:
+    branches:
+      - feature/fire-tv-geckoview-fullscreen-splash
+    paths:
+      - 'sources/android-tv/**'
+      - '.github/workflows/fire-tv-geckoview-fullscreen-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: sources/android-tv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 4 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Verify only the working Gecko engine and new window shell
+        run: |
+          file=app/src/main/java/com/zorvi/tv/MainActivity.java
+          grep -Fq 'org.mozilla.geckoview.GeckoView' "$file"
+          grep -Fq 'onFirstContentfulPaint' "$file"
+          grep -Fq 'VIEWPORT_MODE_DESKTOP' "$file"
+          grep -Fq 'https://zorvi.live/tv' "$file"
+          grep -Fq 'ZorviFullscreenTheme' app/src/main/AndroidManifest.xml
+          grep -Fq 'Theme.Material.NoActionBar' app/src/main/res/values/zorvi_fullscreen.xml
+          grep -Fq "applicationId 'com.zorvi.tv.geckopolish'" app/build.gradle
+          grep -Fq 'geckoview:153.0.20260810162159' app/build.gradle
+          ! grep -Eq 'android.webkit.WebView|VideoView|Silk' "$file"
+      - name: Build Zorvi GeckoView fullscreen APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Validate package, CPU libraries, and archive
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -t "$apk" | tail -1
+          unzip -l "$apk" | grep -E 'lib/armeabi-v7a/libxul.so'
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a/libxul.so'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='com.zorvi.tv.geckopolish'"
+          ls -lh "$apk"
+          shasum -a 256 "$apk"
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-GeckoView-Fullscreen-v1.6.0
+          path: sources/android-tv/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error

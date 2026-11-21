@@ -21,6 +21,8 @@
   <link rel="stylesheet" href="/assets/zorvi-install.css">
   <link rel="stylesheet" href="/assets/zorvi-mobile.css?v=1">
   <script src="/assets/zorvi-auth.js?v=5" defer></script>
+  <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
+  <style>.zorvi-guest-tag:not([hidden]){display:block;text-align:center;padding:8px 10px;margin:12px 0 0;border-radius:12px;border:1px solid #b88ee850;background:#43245a45;color:#d9c5fa;font-size:12px}</style>
   <script src="/assets/zorvi-help.js" defer></script>
   <script src="/assets/zorvi-install.js" defer></script>
   <script src="/assets/zorvi-mobile.js?v=1" defer></script>
@@ -76,6 +78,7 @@
       <a class="auth-primary" id="authNext" href="/login">Back to sign in</a>
     </div>
     <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+    <p id="zorviGuestTag" class="zorvi-guest-tag" hidden></p>
     <p class="auth-switch" id="authSwitch"><span id="authSwitchText">New to Zorvi? </span><a id="authSwitchLink" href="/register">Create an account</a></p>
   </main>
 </body>

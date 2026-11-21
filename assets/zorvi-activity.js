@@ -1,5 +1,5 @@
 'use strict';
-/* Signed-in, visible-tab activity. Does not record IPs or visitors who aren't logged in. */
+/* Visible-tab presence for accounts and cookie-based guests. No IP or device fingerprint storage. */
 (() => {
   if (window.__zorviPresenceTrackerActive) return;
   window.__zorviPresenceTrackerActive = true;
@@ -15,6 +15,17 @@
   let lastSignature = null;
   let watchIdentity = null;
   let playbackState = 'unconfirmed';
+
+  function showGuestTag(tag) {
+    const valid = typeof tag === 'string' && /^Guest-[A-F0-9]{8}$/.test(tag);
+    const chip = document.getElementById('zorviGuestTag');
+    if (chip) { chip.hidden = !valid; if (valid) chip.textContent = 'Browsing as ' + tag; }
+    const account = document.getElementById('openAccount');
+    if (account && valid) {
+      account.title = 'Browsing as ' + tag + ' · Create an account to keep your activity';
+      account.setAttribute('aria-label', 'Account · ' + tag);
+    }
+  }
 
   function visible() { return document.visibilityState !== 'hidden'; }
   // Report a broad page category only. No search terms, movie titles, IDs,
@@ -90,13 +101,14 @@
       const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) return;
       signedIn = Boolean((await res.json()).user);
+      if (signedIn) showGuestTag(null);
     } catch (_) { /* Transient mobile/Wi-Fi failures are retried on the next tick. */ }
     finally { checking = false; }
   }
   async function ping(force = false) {
     if (!visible() || sending) return;
     if (!signedIn) await checkSignIn();
-    if (!signedIn || !visible()) return;
+    if (!visible()) return;
     const page = pageCategory();
     const media = currentMedia(page);
     const signature = JSON.stringify([page,media.title,media.media_id,media.season_number,media.episode_number,media.playback_state]);
@@ -105,12 +117,25 @@
     if (Date.now() - lastSuccessfulPing < interval) return;
     sending = true;
     try {
-      const res = await fetch('/api/activity/ping', {
+      const sendRequest = () => fetch(signedIn ? '/api/activity/ping' : '/api/guest/ping', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({page,...media})
       });
+      // Serialize simultaneous first-time guest visits in two tabs. The next
+      // tab reuses the cookie set by the first, rather than creating a duplicate.
+      const res = !signedIn && navigator.locks?.request
+        ? await navigator.locks.request('zorvi-guest-presence', {mode:'exclusive'}, sendRequest)
+        : await sendRequest();
       if (res.ok) {
+        if (!signedIn && res.status === 200) {
+          const identity = await res.json().catch(() => null);
+          if (identity?.type === 'guest') showGuestTag(identity.tag);
+        } else if (!signedIn && res.status === 204) {
+          // A signed-in session may have appeared in another tab.
+          showGuestTag(null);
+          lastAuthCheck = 0;
+        }
         lastSuccessfulPing = Date.now();
         lastSuccessfulPage = page;
         lastSignature = signature;

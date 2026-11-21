@@ -495,7 +495,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       (SELECT COUNT(*)::integer FROM users WHERE created_at >= $1) AS registrations_7d`,
     [now - 7 * 86400000]);
 
-    const [activity, pageTime, completed, saved, daily, popular] = await Promise.all([
+    const [activity, pageTime, completed, saved, daily, popular, guests] = await Promise.all([
       optionalMetrics('activity', `SELECT
         (SELECT COUNT(*)::integer FROM zorvi_user_activity WHERE last_seen_at >= $1) AS active_users,
         (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily
@@ -515,7 +515,10 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         FROM generate_series(6, 0, -1) AS offsets(n)
       )
       SELECT d.day::text AS day,
-        (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day) AS active_users,
+        ((SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day)
+          + (SELECT COUNT(*)::integer FROM zorvi_guest_daily gd
+            JOIN zorvi_guests g ON g.id=gd.guest_id
+            WHERE gd.day=d.day AND g.converted_user_id IS NULL)) AS active_users,
         (SELECT COUNT(*)::integer FROM users u WHERE
           (to_timestamp(u.created_at / 1000.0) AT TIME ZONE 'UTC')::date=d.day) AS new_users
       FROM days d ORDER BY d.day`, [], warnings),
@@ -524,7 +527,16 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         ROUND(SUM(page_seconds)::numeric,1) AS page_seconds
         FROM zorvi_watch_page_time WHERE page_seconds > 0
         GROUP BY media_type, media_id
-        ORDER BY page_seconds DESC LIMIT 8`, [], warnings)
+        ORDER BY page_seconds DESC LIMIT 8`, [], warnings),
+      optionalMetrics('guest_activity', `SELECT
+        (SELECT COUNT(*)::integer FROM zorvi_guests
+          WHERE converted_user_id IS NULL) AS guest_users,
+        (SELECT COUNT(*)::integer FROM zorvi_guests
+          WHERE converted_user_id IS NULL AND last_seen_at >= $1) AS guest_active_now,
+        (SELECT COUNT(*)::integer FROM zorvi_guest_daily d
+          JOIN zorvi_guests g ON g.id=d.guest_id
+          WHERE g.converted_user_id IS NULL
+            AND d.day=(now() AT TIME ZONE 'UTC')::date) AS guest_active_today`, [lastFive], warnings)
     ]);
 
     res.json({
@@ -532,8 +544,17 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       active_window_minutes: 5,
       counts: {
         ...members.rows[0],
-        active_users: activity?.[0]?.active_users ?? null,
-        active_today: activity?.[0]?.active_today ?? null,
+        guest_users: guests?.[0]?.guest_users ?? null,
+        total_members: guests && members.rows[0] ?
+          Number(members.rows[0].registered_users) + Number(guests[0].guest_users) : null,
+        registered_active_now: activity?.[0]?.active_users ?? null,
+        registered_active_today: activity?.[0]?.active_today ?? null,
+        guest_active_now: guests?.[0]?.guest_active_now ?? null,
+        guest_active_today: guests?.[0]?.guest_active_today ?? null,
+        active_users: activity && guests ?
+          Number(activity[0].active_users) + Number(guests[0].guest_active_now) : null,
+        active_today: activity && guests ?
+          Number(activity[0].active_today) + Number(guests[0].guest_active_today) : null,
         page_viewers: pageTime?.[0]?.page_viewers ?? null,
         page_seconds: pageTime?.[0]?.page_seconds ?? null,
         completed_movies: completed?.[0]?.completed_movies ?? null,
@@ -543,6 +564,37 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       daily: daily || [],
       popular: popular || [],
       unavailable: warnings
+    });
+  }));
+
+  // Anonymous guests appear in a separate read-only directory. Searching a
+  // guest tag never grants access to its private cookie or account sessions.
+  app.get('/api/admin/guests', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    const counts = await query(`SELECT COUNT(*)::integer AS total FROM zorvi_guests
+      WHERE converted_user_id IS NULL AND
+        ($1='' OR POSITION(LOWER($1) IN LOWER(tag))>0)`, [q]);
+    const entries = await query(`SELECT tag,created_at,last_seen_at,last_page,last_device_label,
+      last_media_title,last_media_type,last_playback_state,
+      last_season_number,last_episode_number,
+      (SELECT COALESCE(ROUND(SUM(w.page_seconds)::numeric,1),0)
+        FROM zorvi_guest_watch_page_time w WHERE w.guest_id=zorvi_guests.id) AS page_seconds
+      FROM zorvi_guests WHERE converted_user_id IS NULL
+        AND ($1='' OR POSITION(LOWER($1) IN LOWER(tag))>0)
+      ORDER BY last_seen_at DESC LIMIT 40`, [q]);
+    res.json({
+      total: counts.rows[0]?.total || 0,
+      guests: entries.rows.map(row => ({
+        tag: row.tag, created_at: Number(row.created_at),
+        last_seen_at: Number(row.last_seen_at), last_page: row.last_page,
+        last_device_label: row.last_device_label,
+        last_media_title: row.last_media_title,
+        last_media_type: row.last_media_type,
+        last_playback_state: row.last_playback_state,
+        page_seconds: Number(row.page_seconds) || 0,
+        last_season_number: row.last_season_number,
+        last_episode_number: row.last_episode_number
+      }))
     });
   }));
 
@@ -577,6 +629,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         (g.user_id IS NOT NULL) AS delegated_admin,
         (SELECT COUNT(*)::integer FROM sessions sx WHERE sx.user_id=u.id AND sx.expires_at > $4) AS active_sessions,
         COALESCE(p.display_name, '') AS display_name,
+        (SELECT g.tag FROM zorvi_guests g WHERE g.converted_user_id=u.id
+          ORDER BY g.converted_at DESC LIMIT 1) AS former_guest_tag,
         (SELECT MAX(s.last_ping_at) FROM zorvi_watch_page_sessions s WHERE s.user_id=u.id) AS watch_heartbeat_at,
         (SELECT MAX(w.last_seen_at) FROM zorvi_watch_page_time w WHERE w.user_id=u.id) AS watch_last_credited_at,
         COALESCE((SELECT ROUND(SUM(w.page_seconds)::numeric, 1) FROM zorvi_watch_page_time w
@@ -597,6 +651,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       const count = await query(`SELECT COUNT(*)::integer AS total FROM users WHERE ${fallback}`, [search]);
       total = Number(count.rows[0]?.total) || 0;
       rows = (await query(`SELECT u.id,u.email,u.created_at,
+        (SELECT gg.tag FROM zorvi_guests gg WHERE gg.converted_user_id=u.id
+          ORDER BY gg.converted_at DESC LIMIT 1) AS former_guest_tag,
         (g.user_id IS NOT NULL) AS delegated_admin,
         (SELECT COUNT(*)::integer FROM sessions sx WHERE sx.user_id=u.id AND sx.expires_at>$4) AS active_sessions
         FROM users u LEFT JOIN zorvi_admin_grants g ON g.user_id=u.id
@@ -610,6 +666,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         role: Number(row.id) === adminId && accountStamp(row.email) === adminEmail ? 'owner' : row.delegated_admin ? 'admin' : 'member',
         active_sessions: row.active_sessions == null ? null : Number(row.active_sessions),
         display_name: row.display_name || '',
+        former_guest_tag: row.former_guest_tag || null,
         watch_heartbeat_at: row.watch_heartbeat_at == null ? null : Number(row.watch_heartbeat_at),
         watch_last_credited_at: row.watch_last_credited_at == null ? null : Number(row.watch_last_credited_at),
         created_at: Number(row.created_at),

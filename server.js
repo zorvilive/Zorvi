@@ -193,6 +193,12 @@ if (!process.env.DATABASE_URL) {
       WHERE s.token_hash=$1 AND s.expires_at>$2`, [digest(token), Date.now()]);
     return result.rows[0] ? { id: Number(result.rows[0].id), email: result.rows[0].email } : null;
   }
+  // Guests have an anonymous, HttpOnly identity. They are not auth users and
+  // never gain account-only permissions by receiving a guest tag.
+  const guestPresence = require('./zorvi-guest-routes')({
+    app, query, transaction, userFromRequest, asyncHandler: (fn) =>
+      (req, res, next) => Promise.resolve(fn(req, res)).catch(next), production
+  });
   // Register TV pairing API and the /tv/activate website route.
   require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
   async function requireUser(req, res, next) {
@@ -254,6 +260,8 @@ if (!process.env.DATABASE_URL) {
     if (!await createSession(req, res, row.id, hash)) {
       return res.status(401).json({ error: 'Please sign in again.' });
     }
+    try { await guestPresence.mergeGuest(req, res, row.id); }
+    catch (error) { console.error('Guest conversion retryable:', error.message); }
     res.status(201).json({ user: { id: Number(row.id), email: normalized } });
   }));
   app.post('/api/auth/login', authLimit, asyncHandler(async (req, res) => {
@@ -269,6 +277,8 @@ if (!process.env.DATABASE_URL) {
         !await createSession(req, res, user.id, user.password_hash, stayLoggedIn !== false)) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
+    try { await guestPresence.mergeGuest(req, res, user.id); }
+    catch (error) { console.error('Guest conversion retryable:', error.message); }
     res.json({ user: { id: Number(user.id), email: user.email } });
   }));
   app.post('/api/auth/logout', asyncHandler(async (req, res) => {
@@ -603,6 +613,7 @@ if (!process.env.DATABASE_URL) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
     }
     await initDatabase();
+    await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();
     await playbackDiagnostics.initialize();

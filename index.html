@@ -303,6 +303,7 @@
         <p class="account-footnote"><a href="/forgot-password" id="accountForgotPassword">Forgot password?</a></p>
         <p class="account-footnote">Guest watchlists stay on this device and are separate from account watchlists.</p>
       </div>
+      <p id="zorviGuestTag" class="zorvi-guest-tag" hidden></p>
       <div id="accountSignedIn" hidden><div class="signed-in-email" id="accountEmail"></div><p class="muted">Your saved list is connected to this Zorvi account.</p><button class="btn btn-glass full-width" id="logoutButton">Sign out</button></div>
       <p class="form-status" id="accountStatus" role="status" aria-live="polite"></p>
     </section>
@@ -318,7 +319,8 @@
   <script src="/assets/zorvi-progress.js?v=tidy-20261121" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
-  <script src="/assets/zorvi-activity.js?v=activity-20261119b" defer></script>
+  <style>.zorvi-guest-tag:not([hidden]){display:block;margin:12px 0;color:#d9c1ff;background:#4226605c;border:1px solid #b88ee84a;border-radius:12px;padding:9px 12px;font-size:12px;font-weight:650}</style>
+  <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
 <script src="/assets/zorvi-announcement.js" defer></script>
 <dialog class="zret zret-dialog" id="releaseBell" aria-labelledby="releaseBellHeading">
   <div class="zret-inner">

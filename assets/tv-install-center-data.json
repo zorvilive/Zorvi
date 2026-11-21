@@ -20,6 +20,21 @@
         "Native Fire OS / Android TV project",
         "/assets/downloads/zorvi-native-android-TV-project.zip"
       ]
+    ],
+    "statusText": "Native app source · APK build needed",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-native-android-TV-project.zip",
+        "type": "source",
+        "filename": "zorvi-native-android-TV-project.zip"
+      },
+      {
+        "title": "Download old test APK (basic website launcher)",
+        "url": "/assets/downloads/zorvi-fire-tv.apk",
+        "type": "legacy_test",
+        "filename": "zorvi-fire-tv.apk"
+      }
     ]
   },
   "android": {
@@ -43,6 +58,21 @@
         "Native Fire OS / Android TV project",
         "/assets/downloads/zorvi-native-android-TV-project.zip"
       ]
+    ],
+    "statusText": "Native app source · APK build needed",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-native-android-TV-project.zip",
+        "type": "source",
+        "filename": "zorvi-native-android-TV-project.zip"
+      },
+      {
+        "title": "Download old test APK (basic website launcher)",
+        "url": "/assets/downloads/zorvi-android-tv.apk",
+        "type": "legacy_test",
+        "filename": "zorvi-android-tv.apk"
+      }
     ]
   },
   "samsung": {
@@ -70,6 +100,21 @@
         "Unsigned WGT (sign before use)",
         "/assets/downloads/zorvi-samsung-native-UNSIGNED-DEVELOPER.wgt"
       ]
+    ],
+    "statusText": "Unsigned WGT · developer use",
+    "files": [
+      {
+        "title": "Samsung native source",
+        "url": "/assets/downloads/zorvi-samsung-native-source.zip",
+        "type": "source",
+        "filename": "zorvi-samsung-native-source.zip"
+      },
+      {
+        "title": "Download unsigned WGT",
+        "url": "/assets/downloads/zorvi-samsung-native-UNSIGNED-DEVELOPER.wgt",
+        "type": "developer_app",
+        "filename": "zorvi-samsung-native-UNSIGNED-DEVELOPER.wgt"
+      }
     ]
   },
   "lg": {
@@ -97,6 +142,21 @@
         "LG webOS native source",
         "/assets/downloads/zorvi-lg-native-source.zip"
       ]
+    ],
+    "statusText": "IPK · developer use",
+    "files": [
+      {
+        "title": "Download LG developer IPK",
+        "url": "/assets/downloads/zorvi-lg-native-DEVELOPER.ipk",
+        "type": "developer_app",
+        "filename": "zorvi-lg-native-DEVELOPER.ipk"
+      },
+      {
+        "title": "LG webOS native source",
+        "url": "/assets/downloads/zorvi-lg-native-source.zip",
+        "type": "source",
+        "filename": "zorvi-lg-native-source.zip"
+      }
     ]
   },
   "roku": {
@@ -120,6 +180,15 @@
         "Native Roku developer channel ZIP",
         "/assets/downloads/zorvi-roku-native-DEVELOPER-CHANNEL.zip"
       ]
+    ],
+    "statusText": "Channel ZIP · developer use",
+    "files": [
+      {
+        "title": "Download Roku developer channel ZIP",
+        "url": "/assets/downloads/zorvi-roku-native-DEVELOPER-CHANNEL.zip",
+        "type": "developer_app",
+        "filename": "zorvi-roku-native-DEVELOPER-CHANNEL.zip"
+      }
     ]
   },
   "apple": {
@@ -143,6 +212,15 @@
         "Native Apple TV Xcode source",
         "/assets/downloads/zorvi-tvos-native-XCODE-PROJECT.zip"
       ]
+    ],
+    "statusText": "tvOS Xcode source · signing needed",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-tvos-native-XCODE-PROJECT.zip",
+        "type": "source",
+        "filename": "zorvi-tvos-native-XCODE-PROJECT.zip"
+      }
     ]
   },
   "vega": {
@@ -166,6 +244,15 @@
         "Vega native project",
         "/assets/downloads/zorvi-vega-native-SDK-PROJECT.zip"
       ]
+    ],
+    "statusText": "Vega SDK source · build needed",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-vega-native-SDK-PROJECT.zip",
+        "type": "source",
+        "filename": "zorvi-vega-native-SDK-PROJECT.zip"
+      }
     ]
   },
   "vidaa": {
@@ -189,6 +276,15 @@
         "VIDAA app source",
         "/assets/downloads/zorvi-vidaa-TV-app-source.zip"
       ]
+    ],
+    "statusText": "VIDAA source · publisher access",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-vidaa-TV-app-source.zip",
+        "type": "source",
+        "filename": "zorvi-vidaa-TV-app-source.zip"
+      }
     ]
   },
   "vizio": {
@@ -211,6 +307,15 @@
         "VIZIO integration source",
         "/assets/downloads/zorvi-vizio-partner-TV-app-source.zip"
       ]
+    ],
+    "statusText": "Vizio integration source · partner access",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-vizio-partner-TV-app-source.zip",
+        "type": "source",
+        "filename": "zorvi-vizio-partner-TV-app-source.zip"
+      }
     ]
   },
   "xumo": {
@@ -233,6 +338,15 @@
         "Xumo integration source",
         "/assets/downloads/zorvi-xumo-partner-TV-app-source.zip"
       ]
+    ],
+    "statusText": "Xumo integration source · partner access",
+    "files": [
+      {
+        "title": "Download app source project",
+        "url": "/assets/downloads/zorvi-xumo-partner-TV-app-source.zip",
+        "type": "source",
+        "filename": "zorvi-xumo-partner-TV-app-source.zip"
+      }
     ]
   },
   "other": {
@@ -250,6 +364,8 @@
       "Otherwise use a supported HDMI streamer or wait for a Zorvi app in your TV platform store."
     ],
     "warn": "Do not install Android APKs on non-Android TVs.",
-    "developer": []
+    "developer": [],
+    "statusText": "Check TV operating system",
+    "files": []
   }
 }

@@ -39,6 +39,44 @@
 .presence-offline,.presence-unavailable{display:inline-block;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:700}
 .presence-offline{color:#b8b4c8;background:#b8b4c80b;border:1px solid #b8b4c834}
 .presence-unavailable{color:#d4ba93;background:#d4ba9310;border:1px solid #d4ba9338}
+
+/* Guests use the same identity / presence language as the Members directory. */
+.guest-directory .guest-members-table{min-width:790px;table-layout:fixed}
+.guest-directory .guest-members-table th:nth-child(1){width:30%}
+.guest-directory .guest-members-table th:nth-child(2){width:14%}
+.guest-directory .guest-members-table th:nth-child(3){width:18%}
+.guest-directory .guest-members-table th:nth-child(4){width:25%}
+.guest-directory .guest-members-table th:nth-child(5){width:13%}
+.guest-directory .guest-members-table td{vertical-align:top;padding-top:16px;padding-bottom:16px}
+.guest-directory .guest-avatar{background:linear-gradient(140deg,#7253b8,#357c89);color:#fff}
+.guest-directory .guest-identity{min-width:0}
+.guest-directory .guest-identity .name{overflow-wrap:anywhere;font-size:13px}
+.guest-directory .guest-role{color:#9ce7de;background:#4b7b7833;border:1px solid #8ae3ce39}
+.guest-directory .guest-last-activity{max-width:300px;overflow-wrap:anywhere}
+.guest-directory .guest-last-activity .member-page{margin-top:0}
+.guest-directory .guest-last-activity .member-title-activity{margin-top:7px}
+.guest-directory .guest-device{clear:both;padding-top:5px;margin-top:5px}
+.guest-directory .guest-watch-time{font-weight:750;color:#e9d9ff}
+.guest-directory .guest-empty{padding:32px 15px;color:var(--muted);text-align:center}
+@media(max-width:850px){.guest-directory .guest-members-table{min-width:750px}}
+@media(max-width:700px){
+  .guest-directory .panel-heading{align-items:stretch;flex-direction:column}
+  .guest-directory .search{width:100%;min-width:0}
+  .guest-directory .search input{flex:1;min-width:0;width:100%}
+  .guest-directory .table-scroll{overflow:visible;margin-top:16px}
+  .guest-directory .guest-members-table{display:block;width:100%;min-width:0}
+  .guest-directory .guest-members-table thead{display:none}
+  .guest-directory .guest-members-table tbody{display:grid;gap:10px}
+  .guest-directory .guest-members-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px 13px;border:1px solid #a48ac52e;border-radius:14px;background:#110f23a3;padding:14px}
+  .guest-directory .guest-members-table td{display:block;min-width:0;padding:0;border:0!important}
+  .guest-directory .guest-members-table td:first-child,.guest-directory .guest-members-table td:nth-child(4){grid-column:1 / -1}
+  .guest-directory .guest-members-table td:not(:first-child):before{content:attr(data-label);display:block;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#8e88a6;font-weight:750;margin-bottom:5px}
+  .guest-directory .guest-members-table td:first-child:before{display:none}
+  .guest-directory .guest-members-table td.guest-empty{grid-column:1 / -1;padding:14px!important}
+  .guest-directory .guest-members-table .guest-device{margin-top:7px}
+  .guest-directory .guest-members-table .guest-last-activity{max-width:100%}
+}
+
 </style><style id="admin-member-tools-css">
 .member-actionset{display:flex;gap:6px;flex-wrap:wrap;min-width:280px}.member-actionset button{border:1px solid #74629b;background:#25213d;color:#e9deff;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700}.member-actionset button:hover,.member-actionset button:focus-visible{border-color:#dfb4ff;background:#3d2c67}.member-actionset .danger{border-color:#ae626f;color:#ffcbda}.member-role{display:inline-flex;margin-top:3px;padding:2px 8px;border-radius:12px;background:#302947;color:#e8d7ff;font-size:11px;font-weight:700}.member-role.owner{color:#fff0c1}.member-role.admin{color:#d7ceff}.member-role.member{color:#aaa7c2}.member-sessions{display:block;color:#b2a9ce;font-size:11px;margin-top:4px}.admin-audit{margin-top:18px}.admin-audit-list{max-height:350px;overflow:auto}.admin-audit-row{padding:11px 14px;border-bottom:1px solid #392f52;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.admin-audit-row small{color:#a8a0ba}.admin-notice{padding:12px 16px;margin:10px 0;border:1px solid #8066a8;border-radius:12px;background:#221b34;color:#ebe0ff}.admin-notice[hidden]{display:none}.admin-warning{color:#ffcad4;font-size:12px}.admin-owner-only[hidden]{display:none!important}
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
@@ -107,7 +145,7 @@
   <div class="admin-audience-view" id="audienceGuests" role="tabpanel" aria-labelledby="audienceTabGuests" hidden><section class="panel guest-directory" id="guestDirectory" aria-label="Anonymous guest directory">
   <div class="panel-heading"><div><div class="small-kicker">VISITORS WITHOUT ACCOUNTS</div>
   <h2>Guest visitors</h2><p>Read-only visitor tags, most recent page and watch-page activity. Returning browsers keep their guest tag; registration transfers activity to the account.</p></div><label class="search"><span>⌕</span><input id="guestSearch" type="search" maxlength="80" placeholder="Search guest tags" autocomplete="off" aria-label="Search guest tags"></label></div>
-  <div class="table-scroll"><table><thead><tr><th>GUEST TAG</th><th>LAST SEEN</th><th>DEVICE</th><th>PAGE / PAGE TIME</th><th>FIRST VISIT</th></tr></thead>
+  <div class="table-scroll"><table class="guest-members-table"><thead><tr><th>GUEST</th><th>LAST SEEN</th><th>TIME ON WATCH PAGES</th><th>LAST ACTIVITY</th><th>FIRST VISIT</th></tr></thead>
   <tbody id="guestRows"><tr><td colspan="5">Loading guests…</td></tr></tbody></table></div>
   <div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="guestDirectoryCount" role="status">—</span><span class="admin-pagination"><button class="refresh" id="guestsPrev" type="button" aria-label="Previous guests page" disabled>← Previous</button> <span id="guestsPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="guestsNext" type="button" aria-label="Next guests page" disabled>Next →</button></span></div>
 </section></div>
@@ -443,20 +481,53 @@
   function renderGuests(){
     const tbody=$('guestRows');tbody.replaceChildren();
     if(!state.guests.length){
-      const tr=el('tr');const td=el('td','','No guests match this search.');td.colSpan=5;tr.append(td);tbody.append(tr);
+      const tr=el('tr');const td=el('td','guest-empty','No guests match this search.');
+      td.colSpan=5;tr.append(td);tbody.append(tr);
     }
+    const pages={home:'Homepage',tv:'Fire TV',friends:'Friends',watch_party:'Watch Together',
+      profile:'Profile',admin:'Admin',live:'Live / Sports',lists:'Lists',music:'Music',
+      help:'Help',security:'Security',account:'Account',browse:'Movies / Series',
+      movie_detail:'Movie details',series_detail:'Series details',
+      watch_movie:'Movie watch page',watch_series:'Episode watch page',other:'Other page'};
     for(const guest of state.guests){
-      const tr=el('tr');const label=el('td');
-      label.append(el('strong','',guest.tag),el('div','sub','GUEST · No account yet'));
-      const last=el('td');
-      last.append(presenceBadge(guest.last_seen_at));
-      const device=el('td','',guest.last_device_label || 'Unknown device');
-      const page=el('td','',guest.last_page ? guest.last_page.replaceAll('_',' ') : 'Unknown');
-      if(guest.last_media_title && ['watch_movie','watch_series','movie_detail','series_detail'].includes(guest.last_page)){
-        page.append(el('div','sub',guest.last_media_title));
+      const tr=el('tr');
+      const account=el('td','guest-identity');
+      account.append(el('span','row-icon guest-avatar','G'),
+        el('div','name',guest.tag||'Guest visitor'),
+        el('div','sub','Browsing without an account'),
+        el('span','member-role guest-role','GUEST'));
+      const device=el('div','member-devices guest-device');
+      const deviceLabel=guest.last_device_label || 'Device not reported';
+      device.append(el('span','device-icon',/tv/i.test(deviceLabel)?'▣':/phone|iphone|android/i.test(deviceLabel)?'▯':'▤'),
+        el('span','device-label',deviceLabel));
+      device.title='Device family estimated from browser information; not a unique device identity.';
+      account.append(device);
+
+      const seen=el('td');seen.dataset.label='Last seen';
+      seen.append(presenceBadge(guest.last_seen_at));
+      const time=el('td','guest-watch-time',watchTime(guest.page_seconds));
+      time.dataset.label='Watch-page time';
+      time.title='Time with a watch page visible; not verified video playback.';
+
+      const activity=el('td','guest-last-activity');activity.dataset.label='Last activity';
+      const current=pages[guest.last_page]||'No page reported';
+      const isRecent=Number(guest.last_seen_at)>Date.now()-5*60*1000;
+      const page=el('div','member-page'+(isRecent?' recent':'')+(!guest.last_page?' unknown':''),
+        `${isRecent?'Recent page':'Last page'}: ${current}`);
+      page.title='Last reported page category, not proof of currently playing media.';
+      activity.append(page);
+      const media=typeof guest.last_media_title==='string' ? guest.last_media_title.trim().slice(0,160) : '';
+      if(media && ['watch_movie','watch_series','movie_detail','series_detail'].includes(guest.last_page)){
+        const info=el('div','member-title-activity');
+        info.append(el('span','title-activity-status', 'Last title: '),document.createTextNode(media));
+        if(guest.last_media_type==='tv' && Number(guest.last_season_number)>0 && Number(guest.last_episode_number)>0)
+          info.append(document.createTextNode(` · S${guest.last_season_number} E${guest.last_episode_number}`));
+        info.title='Movie or episode last opened. Playback is not independently confirmed.';
+        activity.append(info);
       }
-      if(Number(guest.page_seconds)>0)page.append(el('div','sub',`Watch pages: ${watchTime(guest.page_seconds)}`));
-      tr.append(label,last,device,page,el('td','',dateText(guest.created_at)));tbody.append(tr);
+      const first=el('td','',dateText(guest.created_at));first.dataset.label='First visit';
+      tr.append(account,seen,time,activity,first);
+      tbody.append(tr);
     }
     const start=state.guestTotal ? (state.guestPage-1)*40+1 : 0;
     const end=Math.min(state.guestTotal, (state.guestPage-1)*40+state.guests.length);

@@ -56,7 +56,15 @@ function fromRow(row) {
 module.exports = function installLiveRoutes({ app, query, requireUser, asyncHandler, isAdmin }) {
   if (!app || !query || !requireUser || !asyncHandler || !isAdmin) throw Error('Live Hub needs existing Zorvi security dependencies.');
   const noStore = (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); };
-  const requireAdmin = (req, res, next) => isAdmin(req.user) ? next() : res.status(403).json({ error: 'Admin access denied.' });
+  // isAdmin is asynchronous (database-backed). A Promise is always truthy,
+  // so authorization MUST be awaited; errors must fail closed.
+  const requireAdmin = async (req, res, next) => {
+    try {
+      if (!req.user || !await isAdmin(req.user))
+        return res.status(403).json({ error: 'Admin access denied.' });
+      next();
+    } catch (error) { next(error); }
+  };
   async function initialize() {
     await query(`CREATE TABLE IF NOT EXISTS zorvi_live_items (
       id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL,

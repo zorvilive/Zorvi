@@ -604,24 +604,34 @@ html[data-zorvi-layout='gallery'] .rail-track .poster-rating{font-size:10px}
   border-color:rgba(229,179,255,.38);
 }
 
-/* Mid-sized desktop windows: two clean rows prevent nav items from
-   physically sitting under the Get TV App button. Keep the PC More menu. */
-@media (min-width:1121px) and (max-width:1570px) {
-  .topbar {
-    display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:'zorvi-brand zorvi-actions' 'zorvi-navigation zorvi-navigation';
-    align-items:center;
-    column-gap:12px;
-    row-gap:8px;
-  }
-  .topbar .brand { grid-area:zorvi-brand; justify-self:start; }
-  .topbar .header-actions { grid-area:zorvi-actions; justify-self:end; }
-  .topbar .topnav {
-    grid-area:zorvi-navigation;
-    justify-self:center;
-    width:max-content;
-    max-width:100%;
-    margin:0;
-  }
+/* Zorvi desktop: ONE ROW, adapted to available space. The small links move
+   into the existing More dropdown via zorvi-header-fit.js. */
+@media (min-width:1121px) {
+  .topbar { display:flex; flex-wrap:nowrap; align-items:center; gap:9px; }
+  .topbar .brand { flex:0 0 auto; min-width:0; }
+  .topbar .topnav { flex:0 1 auto; min-width:0; margin:0 auto; overflow:visible; white-space:nowrap; }
+  .topbar .header-actions { flex:0 0 auto; min-width:0; margin:0; gap:4px; padding:3px 5px; }
+  .topbar .topnav > .topnav-item, .topbar .nav-more > summary { padding:9px 10px; }
+  .topbar .nav-more-links { z-index:50; max-width:min(300px,80vw); }
+  .topbar .nav-more-links > .topnav-item { display:flex; width:100%; min-height:40px; text-align:left; white-space:normal; }
+  .topbar .nav-more[open] { z-index:51; }
+  .topbar .nav-more-links .nav-more-friends { display:none; }
 }
+@media (min-width:1121px) and (max-width:1620px) {
+  .topbar .brand-name { font-size:16px; letter-spacing:.17em; }
+  .topbar .header-actions .z-friends-link,
+  .topbar .header-actions .z-profile-link { display:none !important; }
+  .topbar .nav-more-links .nav-more-friends { display:flex; }
+  .topbar .topnav > .topnav-item, .topbar .nav-more > summary { padding:8px 9px; }
+  .topbar .header-actions .ztd-launch { padding:9px 11px; font-size:12px; }
+  .topbar .header-actions .z-universal-install-trigger { padding-inline:10px; }
+}
+@media (min-width:1121px) and (max-width:1340px) {
+  .topbar { gap:7px; }
+  .topbar .brand-planet { width:45px; }
+  .topbar .brand-name { font-size:15px; letter-spacing:.1em; }
+  .topbar .header-actions { gap:2px; }
+  .topbar .header-actions .round-btn { min-width:37px; width:37px; }
+  .topbar .header-actions .ztd-launch { padding:8px 9px; font-size:11px; }
+}
+/* Keep the mobile single-row header and the existing collapsible menu. */

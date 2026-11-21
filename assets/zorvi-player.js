@@ -112,18 +112,44 @@
     try { return localStorage.getItem(SHIELD_PREFERENCE_KEY) !== 'compatibility'; }
     catch (_) { return true; }
   })();
-  function applyShieldToFrame(frame) {
+  // Free providers require an unrestricted iframe on browsers that reject
+  // sandboxed embeds. Keep Premium sources on their existing Shield path.
+  function isFreeSource(source) {
+    return PROVIDERS.some(provider => provider.id === source?.provider && provider.group === 'More Servers');
+  }
+  function applyShieldToFrame(frame, source = currentSource) {
     if (!(frame instanceof HTMLIFrameElement)) return;
+    if (isFreeSource(source)) {
+      frame.removeAttribute('sandbox');
+      return;
+    }
     if (shieldEnabled) frame.setAttribute('sandbox', SHIELD_SANDBOX);
     else frame.removeAttribute('sandbox');
   }
+  function updateShieldControl() {
+    const toggle = overlay?.querySelector('.zpv-shield-toggle');
+    if (!toggle) return;
+    if (isFreeSource(currentSource)) {
+      toggle.textContent = '◈ Free Player Compatibility';
+      toggle.disabled = true;
+      toggle.setAttribute('aria-pressed', 'false');
+      toggle.title = 'Free players require an unrestricted embed. External player pop-ups and redirects may be possible.';
+    } else {
+      toggle.disabled = false;
+      toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
+      toggle.setAttribute('aria-pressed', String(shieldEnabled));
+      toggle.title = shieldEnabled
+        ? 'Restrict pop-ups and redirects from external players. Does not remove in-video ads.'
+        : 'Compatibility allows external players to open pop-ups or navigate; use only if playback requires it.';
+    }
+  }
   function shieldControl() {
     const toggle = button('', () => {
+      if (isFreeSource(currentSource)) return;
       shieldEnabled = !shieldEnabled;
       try { localStorage.setItem(SHIELD_PREFERENCE_KEY, shieldEnabled ? 'protected' : 'compatibility'); } catch (_) {}
-      update();
-      // A sandbox change only becomes effective after the iframe navigates.
-      // Reload the current embedded source intentionally, not the whole site.
+      updateShieldControl();
+      // Reload the embedded source to apply any sandbox change on navigation.
       const iframe = overlay?.querySelector('.zpv-screen iframe');
       if (iframe) {
         applyShieldToFrame(iframe);
@@ -133,15 +159,13 @@
           : 'Compatibility mode: fewer iframe restrictions. Player reloaded.');
       }
     });
-    function update() {
-      toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
-      toggle.setAttribute('aria-pressed', String(shieldEnabled));
-      toggle.title = shieldEnabled
-        ? 'Restrict pop-ups and redirects from external players. Does not remove in-video ads.'
-        : 'Compatibility allows external players to open pop-ups or navigate; use only if playback requires it.';
-    }
     toggle.classList.add('zpv-shield-toggle');
-    update();
+    // This control is created before it is added to the overlay.
+    toggle.textContent = shieldEnabled ? '◈ Shield On' : '◈ Compatibility';
+    toggle.setAttribute('aria-pressed', String(shieldEnabled));
+    toggle.title = shieldEnabled
+      ? 'Restrict pop-ups and redirects from external players. Does not remove in-video ads.'
+      : 'Compatibility allows external players to open pop-ups or navigate; use only if playback requires it.';
     return toggle;
   }
 
@@ -718,6 +742,7 @@
     } else autoSourceActive = true;
     triedSources.add(source.provider);
     currentSource = source;
+    updateShieldControl();
     reportPlaybackState('unconfirmed');
     toggleSourceMenu(false);
     renderServers();
@@ -729,7 +754,7 @@
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
       // Set sandbox BEFORE src/navigation so an external provider cannot open
       // popup tabs or navigate Zorvi while Shield is enabled.
-      applyShieldToFrame(frame);
+      applyShieldToFrame(frame, source);
       frame.src = frameUrl;
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
       // Restore the browser's normal cross-origin referrer policy. Some embedded

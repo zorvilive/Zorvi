@@ -10,3 +10,33 @@
 @media(max-width:700px){.zwlt-shell{width:calc(100% - 26px)}.zwlt-header .zwlt-nav{min-height:61px}.zwlt-topnav{display:none}.zwlt-user{margin-left:auto}.zwlt-hero{margin:17px 0 29px;min-height:285px;padding:25px 22px;border-radius:17px}.zwlt-hero-art{width:140px;height:150px;position:absolute;right:-26px;top:6px;opacity:.3}.zwlt-hero-art>span{font-size:60px}.zwlt-hero-art>small{top:122px;font-size:7px}.zwlt-hero h1{font-size:42px}.zwlt-description{max-width:360px;font-size:12px}.zwlt-overline{font-size:10px}.zwlt-hero-actions{align-items:flex-start;flex-direction:column;gap:9px}.zwlt-find-row{flex-direction:column}.zwlt-category{min-height:45px}.zwlt-category select{max-width:none}.zwlt-viewer{grid-template-columns:1fr}.zwlt-onnow{padding:18px}.zwlt-onnow h3{margin-bottom:12px}.zwlt-onnow .zwlt-guide-disclosure{margin-top:14px}.zwlt-onnow .zwlt-upnext{margin-top:18px;padding-top:14px}.zwlt-guide-title h2,.zwlt-filter-head h2{font-size:23px}.zwlt-guide-headers,.zwlt-guide-row{grid-template-columns: 210px repeat(3,185px)}.zwlt-sports-banner{flex-direction:column;align-items:start;margin-bottom:95px;padding:19px}.zwlt-mobile-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;left:0;right:0;background:#130d21f7;z-index:40;border-top:1px solid #543b67;padding:9px max(3px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom));gap:0}.zwlt-mobile-nav a{display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:21px;color:#9683ac;line-height:1.2;min-height:41px}.zwlt-mobile-nav a span{font-size:10px;font-weight:850;margin-top:3px}.zwlt-mobile-nav a[aria-current]{color:#e9bcff}.zwlt-country-cover{padding:12px}.zwlt-country-dialog{padding:15px 17px 22px;max-height:calc(100dvh - 24px);border-radius:17px}.zwlt-map-symbol{margin:8px auto 8px;width:48px;height:48px;font-size:29px}.zwlt-country-description{margin-bottom:13px}.zwlt-countries-grid{gap:7px}.zwlt-quick{font-size:10px;padding:9px 3px;min-height:53px}.zwlt-flag{font-size:16px;margin-right:1px}.zwlt-all-country-label{margin-top:13px}.zwlt-region-note{font-size:10px}}
 @media(max-width:390px){.zwlt-hero h1{font-size:37px}.zwlt-country-dialog{padding:13px}.zwlt-countries-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zwlt-country-cover{padding:8px}.zwlt-country-dialog{max-height:calc(100dvh - 16px)}.zwlt-country-top .zwlt-logo{font-size:17px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Live TV descriptions, 24/7 grouping and accessible category picker. Web/mobile only. */
+.zwlt-category-picker{position:relative;flex:0 0 244px;z-index:10}
+.zwlt-category-toggle{width:100%;min-height:49px;padding:7px 14px;display:flex;align-items:center;gap:12px;color:#f5eaff;background:linear-gradient(130deg,#261a3d,#171225);border:1px solid #765594;border-radius:13px;text-align:left;box-shadow:0 8px 25px #06020d40;transition:border-color .18s,background .18s,transform .18s}
+.zwlt-category-toggle:hover,.zwlt-category-toggle:focus-visible,.zwlt-category-toggle[aria-expanded=true]{border-color:#d8a7ff;background:linear-gradient(130deg,#3b245c,#211731)}
+.zwlt-category-toggle.is-selected{border-color:#b980e3}
+.zwlt-category-toggle-icon{width:32px;height:32px;background:#4c2c6a;border:1px solid #77499b;border-radius:9px;display:grid;place-items:center;color:#eac7ff;font-size:20px}
+.zwlt-category-labels{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3}
+.zwlt-category-labels small{font-size:9px;font-weight:900;color:#a88abc;letter-spacing:.12em}
+.zwlt-category-labels strong{font-size:13px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zwlt-category-chevron{font-size:20px;color:#caa2ec;transition:transform .2s}.zwlt-category-toggle[aria-expanded=true] .zwlt-category-chevron{transform:rotate(180deg)}
+.zwlt-category-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:45;width:min(340px,88vw);max-height:min(425px,65vh);overflow:auto;border-radius:16px;padding:8px;background:linear-gradient(160deg,#251a36,#171024);border:1px solid #795a99;box-shadow:0 25px 60px #000b;scrollbar-color:#795a99 transparent}
+.zwlt-category-option{width:100%;min-height:43px;padding:8px 10px;display:flex;align-items:center;gap:12px;color:#d4c1e5;background:transparent;border:1px solid transparent;border-radius:10px;text-align:left;font-size:12px;font-weight:850}
+.zwlt-category-option:hover,.zwlt-category-option:focus-visible{background:#452b5c;color:#fff;border-color:#785294}
+.zwlt-category-option.is-active{background:#493064;color:#fff;border-color:#a678ce}
+.zwlt-category-symbol{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#322044;color:#e4baff;font-size:18px;flex-shrink:0}
+.zwlt-category-option.is-active .zwlt-category-symbol{background:#8357ac;color:white}
+.zwlt-category-name{flex:1}.zwlt-category-number{min-width:34px;padding:2px 7px;border-radius:999px;background:#352648;color:#cdb5e2;text-align:center;font-size:10px}
+#zwlt247Shortcut[aria-pressed=true]{background:#50356d;border-color:#ddabff;color:#fff}
+.zwlt-guide-row{min-height:122px}
+.zwlt-channel-text{flex:1;min-width:0}
+.zwlt-channel-summary{font-size:10px;color:#b8a3c9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-clamp:2;overflow:hidden;line-height:1.4;margin-top:6px;white-space:normal}
+.zwlt-programme .zwlt-prog-summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-clamp:3;overflow:hidden;font-size:10px;font-weight:500;color:#ac95be;line-height:1.4;margin-top:7px;white-space:normal}
+.zwlt-programme.is-empty .zwlt-prog-title{font-size:12px;font-style:normal;color:#cdb6de}
+.zwlt-programme.is-empty .zwlt-prog-summary{font-style:normal}
+.zwlt-247-badge{font-size:9px;font-weight:900;color:#91e9c5;background:#1c3b39;border:1px solid #2b615a;border-radius:5px;padding:2px 6px;display:inline-block;margin-top:5px;letter-spacing:.04em}
+.zwlt-now-description{font-size:12px;color:#c0a9d2;line-height:1.55;margin:12px 0 0}
+.zwlt-selected-channel-description{max-width:560px;font-size:11px!important;line-height:1.4;color:#c2afd4!important;margin-top:6px!important}
+.zwlt-guide-headers,.zwlt-guide-row{grid-template-columns:minmax(250px,1.55fr) repeat(3,minmax(180px,1fr))}
+@media(max-width:700px){.zwlt-category-picker{width:100%;flex:1 1 auto}.zwlt-category-toggle{min-height:53px}.zwlt-category-panel{left:0;right:0;width:100%;max-height:min(420px,62vh)}.zwlt-guide-headers,.zwlt-guide-row{grid-template-columns:240px repeat(3,185px)}.zwlt-channel-summary{-webkit-line-clamp:3;line-clamp:3}.zwlt-guide-row{min-height:136px}}

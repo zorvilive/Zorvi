@@ -10,7 +10,7 @@
   const state = { country:'', name:'', page:1, query:'', category:'', filter:'all', rows:[],
     counts:0, hasMore:false, categories:[], listJob:0, streamJob:0, listAbort:null,
     channel:null, sources:[], sourceIndex:0, hls:null, searchTimer:null, refreshTimer:null,
-    favorites:{}, inFlight:false, countryFocus:null };
+    favorites:{}, inFlight:false, countryFocus:null, categoryCounts:{}, categoryOpen:false };
   const el = (tag, cls, text) => { const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e; };
   const opt = (value,text) => {const e=document.createElement('option');e.value=value;e.textContent=text;return e;};
   const get = async (path, {signal}={}) => {
@@ -36,7 +36,8 @@
   function toggleFavorite(row) {
     const bucket=state.favorites[state.country] || (state.favorites[state.country]={});
     if(bucket[row.id])delete bucket[row.id];
-    else bucket[row.id]={id:row.id,name:row.name,category:row.category,country:row.country,
+    else bucket[row.id]={id:row.id,name:row.name,category:row.category,browseCategory:row.browseCategory,
+      is247:row.is247,description:row.description,country:row.country,
       logo:row.logo,providers:row.providers,sourceCount:row.sourceCount,hasExternal:row.hasExternal,guide:row.guide||[]};
     saveFavorites();drawRows();
   }
@@ -55,8 +56,8 @@
     let list=state.filter==='favorites' ? favoriteRows():state.rows;
     if(state.filter==='favorites') {
       const search=state.query.trim().toLowerCase();
-      list=list.filter(r=>(!search || (r.name+' '+r.category).toLowerCase().includes(search)) &&
-        (!state.category||r.category===state.category));
+      list=list.filter(r=>(!search || (r.name+' '+r.category+' '+(r.description||'')).toLowerCase().includes(search)) &&
+        (!state.category||r.browseCategory===state.category));
     }
     if(state.filter==='playable')list=list.filter(r=>r.sourceCount>0);
     return list;
@@ -73,12 +74,20 @@
     const start=new Date(p.start).getTime(),end=new Date(p.end).getTime();
     return end>start?Math.max(0,Math.min(100,Math.round((Date.now()-start)/(end-start)*100))):0;
   }
-  function progCell(program,kind) {
+  function describeChannel(row) {
+    return row.description || (row.name+' is listed under '+(row.category||'Live TV')+'. Select it to see available sources.');
+  }
+  function progCell(program,kind,row) {
     const c=el('div','zwlt-programme'+(kind==='now' && program?' is-active':'')+(!program?' is-empty':''));
     c.setAttribute('role','cell');
-    if(!program){c.textContent='Programme details unavailable';return c;}
+    if(!program){
+      c.append(el('span','zwlt-prog-title',kind==='now'?'About this channel':'No schedule supplied'));
+      c.append(el('span','zwlt-prog-summary',kind==='now'?describeChannel(row):'Programme times not available from this source.'));
+      return c;
+    }
     c.append(el('span','zwlt-prog-title',program.title||'Untitled programme'),
       el('span','zwlt-prog-time',timeStr(program.start)+' – '+timeStr(program.end)));
+    if(program.description)c.append(el('span','zwlt-prog-summary',program.description));
     if(kind==='now'){const bar=el('span','zwlt-prog-progress');const inner=el('span');inner.style.width=progressWidth(program)+'%';bar.append(inner);c.append(bar);}
     return c;
   }
@@ -96,14 +105,16 @@
     open.append(logoFor(row));
     const copy=el('span','zwlt-channel-text');copy.append(el('span','zwlt-cell-name',row.name));
     const label=Array.isArray(row.providers)?row.providers[0]:'Live TV';
-    copy.append(el('span','zwlt-cell-meta',[row.category,label,row.country==='INT'?'Region not confirmed':''].filter(Boolean).join(' · ')));
+    copy.append(el('span','zwlt-cell-meta',[row.browseCategory||row.category,label,row.country==='INT'?'Region not confirmed':''].filter(Boolean).join(' · ')));
+    copy.append(el('span','zwlt-channel-summary',describeChannel(row)));
+    if(row.is247)copy.append(el('span','zwlt-247-badge','24/7 STREAM'));
     open.append(copy);open.addEventListener('click',()=>void selectChannel(row));
     const fav=el('button','zwlt-favorite',isFavorite(row)?'★':'☆');fav.type='button';
     fav.setAttribute('aria-label',isFavorite(row)?'Remove '+row.name+' from favorites':'Add '+row.name+' to favorites');
     fav.setAttribute('aria-pressed',String(isFavorite(row)));fav.addEventListener('click',()=>toggleFavorite(row));
     info.append(open,fav);r.append(info);
     const programs=currentAndNext(row);
-    r.append(progCell(programs[0],'now'),progCell(programs[1],'next'),progCell(programs[2],'later'));
+    r.append(progCell(programs[0],'now',row),progCell(programs[1],'next',row),progCell(programs[2],'later',row));
     return r;
   }
   function drawRows() {
@@ -111,18 +122,44 @@
     const fragment=document.createDocumentFragment();
     for(const row of visible)fragment.append(guideRow(row));
     const parent=$('zwltGuideRows');parent.replaceChildren(fragment);
-    if(!visible.length){const empty=el('div','zwlt-programme is-empty','No matching channels in this view. Try another category or country.');
+    if(!visible.length){const empty=el('div','zwlt-programme is-empty',state.category==='24/7'?
+      'No specifically identified 24/7 or marathon feeds are listed for this country yet. Try another country or category.':
+      'No matching channels in this view. Try another category or country.');
       empty.style.padding='28px';parent.append(empty);}
     const label=state.filter==='favorites'?'saved favorites':state.filter==='playable'?'playable channels':'channels';
     $('zwltCount').textContent=(state.filter==='all'?state.counts:visible.length)+' '+label;
     $('zwltMore').hidden=!state.hasMore || state.filter==='favorites';
   }
+  const categoryIcons={'24/7':'◉',News:'◷',Sports:'⚑',Entertainment:'✦',Movies:'▣',
+    'Kids & Family':'☼',Music:'♫',Documentaries:'◇',Lifestyle:'⌂',Education:'◈',Faith:'✧',Local:'◎',General:'☷'};
+  function closeCategoryMenu(focus=false){
+    state.categoryOpen=false;$('zwltCategoryPanel').hidden=true;
+    $('zwltCategoryButton').setAttribute('aria-expanded','false');
+    if(focus)$('zwltCategoryButton').focus();
+  }
+  function applyCategory(value){
+    if(value && !state.categories.includes(value))return;
+    state.category=value;state.page=1;closeCategoryMenu();renderCategories();
+    if(state.filter==='favorites')drawRows();else void loadChannels(false);
+  }
   function renderCategories() {
-    const box=$('zwltCategory');const current=state.category;
-    box.replaceChildren(opt('','All categories'));
-    for(const text of state.categories)box.append(opt(text,text));
-    if([...box.options].some(o=>o.value===current))box.value=current;
-    else {state.category='';box.value='';}
+    const selected=state.category;
+    $('zwltCategoryLabel').textContent=selected==='24/7'?'24/7 Channels':selected||'All categories';
+    $('zwltCategoryButton').classList.toggle('is-selected',Boolean(selected));
+    const panel=$('zwltCategoryPanel');const fragment=document.createDocumentFragment();
+    const items=[['','All categories'],...state.categories.map(x=>[x,x==='24/7'?'24/7 Channels':x])];
+    for(const [value,label] of items){
+      const count=value?Number(state.categoryCounts[value]||0):null;
+      const b=el('button','zwlt-category-option'+(value===selected?' is-active':''));
+      b.type='button';b.dataset.category=value;b.setAttribute('aria-pressed',String(value===selected));
+      b.append(el('span','zwlt-category-symbol',value?categoryIcons[value]||'✦':'▤'),
+        el('span','zwlt-category-name',label));
+      if(count!==null)b.append(el('span','zwlt-category-number',String(count)));
+      b.addEventListener('click',()=>applyCategory(value));
+      fragment.append(b);
+    }
+    panel.replaceChildren(fragment);
+    $('zwlt247Shortcut').setAttribute('aria-pressed',String(selected==='24/7'));
   }
   async function loadChannels(append=false,{quiet=false}={}) {
     if(!state.country)return;
@@ -143,6 +180,7 @@
       for(const channel of entries)newSet.set(channel.id,channel);
       state.rows=[...newSet.values()];state.hasMore=Boolean(data.hasMore);state.counts=data.count||0;
       state.categories=Array.isArray(data.categories)?data.categories:[];
+      state.categoryCounts=data.categoryCounts&&typeof data.categoryCounts==='object'?data.categoryCounts:{};
       renderCategories();drawRows();
       $('zwltStatus').textContent=data.partial ? 'Showing available channels. One existing directory is temporarily unreachable.' :
         state.counts+' channel listings in '+state.name+(data.stale?' · Some cached':'')+(data.fallback?' · Backup source active':'');
@@ -211,15 +249,17 @@
   }
   function detailGuide(row) {
     const [now,next]=currentAndNext(row);
-    $('zwltNowTitle').textContent=now?.title||'Programme information unavailable';
+    $('zwltNowTitle').textContent=now?.title||'Channel overview';
     $('zwltProgress').style.width=progressWidth(now)+'%';
-    $('zwltNowTime').textContent=now?timeStr(now.start)+' – '+timeStr(now.end):'No verified guide for this channel';
+    $('zwltNowTime').textContent=now?timeStr(now.start)+' – '+timeStr(now.end):'No verified programme schedule supplied';
+    $('zwltNowDescription').textContent=now?.description||describeChannel(row);
     $('zwltNextTitle').textContent=next?.title||'No verified schedule available';
   }
   async function selectChannel(row) {
     resetPlayer();state.channel=row;state.sources=[];state.sourceIndex=0;
     $('zwltViewer').hidden=false;$('zwltChannelTitle').textContent=row.name;
-    $('zwltChannelInfo').textContent=[row.category,row.country==='INT'?'Region unconfirmed':state.name,...(row.providers||[])].join(' · ');
+    $('zwltChannelInfo').textContent=[row.browseCategory||row.category,row.country==='INT'?'Region unconfirmed':state.name,...(row.providers||[])].join(' · ');
+    $('zwltChannelDescription').textContent=describeChannel(row);
     detailGuide(row);const choose=$('zwltSource');choose.replaceChildren(opt('','Checking sources…'));
     $('zwltExternal').hidden=true;status('Loading available streaming sources…');
     $('zwltViewer').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
@@ -242,7 +282,7 @@
   async function chooseCountry(code,name) {
     if(!/^(?:ALL|[A-Z]{2})$/.test(code))return;
     state.country=code;state.name=name||code;state.page=1;state.query='';state.category='';state.filter='all';
-    state.rows=[];state.counts=0;state.hasMore=false;
+    state.rows=[];state.counts=0;state.hasMore=false;state.categoryCounts={};closeCategoryMenu();
     $('zwltSearch').value='';$('zwltGuide').hidden=false;
     $('zwltCountryLabel').textContent='📍 '+state.name;
     document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='all')));
@@ -270,7 +310,27 @@
   }
   $('zwltChangeCountry').addEventListener('click',showCountryPicker);
   $('zwltRefresh').addEventListener('click',()=>{state.page=1;void loadChannels(false);});
-  $('zwltCategory').addEventListener('change',()=>{state.category=$('zwltCategory').value;state.page=1;void loadChannels(false);});
+  $('zwltCategoryButton').addEventListener('click',()=>{
+    state.categoryOpen=!state.categoryOpen;
+    $('zwltCategoryPanel').hidden=!state.categoryOpen;
+    $('zwltCategoryButton').setAttribute('aria-expanded',String(state.categoryOpen));
+    if(state.categoryOpen)$('zwltCategoryPanel').querySelector('button.is-active')?.focus();
+  });
+  $('zwltCategoryPanel').addEventListener('keydown',event=>{
+    const buttons=[...$('zwltCategoryPanel').querySelectorAll('button')];
+    let index=buttons.indexOf(document.activeElement);
+    if(event.key==='Escape'){event.preventDefault();closeCategoryMenu(true);return;}
+    if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+      event.preventDefault();
+      index=event.key==='Home'?0:event.key==='End'?buttons.length-1:
+        (index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+      buttons[index]?.focus();
+    }
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(state.categoryOpen&&!$('zwltCategoryPicker').contains(event.target))closeCategoryMenu();
+  });
+  $('zwlt247Shortcut').addEventListener('click',()=>applyCategory(state.category==='24/7'?'':'24/7'));
   $('zwltSearch').addEventListener('input',()=>{
     clearTimeout(state.searchTimer);
     state.searchTimer=setTimeout(()=>{state.query=$('zwltSearch').value.trim().slice(0,80);state.page=1;

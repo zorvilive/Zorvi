@@ -58,12 +58,46 @@ function readOwnerConfig() {
   } catch(error){if(error.code!=='ENOENT')console.warn('Web live TV provider configuration:',error.message);return {channels:[],programmes:[]};}
 }
 const idOf = (country,name) => crypto.createHash('sha256').update(country+'\0'+keyFor(name)).digest('hex').slice(0,24);
-function channelEntry({name,country,category,logo,provider,epgId,sources=[],providerUrl='',geoRestricted=false}) {
+const browseCategories = ['24/7','News','Sports','Entertainment','Movies','Kids & Family','Music','Documentaries','Lifestyle','Education','Faith','Local','General'];
+function is247Channel(name,category,tags=[],explicit=false) {
+  if(explicit===true)return true;
+  const marker=[name,category,...(Array.isArray(tags)?tags:[])].map(x=>clean(x,110)).join(' ');
+  // Don't confuse every regular TV station with a named round-the-clock/marathon channel.
+  return /(?:24\s*[\/-]\s*7|24\s*(?:hours?|hrs?)|24x7|24-7|non[ -]?stop|around[ -]?the[ -]?clock|marathon|always[ -]?on)/i.test(marker);
+}
+function broadCategory(raw,name,is247) {
+  const value=keyFor(raw+' '+name);
+  if(is247)return '24/7';
+  if(/\b(news|current affairs|weather|business news)\b/.test(value))return 'News';
+  if(/\b(sports?|football|soccer|basketball|cricket|racing|wrestling|baseball)\b/.test(value))return 'Sports';
+  if(/\b(movie|movies|cinema|films?)\b/.test(value))return 'Movies';
+  if(/\b(kids?|children|cartoons?|animation|family|junior)\b/.test(value))return 'Kids & Family';
+  if(/\b(music|radio|concert|hits|vevo|mtv)\b/.test(value))return 'Music';
+  if(/\b(documentary|documentaries|science|history|nature|wildlife|discovery)\b/.test(value))return 'Documentaries';
+  if(/\b(lifestyle|food|cooking|travel|home|garden|fitness|fashion|health)\b/.test(value))return 'Lifestyle';
+  if(/\b(education|learning|school|university)\b/.test(value))return 'Education';
+  if(/\b(faith|religion|religious|christian|church|gospel|islam|spiritual)\b/.test(value))return 'Faith';
+  if(/\b(local|community|regional|municipal)\b/.test(value))return 'Local';
+  if(/\b(entertainment|comedy|drama|reality|series|shows?|variety)\b/.test(value))return 'Entertainment';
+  return 'General';
+}
+function categoryOverview(name,category,country) {
+  const genre=clean(category||'Live TV',50);
+  const place=country==='INT'?'international listings':'the '+(countryNames.get(country)||country)+' lineup';
+  const detail=genre.toLowerCase()==='live tv'||genre.toLowerCase()==='general' ?
+    'a live television channel' : 'a channel listed in the '+genre+' category';
+  return `${name} is ${detail} in ${place}. Open it to see available streams. Exact programme information is shown only when a schedule is supplied.`;
+}
+function channelEntry({name,country,category,logo,provider,epgId,sources=[],providerUrl='',geoRestricted=false,
+  description='',tags=[],is247=false}) {
   name=clean(name,110); country=clean(country,3).toUpperCase();
   if(!name || !country || (country!=='INT' && !countryNames.has(country)))return null;
   const verifiedSources=sources.filter(Boolean);
-  return {id:idOf(country,name),name,country,category:clean(category||'General',50),logo:safeHttps(logo)||'',
-    providers:[provider],epgId:clean(epgId,100),sources:verifiedSources,
+  const genre=clean(category||'General',50);
+  const continuous=is247Channel(name,genre,tags,is247);
+  return {id:idOf(country,name),name,country,category:genre,browseCategory:broadCategory(genre,name,continuous),
+    is247:continuous,description:clean(description,320)||categoryOverview(name,genre,country),
+    logo:safeHttps(logo)||'',providers:[provider],epgId:clean(epgId,100),sources:verifiedSources,
     providerUrl:safeHttps(providerUrl),geoRestricted:Boolean(geoRestricted)};
 }
 function fromFamelack(channels,country) {
@@ -73,7 +107,8 @@ function fromFamelack(channels,country) {
 }
 function fromConfig(config) {
   return config.channels.map(x=>channelEntry({name:x.name,country:x.country||'INT',category:x.category,
-    logo:x.logo,provider:clean(x.provider||'Partner',50),epgId:x.epgId,
+    logo:x.logo,description:x.description||x.summary,tags:x.tags,is247:x.is247===true,
+    provider:clean(x.provider||'Partner',50),epgId:x.epgId,
     sources:Array.isArray(x.sources)?x.sources.map(approvedSource).filter(Boolean):[],
     providerUrl:x.providerUrl,geoRestricted:x.geoRestricted})).filter(Boolean);
 }
@@ -113,6 +148,7 @@ async function getDaddyDirectory() {
       if(typeof logo==='string' && !/^https?:\/\//i.test(logo))logo='https://thedaddy.li/'+logo.replace(/^\/+/, '');
       const watch='https://thedaddy.li/stream/stream-'+numeric+'.php';
       channels.push(channelEntry({name,country,logo,category:item.category||'Live TV',provider:'DaddyLive directory',
+        description:item.description||item.summary||'',tags:item.tags||[],
         providerUrl:watch,sources:permitted?[{type:'iframe',url:watch,label:'DaddyLive player',provider:'DaddyLive',
           verified:false,priority:0}]:[]}));
     }
@@ -139,6 +175,10 @@ function mergeChannels(channels) {
     if(!target.epgId)target.epgId=c.epgId;
     if(!target.providerUrl)target.providerUrl=c.providerUrl;
     target.geoRestricted=target.geoRestricted||c.geoRestricted;
+    target.is247=target.is247||c.is247;
+    if(target.is247)target.browseCategory='24/7';
+    // Prefer explicit provider copy to a generic directory summary after merging.
+    if(target.description.startsWith(target.name+' is ') && !c.description.startsWith(c.name+' is '))target.description=c.description;
     const known=new Set(target.sources.map(s=>s.url));
     for(const source of c.sources)if(!known.has(source.url)){target.sources.push(source);known.add(source.url);}
   }
@@ -184,7 +224,8 @@ function guideFor(c,entries,now=Date.now()) {
   return choices.slice(0,8);
 }
 function publicRow(c,programmes) {
-  return {id:c.id,name:c.name,country:c.country,category:c.category,logo:c.logo,providers:c.providers,
+  return {id:c.id,name:c.name,country:c.country,category:c.category,browseCategory:c.browseCategory,
+    is247:c.is247,description:c.description,logo:c.logo,providers:c.providers,
     geoRestricted:c.geoRestricted,sourceCount:c.sources.length,hasExternal:!!c.providerUrl,
     guide:guideFor(c,programmes)};
 }
@@ -217,17 +258,20 @@ module.exports=function installWebLiveRoutes(app) {
     const country=clean(req.query.country,3).toUpperCase();
     if(!validCountry(country))return res.status(400).json({error:'Select a supported country.'});
     const q=clean(req.query.q,80).toLowerCase();
-    const category=clean(req.query.category,50).toLowerCase();
+    const category=clean(req.query.category,50);
+    if(category && !browseCategories.includes(category))return res.status(400).json({error:'Unsupported category.'});
     const page=Math.max(1,Math.min(100,Number.parseInt(req.query.page,10)||1));
     const limit=48;
     try {
       const catalog=await listCountry(country);
       const playable=String(req.query.playable||'')==='1';
-    const filtered=catalog.channels.filter(c=>(!q||[c.name,c.category,c.providers.join(' ')].join(' ').toLowerCase().includes(q)) &&
-        (!category || c.category.toLowerCase()===category) && (!playable || c.sources.length>0));
+    const filtered=catalog.channels.filter(c=>(!q||[c.name,c.category,c.browseCategory,c.description,c.providers.join(' ')].join(' ').toLowerCase().includes(q)) &&
+        (!category || c.browseCategory===category) && (!playable || c.sources.length>0));
       const chunk=filtered.slice((page-1)*limit,page*limit);
+      const categoryCounts=Object.fromEntries(browseCategories.map(label=>[label,0]));
+      for(const c of catalog.channels)categoryCounts[c.browseCategory]=(categoryCounts[c.browseCategory]||0)+1;
       return res.json({country,page,limit,count:filtered.length,hasMore:page*limit<filtered.length,
-        categories:[...new Set(catalog.channels.map(c=>c.category))].sort().slice(0,100),
+        categories:browseCategories,categoryCounts,
         channels:chunk.map(c=>publicRow(c,catalog.config.programmes)),
         checkedAt:new Date().toISOString(),stale:catalog.stale,partial:catalog.failed,
         fallback:catalog.backup,partnerConfigured:Boolean(process.env.ZORVI_WEB_LIVE_DADDY_API_KEY)});

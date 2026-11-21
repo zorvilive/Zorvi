@@ -7,8 +7,8 @@
 <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261121-web-1">
-<script src="/assets/zorvi-web-live.js?v=20261121-web-1" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261121-web-2">
+<script src="/assets/zorvi-web-live.js?v=20261121-web-2" defer></script>
 </head>
 <body class="zwlt-body">
 <header class="zwlt-header">
@@ -30,18 +30,18 @@
   <div id="zwltGuide" hidden>
     <section class="zwlt-filters" aria-label="Browse channels">
       <div class="zwlt-filter-head"><div><p class="zwlt-overline">THE LIVE TV GUIDE</p><h2>What's on TV</h2></div><button id="zwltRefresh" type="button" class="zwlt-ghost"><span aria-hidden="true">⟳</span> Refresh</button></div>
-      <div class="zwlt-find-row"><label class="zwlt-search" for="zwltSearch"><span aria-hidden="true">⌕</span><input id="zwltSearch" type="search" placeholder="Search channel names, providers or genres" autocomplete="off" spellcheck="false"></label><label class="zwlt-category" for="zwltCategory"><span>Category</span><select id="zwltCategory"><option value="">All categories</option></select></label></div>
-      <div class="zwlt-tabs" role="group" aria-label="Channel filters"><button type="button" data-filter="all" aria-pressed="true">All channels</button><button type="button" data-filter="favorites" aria-pressed="false">★ Favorites</button><button type="button" data-filter="playable" aria-pressed="false">Ready to play</button></div>
+      <div class="zwlt-find-row"><label class="zwlt-search" for="zwltSearch"><span aria-hidden="true">⌕</span><input id="zwltSearch" type="search" placeholder="Search channel names, providers or genres" autocomplete="off" spellcheck="false"></label><div class="zwlt-category-picker" id="zwltCategoryPicker"><button class="zwlt-category-toggle" type="button" id="zwltCategoryButton" aria-controls="zwltCategoryPanel" aria-expanded="false" aria-label="Choose channel category"><span class="zwlt-category-toggle-icon" aria-hidden="true">▤</span><span class="zwlt-category-labels"><small>CATEGORIES</small><strong id="zwltCategoryLabel">All categories</strong></span><span class="zwlt-category-chevron" aria-hidden="true">⌄</span></button><div class="zwlt-category-panel" id="zwltCategoryPanel" role="group" aria-label="Channel categories" hidden></div></div></div>
+      <div class="zwlt-tabs" role="group" aria-label="Channel filters"><button type="button" data-filter="all" aria-pressed="true">All channels</button><button type="button" data-filter="favorites" aria-pressed="false">★ Favorites</button><button type="button" data-filter="playable" aria-pressed="false">Ready to play</button><button type="button" id="zwlt247Shortcut" aria-pressed="false">◉ 24/7 Channels</button></div>
       <div class="zwlt-results"><p id="zwltStatus" role="status" aria-live="polite">Loading your channels…</p><span id="zwltTimeLocal"></span></div>
     </section>
     <section id="zwltViewer" class="zwlt-viewer" hidden aria-labelledby="zwltChannelTitle">
       <div class="zwlt-video-column">
         <div class="zwlt-player-stage" id="zwltStage"><div class="zwlt-player-placeholder" id="zwltPlaceholder"><span aria-hidden="true">✦</span><p>Select a channel to start watching</p></div><video id="zwltVideo" playsinline preload="none" controls hidden></video><div id="zwltIframeHost" hidden></div></div>
-        <div class="zwlt-playback-row"><div class="zwlt-playing"><div class="zwlt-on-air"><span class="zwlt-dot"></span> LIVE CHANNEL</div><h3 id="zwltChannelTitle">Channel name</h3><p id="zwltChannelInfo"></p></div><button id="zwltClosePlayer" type="button" class="zwlt-ghost" aria-label="Close player">✕ Close</button></div>
+        <div class="zwlt-playback-row"><div class="zwlt-playing"><div class="zwlt-on-air"><span class="zwlt-dot"></span> LIVE CHANNEL</div><h3 id="zwltChannelTitle">Channel name</h3><p id="zwltChannelInfo"></p><p id="zwltChannelDescription" class="zwlt-selected-channel-description"></p></div><button id="zwltClosePlayer" type="button" class="zwlt-ghost" aria-label="Close player">✕ Close</button></div>
         <div class="zwlt-sources"><label for="zwltSource">Playback source</label><select id="zwltSource" aria-label="Choose streaming source"></select><button id="zwltRetry" class="zwlt-ghost" type="button">Try again</button><a id="zwltExternal" href="#" target="_blank" rel="noopener noreferrer" hidden>Open provider ↗</a></div>
         <p class="zwlt-player-notice" id="zwltPlaybackStatus" role="status">Choose a channel to begin.</p>
       </div>
-      <aside class="zwlt-onnow"><h3>On this channel</h3><p id="zwltNowTitle">Programme information unavailable</p><div class="zwlt-progress"><span id="zwltProgress"></span></div><div class="zwlt-now-time" id="zwltNowTime"></div><div class="zwlt-upnext"><span>UP NEXT</span><p id="zwltNextTitle">No verified schedule available</p></div><p class="zwlt-guide-disclosure">Programme details appear when a compatible guide is supplied. Channel availability varies by provider and region.</p></aside>
+      <aside class="zwlt-onnow"><h3>On this channel</h3><p id="zwltNowTitle">Channel overview</p><div class="zwlt-progress"><span id="zwltProgress"></span></div><div class="zwlt-now-time" id="zwltNowTime"></div><p class="zwlt-now-description" id="zwltNowDescription">Select a channel to learn more about its programming.</p><div class="zwlt-upnext"><span>UP NEXT</span><p id="zwltNextTitle">No verified schedule available</p></div><p class="zwlt-guide-disclosure">Programme details appear when a compatible guide is supplied. Channel availability varies by provider and region.</p></aside>
     </section>
     <section class="zwlt-guide-area" aria-label="TV guide">
       <div class="zwlt-guide-title"><div><p class="zwlt-overline">BROWSE THE LINEUP</p><h2>Channel guide <span class="zwlt-live-pill"><span class="zwlt-dot"></span> LIVE</span></h2></div><span id="zwltCount" class="zwlt-guide-count"></span></div>

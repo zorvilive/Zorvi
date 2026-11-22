@@ -787,3 +787,13 @@ html.zorvi-tv .tv-tools .tv-donate-link:focus-visible {
   background:#633995; border-color:#e9c9ff;
   outline:2px solid #fff; outline-offset:2px;
 }
+
+/* Narrow TV screens: compact icon-only Donate, still focusable by remote. */
+@media(max-width:1500px) {
+  html.zorvi-tv .tv-tools .tv-donate-link {
+    font-size:0; width:calc(2.8 * var(--u)); padding:0;
+  }
+  html.zorvi-tv .tv-tools .tv-donate-link::before {
+    content:"♡"; font-size:max(18px,calc(1.8 * var(--u))); line-height:1;
+  }
+}

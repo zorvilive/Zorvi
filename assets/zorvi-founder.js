@@ -130,6 +130,12 @@
     showHomeBanner();
     showProfileBadge();
     applyTheme();
+    // Appearance Studio can finish its own asynchronous sync after this addon.
+    // Keep the preview active without overwriting the user's saved preferences.
+    const root = document.documentElement;
+    new MutationObserver(() => {
+      if (themeOn() && !root.classList.contains('zui-active')) root.classList.add('zui-active');
+    }).observe(root, { attributes:true, attributeFilter:['class'] });
     waitForThemeCard();
     window.addEventListener('zorvi:appearance-changed',()=>{
       if(themeOn())requestAnimationFrame(()=>document.documentElement.classList.add('zui-active'));

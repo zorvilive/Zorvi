@@ -20,7 +20,7 @@
     };
     if (holder) {
       const trigger = makeTrigger('zrequest-trigger', '✦ Request a Title');
-      const next = holder.querySelector('.zhelp-toggle, .zchristmas-help-link');
+      const next = holder.querySelector('.zhelp-donate, .zhelp-toggle, .zchristmas-help-link');
       if (next) holder.insertBefore(trigger,next);
       else holder.append(trigger);
     }

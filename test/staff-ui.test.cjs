@@ -24,9 +24,9 @@ function mockPage(pageHtml,url,script){
     calls.push({path,method,body:options.body?JSON.parse(options.body):null});
     let body={},status=200;
     if(path==='/api/staff/me'){
-      body={role:'owner',owner:true,permissions:['repair','support','playback','community','homepage','playlist','request','general','announcements','audit','team']};
+      body={role:'owner',owner:true,permissions:['repair','support','playback','community','homepage','playlist','request','general','audit','team']};
     } else if(path==='/api/staff/dashboard'){
-      body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[item],overdue:1,pending_requests:4};
+      body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[item],overdue:1,new_reports:1,pending_requests:4};
     } else if(path.startsWith('/api/staff/cases?')){
       body={cases:[item],page:1,pages:1,total:1};
     } else if(path==='/api/staff/cases'&&method==='POST'){
@@ -41,8 +41,6 @@ function mockPage(pageHtml,url,script){
       body={requests:[{id:'24',media_type:'tv',title:'Example series',status:'pending',note:'Season 2',created_at:1795380000000,requester_email:'member@example.test',case_id:null}],page:1,pages:1,total:1};
     } else if(path.startsWith('/api/staff/playback?')){
       body={providers:[{provider:'cinesrc',device:'fire_tv',attempts:5,confirmed_starts:3,provider_errors:1,reported_failures:1,retries:1}]};
-    } else if(path==='/api/staff/announcements'&&method==='GET'){
-      body={drafts:[]};
     } else if(path==='/api/staff/audit'){
       body={events:[{id:'1',actor_email:'owner@example.test',action:'case_created',target_id:'52',detail:'support',at_ms:1795380000000}]};
     } else if(path==='/api/staff/my-reports'){
@@ -67,11 +65,14 @@ test('Staff UI boots, paints action metrics and navigates specialist queues',asy
     await wait(70);
     assert.equal(w.document.getElementById('metricOpen').textContent,'2');
     assert.equal(w.document.getElementById('metricUrgent').textContent,'2');
+    assert.equal(w.document.getElementById('metricOverdue').textContent,'1');
+    assert.equal(w.document.getElementById('viewAnnouncements'),null);
+    assert.equal(w.document.querySelector('[data-view="announcements"]'),null);
     assert.match(w.document.getElementById('dashboardCases').textContent,/Account login on Fire TV/);
     assert.ok(calls.some(c=>c.path==='/api/staff/me'));
-    const button=w.document.querySelector('[data-queue="support"]');button.click();
+    const button=w.document.querySelector('[data-source="member_report"]');button.click();
     await wait(30);
-    assert.equal(w.document.getElementById('caseType').value,'support');
+    assert.equal(w.document.getElementById('caseOrigin').value,'member_report');
     assert.equal(w.document.getElementById('viewCases').hidden,false);
     assert.match(w.document.getElementById('caseList').textContent,/Account login on Fire TV/);
     const requests=w.document.querySelector('[data-view="requests"]');requests.click();

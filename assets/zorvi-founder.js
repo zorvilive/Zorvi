@@ -41,6 +41,69 @@
     script.onerror = () => { cosmosRequested = false; script.remove(); };
     document.head.append(script);
   }
+  // Render-only Founder countdown concept. The server's event deadline is
+  // authoritative; this clock never grants or extends OG eligibility.
+  const founderCountdowns=new Set();
+  let founderCountdownTicker=null;
+  const founderDeadline=()=>Number.isFinite(Number(state?.ends_at))
+    ? Number(state.ends_at) : endsAt;
+  function updateFounderCountdowns(){
+    const remaining=Math.max(0,Math.ceil((founderDeadline()-Date.now())/1000));
+    if(!remaining){
+      founderCountdowns.forEach(node=>node.remove());
+      founderCountdowns.clear();
+      if(founderCountdownTicker!==null){
+        clearInterval(founderCountdownTicker);
+        founderCountdownTicker=null;
+      }
+      // The promotional registration offer disappears at the real deadline.
+      $('zf-auth-promo')?.remove();
+      if(!isOwner()&&!isDemo())$('zf-promo')?.remove();
+      return;
+    }
+    const hours=Math.floor(remaining/3600);
+    const minutes=Math.floor((remaining%3600)/60);
+    const seconds=remaining%60;
+    const values={hours,minutes,seconds};
+    for(const node of founderCountdowns){
+      if(!node.isConnected){founderCountdowns.delete(node);continue;}
+      for(const unit of ['hours','minutes','seconds']){
+        const target=node.querySelector('[data-zf-unit="'+unit+'"]');
+        if(target)target.textContent=String(values[unit]).padStart(2,'0');
+      }
+    }
+    if(!founderCountdowns.size&&founderCountdownTicker!==null){
+      clearInterval(founderCountdownTicker);founderCountdownTicker=null;
+    }
+  }
+  function mountFounderCountdown(parent){
+    // Always preview on .onrender first; .live remains untouched.
+    if(!isRenderPreview||!parent||parent.querySelector('.zf-event-countdown'))return;
+    if(Date.now()<startsAt||Date.now()>=founderDeadline())return;
+    const block=make('div','zf-event-countdown',
+      '<div class="zf-event-countdown-top"><span class="zf-event-spark" aria-hidden="true">✦</span>'+
+      '<span>FOUNDER ACCESS CLOSES IN</span><span class="zf-event-mini">NOV 23 · 12 AM PT</span></div>'+
+      '<div class="zf-event-countdown-units" aria-hidden="true">'+
+      '<span class="zf-event-tile"><strong data-zf-unit="hours">00</strong><small>HOURS</small></span>'+
+      '<i class="zf-event-separator">:</i>'+
+      '<span class="zf-event-tile"><strong data-zf-unit="minutes">00</strong><small>MINS</small></span>'+
+      '<i class="zf-event-separator">:</i>'+
+      '<span class="zf-event-tile"><strong data-zf-unit="seconds">00</strong><small>SECS</small></span></div>'+
+      '<p class="zf-event-countdown-note">Your OG Founder badge is permanent if earned before the deadline.</p>');
+    block.setAttribute('role','timer');
+    block.setAttribute('aria-label','Founder promotion ends at midnight Pacific time, November 23, 2026');
+    block.setAttribute('aria-live','off');
+    parent.append(block);
+    founderCountdowns.add(block);
+    updateFounderCountdowns();
+    if(founderCountdownTicker===null)
+      founderCountdownTicker=setInterval(updateFounderCountdowns,1000);
+    window.addEventListener('pagehide',()=>{
+      if(founderCountdownTicker!==null){
+        clearInterval(founderCountdownTicker);founderCountdownTicker=null;
+      }
+    },{once:true});
+  }
   function showRegistrationBanner() {
     if (location.pathname !== '/register' || Date.now() < startsAt || Date.now() >= endsAt) return;
     const card = document.querySelector('.auth-card');
@@ -50,6 +113,7 @@
       '<small>✦ NOVEMBER 22 ONLY · FOUNDER EDITION</small><strong>Unlock your permanent OG status</strong>' +
       '<p>Create your Zorvi account today to receive the <em>OG Founder badge</em>, golden profile effects and the <em>exclusive Founder theme</em>. Yours to keep forever.</p>');
     card.insertBefore(banner,target);
+    mountFounderCountdown(banner);
   }
   function showHomeBanner() {
     const main = $('mainContent');
@@ -67,6 +131,7 @@
       '<span>'+desc+'</span></div></div>' +
       '<a href="'+(ownerText?'/profile':'/register')+'">'+(ownerText?'View my rewards':'Claim Founder rewards')+'</a>');
     main.insertBefore(banner,main.firstChild);
+    mountFounderCountdown(banner);
   }
   function showProfileBadge() {
     if (!location.pathname.startsWith('/profile') || (!isOwner() && !isDemo())) return;

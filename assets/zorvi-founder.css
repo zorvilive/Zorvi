@@ -723,3 +723,147 @@ html.zui-founder-theme .hero .hero-counter{z-index:3}
     animation:none!important;
   }
 }
+
+
+/* FOUNDER EVENT COUNTDOWN — Render preview only. The markup is injected
+   exclusively on .onrender, leaving the production campaign unchanged. */
+.zf-event-countdown{
+  position:relative;
+  flex:0 1 249px;
+  min-width:224px;
+  align-self:center;
+  padding:11px 12px 10px;
+  color:#fff2d1;
+  border:1px solid rgba(244,200,125,.55);
+  border-radius:14px;
+  background:
+    radial-gradient(ellipse at 50% -35%,rgba(252,216,147,.24),transparent 74%),
+    linear-gradient(130deg,rgba(62,41,37,.97),rgba(22,24,39,.98));
+  box-shadow:inset 0 1px rgba(255,243,191,.15),0 6px 23px rgba(0,0,0,.20),0 0 26px rgba(223,159,85,.12);
+  overflow:hidden;
+  isolation:isolate;
+}
+.zf-event-countdown::before{
+  content:"";
+  position:absolute;
+  width:135px;height:135px;top:-98px;right:-46px;
+  border:1px solid rgba(249,217,143,.23);
+  border-radius:50%;
+  box-shadow:0 0 0 18px rgba(241,191,121,.04);
+  pointer-events:none;
+}
+.zf-event-countdown-top{
+  display:flex;
+  gap:5px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  color:#efd29f;
+  font-size:8.1px;
+  line-height:1.5;
+  letter-spacing:.105em;
+  font-weight:900;
+}
+.zf-event-countdown-top .zf-event-spark{
+  color:#fff0b9;font-size:11px;
+  filter:drop-shadow(0 0 6px rgba(255,192,86,.65));
+  animation:zf-countdown-spark 3.5s ease-in-out infinite alternate;
+}
+.zf-event-mini{
+  color:#cbb596;
+  font-size:7.3px;
+  letter-spacing:.06em;
+  font-weight:750;
+  margin-left:auto;
+  white-space:nowrap;
+}
+.zf-event-countdown-units{
+  display:flex;align-items:center;justify-content:center;
+  gap:6px;margin:8px 0 6px;
+}
+.zf-event-countdown .zf-event-tile{
+  flex:0 0 56px;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:6px 4px 5px;
+  border:1px solid rgba(230,190,120,.35);
+  border-radius:9px;
+  background:linear-gradient(160deg,rgba(236,176,91,.17),rgba(23,23,43,.78));
+  box-shadow:inset 0 1px rgba(255,236,185,.10);
+}
+.zf-event-countdown .zf-event-tile strong{
+  font:800 24px/1.04 Outfit,'DM Sans',system-ui,sans-serif;
+  letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;
+  color:#ffe7b2;
+  text-shadow:0 0 12px rgba(241,184,82,.36);
+}
+.zf-event-countdown .zf-event-tile small{
+  margin:3px 0 0;
+  color:#cbb9a0;
+  font-size:7px;
+  letter-spacing:.09em;
+  font-weight:800;
+}
+.zf-event-separator{
+  font:800 20px/1.1 Outfit,system-ui,sans-serif;
+  font-style:normal;
+  color:#eac48a;
+  margin-top:-12px;
+}
+.zf-event-countdown-note{
+  margin:0!important;
+  color:#ccb9a4!important;
+  text-align:center;
+  line-height:1.45!important;
+  font-size:9px!important;
+}
+.zf-auth-promo .zf-event-countdown{
+  width:100%;max-width:310px;margin-top:14px;
+  margin-inline:auto;
+}
+.zf-auth-promo .zf-event-countdown .zf-event-countdown-top{font-size:8.5px}
+.zf-promo > .zf-event-countdown{margin-block:0}
+@keyframes zf-countdown-spark{
+  from{opacity:.6;filter:drop-shadow(0 0 3px rgba(255,192,86,.25))}
+  to{opacity:1;filter:drop-shadow(0 0 10px rgba(255,207,121,.85))}
+}
+@media(max-width:790px){
+  .zf-promo .zf-event-countdown{
+    flex:1 1 220px;
+    max-width:100%;
+  }
+}
+@media(max-width:650px){
+  .zf-promo .zf-event-countdown{width:100%;flex-basis:100%;max-width:none}
+  .zf-event-countdown{padding:11px 9px}
+  .zf-event-mini{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .zf-event-countdown .zf-event-spark{animation:none!important}
+}
+
+
+/* Keep the timer's tiny labels independent of the homepage promo span rules. */
+.zf-promo .zf-event-countdown .zf-event-countdown-top > span{
+  display:inline;
+  font-size:8.1px;
+  font-weight:900;
+  color:#efd29f;
+  margin:0;
+}
+.zf-promo .zf-event-countdown .zf-event-countdown-top .zf-event-mini{
+  font-size:7.3px;
+  color:#cbb596;
+  margin-left:auto;
+}
+.zf-promo .zf-event-countdown .zf-event-countdown-top .zf-event-spark{
+  font-size:11px;
+  color:#fff0b9;
+}
+.zf-promo .zf-event-countdown .zf-event-tile strong{
+  display:block;
+  margin:0;
+  font-size:24px;
+}

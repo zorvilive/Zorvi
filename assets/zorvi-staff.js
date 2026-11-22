@@ -242,7 +242,7 @@
     vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest'};
   function policyInput(){
     const media_type=$('policyType').value,media_id=$('policyId').value.trim();
-    if(!/^[1-9]\\d{0,9}$/.test(media_id)||Number(media_id)>2147483647)
+    if(!/^[1-9]\d{0,9}$/.test(media_id)||Number(media_id)>2147483647)
       throw Error('Enter the TMDB numeric movie or TV series ID.');
     const season=media_type==='movie'?0:Number($('policySeason').value);
     const episode=media_type==='movie'?0:Number($('policyEpisode').value);

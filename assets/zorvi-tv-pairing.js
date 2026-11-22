@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   // OnRender-only trial: keep the existing live domain pairing unchanged.
-  if (location.hostname === 'zorvi.onrender.com') return;
+  if (location.hostname === 'zorvi.onrender.com' || location.hostname === 'zorvi.live') return;
   const isApp = /\bZorviTV\//i.test(navigator.userAgent);
   const $ = id => document.getElementById(id);
   const noop = () => {};

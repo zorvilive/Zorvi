@@ -84,7 +84,7 @@ let currentEpisode = 1;
   // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
   // player must not add browser-history entries there. Silk and other browsers keep them.
   const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
-  const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [] };
+  const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [], hindiCinema: [] };
   let catalogRevision = 0;
   const preferencesKey = 'zorvi:tv:preferences-v1';
   const recentKey = 'zorvi:tv:recent-v1';
@@ -516,6 +516,9 @@ let currentEpisode = 1;
     shelves.replaceChildren(
       shelf('Popular for your region', catalog.regional, status),
       shelf('In your chosen language', catalog.languageTitles, status),
+      ...((preferences?.language==='hi' || preferences?.region==='IN')
+        ? [shelf('Hindi Cinema', catalog.hindiCinema, 'Hindi-language films · source availability varies')]
+        : []),
       shelf('Trending', catalog.trending, status),
       shelf('Movies', catalog.movies, status),
       shelf('Series', catalog.series, status)
@@ -652,6 +655,20 @@ let currentEpisode = 1;
           for (const item of catalog[name]) byTitle.set(titleKey(item),item);
         } catch {}
       }));
+    }
+    if (revision !== catalogRevision) return;
+    // Only display Hindi cinema when Hindi is chosen or the TV country is India.
+    // Pull true Hindi originals (not merely Hindi-translated film descriptions).
+    catalog.hindiCinema = [];
+    if (preferences?.language==='hi' || preferences?.region==='IN') {
+      try {
+        const hindi=await api('/api/browse/movies?language=hi&page=1&sort=popular');
+        if(revision !== catalogRevision) return;
+        catalog.hindiCinema=(Array.isArray(hindi.results)?hindi.results:[])
+          .filter(row=>row.original_language==='hi')
+          .map(row=>catalogTitle(row,'movie')).filter(Boolean);
+        for(const item of catalog.hindiCinema) byTitle.set(titleKey(item),item);
+      }catch(err){console.warn('Hindi cinema discovery unavailable:',err.message);}
     }
     if (revision !== catalogRevision) return;
     catalogLoading = false;

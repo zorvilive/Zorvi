@@ -19,6 +19,27 @@ let detailMode=false;
 let page='home',featured=null,currentDetail=null,currentDetails=null,currentSeason=1,currentEpisode=1,currentTab='overview',currentUser=null,authReady=false,searchToken=0,searchTimer=null,toastTimer=null,detailToken=0,loginMode='login',savedBusy=false,accountBusy=false,returnFocus=null,episodeRequestVersion=0;
 const escapeHTML=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fallback='/assets/hero.webp';
+// Hindi cinema is a locale-targeted rail, not a default English collection.
+// Use the site's existing explicit language/region choices. Browser locale is
+// only a fallback, and a saved English choice overrides Hindi browser defaults.
+function filmLocalePreferences() {
+  let saved = null, liveCountry = '';
+  try {
+    const value = JSON.parse(localStorage.getItem('zorvi:tv:preferences-v1') || 'null');
+    if (value && typeof value === 'object') saved = value;
+    liveCountry = String(localStorage.getItem('zorvi-live-tv-country') || '').toUpperCase();
+  } catch (_) { /* Private/incognito storage is optional. */ }
+  const browserLocale = String(navigator.language || 'en-US');
+  const parts = browserLocale.replace('_','-').split('-');
+  const language = String(saved?.language || parts[0] || 'en').toLowerCase();
+  const region = String(saved?.region || parts.find(part => /^[A-Z]{2}$/.test(part)) || '').toUpperCase();
+  return {language, region, liveCountry};
+}
+function showHindiCinema() {
+  const {language,region,liveCountry} = filmLocalePreferences();
+  return language === 'hi' || ['IN','FJ'].includes(region) || ['IN','FJ'].includes(liveCountry);
+}
+
 const HERO_VARIANTS=['nebula','aurora','supernova','midnight'];
 let heroRotationTimer=0;
 let lastHeroHourKey='';
@@ -186,7 +207,8 @@ async function loadPersonalRecommendations(force=false){
 }
 
 function renderRails(){
-  const discoveryPool=[...new Map([...recommendationState.candidates,...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>row.items)].map(item=>[item.id,item])).values()]
+  const relevantCurated=catalog.curated.filter(row=>row.id!=='hindi-cinema'||showHindiCinema());
+  const discoveryPool=[...new Map([...recommendationState.candidates,...catalog.trending,...catalog.movies,...catalog.series,...relevantCurated.flatMap(row=>row.items)].map(item=>[item.id,item])).values()]
     .filter(item=>item?.image&&!recommendationState.watched.has(item.id)&&!recommendationState.hidden.has(item.id));
   const personalRows=recommendationState.active?[{
     id:'because-watched',title:'BECAUSE YOU WATCHED',description:'Suggestions inspired by your viewing history and saved titles',
@@ -204,7 +226,7 @@ function renderRails(){
     {id:'anime',title:'ANIMATION & BEYOND',description:'Step into another universe',items:catalog.anime}
   ];
   const holiday=catalog.curated.find(row=>row.id==='christmas');
-  const extra=catalog.curated.filter(row=>row.id!=='christmas');
+  const extra=relevantCurated.filter(row=>row.id!=='christmas');
   const list=[...(holiday?[holiday]:[]), ...personalRows.filter(row=>row.items.length), ...defaults.slice(0,2),
     ...extra.slice(0,4), ...defaults.slice(2), ...extra.slice(4)];
   const rails=$('rails');rails.replaceChildren();
@@ -306,6 +328,12 @@ const browseGenres = {
 const browseState={kind:null,page:0,totalPages:0,totalResults:0,busy:false,seed:0,requestId:0,seen:new Set(),abort:null};
 function isFullBrowse(name=page){return Object.prototype.hasOwnProperty.call(browseGenres,name)}
 function configureBrowseFilters(kind){
+  const languageControl=$('zorviMovieLanguage');
+  if (languageControl) {
+    const visible=kind==='movies' && showHindiCinema();
+    languageControl.hidden=!visible;
+    if (!visible && $('movieLanguageFilter')) $('movieLanguageFilter').value='';
+  }
   const select=$('genreFilter'), prior=select.value;
   select.replaceChildren(new Option('All genres',''));
   for(const [id,label] of browseGenres[kind]) select.append(new Option(label,String(id)));
@@ -343,7 +371,9 @@ async function loadBrowseChunk(reset=false){
     browseState.seed=Math.floor(Math.random()*999999);
     const [eyebrow,title,desc]=catalogDescriptions[page];
     $('catalogEyebrow').textContent=eyebrow;$('catalogTitle').textContent=title;
-    $('catalogDesc').textContent=desc;
+    const hindi=page==='movies' && $('movieLanguageFilter')?.value==='hi';
+    $('catalogTitle').textContent=hindi?'Hindi Movies':title;
+    $('catalogDesc').textContent=hindi?'Explore films originally produced in Hindi · playback depends on your streaming sources':desc;
     $('catalogGrid').innerHTML='<div class="browse-loading"><span class="catalog-spinner" aria-hidden="true"></span><strong>Searching the Zorvi universe…</strong><span>Finding more stories for you</span></div>';
     $('catalogCount').textContent='Discover thousands of titles';
     $('catalogPageLabel').textContent='';$('catalogPagination').hidden=true;
@@ -356,7 +386,8 @@ async function loadBrowseChunk(reset=false){
   setBrowseBusy(true);
   const query=new URLSearchParams({
     genre:$('genreFilter').value,year:$('yearFilter').value,
-    sort:$('sortFilter').value,seed:String(browseState.seed)
+    sort:$('sortFilter').value,seed:String(browseState.seed),
+    ...(kind==='movies' ? {language:$('movieLanguageFilter')?.value||''} : {})
   });
   try{
     // Three TMDB pages per batch means ~60 posters and several full rows.
@@ -697,8 +728,26 @@ async function submitLogin(event){event.preventDefault();if(accountBusy)return;c
 async function logout(){if(accountBusy)return;accountBusy=true;try{await api('/api/auth/logout',{method:'POST'});currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();applyLayout();clearRecommendations();updateAccountView();closeOverlay('accountOverlay');notify('Signed out')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false}}
 async function initSession(){try{const result=await api('/api/auth/me');if(result.user?.email){currentUser=result.user;await syncWatchlist()}else{currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i))}authReady=true;updateAccountView();updateSaves();applyLayout();void loadPersonalRecommendations(true)}catch(e){authReady=false;notify('Account connection unavailable. Check your local server.');console.warn(e)}}
 async function loadCatalog(){const names=['trending','movies','series','anime'];const results=await Promise.allSettled(names.map(async name=>{const json=await api(`/api/${name}`);return (json.results||[]).map(raw=>normalize(raw,name)).filter(Boolean)}));let count=0;results.forEach((result,i)=>{if(result.status==='fulfilled'){catalog[names[i]]=result.value;count++}else console.warn('Catalog',names[i],result.reason)});if(count){renderRails();void loadCollections();const first=pickFeaturedFilmForHour() || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first&&!detailMode){displayHero(first);lastHeroHourKey=heroHourKey();}scheduleFeaturedFilmRotation();const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
+function installMovieLanguageFilter(){
+  // Put Hindi alongside existing genre/year/sort filters. Keep other site files intact.
+  const filters=$('filters');
+  if (!filters || $('movieLanguageFilter')) return;
+  const label=document.createElement('label');
+  label.id='zorviMovieLanguage';
+  label.append(document.createTextNode('Language '));
+  const select=document.createElement('select');
+  select.id='movieLanguageFilter';
+  select.setAttribute('aria-label','Movie language');
+  select.append(new Option('All languages',''),new Option('Hindi (हिन्दी)','hi'));
+  label.append(select);
+  select.addEventListener('change',refreshFullCatalog);
+  const year=$('yearFilter')?.closest('label');
+  if(year)filters.insertBefore(label,year); else filters.append(label);
+  label.hidden=page!=='movies' || !showHindiCinema();
+  if (!label.hidden && filmLocalePreferences().language==='hi') select.value='hi';
+}
 function populateYears(){const select=$('yearFilter');const current=new Date().getFullYear();for(let y=current;y>=1970;y--){const opt=document.createElement('option');opt.value=String(y);opt.textContent=String(y);select.append(opt)}}
-function wire(){if($('seasonExplore'))$('seasonExplore').addEventListener('click',()=>{$('rail-christmas')?.scrollIntoView({behavior:'smooth',block:'start'});});
+function wire(){installMovieLanguageFilter();if($('seasonExplore'))$('seasonExplore').addEventListener('click',()=>{$('rail-christmas')?.scrollIntoView({behavior:'smooth',block:'start'});});
   $('comingSoonRetry').addEventListener('click',loadComingSoon);
   const more = $('navMore');
   document.addEventListener('click', event => {
@@ -751,7 +800,13 @@ function boot(){populateYears();syncView();applyLayout();wire();guestSaved().for
       : $('openSearch');
   }
 }
-window.addEventListener('storage',event=>{if(event.key===layoutStorageKey(currentUser))applyLayout();});
+window.addEventListener('storage',event=>{
+  if(event.key===layoutStorageKey(currentUser))applyLayout();
+  if(['zorvi:tv:preferences-v1','zorvi-live-tv-country'].includes(event.key)) {
+    renderRails();
+    if(isFullBrowse()) {configureBrowseFilters(page);void loadBrowseChunk(true);}
+  }
+});
 window.addEventListener('focus',()=>{
   if(currentUser&&Date.now()-recommendationState.loadedAt>4*60*1000)void loadPersonalRecommendations(true);
 });

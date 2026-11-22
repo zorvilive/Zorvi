@@ -17,6 +17,9 @@ const featuredTv = (genre, extra = {}) => ({ with_genres: genre, sort_by: 'popul
   'first_air_date.lte': releaseMax(), 'vote_count.gte': 80,
   include_adult: 'false', ...extra });
 const collectionSpecs = [
+  ['hindi-cinema', 'HINDI CINEMA', 'Discover Hindi-language films · video availability depends on your sources',
+    'movie', '/discover/movie', { with_original_language:'hi', include_adult:'false',
+      sort_by:'popularity.desc', 'primary_release_date.lte':releaseMax() }],
   ['space', 'BEYOND THE STARS', 'Big-screen worlds beyond our own', 'movie', '/discover/movie', featuredMovie('878')],
   ['thrillers', 'ONE MORE TWIST', 'Tense stories and impossible choices', 'movie', '/discover/movie', featuredMovie('53|9648')],
   ['comedy', 'A REASON TO LAUGH', 'Good company, great comedy', 'movie', '/discover/movie', featuredMovie('35')],
@@ -61,9 +64,27 @@ async function christmasCollection() {
     description:'The festive film collection · Christmas favourites and winter magic',
     type:'movie', seasonal:true, results:result };
 }
+async function requestedAnimationCollection() {
+  // Helluva Boss has TMDB TV id 289892. Never invent a video source here:
+  // this is catalogue information only, using the same title detail player flow.
+  const detail = await tmdb('/tv/289892');
+  if (String(detail.name || '').trim().toLowerCase() !== 'helluva boss') {
+    throw new Error('Helluva Boss TMDB identity mismatch');
+  }
+  let related=[];
+  try {
+    const payload=await tmdb('/tv/289892/similar', {include_adult:'false'});
+    related=Array.isArray(payload.results)?payload.results:[];
+  } catch (e) { console.warn('Related animated shows unavailable:',e.message); }
+  const results=verifiedItems({results:[detail,...related]},'tv');
+  return {id:'requested-animation',title:'REQUESTED: HELLUVA BOSS & MORE',
+    description:'Requested animated series · catalogue entries do not guarantee playback',
+    type:'tv',results};
+}
 async function buildCollections() {
   const results = await Promise.allSettled([
     christmasCollection(),
+    requestedAnimationCollection(),
     ...collectionSpecs.map(async ([id,title,description,type,endpoint,params]) => ({
       id,title,description,type,results:verifiedItems(await tmdb(endpoint,params),type)
     }))
@@ -152,12 +173,15 @@ app.get('/api/browse/:kind', async (req,res) => {
   const year = req.query.year === undefined || req.query.year === '' ? 0 : Number(req.query.year);
   const sort = String(req.query.sort || 'popular');
   const seed = req.query.seed === undefined ? 0 : Number(req.query.seed);
+  // Explicit language filter is available only for the Movies catalogue.
+  const language = String(req.query.language || '');
   const yearLimit = new Date().getUTCFullYear() + 1;
   if (!Number.isSafeInteger(page) || page < 1 || page > 500 ||
       !Number.isSafeInteger(genre) || (genre && !browseGenres[kind].has(genre)) ||
       !Number.isSafeInteger(year) || (year && (year < 1900 || year > yearLimit)) ||
       !['popular','rating','new','az','surprise'].includes(sort) ||
-      !Number.isSafeInteger(seed) || seed < 0 || seed > 999999) {
+      !Number.isSafeInteger(seed) || seed < 0 || seed > 999999 ||
+      !['','hi'].includes(language) || (language && kind !== 'movies')) {
     return res.status(400).json({error:'Invalid catalog filters'});
   }
   const isMovie = kind === 'movies';
@@ -171,10 +195,11 @@ app.get('/api/browse/:kind', async (req,res) => {
     params.with_genres = kind === 'anime' ? [16, genre].filter((v,i,a)=>v && a.indexOf(v)===i).join(',') : String(genre);
   }
   if (kind === 'anime') params.with_original_language='ja';
+  if (language === 'hi') params.with_original_language='hi';
   if (year) params[isMovie?'primary_release_year':'first_air_date_year'] = String(year);
   if (sort === 'rating') params['vote_count.gte'] = isMovie ? 100 : 60;
   if (sort === 'new') params[isMovie?'primary_release_date.lte':'first_air_date.lte'] = new Date().toISOString().slice(0,10);
-  const key = JSON.stringify({kind,page,genre,year,sort,seed:sort==='surprise'?seed:0});
+  const key = JSON.stringify({kind,page,genre,year,sort,language,seed:sort==='surprise'?seed:0});
   try {
     const payload = await cachedBrowse(key, async () => {
       let actualPage = page, result;

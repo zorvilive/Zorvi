@@ -55,6 +55,7 @@
       <a href="/lists">Shared Lists</a>
       <a href="/friends">✦ Friends &amp; Watch Together</a>
       <a href="/?request=1" data-zrequest-open class="zrequest-more-link" aria-haspopup="dialog" aria-controls="zrequest-dialog">✦ Request a Title</a>
+      <a href="/support" class="zorvi-more-donate" aria-label="Donate to support Zorvi">♡ Donate</a>
       <a href="/help">Help Center</a>
     </div>`;
 

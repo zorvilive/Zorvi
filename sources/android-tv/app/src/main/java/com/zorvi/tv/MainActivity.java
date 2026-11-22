@@ -203,6 +203,19 @@ public final class MainActivity extends Activity {
         immersive();
     }
 
+    // Fire OS occasionally gives hardware focus to the Activity rather than GeckoView.
+    // Restore engine focus before forwarding D-pad/Select through the normal Android path.
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        final int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN ||
+            key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
+            key == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (view != null && !view.hasFocus()) view.requestFocus();
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     @Override public void onBackPressed() {
         if (view == null) { super.onBackPressed(); return; }
         long now = SystemClock.uptimeMillis();

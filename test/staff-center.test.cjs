@@ -15,8 +15,8 @@ function setup(){
     if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:'support'}],rowCount:1};
-    if(sql.includes('SELECT COUNT(*) FROM zorvi_staff_cases'))return {rows:[{count:0}],rowCount:1};
     if(sql.includes('INSERT INTO zorvi_staff_cases'))return {rows:[{id:'52'}],rowCount:1};
+    if(sql.trimStart().startsWith('SELECT COUNT(*) FROM zorvi_staff_cases'))return {rows:[{count:0}],rowCount:1};
     return {rows:[],rowCount:0};
   }
   const requireUser=(req,res,next)=>req.user?next():res.status(401).json({error:'Please sign in'});

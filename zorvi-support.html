@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c0a1a">
+<meta name="description" content="Optional one-time tips to support Zorvi. Checkout is securely processed by Stripe.">
+<title>Support Zorvi — Optional Tips</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--txt:#f6f1ff;--muted:#b8abc9;--line:#39304d;--purple:#af7af9}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 72% 0%,#3e2455 0%,transparent 45%),radial-gradient(ellipse at 5% 92%,#133049 0%,transparent 45%),#0b0a16;color:var(--txt);font:15px/1.6 "DM Sans",system-ui,sans-serif}
+a{color:inherit}
+header{width:min(1080px,calc(100% - 40px));margin:auto;padding:26px 0;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{text-decoration:none;display:flex;align-items:center;gap:9px;font:800 22px "Outfit",sans-serif;letter-spacing:.07em}
+.mark{color:#cba4ff;font-size:33px}
+.back{color:#d5c5e8;text-decoration:none;font-size:13px;font-weight:700;border:1px solid #625073;padding:8px 16px;border-radius:99px}
+.back:hover{border-color:#c49cff;color:white}
+main{width:min(990px,calc(100% - 36px));margin:6vh auto 50px;display:grid;grid-template-columns:1fr minmax(320px,.85fr);gap:clamp(25px,5vw,70px);align-items:center}
+.eyebrow{font-size:11px;letter-spacing:.19em;font-weight:800;color:#d1afff}
+h1{font:800 clamp(36px,5.3vw,66px)/1.05 "Outfit",sans-serif;letter-spacing:-.045em;margin:12px 0 20px}
+h1 em{font-style:normal;background:linear-gradient(90deg,#dcb7ff,#87deed);background-clip:text;color:transparent}
+.lead{color:#cec0dd;font-size:16px;max-width:510px}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.tag{border:1px solid #57446c;border-radius:99px;background:#ffffff07;padding:8px 12px;color:#d6cae7;font-size:12px}
+.card{border:1px solid #6e518c;box-shadow:0 28px 80px #040309a8,0 0 90px #8953d015;border-radius:28px;background:linear-gradient(145deg,#211632 0%,#151626 55%,#161426 100%);padding:clamp(24px,4vw,37px)}
+.card h2{margin:2px 0 4px;font:750 25px "Outfit",sans-serif}
+.helper{color:#c1b2d0;font-size:13px;margin:0 0 22px}
+.amounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:20px}
+.amount{background:#201b32;color:#f6ebff;border:1px solid #66527f;border-radius:15px;padding:14px;font:800 20px "Outfit",sans-serif;cursor:pointer;transition:transform .15s,border-color .15s}
+.amount:hover{transform:translateY(-2px);border-color:#cba5ff}
+.amount[aria-pressed=true]{background:#62459e;border-color:#e2c0ff;box-shadow:inset 0 0 0 1px #dfc5ff66}
+.pay{border:0;border-radius:13px;padding:14px 20px;min-height:52px;background:linear-gradient(98deg,#ac82fd,#8d67f3);color:#140a24;font:800 15px "DM Sans",sans-serif;cursor:pointer;width:100%;transition:filter .2s}
+.pay:hover:not(:disabled){filter:brightness(1.13)}
+.pay:disabled{opacity:.55;cursor:not-allowed}
+.detail{text-align:center;color:#afa0c1;font-size:11px;margin-top:14px}
+.message{font-size:13px;color:#dfd0ed;min-height:21px;margin-top:17px}
+.message.error{color:#ffb3c7}
+footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
+@media(max-width:750px){main{grid-template-columns:1fr;gap:26px;margin:25px auto 40px}h1{font-size:clamp(36px,10vw,54px)}header{padding-top:16px}.card{padding:23px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<header><a class="brand" href="/"><span class="mark">✦</span>ZORVI</a><a class="back" href="/">← Back to Zorvi</a></header>
+<main>
+<section><p class="eyebrow">SUPPORT THE ZORVI UNIVERSE</p><h1>Stories are better <em>together.</em></h1><p class="lead">Enjoy using Zorvi? You can leave an optional, one-time tip to support the work behind the site.</p><div class="tags"><span class="tag">One-time support</span><span class="tag">No subscription</span><span class="tag">Secure Stripe checkout</span></div></section>
+<section class="card" aria-labelledby="card-title"><h2 id="card-title">Leave a tip <span aria-hidden="true">✦</span></h2><p class="helper">Choose an amount. Tips do not provide access to media or extra account features.</p>
+<div class="amounts" role="group" aria-label="Choose tip amount"><button class="amount" type="button" data-cents="300" aria-pressed="false">$3</button><button class="amount" type="button" data-cents="500" aria-pressed="true">$5</button><button class="amount" type="button" data-cents="1000" aria-pressed="false">$10</button><button class="amount" type="button" data-cents="2000" aria-pressed="false">$20</button></div>
+<button class="pay" id="pay" disabled type="button">Checking secure checkout…</button>
+<p class="message" role="status" aria-live="polite" id="msg">Checking if payments are available.</p>
+<p class="detail">Payment details are entered only on Stripe's secure website.</p>
+</section>
+</main><footer>© Zorvi · Optional support, not a charitable contribution · No purchase necessary to use Zorvi.</footer>
+<script>
+'use strict';
+(() => {
+  const msg=document.getElementById('msg'), pay=document.getElementById('pay');
+  let amount=500, enabled=false;
+  function note(text,error=false){msg.textContent=text;msg.classList.toggle('error',error)}
+  document.querySelectorAll('.amount').forEach(btn=>btn.addEventListener('click',()=>{
+    amount=Number(btn.dataset.cents);
+    document.querySelectorAll('.amount').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  }));
+  const params=new URLSearchParams(location.search);
+  const state=params.get('status'), session=params.get('session_id');
+  if(state==='cancel') note('Checkout cancelled. You were not charged.');
+  if(state==='success'){
+    note('Verifying your payment status with Stripe…');
+    if(/^cs_(test|live)_[a-zA-Z0-9]+$/.test(session||'')){
+      fetch('/api/stripe/tips/status?session_id='+encodeURIComponent(session),{cache:'no-store'})
+        .then(r=>r.ok?r.json():Promise.reject(Error('Cannot verify')))
+        .then(j=>note(j.status==='paid'?'Thank you — Stripe confirmed your support!':'Payment confirmation is still pending.'))
+        .catch(()=>note('Unable to confirm payment right now. Check your Stripe receipt.'));
+    } else note('Your checkout return could not be verified.');
+  }
+  fetch('/api/stripe/tips/config',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(Error('Unavailable')))
+    .then(config=>{
+      enabled=Boolean(config.enabled);pay.disabled=!enabled;
+      pay.textContent=enabled?'Continue to secure checkout':'Checkout coming soon';
+      if(state!=='success'&&state!=='cancel')note(enabled?'This will open Stripe to securely finish your payment.':'Payment setup is not active yet.');
+    }).catch(()=>{pay.textContent='Checkout unavailable';if(state!=='success')note('Payments are temporarily unavailable.',true)});
+  pay.addEventListener('click',async()=>{
+    if(!enabled||pay.disabled)return;
+    pay.disabled=true;pay.textContent='Opening Stripe…';note('Creating secure payment session…');
+    try {
+      const r=await fetch('/api/stripe/tips/checkout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({amountCents:amount})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(j.error||'Unable to start checkout');
+      const url=new URL(j.url);
+      if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw Error('Unexpected checkout destination');
+      location.assign(url.href);
+    } catch(err){pay.disabled=false;pay.textContent='Continue to secure checkout';note(err.message||'Checkout temporarily unavailable.',true)}
+  });
+})();
+</script>
+</body></html>

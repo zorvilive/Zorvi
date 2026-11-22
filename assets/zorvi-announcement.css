@@ -1,6 +1,6 @@
 #zorvi-announcement {
   position: fixed;
-  z-index: 2147483100;
+  z-index: 8900;
   box-sizing: border-box;
   inset: auto 12px max(84px, calc(80px + env(safe-area-inset-bottom))) 12px;
   width: fit-content;

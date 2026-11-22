@@ -45,3 +45,13 @@
 }
 .zorvi-announcement-actions button:disabled { opacity: .48; cursor: default; }
 .zorvi-announcement-editor [role=status] { margin: 8px 0 0; color: #cfc0e6; }
+
+/* On wide screens, don't push Christmas/Donate/Request/Help upward for the banner. */
+@media(min-width:1050px) {
+  body:has(#zorvi-announcement:not([hidden])) #zorvi-announcement {
+    left:max(16px,env(safe-area-inset-left));
+    right:auto;
+    margin:0;
+    max-width:min(680px,calc(100vw - 565px));
+  }
+}

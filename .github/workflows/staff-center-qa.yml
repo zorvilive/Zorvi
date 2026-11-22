@@ -9,6 +9,7 @@ on:
       - 'assets/zorvi-staff.js'
       - 'assets/zorvi-staff.css'
       - 'test/staff-center.test.cjs'
+      - 'test/staff-ui.test.cjs'
       - '.github/workflows/staff-center-qa.yml'
       - 'server.js'
 permissions:
@@ -32,6 +33,10 @@ jobs:
         run: node --test test/staff-center.test.cjs
       - name: Run existing admin security regression suite
         run: node --test test/security.test.cjs
+      - name: Simulate Staff Center browser workflows and member inbox
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund jsdom@26
+          node --test test/staff-ui.test.cjs
       - name: Check host gates, HTML and API wiring
         run: |
           node <<'JS'

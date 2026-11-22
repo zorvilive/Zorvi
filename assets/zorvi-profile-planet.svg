@@ -1,0 +1,176 @@
+<svg class="zpv-celestial" width="104" height="84" viewBox="0 0 104 84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<style><![CDATA[
+
+  svg.zpv-celestial {width:100%;height:100%;overflow:visible;display:block;isolation:isolate}
+  .zpv-celestial .zpv-outer-aura{
+  transform-box:fill-box;transform-origin:center;
+  animation:zpv-v3-halo-wave 3.1s ease-in-out infinite alternate;
+}
+.zpv-celestial .zpv-disk{
+  filter:drop-shadow(0 0 2.5px rgba(231,176,255,.66));
+  animation:zpv-v3-disk-color 7s ease-in-out infinite alternate;
+}
+.zpv-celestial .zpv-disk-shadow{
+  filter:blur(2px);animation:zpv-v3-halo-wave 4.2s ease-in-out infinite alternate;
+}
+.zpv-celestial .zpv-band{
+  transform-box:view-box;transform-origin:52px 42px;
+  animation:zpv-v3-clouds 6.2s ease-in-out infinite alternate;
+}
+.zpv-celestial .zpv-band-2{
+  transform-box:view-box;transform-origin:52px 42px;
+  animation:zpv-v3-clouds-secondary 8.5s ease-in-out infinite alternate;
+}
+.zpv-celestial .zpv-orbit-under,
+.zpv-celestial .zpv-orbit-front,
+.zpv-celestial .zpv-orbit-front-under,
+.zpv-celestial .zpv-orbit-energy-back,
+.zpv-celestial .zpv-orbit-energy-front{
+  transform-box:view-box;transform-origin:52px 42px;
+  animation:zpv-v3-orbit-sway 7s ease-in-out infinite;
+}
+.zpv-celestial .zpv-orbit-under{
+  filter:drop-shadow(0 0 2px rgba(199,113,255,.65));
+  stroke-width:1.9;
+}
+.zpv-celestial .zpv-orbit-front{
+  filter:drop-shadow(0 0 2px #cb6cfa) drop-shadow(0 0 4px #ac69ffb0);
+  stroke-width:2.3;
+}
+.zpv-celestial .zpv-orbit-energy-back{
+  filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #dba7ff);
+  animation:zpv-v3-orbit-sway 7s ease-in-out infinite,
+           zpv-v3-back-streak 3.6s linear infinite;
+}
+.zpv-celestial .zpv-orbit-energy-front{
+  filter:drop-shadow(0 0 2.5px #fff) drop-shadow(0 0 5px #f3baff);
+  animation:zpv-v3-orbit-sway 7s ease-in-out infinite,
+           zpv-v3-front-streak 2.9s linear infinite;
+}
+.zpv-celestial .zpv-satellite{
+  filter:drop-shadow(0 0 3px white) drop-shadow(0 0 6px #edc3ff);
+  opacity:.98;
+}
+.zpv-celestial .zpv-core-flare{
+  transform-box:fill-box;transform-origin:center;
+  animation:zpv-v3-star-pulse 3.0s cubic-bezier(.5,.03,.4,1) infinite alternate;
+  filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px #f3c5ff);
+}
+.zpv-celestial .zpv-core-rays{
+  animation:zpv-v3-rays-pulse 3.0s ease-in-out infinite alternate;
+}
+.zpv-celestial .zpv-orbit-dust{
+  transform-box:view-box;transform-origin:52px 42px;
+  animation:zpv-v3-dust-drift 11.5s linear infinite;
+}
+.zpv-celestial .zpv-dust-dot{
+  animation:zpv-v3-twinkle 2.7s ease-in-out infinite alternate;
+  filter:drop-shadow(0 0 2px #e6c2ff);
+}
+.zpv-celestial .zpv-dust-b{animation-delay:-1.1s}
+.zpv-celestial .zpv-dust-c{animation-delay:-2.3s}
+.zpv-celestial .zpv-dust-spark{
+  animation:zpv-v3-twinkle 3.7s ease-in-out infinite alternate;
+  filter:drop-shadow(0 0 3px #d49bff);
+}
+
+  @keyframes zpv-v3-cosmos-breathe{
+  from{filter:drop-shadow(0 0 4px rgba(163,84,255,.35))}
+  to{filter:drop-shadow(0 0 13px rgba(195,123,255,.8))}
+}
+@keyframes zpv-v3-halo-wave{
+  from{opacity:.55;transform:scale(.9)}
+  to{opacity:1;transform:scale(1.21)}
+}
+@keyframes zpv-v3-orbit-sway{
+  0%,100%{transform:rotate(-19deg) scaleY(.95)}
+  25%{transform:rotate(-11deg) scaleY(1.08)}
+  50%{transform:rotate(-20deg) scaleY(.88)}
+  75%{transform:rotate(-27deg) scaleY(1.04)}
+}
+@keyframes zpv-v3-back-streak{to{stroke-dashoffset:-306}}
+@keyframes zpv-v3-front-streak{to{stroke-dashoffset:-187}}
+@keyframes zpv-v3-disk-color{from{filter:brightness(.95) saturate(1)}to{filter:brightness(1.12) saturate(1.19)}}
+@keyframes zpv-v3-clouds{from{transform:rotate(-38deg) translateX(-5px)}to{transform:rotate(8deg) translateX(7px)}}
+@keyframes zpv-v3-clouds-secondary{from{transform:rotate(12deg) translateY(4px)}to{transform:rotate(52deg) translateY(-4px)}}
+@keyframes zpv-v3-star-pulse{
+  from{transform:scale(.87);opacity:.74;filter:drop-shadow(0 0 2px #f8e3ff)}
+  to{transform:scale(1.17);opacity:1;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #f4bdff)}
+}
+@keyframes zpv-v3-rays-pulse{from{opacity:.18}to{opacity:.62}}
+@keyframes zpv-v3-dust-drift{to{transform:rotate(360deg)}}
+@keyframes zpv-v3-twinkle{from{opacity:.2}to{opacity:1}}
+@keyframes zpv-v3-wordmark-shine{
+  0%,20%{background-position:190% 0}
+  65%,100%{background-position:-150% 0}
+}
+@keyframes zpv-v3-small-spark{
+  from{opacity:.65;transform:scale(.94);filter:drop-shadow(0 0 3px #e8a2ff6e)}
+  to{opacity:1;transform:scale(1.14);filter:drop-shadow(0 0 7px #f3b6ff)}
+}
+
+  @media (prefers-reduced-motion: reduce) {
+    .zpv-celestial * { animation:none!important }
+    .zpv-celestial .zpv-satellite {display:none!important}
+  }
+
+]]></style>
+      <defs>
+        <radialGradient id="zpv-v3-halo"><stop stop-color="#d49bff" stop-opacity=".48"/><stop offset=".56" stop-color="#a35efa" stop-opacity=".25"/><stop offset="1" stop-color="#6735d7" stop-opacity="0"/></radialGradient>
+        <radialGradient id="zpv-v3-sphere" cx=".30" cy=".22" r=".86">
+          <stop offset="0" stop-color="#f8dbff"/><stop offset=".13" stop-color="#c78bfa"/><stop offset=".39" stop-color="#8743d5"/>
+          <stop offset=".72" stop-color="#512297"/><stop offset="1" stop-color="#170c46"/>
+        </radialGradient>
+        <linearGradient id="zpv-v3-ring" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="#e7a6ff"/><stop offset=".35" stop-color="#b75cf9"/><stop offset=".7" stop-color="#f8c7ff"/><stop offset="1" stop-color="#aa5fff"/>
+        </linearGradient>
+        <linearGradient id="zpv-v3-flare" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="#fffdfd"/><stop offset=".52" stop-color="#ffeaff"/><stop offset="1" stop-color="#d7a4ff"/>
+        </linearGradient>
+        <linearGradient id="zpv-v3-aurora" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="#fff1fa" stop-opacity="0"/><stop offset=".44" stop-color="#f5b7ff" stop-opacity=".27"/><stop offset=".55" stop-color="#a2baff" stop-opacity=".10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="zpv-v3-disk-clip"><circle cx="52" cy="42" r="27.4"/></clipPath>
+      </defs>
+      <circle class="zpv-outer-aura" cx="52" cy="42" r="43" fill="url(#zpv-v3-halo)"/>
+      <g class="zpv-orbit-system">
+        <ellipse class="zpv-orbit-under" cx="52" cy="42" rx="48" ry="16"
+           fill="none" stroke="url(#zpv-v3-ring)" stroke-width="1.65" opacity=".85"/>
+        <ellipse class="zpv-orbit-energy-back" cx="52" cy="42" rx="48" ry="16"
+           fill="none" stroke="#f5d9ff" stroke-width="2.7" stroke-linecap="round"
+           stroke-dasharray="17 286"/>
+        <circle class="zpv-disk-shadow" cx="52" cy="42" r="29" fill="#5422a3" opacity=".24"/>
+        <circle class="zpv-disk" cx="52" cy="42" r="27.4" fill="url(#zpv-v3-sphere)"/>
+        <g clip-path="url(#zpv-v3-disk-clip)">
+          <ellipse class="zpv-band" cx="47" cy="46" rx="50" ry="11" fill="url(#zpv-v3-aurora)"
+            transform="rotate(-19 52 42)"/>
+          <ellipse class="zpv-band-2" cx="58" cy="34" rx="42" ry="5" fill="#e8b0ff" opacity=".12"
+            transform="rotate(23 52 42)"/>
+          <ellipse cx="43" cy="32" rx="15" ry="10" fill="#fff" opacity=".08"/>
+        </g>
+        <circle cx="52" cy="42" r="27.4" fill="none" stroke="#f2d1ff"
+          stroke-opacity=".24" stroke-width=".65"/>
+        <g class="zpv-core-flare">
+          <path class="zpv-core-rays" d="M52 16V68M24 42H80" stroke="#ffe8ff"
+            stroke-width=".75" stroke-linecap="round" opacity=".40"/>
+          <path class="zpv-core-star" d="M52 22 C55.2 34 59.5 39 73 42 C59.5 45 55.2 50 52 62 C48.8 50 44.5 45 31 42 C44.5 39 48.8 34 52 22Z"
+            fill="url(#zpv-v3-flare)"/>
+        </g>
+        <path class="zpv-orbit-front-under" d="M4 42 C4 51 26 58 52 58 C78 58 100 51 100 42"
+          fill="none" stroke="#9b4de0" stroke-width="4" stroke-opacity=".26"/>
+        <path class="zpv-orbit-front" d="M4 42 C4 51 26 58 52 58 C78 58 100 51 100 42"
+          fill="none" stroke="url(#zpv-v3-ring)" stroke-width="2.2" stroke-linecap="round"/>
+        <path class="zpv-orbit-energy-front" d="M4 42 C4 51 26 58 52 58 C78 58 100 51 100 42"
+          fill="none" stroke="#fff2ff" stroke-width="2.9" stroke-linecap="round"
+          stroke-dasharray="16 170"/>
+        <circle class="zpv-satellite" r="2.0" fill="#fff9ff">
+          <animateMotion dur="4.6s" repeatCount="indefinite" path="M4 42 C4 21 26 26 52 26 C78 26 100 21 100 42 C100 63 78 58 52 58 C26 58 4 63 4 42"/>
+        </circle>
+      </g>
+      <g class="zpv-orbit-dust">
+        <circle class="zpv-dust-dot zpv-dust-a" cx="7" cy="18" r="1.1" fill="#efd5ff"/>
+        <circle class="zpv-dust-dot zpv-dust-b" cx="92" cy="11" r=".9" fill="#f6d5ff"/>
+        <circle class="zpv-dust-dot zpv-dust-c" cx="94" cy="74" r="1.1" fill="#ffcef7"/>
+        <path class="zpv-dust-spark" d="M85 61v8m-4-4h8" stroke="#e4b2ff" stroke-width=".8"/>
+      </g>
+    </svg>

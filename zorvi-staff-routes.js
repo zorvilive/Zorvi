@@ -17,8 +17,8 @@ const text = (value,max=1000) => typeof value==='string'
   ? value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max+1) : '';
 const numId = value => /^[1-9]\d{0,14}$/.test(String(value||'')) ? String(value) : null;
 const stageHost = req => String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
-module.exports = function installZorviStaff({app, query, requireUser, asyncHandler, admin}) {
-  if (!app || !query || !requireUser || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
+module.exports = function installZorviStaff({app, query, requireUser, userFromRequest, asyncHandler, admin}) {
+  if (!app || !query || !requireUser || !userFromRequest || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
   const ownerEmail=String(process.env.ZORVI_ADMIN_EMAIL||'').trim().toLowerCase();
   const ownerId=numId(ownerIdRaw);
@@ -128,20 +128,13 @@ module.exports = function installZorviStaff({app, query, requireUser, asyncHandl
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_audit_recent ON zorvi_staff_audit(at_ms DESC,id DESC)`);
   }
   app.get('/staff',stage,asyncHandler(async(req,res)=>{
-    const user=await (async()=> {
-      // This route follows the original Zorvi session check; no separate login.
-      const cookie=String(req.headers?.cookie||'');
-      if(!cookie.includes('zorvi_sid=')) return null;
-      return (await admin.isAdmin((await getUser(req)))) ? await getUser(req) : null;
-    })();
+    const user=await userFromRequest(req);
     if(!user)return res.redirect(302,'/login?return=%2Fstaff');
+    if(!await admin.isAdmin(user))
+      return res.status(403).type('text/plain').send('Staff access denied');
     res.set('Cache-Control','private, no-store');
     return res.sendFile(path.join(__dirname,'zorvi-staff.html'));
   }));
-  async function getUser(req){
-    // Injected user lookup from the existing auth middleware for the protected HTML route.
-    return typeof req._zorviStaffUser==='object'?req._zorviStaffUser:null;
-  }
   app.get('/api/staff/me',...staff,(req,res)=>{
     res.json({role:req.staffRole,owner:req.staffRole==='owner',
       permissions:ROLE_PERMISSIONS[req.staffRole]||[],host:'onrender',

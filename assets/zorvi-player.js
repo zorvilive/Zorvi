@@ -221,7 +221,10 @@
   }
   // Viewers can still explicitly choose any source. Stellar is the website
   // default for signed-in users; anonymous viewers keep the guest sources.
-  const DEFAULT_WEBSITE_PROVIDER = 'stellar';
+  // Preview uses CineSrc as the primary default for newly opened films/shows.
+  // The production website retains its current default pending approval.
+  const CINESRC_PREVIEW = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  const DEFAULT_WEBSITE_PROVIDER = CINESRC_PREVIEW ? 'cinesrc' : 'stellar';
   const WEBSITE_PREFERENCE_KEY = 'zorvi:preferred-server:v1';
   const STELLAR_ORIGIN = 'https://stellar.rip';
   function userPreferredProvider() {
@@ -886,6 +889,12 @@
     if (!host) return;
     host.replaceChildren();
     const sources = configuredForCurrent();
+    // Keep CineSrc at the top of the preview's available source menu.
+    // This changes only presentation, not user/server authentication.
+    if (CINESRC_PREVIEW && !tvPlayback) {
+      sources.sort((left, right) =>
+        Number(right.provider === 'cinesrc') - Number(left.provider === 'cinesrc'));
+    }
     for (const group of GROUPS) {
       const choices = sources.filter(source => PROVIDERS.find(provider => provider.id === source.provider)?.group === group);
       // Never offer a demo video as a TV movie/episode server.
@@ -897,6 +906,9 @@
         const option = make('button', 'zpv-source', name);
         option.type = 'button';
         option.dataset.provider = source.provider;
+        if (CINESRC_PREVIEW && !tvPlayback && source.provider === 'cinesrc') {
+          option.append(make('small', '', '✦ Default'));
+        }
         const evidence = readSourceMemory()[key()]?.[source.provider] || {};
         const confirmedAt = Number(evidence.successAt) || 0;
         const failedAt = Number(evidence.failureAt) || 0;
@@ -937,6 +949,12 @@
     if (tvPlayback && preferred) return preferred; // CineSrc only: remote commands.
     const explicit = preferredProvider || userPreferredProvider();
     if (explicit && preferred && !recentlyFailed(preferred)) return preferred;
+    // Historical reliability scores can otherwise promote Stellar back above
+    // the site's default. A fresh viewer should get CineSrc first whenever
+    // it is accessible and has not been reported failing for this title.
+    if (CINESRC_PREVIEW && !explicit && preferred && !recentlyFailed(preferred)) {
+      return preferred;
+    }
     return smartSourceOrder(accessible, effectivePreference)[0];
   }
   function loadPreferredServer(preferredProvider) {

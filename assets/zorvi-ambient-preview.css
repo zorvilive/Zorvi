@@ -1,0 +1,156 @@
+/* Zorvi ambient atmosphere — ONRENDER web-only preview.
+   Adds a soft, living nebula behind site UI. Never styles playback,
+   native TV, Founder Galaxy, Christmas, or the Midnight low-glow theme. */
+html.zambient-on{
+  --za-tint:#b78eff;
+  --za-blue:#739ae9;
+  --za-rose:#d47db6;
+}
+html.zambient-on.zui-active{
+  --za-tint:var(--zui-accent,#b78eff);
+}
+html.zambient-on body:not(.zresp-tv){
+  isolation:isolate;
+}
+html.zambient-on body:not(.zresp-tv) > .zambient-atmosphere{
+  position:fixed!important;inset:0!important;
+  z-index:-1!important;
+  overflow:hidden!important;
+  isolation:isolate!important;
+  pointer-events:none!important;
+  user-select:none!important;
+  contain:paint;
+  background:transparent!important;
+  transform:translateZ(0);
+}
+html.zambient-on body.zorvi-browse-page > .zambient-atmosphere{
+  z-index:0!important;
+}
+html.zambient-on .zambient-atmosphere :is(.za-cloud,.za-stars,.za-comet){
+  position:absolute;display:block;
+  pointer-events:none;user-select:none;
+}
+html.zambient-on .zambient-atmosphere .za-cloud{
+  border-radius:50%;
+  filter:blur(35px);
+  opacity:.64;
+  mix-blend-mode:screen;
+  transform:translate3d(0,0,0);
+  will-change:transform,opacity;
+}
+html.zambient-on .zambient-atmosphere .za-cloud-a{
+  left:-25%;top:-31%;width:82vw;height:91vh;
+  min-width:480px;min-height:450px;
+  background:radial-gradient(ellipse at 50% 50%,
+    color-mix(in srgb,var(--za-tint) 31%,transparent) 0%,
+    color-mix(in srgb,var(--za-tint) 13%,transparent) 32%,
+    transparent 73%);
+  animation:za-nebula-left 29s cubic-bezier(.49,.04,.55,.99) infinite alternate;
+}
+html.zambient-on .zambient-atmosphere .za-cloud-b{
+  right:-27%;top:1%;width:78vw;height:80vh;
+  min-width:490px;min-height:460px;
+  background:radial-gradient(ellipse at 50% 50%,
+    color-mix(in srgb,var(--za-blue) 27%,transparent) 0%,
+    color-mix(in srgb,var(--za-tint) 12%,transparent) 40%,
+    transparent 74%);
+  animation:za-nebula-right 33s cubic-bezier(.46,.01,.59,.99) infinite alternate;
+}
+html.zambient-on .zambient-atmosphere .za-cloud-c{
+  left:18%;bottom:-49%;width:71vw;height:72vh;
+  min-width:440px;min-height:390px;
+  opacity:.43;
+  background:radial-gradient(ellipse at 50% 50%,
+    color-mix(in srgb,var(--za-rose) 26%,transparent) 0%,
+    color-mix(in srgb,var(--za-tint) 11%,transparent) 45%,
+    transparent 75%);
+  animation:za-nebula-bottom 38s ease-in-out infinite alternate;
+}
+html.zambient-on .zambient-atmosphere .za-stars{
+  inset:-6%;
+  opacity:.44;
+  background-image:
+    radial-gradient(circle,rgba(248,234,255,.81) 0 .72px,transparent 1.45px),
+    radial-gradient(circle,rgba(174,205,255,.64) 0 .86px,transparent 1.64px),
+    radial-gradient(circle,rgba(236,190,255,.61) 0 .68px,transparent 1.5px);
+  background-size:199px 211px,273px 317px,367px 281px;
+  background-position:13px 19px,87px 104px,161px 61px;
+  animation:za-star-glide 90s linear infinite,za-star-breathe 8s ease-in-out infinite alternate;
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.62),#000 45%,rgba(0,0,0,.68));
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,.62),#000 45%,rgba(0,0,0,.68));
+}
+html.zambient-on .zambient-atmosphere .za-stars-b{
+  background-size:367px 289px,487px 423px,413px 397px;
+  background-position:40px 170px,210px 77px,350px 201px;
+  opacity:.33;
+  animation:za-star-glide-back 120s linear infinite,za-star-breathe-alt 11s ease-in-out infinite alternate;
+}
+html.zambient-on .zambient-atmosphere .za-comet{
+  top:15%;left:-26%;
+  width:155px;height:2px;
+  border-radius:100%;
+  transform:rotate(-19deg);
+  background:linear-gradient(90deg,transparent,rgba(192,178,255,.25) 55%,
+    rgba(248,239,255,.91) 96%,#fff);
+  box-shadow:0 0 8px rgba(193,143,255,.24);
+  opacity:0;
+  animation:za-comet-pass 27s linear infinite;
+}
+html.zambient-on .zambient-atmosphere .za-comet-b{
+  top:50%;left:-25%;width:99px;height:1px;
+  animation-delay:-14s;animation-duration:36s;
+  opacity:0;
+}
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-cloud{opacity:.43}
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-stars{opacity:.22}
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet{display:none}
+html.zambient-on body.zresp-profile .zambient-atmosphere .za-cloud{opacity:.72}
+/* Appearance settings are functional. The midnight option stays quiet. */
+html:is(.zui-founder-theme,.zchristmas-on,.zui-surface-midnight) .zambient-atmosphere,
+body:has(.zpv-overlay) > .zambient-atmosphere,
+body.tv-playing > .zambient-atmosphere,
+body:has(.tv-interface) > .zambient-atmosphere,
+body:has(.zorvi-tv-app) > .zambient-atmosphere{
+  display:none!important;
+}
+@keyframes za-nebula-left{
+  0%{transform:translate3d(-4%,-2%,0) rotate(-9deg) scale(.94)}
+  50%{transform:translate3d(10%,7%,0) rotate(8deg) scale(1.07)}
+  100%{transform:translate3d(19%,-2%,0) rotate(17deg) scale(1.12)}
+}
+@keyframes za-nebula-right{
+  0%{transform:translate3d(6%,-7%,0) rotate(8deg) scale(.92)}
+  50%{transform:translate3d(-11%,5%,0) rotate(-5deg) scale(1.06)}
+  100%{transform:translate3d(-19%,11%,0) rotate(-17deg) scale(1.15)}
+}
+@keyframes za-nebula-bottom{
+  0%{transform:translate3d(-10%,6%,0) scale(.93)}
+  50%{transform:translate3d(7%,-11%,0) scale(1.07)}
+  100%{transform:translate3d(15%,2%,0) scale(.99)}
+}
+@keyframes za-star-glide{to{background-position:153px 183px,198px -74px,-30px 173px}}
+@keyframes za-star-glide-back{to{background-position:-178px 72px,-137px 351px,183px -40px}}
+@keyframes za-star-breathe{from{opacity:.25}to{opacity:.5}}
+@keyframes za-star-breathe-alt{from{opacity:.15}to{opacity:.37}}
+@keyframes za-comet-pass{
+  0%,18%{transform:translate3d(-12vw,0,0) rotate(-19deg);opacity:0}
+  19%{opacity:.01}
+  20%{opacity:.55}
+  23%{transform:translate3d(150vw,32vh,0) rotate(-19deg);opacity:0}
+  24%,100%{opacity:0}
+}
+@media(max-width:680px){
+  html.zambient-on .zambient-atmosphere .za-cloud{
+    filter:blur(28px);opacity:.41;
+  }
+  html.zambient-on .zambient-atmosphere .za-cloud-c{display:none}
+  html.zambient-on .zambient-atmosphere .za-stars{opacity:.27}
+  html.zambient-on .zambient-atmosphere .za-stars-b,
+  html.zambient-on .zambient-atmosphere .za-comet{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  html.zambient-on .zambient-atmosphere *{
+    animation:none!important;will-change:auto!important;
+  }
+  html.zambient-on .zambient-atmosphere .za-comet{display:none!important}
+}

@@ -51,3 +51,16 @@
   body:has(.zpv-overlay) .zrequest-mobile-donate,
   body.tv-playing .zrequest-mobile-donate {display:none!important}
 }
+
+
+/* Three equal choices (Movie / TV Series / Feature) and an accessible,
+   hidden release-year field for requests unrelated to movie releases. */
+.zrequest-kind{grid-template-columns:repeat(3,minmax(0,1fr))}
+.zrequest-kind label{min-width:0}
+.zrequest-kind label span{display:flex;justify-content:center;align-items:center;min-height:45px;padding:10px 6px;white-space:normal;font-size:12px;line-height:1.25}
+.zrequest-year-field[hidden]{display:none!important}
+.zrequest-form .zrequest-row:has(.zrequest-year-field[hidden]){grid-template-columns:minmax(0,1fr)}
+@media(max-width:380px){
+ .zrequest-kind{gap:5px}
+ .zrequest-kind label span{padding:9px 4px;font-size:11px}
+}

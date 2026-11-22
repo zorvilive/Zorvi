@@ -193,19 +193,19 @@ test('Source selection policies are stage-isolated, validated, and only contain 
 });
 test('Regular admins cannot promote accounts; owner can grant and revoke without exposing credentials',async()=>{
   const s=setup();
-  const forbidden=await s.run('put','/api/staff/team/18/access',{user:staff,params:{id:'18'},
+  const forbidden=await s.run('put','/api/staff/team/:id/access',{user:staff,params:{id:'18'},
     body:{access:'admin',role:'senior_admin'}});
   assert.equal(forbidden.res.statusCode,403);
-  const promote=await s.run('put','/api/staff/team/18/access',{user:owner,params:{id:'18'},
+  const promote=await s.run('put','/api/staff/team/:id/access',{user:owner,params:{id:'18'},
     body:{access:'admin',role:'support'}});
   assert.equal(promote.res.statusCode,200);
   assert(s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_admin_grants')));
-  const demote=await s.run('put','/api/staff/team/18/access',{user:owner,params:{id:'18'},
+  const demote=await s.run('put','/api/staff/team/:id/access',{user:owner,params:{id:'18'},
     body:{access:'member'}});
   assert.equal(demote.res.statusCode,200);
   assert(s.queries.some(q=>q.sql.includes('DELETE FROM zorvi_admin_grants')));
   assert(s.queries.some(q=>q.sql.includes('DELETE FROM sessions')));
-  const cannotDemoteOwner=await s.run('put','/api/staff/team/42/access',{user:owner,params:{id:'42'},
+  const cannotDemoteOwner=await s.run('put','/api/staff/team/:id/access',{user:owner,params:{id:'42'},
     body:{access:'member'}});
   assert.equal(cannotDemoteOwner.res.statusCode,400);
 });

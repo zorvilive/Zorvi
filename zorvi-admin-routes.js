@@ -106,6 +106,7 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       singleton BOOLEAN PRIMARY KEY CHECK (singleton),
       message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 360)
     )`);
+    await query(`ALTER TABLE zorvi_announcement ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 0`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_user_activity (
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       last_seen_at BIGINT NOT NULL
@@ -475,8 +476,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
   });
 
   app.get('/api/announcement', noCache, asyncHandler(async (req, res) => {
-    const result = await query('SELECT message FROM zorvi_announcement WHERE singleton = TRUE');
-    res.json({ message: result.rows[0]?.message || '' });
+    const result = await query('SELECT message, revision FROM zorvi_announcement WHERE singleton = TRUE');
+    res.json({ message: result.rows[0]?.message || '', revision: String(result.rows[0]?.revision ?? '0') });
   }));
 
   app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
@@ -484,9 +485,13 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     if (!message || message.length > 360 || message.includes('\u0000')) {
       return res.status(400).json({ error: 'Enter an announcement of 1–360 characters.' });
     }
-    await query(`INSERT INTO zorvi_announcement (singleton, message) VALUES (TRUE, $1)
-      ON CONFLICT (singleton) DO UPDATE SET message = EXCLUDED.message`, [message]);
-    res.json({ message });
+    const changed = await query(`INSERT INTO zorvi_announcement (singleton, message, revision)
+      VALUES (TRUE, $1, $2)
+      ON CONFLICT (singleton) DO UPDATE SET
+        message = EXCLUDED.message,
+        revision = GREATEST(zorvi_announcement.revision + 1, EXCLUDED.revision)
+      RETURNING revision`, [message, Date.now()]);
+    res.json({ message, revision: String(changed.rows[0]?.revision ?? '0') });
   }));
 
   app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {

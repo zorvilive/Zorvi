@@ -335,7 +335,6 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     res.set('Cache-Control', 'no-store').sendFile(tvLivePage);
   });
   const webPage = path.join(__dirname, 'zorvi-web-live.html');
-  const legacySportsPage = path.join(__dirname, 'zorvi-sports.html');
   const querySuffix = req => {
     const url = new URL(req.originalUrl, 'http://localhost');
     return url.search;
@@ -346,14 +345,10 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   app.get(['/live-tv', '/live-tv/'], (req, res) => {
     res.set('Cache-Control', 'no-store').redirect(302, '/livetv' + querySuffix(req));
   });
-  app.get(['/sports', '/sports/'], (req, res) => {
-    // Existing bookmarked event links still work on the preserved sports page.
-    const legacyEvent = ['watch', 'view', 'sport'].some(k => Object.prototype.hasOwnProperty.call(req.query || {}, k));
-    const dest = legacyEvent ? '/sports-ppv' : '/livetv';
-    res.set('Cache-Control', 'no-store').redirect(302, dest + querySuffix(req));
-  });
-  app.get(['/sports-ppv', '/sports-ppv/'], (_req, res) => {
-    res.set('Cache-Control', 'no-store').sendFile(legacySportsPage);
+  // Retire the standalone Sports & PPV page. Existing bookmarks return to the
+  // new Live TV hub; do not expose an outdated second sports/navigation experience.
+  app.get(['/sports', '/sports/','/sports-ppv','/sports-ppv/'], (_req, res) => {
+    res.set('Cache-Control', 'no-store').redirect(302, '/livetv');
   });
   // Separate replay category: same account gate; live channel endpoints remain unchanged.
   require('./zorvi-sports-replay-routes')(app);

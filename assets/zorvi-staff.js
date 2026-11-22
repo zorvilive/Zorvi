@@ -134,13 +134,26 @@
       if(r.note)body.append(make('p','zsc-item-description',r.note));
       body.append(make('div','zsc-item-sub','From '+(r.requester_email||'Former member')+' · '+fmt(r.created_at)));
       card.append(body);
-      card.append(button(r.case_id?'View task →':'Track this request →',async()=>{
+      const actions=make('div','zsc-request-actions');
+      actions.append(button(r.case_id?'View task →':'Track this request →',async()=>{
         try{
           const id=r.case_id||(await api('/api/staff/requests/'+r.id+'/track','POST',{})).id;
           await openCase(id);notice('Request is tracked in the staff queue.');
         }catch(e){notice(e.message,true)}
       }));
-      target.append(card);
+      const statusSelect=make('select');statusSelect.setAttribute('aria-label','Status for '+r.title);
+      for(const option of ['pending','planned','added','declined'])
+        statusSelect.append(new Option({pending:'Pending',planned:'Planned',added:'Added',declined:'Declined'}[option],option));
+      statusSelect.value=r.status;
+      const save=button('Save status',async()=>{
+        if(statusSelect.value==='added'&&!confirm('Only mark Added if this movie or series really is available. This may notify the member. Continue?'))return;
+        save.disabled=true;
+        try{
+          await api('/api/staff/requests/'+r.id+'/status','PATCH',{status:statusSelect.value});
+          notice('Member request updated.');await loadRequests();
+        }catch(e){notice(e.message,true)}finally{save.disabled=false}
+      });
+      actions.append(statusSelect,save);card.append(actions);target.append(card);
     }
   }
   async function loadPlayback(){
@@ -161,9 +174,33 @@
       tr.append(td);host.append(tr);
     }
   }
+  async function loadCandidates(){
+    const search=$('memberLookup').value.trim().toLowerCase();
+    if(search.length<3){showEmpty($('memberCandidates'),'Enter at least 3 characters to find existing accounts.');return}
+    const result=await api('/api/staff/team/candidates?q='+encodeURIComponent(search));
+    const host=$('memberCandidates');host.replaceChildren();
+    if(!result.members?.length)return showEmpty(host,'No matching members without staff access.');
+    for(const person of result.members){
+      const card=make('article','zsc-item');
+      card.append(make('span','zsc-item-symbol','＋'));
+      const body=make('div','zsc-item-main');
+      body.append(make('h3','zsc-item-title',person.email));
+      body.append(make('div','zsc-item-sub','Registered Zorvi account · not currently an admin'));
+      card.append(body);
+      card.append(button('Make Support Admin',async()=>{
+        if(!confirm('Give '+person.email+' access to the Zorvi Staff Center? They will not receive site source code.'))return;
+        try{await api('/api/staff/team/'+person.id+'/access','PUT',{access:'admin',role:'support'});
+          notice('Staff account created. You can adjust their role below.');
+          $('memberLookup').value='';$('memberCandidates').replaceChildren();await loadTeam()}
+        catch(e){notice(e.message,true)}
+      }));
+      host.append(card);
+    }
+  }
   async function loadTeam(){
     const data=await api('/api/staff/team');
     st.team=data.team||[];
+    $('teamOwnerTools').hidden=!data.owner;
     const host=$('teamList');host.replaceChildren();
     if(!st.team.length)return showEmpty(host,'No staff accounts assigned yet.');
     for(const person of st.team){
@@ -171,30 +208,81 @@
       card.append(make('span','zsc-item-symbol','♧'));
       const main=make('div','zsc-item-main');
       main.append(make('h3','zsc-item-title',person.email));
-      main.append(make('div','zsc-item-meta'));
-      main.lastChild.append(tag(roleName[person.role]||person.role));
-      main.append(make('div','zsc-item-sub',num(person.open_cases)+' open assigned tasks'));
+      const tags=make('div','zsc-item-meta');tags.append(tag(roleName[person.role]||person.role));
+      main.append(tags,make('div','zsc-item-sub',num(person.open_cases)+' open assigned tasks'));
       card.append(main);
-      if(data.owner && person.role!=='owner'){
-        const field=make('label','zsc-role-control');
-        const select=make('select');
-        for(const option of data.roles)select.append(new Option(roleName[option]||option,option));
+      if(data.owner&&person.role!=='owner'){
+        const actions=make('div','zsc-team-actions');
+        const select=make('select');select.setAttribute('aria-label','Staff role for '+person.email);
+        for(const role of data.roles)select.append(new Option(roleName[role]||role,role));
         select.value=person.role;
         select.addEventListener('change',async()=>{
-          const previous=person.role;
-          if(!confirm('Set '+person.email+' to '+(roleName[select.value]||select.value)+' in the Staff Center?')){
-            select.value=previous;return;
-          }
+          const old=person.role;
+          if(!confirm('Change '+person.email+' to '+(roleName[select.value]||select.value)+'?')){select.value=old;return}
           select.disabled=true;
           try{await api('/api/staff/team/'+person.id+'/role','PUT',{role:select.value});
-            notice('Staff Center role updated.');await loadTeam();}
-          catch(e){select.value=previous;notice(e.message,true)}
+            notice('Staff responsibilities updated.');await loadTeam()}
+          catch(e){select.value=old;notice(e.message,true)}
           finally{select.disabled=false}
         });
-        field.append(select);card.append(field);
+        const remove=button('Remove admin access',async()=>{
+          if(!confirm('Remove ALL Zorvi admin access from '+person.email+'? Their active sessions will be revoked and their tasks unassigned.'))return;
+          remove.disabled=true;
+          try{await api('/api/staff/team/'+person.id+'/access','PUT',{access:'member'});
+            notice('Admin access removed. Their unfinished tasks are now unassigned.');await loadTeam()}
+          catch(e){notice(e.message,true);remove.disabled=false}
+        });
+        actions.append(select,remove);card.append(actions);
       }
       host.append(card);
     }
+  }
+  const providerNames={stellar:'Stellar',cinesrc:'CineSrc',vidlink:'VidLink',
+    embedwave:'EmbedWave',vidcore:'VidCore',vidsrc:'VidSrc',vidfast:'VidFast',
+    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest'};
+  function policyInput(){
+    const media_type=$('policyType').value,media_id=$('policyId').value.trim();
+    if(!/^[1-9]\\d{0,9}$/.test(media_id)||Number(media_id)>2147483647)
+      throw Error('Enter the TMDB numeric movie or TV series ID.');
+    const season=media_type==='movie'?0:Number($('policySeason').value);
+    const episode=media_type==='movie'?0:Number($('policyEpisode').value);
+    if(!Number.isInteger(season)||!Number.isInteger(episode)||season<0||season>999||
+       episode<0||episode>999||(media_type==='tv'&&((season===0)!==(episode===0))))
+      throw Error('For a series choose season and episode, or set both to 0 for the whole series.');
+    return {media_type,media_id,season,episode,provider:$('policyProvider').value,
+      reason:$('sourcePolicyForm').elements.reason.value};
+  }
+  async function readPolicy(){
+    const input=policyInput();
+    const data=await api('/api/staff/source-policy?'+new URLSearchParams({
+      media_type:input.media_type,media_id:input.media_id}));
+    const host=$('policyList');host.replaceChildren();
+    if(!data.blocks?.length)return showEmpty(host,'No blocked servers for this title. All configured providers remain available.');
+    for(const block of data.blocks){
+      const row=make('article','zsc-item');row.append(make('span','zsc-item-symbol','⊘'));
+      const body=make('div','zsc-item-main');
+      body.append(make('h3','zsc-item-title',(providerNames[block.provider]||block.provider)+' · '+
+        (block.season?'Season '+block.season+', episode '+block.episode:'All episodes / movie')));
+      body.append(make('p','zsc-item-description',block.reason));
+      body.append(make('div','zsc-item-sub','Updated '+fmt(block.updated_at)));
+      row.append(body);
+      row.append(button('Restore →',async()=>{
+        if(!confirm('Restore '+block.provider+' to the player for this title?'))return;
+        try{await api('/api/staff/source-policy','PUT',{...block,disabled:false});notice('Server restored.');await readPolicy()}
+        catch(e){notice(e.message,true)}
+      }));
+      host.append(row);
+    }
+  }
+  async function savePolicy(disabled){
+    const item=policyInput();
+    if(disabled&&item.reason.trim().length<8)
+      throw Error('Explain the confirmed playback problem in at least 8 characters.');
+    if(disabled&&!confirm('Pause '+(providerNames[item.provider]||item.provider)+' for this title? Users will no longer see it as an available choice on new playback selections.'))return;
+    if(!disabled&&!confirm('Restore this server for this movie or episode?'))return;
+    await api('/api/staff/source-policy','PUT',{...item,disabled});
+    notice(disabled?'The broken server has been paused for this title.':'Server restored.');
+    await readPolicy();
   }
   async function loadAudit(){
     const data=await api('/api/staff/audit');
@@ -344,6 +432,23 @@
     $('requestPrev').addEventListener('click',()=>{if(st.requestPage>1){st.requestPage--;loadRequests().catch(e=>notice(e.message,true))}});
     $('requestNext').addEventListener('click',()=>{if(st.requestPage<st.requestPages){st.requestPage++;loadRequests().catch(e=>notice(e.message,true))}});
     $('playbackDays').addEventListener('change',()=>loadPlayback().catch(e=>notice(e.message,true)));
+    $('searchMembers').addEventListener('click',()=>loadCandidates().catch(e=>notice(e.message,true)));
+    $('memberLookup').addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();loadCandidates().catch(err=>notice(err.message,true))}
+    });
+    $('policyType').addEventListener('change',()=>{
+      const movie=$('policyType').value==='movie';
+      $('policySeason').disabled=movie;$('policyEpisode').disabled=movie;
+      if(movie){$('policySeason').value='0';$('policyEpisode').value='0'}
+    });
+    $('policyType').dispatchEvent(new Event('change'));
+    for(const [value,label] of Object.entries(providerNames))
+      $('policyProvider').append(new Option(label,value));
+    $('sourcePolicyForm').addEventListener('submit',event=>{
+      event.preventDefault();savePolicy(true).catch(e=>notice(e.message,true));
+    });
+    $('restoreProvider').addEventListener('click',()=>savePolicy(false).catch(e=>notice(e.message,true)));
+    $('checkPolicy').addEventListener('click',()=>readPolicy().catch(e=>notice(e.message,true)));
   }
   async function boot(){
     wire();
@@ -353,6 +458,7 @@
       $('staffRole').textContent=roleName[info.role]||info.role;
       $('staffName').textContent=info.owner?'Site owner · complete control':'Authorized Zorvi staff';
       document.querySelectorAll('[data-permission]').forEach(el=>el.hidden=!permitted(el.dataset.permission));
+      $('sourcePolicyManager').hidden=!(permitted('playback')||permitted('repair'));
       fillCaseTypeOptions();
       if(!activeTypes().length){$('zscNewCase').disabled=true}
       navigate('dashboard');

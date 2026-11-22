@@ -1,0 +1,347 @@
+/* Zorvi Fire TV: remote-safe direct TV sign in / registration and automatic device pairing. */
+(() => {
+  'use strict';
+  // Nothing in this preview runs on zorvi.live.
+  if (location.hostname !== 'zorvi.onrender.com') return;
+  const isApp = /\bZorviTV\//i.test(navigator.userAgent);
+  const $ = id => document.getElementById(id);
+  const noop = () => {};
+  if (!isApp || !$('tvPairDialog')) {
+    window.ZorviTVPairing = { isApp:false, isLocked:()=>false, onUnlock:noop, focus:noop, signOut:noop };
+    return;
+  }
+
+  const dialog = $('tvPairDialog');
+  const panel = dialog.querySelector('.tv-pair-panel');
+  const shell = document.querySelector('.tv-shell');
+  const code = $('tvPairCode'), status = $('tvPairMessage'), qr = $('tvPairQR');
+  const signup = $('tvPairSignUp'), signin = $('tvPairSignIn'), oldRetry = $('tvPairRetry');
+  const phoneText = $('tvPairPhoneInstructions'), qrCaption = $('tvPairQRCaption');
+  const codeTtlMs = 5 * 60 * 1000;
+  const pollMs = 4000;
+  let locked = true, version = 0, secret = '', expires = 0;
+  let timer = null, rotateTimer = null, countdownTimer = null;
+  let unlockHandlers = [], mode = 'phone';
+
+  const css = document.createElement('style');
+  css.textContent = `
+    .tv-pair-actions{display:flex!important;flex-wrap:wrap!important;gap:12px!important}
+    .tv-pair-actions button[hidden]{display:none!important}
+    .tv-pair-actions button{min-width:155px;white-space:nowrap}
+    .tv-pair-form{display:grid;gap:10px;max-width:530px;width:100%;margin-top:16px}
+    .tv-pair-form[hidden]{display:none!important}
+    .tv-pair-form label{display:block;color:#e5d5ff;font-size:16px;font-weight:700}
+    .tv-pair-form input{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:12px 14px;min-height:52px;border:2px solid #a47bc8;border-radius:10px;background:#1c1427;color:#fff;font:18px system-ui;letter-spacing:normal}
+    .tv-pair-form input:focus{outline:4px solid #eac7ff;outline-offset:2px;border-color:#fff}
+    .tv-pair-form button{padding:12px 18px;min-height:49px;border:2px solid #bc94ed;border-radius:10px;background:#7751c9;color:#fff;font:750 17px system-ui;cursor:pointer}
+    .tv-pair-form button:focus{outline:4px solid #fff;outline-offset:2px}
+    .tv-pair-form .tv-pair-alternative{background:#291e3c}
+    .tv-pair-form p{font-size:13px;color:#c9bad9;line-height:1.4;margin:0}
+    .tv-pair-direct .tv-pair-qrframe,.tv-pair-direct .tv-pair-qr-caption,
+    .tv-pair-direct #tvPairPhoneInstructions,.tv-pair-direct #tvPairCode,
+    .tv-pair-direct .tv-pair-expiry,.tv-pair-direct .tv-pair-step{display:none!important}
+    .tv-pair-direct .tv-pair-panel{max-width:990px}
+    .tv-pair-direct .tv-pair-right{justify-content:center}
+    .tv-pair-code{font-variant-numeric:tabular-nums}
+    .tv-pair-help{font-size:13px;color:#cbb7e1;margin:4px 0 12px}
+    #tvPairCountdown{font-variant-numeric:tabular-nums}
+    @media(max-height:640px){.tv-pair-form{gap:6px;margin-top:8px}.tv-pair-form input{min-height:44px;padding:8px}.tv-pair-form button{min-height:42px;padding:7px 12px}}
+  `;
+  document.head.appendChild(css);
+
+  // Keep existing page markup, but replace the old manual code control with account choices.
+  signup.hidden = false;
+  signin.hidden = false;
+  signup.textContent = 'Create account on TV';
+  signin.textContent = 'Sign in on TV';
+  oldRetry.hidden = true;
+  oldRetry.disabled = true;
+  oldRetry.setAttribute('aria-hidden','true');
+  signup.setAttribute('aria-controls', 'tvPairDirectForm');
+  signin.setAttribute('aria-controls', 'tvPairDirectForm');
+
+  const form = document.createElement('form');
+  form.className = 'tv-pair-form';
+  form.id = 'tvPairDirectForm';
+  form.hidden = true;
+  form.setAttribute('autocomplete', 'on');
+  form.innerHTML = `
+    <label for="tvPairEmail">Email address
+      <input id="tvPairEmail" type="email" inputmode="email" autocapitalize="none" autocomplete="username" spellcheck="false" maxlength="254" required>
+    </label>
+    <label for="tvPairPassword">Password
+      <input id="tvPairPassword" type="password" autocomplete="current-password" maxlength="128" required>
+    </label>
+    <button type="submit" id="tvPairSubmit">Sign in</button>
+    <button type="button" id="tvPairByPhone" class="tv-pair-alternative">Use phone pairing instead</button>
+    <p>Sign in securely using your Fire TV keyboard. Passwords are sent only to Zorvi over HTTPS, never stored by this screen.</p>
+  `;
+  panel.querySelector('.tv-pair-right').appendChild(form);
+  const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
+  const byPhone = $('tvPairByPhone');
+  qr.src = '/assets/zorvi-tv-preview-qr.png';
+  const help = document.createElement('p');
+  help.className = 'tv-pair-help';
+  help.textContent = 'Remote: ↑ ↓ ← → move · OK select · Back to phone pairing';
+  panel.querySelector('.tv-pair-right').appendChild(help);
+
+  const countdown = document.createElement('span');
+  countdown.id = 'tvPairCountdown';
+  const expiryText = dialog.querySelector('.tv-pair-expiry');
+  if (expiryText) {
+    expiryText.textContent = 'Code refreshes automatically every five minutes. ';
+    expiryText.appendChild(countdown);
+  }
+
+  function message(value) { status.textContent = value; }
+  function clearTimers() {
+    for (const handle of [timer, rotateTimer, countdownTimer]) if (handle!==null) clearTimeout(handle);
+    timer = rotateTimer = countdownTimer = null;
+  }
+  function focus() {
+    if (!locked) return;
+    if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
+        !document.activeElement.hidden) return;
+    const target = mode === 'phone' ? signin : email;
+    if (target && !target.hidden && !target.disabled) target.focus({ preventScroll: true });
+  }
+  function lock() {
+    locked = true;
+    dialog.hidden = false;
+    document.body.classList.add('tv-auth-locked');
+    if (shell) shell.inert = true;
+  }
+  function unlock() {
+    if (!locked) return;
+    locked = false;
+    version++;
+    clearTimers();
+    secret = '';
+    password.value = '';
+    dialog.hidden = true;
+    document.body.classList.remove('tv-auth-locked');
+    if (shell) shell.inert = false;
+    for (const callback of unlockHandlers.splice(0)) {
+      try { callback(); } catch (error) { console.error('TV onboarding:', error); }
+    }
+  }
+  async function json(path, body) {
+    const response = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok && response.status !== 202) throw Error(data.error || 'Connection failed. Try again.');
+    return data;
+  }
+
+  function switchMode(next) {
+    mode = next;
+    const direct = next !== 'phone';
+    dialog.classList.toggle('tv-pair-direct', direct);
+    form.hidden = !direct;
+    if (direct) {
+      submit.textContent = next === 'register' ? 'Create account' : 'Sign in';
+      password.autocomplete = next === 'register' ? 'new-password' : 'current-password';
+      signup.setAttribute('aria-pressed', String(next === 'register'));
+      signin.setAttribute('aria-pressed', String(next === 'login'));
+      message(next === 'register'
+        ? 'Create an account here on your TV. Use a password with at least 12 characters.'
+        : 'Sign in using the on-screen Fire TV keyboard.');
+    } else {
+      signup.setAttribute('aria-pressed', 'false');
+      signin.setAttribute('aria-pressed', 'false');
+      qr.src = '/assets/zorvi-tv-preview-qr.png';
+      qr.alt = 'Scan with your phone to activate Zorvi TV';
+      qrCaption.textContent = 'Scan with your phone camera';
+      phoneText.textContent = 'Sign in or register on your phone, then visit zorvi.onrender.com/tv/activate and enter this code.';
+      message('Waiting for your phone to connect…');
+    }
+    password.value = '';
+    if (direct) email.focus({ preventScroll:true });
+    else signin.focus({ preventScroll:true });
+  }
+
+  function updateCountdown(current) {
+    if (current !== version || !locked || !secret) return;
+    const remaining = Math.max(0, Math.ceil((expires - Date.now())/1000));
+    countdown.textContent = `Next code in ${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
+    countdownTimer = setTimeout(() => updateCountdown(current), 1000);
+  }
+  function schedulePoll(current) {
+    if (current === version && locked && secret) timer = setTimeout(() => poll(current), pollMs);
+  }
+  async function start() {
+    if (!locked) return;
+    const previous = secret;
+    const current = ++version;
+    clearTimers();
+    secret = '';
+    code.textContent = '·····–·····';
+    countdown.textContent = 'Connecting…';
+    if (mode === 'phone') message('Creating your secure TV code…');
+    try {
+      const data = await json('/api/tv/device/start', { deviceName: 'Zorvi Fire TV', previousSecret: previous || undefined });
+      if (current !== version || !locked) return;
+      if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(data.code || '') ||
+          !/^[a-f0-9]{64}$/.test(data.deviceSecret || '')) throw Error('No valid code was returned.');
+      secret = data.deviceSecret;
+      expires = Date.now() + Math.min(300, Number(data.expiresIn) || 300) * 1000;
+      code.textContent = data.code;
+      if (mode === 'phone') message('Waiting for your phone to connect…');
+      updateCountdown(current);
+      rotateTimer = setTimeout(() => {
+        if (current === version && locked) void start();
+      }, Math.min(codeTtlMs, Math.max(1000, expires - Date.now())));
+      schedulePoll(current);
+    } catch (error) {
+      if (current !== version || !locked) return;
+      if (mode === 'phone') message((error.message || 'Connection error') + ' Retrying automatically…');
+      code.textContent = 'CONNECTING…';
+      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, 15000);
+    }
+  }
+  async function poll(current) {
+    if (current !== version || !locked || !secret) return;
+    if (Date.now() >= expires) { void start(); return; }
+    try {
+      const data = await json('/api/tv/device/poll', { deviceSecret: secret });
+      if (current !== version || !locked) return;
+      if (data.status === 'approved') {
+        // Poll sets a same-origin HttpOnly session cookie on the server.
+        // Keep the bearer response for existing native clients; never store it in browser JS.
+        const me = await json('/api/auth/me');
+        if (current !== version || !locked) return;
+        if (me.user?.id) { unlock(); return; }
+        message('The connection succeeded, but sign-in was not saved. Sign in on this TV or try again.');
+        secret = '';
+        void start();
+        return;
+      }
+      if (data.status !== 'pending') {
+        message('Unexpected code response. Refreshing automatically…');
+        void start(); return;
+      }
+    } catch (error) {
+      if (current !== version || !locked) return;
+      // A temporary error must not permanently stop polling or consume the code.
+      if (/expired|invalid|used/i.test(error.message || '')) { void start(); return; }
+      if (mode === 'phone') message('Reconnecting. Your code remains active…');
+    }
+    schedulePoll(current);
+  }
+
+  async function submitAccount(event) {
+    event.preventDefault();
+    if (!locked || !form.reportValidity()) return;
+    const action = mode;
+    if (action !== 'login' && action !== 'register') return;
+    const emailValue = email.value.trim();
+    const pass = password.value;
+    if (action === 'register' && pass.length < 12) { message('New passwords must have at least 12 characters.'); return; }
+    submit.disabled = true;
+    message(action === 'register' ? 'Creating your account securely…' : 'Signing in…');
+    try {
+      await json(action === 'register' ? '/api/auth/register' : '/api/auth/login',
+        { email: emailValue, password: pass, stayLoggedIn: true });
+      const me = await json('/api/auth/me');
+      if (!me.user?.id) throw Error('Sign-in session was not saved. Try again.');
+      password.value = '';
+      unlock();
+    } catch(error) {
+      password.value = '';
+      message(error.message || 'Account request failed. Try again.');
+      password.focus({preventScroll:true});
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  async function check() {
+    try {
+      const data = await json('/api/auth/me');
+      if (!locked) return;
+      if (data.user?.id) { unlock(); return; }
+    } catch (_) { /* Keep a functional pairing/signup screen when session check fails. */ }
+    if (!locked) return;
+    switchMode('phone');
+    void start();
+    focus();
+  }
+  async function signOut() {
+    version++;
+    clearTimers();
+    lock();
+    switchMode('phone');
+    message('Signing out…');
+    try {
+      await json('/api/auth/logout', {});
+      message('Signed out. Sign in or connect another account.');
+    } catch (error) {
+      message('Unable to sign out: ' + (error.message || 'Try again.'));
+      return;
+    }
+    void start();
+  }
+
+  function focusables() {
+    return [signup, signin, email, password, submit, byPhone]
+      .filter(el => el && !el.hidden && !el.disabled && (el === signup || el === signin || !form.hidden));
+  }
+  function handleRemote(event) {
+    if (!locked) return;
+    const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
+      23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
+    if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
+    if (['Escape','GoBack','BrowserBack'].includes(raw)) {
+      event.preventDefault();event.stopImmediatePropagation();
+      if (mode !== 'phone') switchMode('phone');
+      else focus();
+      return;
+    }
+    if (raw === 'Enter') {
+      const active = document.activeElement;
+      if (active && active.tagName === 'BUTTON' && dialog.contains(active)) {
+        event.preventDefault();event.stopImmediatePropagation();
+        active.click();
+      }
+      // Fire OS sometimes needs a direct click to bring up its input method.
+      if (active && active.tagName === 'INPUT' && dialog.contains(active)) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        active.focus({preventScroll:true}); active.click();
+      }
+      return;
+    }
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(raw)) return;
+    // Do not steal D-pad keys while the system input method is editing text.
+    if (document.activeElement && document.activeElement.tagName === 'INPUT' &&
+        (raw === 'ArrowLeft' || raw === 'ArrowRight')) return;
+    const opts = focusables();
+    if (!opts.length) return;
+    event.preventDefault();event.stopImmediatePropagation();
+    const at = opts.indexOf(document.activeElement);
+    const delta = raw === 'ArrowLeft' || raw === 'ArrowUp' ? -1 : 1;
+    const next = opts[at < 0 ? 0 : (at + delta + opts.length) % opts.length];
+    if (next) next.focus({ preventScroll: true });
+  }
+
+  signup.addEventListener('click', () => switchMode('register'));
+  signin.addEventListener('click', () => switchMode('login'));
+  byPhone.addEventListener('click', () => switchMode('phone'));
+  form.addEventListener('submit', submitAccount);
+  document.addEventListener('keydown', handleRemote, true);
+  dialog.addEventListener('focusout', () => {
+    if (locked && !dialog.contains(document.activeElement)) requestAnimationFrame(focus);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && locked && !secret) void start();
+  });
+  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, onUnlock:fn=>{
+    if (!locked) fn(); else unlockHandlers.push(fn);
+  }, focus, signOut };
+  lock();
+  void check();
+})();

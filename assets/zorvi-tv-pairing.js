@@ -1,6 +1,8 @@
 /* Zorvi TV app account pairing. Existing cookie-based Zorvi login is reused; no password is entered on the TV. */
 (() => {
   'use strict';
+  // OnRender-only trial: keep the existing live domain pairing unchanged.
+  if (location.hostname === 'zorvi.onrender.com') return;
   const isApp = /\bZorviTV\//i.test(navigator.userAgent);
   const $ = id => document.getElementById(id);
   const noop = () => {};

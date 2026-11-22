@@ -23,6 +23,16 @@
     if (themeOn()) root.classList.add('zui-active');
     else if (typeof window.ZorviAppearance?.sync === 'function') void window.ZorviAppearance.sync();
     syncFounderBrand();
+    if (themeOn()) loadFounderCosmos();
+  }
+  let cosmosRequested = false;
+  function loadFounderCosmos() {
+    if (cosmosRequested || !document.querySelector('.zf-animated-sky')) return;
+    cosmosRequested = true;
+    const script = document.createElement('script');
+    script.src = '/assets/zorvi-founder-cosmos.js?v=cinematic-20261122-1';
+    script.onerror = () => { cosmosRequested = false; script.remove(); };
+    document.head.append(script);
   }
   function showRegistrationBanner() {
     if (location.pathname !== '/register' || Date.now() < startsAt || Date.now() >= endsAt) return;
@@ -126,6 +136,9 @@
     const sky = make('div','zf-animated-sky',
       '<span class="zf-aurora zf-aurora-gold"></span>' +
       '<span class="zf-aurora zf-aurora-blue"></span>' +
+      '<span class="zf-aurora zf-aurora-violet"></span>' +
+      '<span class="zf-cosmic-ribbon zf-cosmic-ribbon-one"></span>' +
+      '<span class="zf-cosmic-ribbon zf-cosmic-ribbon-two"></span>' +
       '<span class="zf-stars zf-stars-near"></span>' +
       '<span class="zf-stars zf-stars-far"></span>' +
       '<span class="zf-shooting-star zf-shooting-star-one"></span>' +

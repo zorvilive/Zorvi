@@ -19,7 +19,7 @@
       return trigger;
     };
     if (holder) {
-      const trigger = makeTrigger('zrequest-trigger', '✦ Request a Title');
+      const trigger = makeTrigger('zrequest-trigger', '✦ Request');
       const next = holder.querySelector('.zhelp-donate, .zhelp-toggle, .zchristmas-donate-link, .zchristmas-help-link');
       if (next) holder.insertBefore(trigger,next);
       else holder.append(trigger);
@@ -35,7 +35,7 @@
       donate.href = '/support';
       donate.textContent = '♡ Donate';
       donate.setAttribute('aria-label', 'Donate to support Zorvi');
-      home.append(donate, makeTrigger('zrequest-mobile-action','✦ Request a Title'));
+      home.append(donate, makeTrigger('zrequest-mobile-action','✦ Request'));
       const main = document.querySelector('#mainContent, .main-stage');
       if (main) main.insertAdjacentElement('beforebegin',home);
     }
@@ -46,23 +46,24 @@
     overlay.innerHTML = `
       <section class="zrequest-dialog" id="zrequest-dialog" role="dialog" aria-modal="true" aria-labelledby="zrequest-title" aria-describedby="zrequest-description" tabindex="-1">
         <header class="zrequest-head">
-          <div><div class="zrequest-eyebrow">YOUR WISHLIST · ZORVI</div><h2 id="zrequest-title">Request a title<span>.</span></h2></div>
+          <div><div class="zrequest-eyebrow">YOUR WISHLIST · ZORVI</div><h2 id="zrequest-title">Make a request<span>.</span></h2></div>
           <button type="button" class="zrequest-close" aria-label="Close request dialog">×</button>
         </header>
-        <p id="zrequest-description" class="zrequest-intro">Can't find something to watch? Suggest a movie or series for us to consider.</p>
+        <p id="zrequest-description" class="zrequest-intro">Want something added to Zorvi? Request a movie, TV series, or new website feature.</p>
         <form class="zrequest-form" novalidate>
           <fieldset class="zrequest-kind"><legend>What would you like to see?</legend>
             <label><input type="radio" name="media_type" value="movie" checked><span>🎬 Movie</span></label>
             <label><input type="radio" name="media_type" value="tv"><span>▤ TV series</span></label>
+            <label><input type="radio" name="media_type" value="feature"><span>✦ Feature</span></label>
           </fieldset>
-          <label class="zrequest-label" for="zrequest-name">Title <span>*</span></label>
+          <label class="zrequest-label" id="zrequest-name-label" for="zrequest-name">Title <span>*</span></label>
           <input id="zrequest-name" name="title" type="text" maxlength="140" minlength="2" placeholder="Movie or series name" autocomplete="off" required>
           <div class="zrequest-row">
-            <div><label class="zrequest-label" for="zrequest-year">Release year <small>(optional)</small></label><input id="zrequest-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 2024"></div>
+            <div class="zrequest-year-field"><label class="zrequest-label" for="zrequest-year">Release year <small>(optional)</small></label><input id="zrequest-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 2024"></div>
             <div><label class="zrequest-label" for="zrequest-note">Extra details <small>(optional)</small></label><input id="zrequest-note" name="note" type="text" maxlength="350" placeholder="Which version or season?"></div>
           </div>
           <p class="zrequest-feedback" id="zrequest-feedback" role="status" aria-live="polite"></p>
-          <button class="zrequest-submit" type="submit">Send request <span aria-hidden="true">↗</span></button>
+          <button class="zrequest-submit" type="submit">Request <span aria-hidden="true">↗</span></button>
           <p class="zrequest-fineprint">Requests are reviewed by the Zorvi team. Availability isn't guaranteed. Sign in to submit.</p>
         </form>
       </section>`;
@@ -74,6 +75,24 @@
     const titleInput = overlay.querySelector('[name="title"]');
     const feedback = overlay.querySelector('#zrequest-feedback');
     const submit = overlay.querySelector('.zrequest-submit');
+    const kindInputs = [...form.querySelectorAll('input[name="media_type"]')];
+    const yearField = form.querySelector('.zrequest-year-field');
+    const yearInput = form.elements.release_year;
+    const nameLabel = overlay.querySelector('#zrequest-name-label');
+    const noteInput = form.elements.note;
+    const noteLabel = overlay.querySelector('label[for="zrequest-note"]');
+    function syncRequestKind() {
+      const isFeature = form.elements.media_type.value === 'feature';
+      yearField.hidden = isFeature;
+      yearInput.disabled = isFeature;
+      if (isFeature) yearInput.value = '';
+      nameLabel.innerHTML = isFeature ? 'Feature name <span>*</span>' : 'Title <span>*</span>';
+      titleInput.placeholder = isFeature ? 'e.g. Download history or playback settings' : 'Movie or series name';
+      noteLabel.innerHTML = isFeature ? 'Describe your idea <small>(optional)</small>' : 'Extra details <small>(optional)</small>';
+      noteInput.placeholder = isFeature ? 'What should this feature do?' : 'Which version or season?';
+    }
+    kindInputs.forEach(input => input.addEventListener('change', syncRequestKind));
+    syncRequestKind();
     let sending = false;
     let restoreFocus = null;
 
@@ -127,7 +146,7 @@
       event.preventDefault();
       if (sending) return;
       const title=titleInput.value.trim();
-      const year=form.elements.release_year.value.trim();
+      const year=form.elements.release_year.disabled ? '' : form.elements.release_year.value.trim();
       const note=form.elements.note.value.trim();
       feedback.classList.remove('zrequest-error');
       if(title.length < 2 || title.length > 140){feedback.textContent='Please enter a title between 2 and 140 characters.';titleInput.focus();return;}
@@ -143,12 +162,13 @@
           feedback.classList.add('zrequest-error');return;
         }
         form.reset();
+        syncRequestKind();
         feedback.textContent='Request sent! Thank you — the Zorvi team will review it.';
         feedback.classList.remove('zrequest-error');
       } catch {
         feedback.textContent='Connection problem. Your request was not confirmed; please try again.';
         feedback.classList.add('zrequest-error');
-      } finally {sending=false;submit.disabled=false;submit.innerHTML='Send request <span aria-hidden="true">↗</span>';}
+      } finally {sending=false;submit.disabled=false;submit.innerHTML='Request <span aria-hidden="true">↗</span>';}
     });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true}); else init();

@@ -304,11 +304,20 @@
   });
   function wire(){
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
-      if(b.dataset.view==='cases')$('caseOrigin').value='all';
+      if(b.dataset.view==='cases'){
+        $('caseOrigin').value='all';
+        $('caseType').value='all';
+        $('caseStatus').value='all';
+        $('caseAssigned').value='all';
+        st.casesPage=1;
+      }
       navigate(b.dataset.view);
     }));
     document.querySelectorAll('[data-source]').forEach(b=>b.addEventListener('click',()=>{
       $('caseOrigin').value=b.dataset.source;
+      $('caseType').value='all';
+      $('caseStatus').value='all';
+      $('caseAssigned').value='all';
       st.casesPage=1;
       navigate('cases');
       $('zscTitle').textContent='Member reports.';

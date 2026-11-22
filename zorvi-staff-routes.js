@@ -142,7 +142,7 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
   app.get('/api/staff/dashboard',...staff,asyncHandler(async(req,res)=>{
     const types=(ROLE_PERMISSIONS[req.staffRole]||[]).filter(x=>CASE_TYPES.includes(x));
     const now=Date.now();
-    const [summary,recent,due,requests]=await Promise.all([
+    const [summary,recent,due,requests,newReports]=await Promise.all([
       query(`SELECT status,priority,type,COUNT(*)::integer AS total FROM zorvi_staff_cases
         WHERE type=ANY($1::text[]) GROUP BY status,priority,type`,[types]),
       query(`${CASE_SELECT} WHERE c.type=ANY($1::text[]) ORDER BY c.updated_at DESC,c.id DESC LIMIT 8`,[types]),
@@ -150,10 +150,14 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
         WHERE type=ANY($1::text[]) AND status NOT IN ('resolved','closed') AND
         (due_at<$2 OR (due_at IS NULL AND created_at<$3))`,[types,now,now-48*3600000]),
       permitted(req.staffRole,'request')?query(`SELECT COUNT(*)::integer AS count
-        FROM zorvi_title_requests WHERE status='pending'`):Promise.resolve({rows:[{count:null}]})
+        FROM zorvi_title_requests WHERE status='pending'`):Promise.resolve({rows:[{count:null}]}),
+      query(`SELECT COUNT(*)::integer AS count FROM zorvi_staff_cases
+        WHERE source_type='member_report' AND status='new'
+          AND type=ANY($1::text[])`,[types])
     ]);
     res.json({summary:summary.rows,recent:recent.rows.map(safeCase),
       overdue:Number(due.rows[0]?.count)||0,
+      new_reports:Number(newReports.rows[0]?.count)||0,
       pending_requests:requests.rows[0]?.count==null?null:Number(requests.rows[0].count)});
   }));
   app.get('/api/staff/cases',...staff,asyncHandler(async(req,res)=>{
@@ -166,17 +170,21 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
     if(status!=='all'&&!STATUSES.includes(status))return res.status(400).json({error:'Invalid status'});
     const scope=String(req.query.assigned||'all');
     if(!['all','me','unassigned'].includes(scope))return res.status(400).json({error:'Invalid assignment filter'});
+    const origin=String(req.query.origin||'all');
+    if(!['all','member_report','manual','title_request'].includes(origin))
+      return res.status(400).json({error:'Invalid source filter'});
     const search=text(req.query.q,100).slice(0,100);
     const page=Math.min(500,Math.max(1,parseInt(req.query.page,10)||1));
     const filter=`WHERE c.type=ANY($1::text[]) AND ($2::text='all' OR c.status=$2)
       AND ($3::text='all' OR ($3='me' AND c.assigned_to=$4) OR ($3='unassigned' AND c.assigned_to IS NULL))
-      AND ($5::text='' OR c.title ILIKE '%'||$5||'%' OR c.description ILIKE '%'||$5||'%')`;
-    const args=[types,status,scope,req.user.id,search];
+      AND ($5::text='' OR c.title ILIKE '%'||$5||'%' OR c.description ILIKE '%'||$5||'%')
+      AND ($6::text='all' OR c.source_type=$6)`;
+    const args=[types,status,scope,req.user.id,search,origin];
     const [counts,rows]=await Promise.all([
       query(`SELECT COUNT(*)::integer AS n FROM zorvi_staff_cases c ${filter}`,args),
       query(`${CASE_SELECT} ${filter} ORDER BY
         CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-        c.updated_at DESC,c.id DESC LIMIT 25 OFFSET $6`,[...args,(page-1)*25])
+        c.updated_at DESC,c.id DESC LIMIT 25 OFFSET $7`,[...args,(page-1)*25])
     ]);
     const total=Number(counts.rows[0]?.n)||0;
     res.json({cases:rows.rows.map(safeCase),total,page,pages:Math.max(1,Math.ceil(total/25))});

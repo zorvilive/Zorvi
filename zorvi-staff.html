@@ -69,7 +69,7 @@
         <div class="zsc-panel-top"><div><small>ONE PLACE FOR EVERYTHING</small><h2>Tasks and reports</h2><p>Open a task to assign it, add a note, reply to a member, or mark it finished. Use the filters to find specific work.</p></div></div>
         <div class="zsc-filters">
           <label>Type of work<select id="caseType"><option value="all">All types</option></select></label>
-          <label>Progress<select id="caseStatus"><option value="all">All statuses</option><option value="new">New</option><option value="assigned">Assigned</option><option value="investigating">Investigating</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+          <label>Progress<select id="caseStatus"><option value="all">All statuses</option><option value="new">New</option><option value="assigned">Assigned to someone</option><option value="investigating">In progress</option><option value="waiting">Waiting for reply</option><option value="resolved">Done / Fixed</option><option value="closed">Closed</option></select></label>
           <label>Who is doing it<select id="caseAssigned"><option value="all">Everyone</option><option value="me">Mine</option><option value="unassigned">Unassigned</option></select></label>
           <label>Where it came from<select id="caseOrigin"><option value="all">All work</option><option value="member_report">Member reports</option><option value="manual">Team tasks</option><option value="title_request">Movie &amp; TV requests</option></select></label>
           <label class="zsc-grow">Search<input id="caseSearch" type="search" maxlength="100" placeholder="Search title or details"></label>
@@ -117,7 +117,7 @@
       <div id="caseDetails" class="zsc-case-details"></div>
       <form id="editCaseForm" class="zsc-form">
         <div class="zsc-two-fields">
-          <label>Progress<select name="status" id="editStatus"><option value="new">New</option><option value="assigned">Assigned</option><option value="investigating">Investigating</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+          <label>Progress<select name="status" id="editStatus"><option value="new">New</option><option value="assigned">Assigned to someone</option><option value="investigating">In progress</option><option value="waiting">Waiting for reply</option><option value="resolved">Done / Fixed</option><option value="closed">Closed</option></select></label>
           <label>Priority<select name="priority" id="editPriority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
         </div>
         <div class="zsc-two-fields"><label>Admin responsible<select name="assigned_to" id="editAssignee"><option value="">Unassigned</option></select></label><label>Due date<input type="date" id="editDue" name="due"></label></div>

@@ -37,6 +37,9 @@ if (!process.env.DATABASE_URL) {
   pool.on('error', err => console.error('PostgreSQL idle connection error:', err.message));
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1); // Render reverse proxy.
+  // Stripe webhook must read the original request bytes before express.json().
+  const stripeTips = require('./zorvi-stripe-routes');
+  stripeTips.mountWebhook(app, express, query);
   app.use(express.json({ limit: '12kb' }));
   // Allow native TV apps to exchange short-lived pairing codes without browser cookies.
   // Approval itself remains same-origin and requires an active website sign-in.
@@ -104,6 +107,7 @@ if (!process.env.DATABASE_URL) {
     };
   }
   app.use('/api', limit('api', 180, 60000));
+  stripeTips.mountCheckout(app, { publicOrigin, limit });
   const authLimit = limit('auth', 8, 15 * 60000);
 
   async function query(sql, values = []) { return pool.query(sql, values); }
@@ -627,6 +631,7 @@ if (!process.env.DATABASE_URL) {
   }));
   app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
+  app.get(['/support', '/donate'], (req, res) => res.sendFile(page('zorvi-support.html')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
   // Fire TV startup routes: serve the dedicated remote-friendly interface.
   app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema'], (req, res) => res.sendFile(page('zorvi-tv.html')));
@@ -653,6 +658,7 @@ if (!process.env.DATABASE_URL) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
     }
     await initDatabase();
+    await stripeTips.initialize(query);
     await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();

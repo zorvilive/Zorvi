@@ -45,13 +45,13 @@
     <h1>How can we help?</h1>
     <p>Describe what happened, or choose a common issue.</p>
     <div id="zorvi-help-center" class="zhelp-card"></div>
-    <a id="zscReportLink" href="/report-issue" hidden style="display:flex;margin-top:18px;padding:18px 20px;border-radius:16px;border:1px solid #b49bec80;background:linear-gradient(110deg,#372452,#1f3043);color:#f3e7ff;text-decoration:none;align-items:center;gap:14px;font:700 14px system-ui">
+    <a id="zscReportLink" href="/report-issue" hidden style="margin-top:18px;padding:18px 20px;border-radius:16px;border:1px solid #b49bec80;background:linear-gradient(110deg,#372452,#1f3043);color:#f3e7ff;text-decoration:none;align-items:center;gap:14px;font:700 14px system-ui">
       <span aria-hidden="true" style="font-size:25px;color:#91efdf">✦</span>
       <span>Report an issue to Zorvi staff<small style="display:block;color:#beb4cf;font-size:11px;font-weight:500;margin-top:3px">Get help with movies, playback, accounts and Watch Together.</small></span>
       <span aria-hidden="true" style="margin-left:auto">→</span>
     </a>
   </main>
   <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
-<script>if(location.hostname==='zorvi.onrender.com')document.getElementById('zscReportLink').hidden=false;</script>
+<script>if(location.hostname==='zorvi.onrender.com'){const link=document.getElementById('zscReportLink');link.hidden=false;link.style.display='flex';}</script>
 </body>
 </html>

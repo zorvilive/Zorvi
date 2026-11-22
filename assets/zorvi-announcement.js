@@ -27,8 +27,10 @@
   // A session cookie shares the banner state across site pages and tabs.
   // No expiry is assigned: the browser normally clears it when fully closed.
   // sessionStorage is a fallback when first-party cookies are unavailable.
-  const SESSION_KEY = 'zorvi_announcement_session_v2';
-  const SESSION_COOKIE = 'zorvi_announcement_session';
+  const SESSION_KEY = 'zorvi_announcement_session_v3';
+  const SESSION_COOKIE = 'zorvi_announcement_session_v3';
+  let messageVersion = '';
+  let fadeTimeout = null;
   const VIEW_LIMIT_MS = 5 * 60 * 1000;
   let elapsedVisibleMs = 0;
   let dismissed = false;
@@ -39,33 +41,36 @@
     const pair = document.cookie.split(';').map(part => part.trim())
       .find(part => part.startsWith(SESSION_COOKIE + '='));
     if (!pair) return null;
-    const match = /^(\d+)\.(0|1)$/.exec(pair.slice(SESSION_COOKIE.length + 1));
-    return match ? { elapsedVisibleMs: Math.min(VIEW_LIMIT_MS, Number(match[1])), dismissed: match[2] === '1' } : null;
+    const match = /^(\d+)\.(\d+)\.(0|1)$/.exec(pair.slice(SESSION_COOKIE.length + 1));
+    return match ? {
+      version: match[1],
+      elapsedVisibleMs: Math.min(VIEW_LIMIT_MS, Number(match[2])),
+      dismissed: match[3] === '1'
+    } : null;
   };
-  try {
-    const cookie = sessionCookie();
-    const state = cookie || JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-    if (state && typeof state === 'object') {
-      elapsedVisibleMs = Number.isFinite(state.elapsedVisibleMs)
-        ? Math.min(VIEW_LIMIT_MS, Math.max(0, state.elapsedVisibleMs)) : 0;
-      dismissed = state.dismissed === true;
-    }
-  } catch { /* Browser privacy restrictions: current-page behavior remains available. */ }
+  function restoreForVersion(version) {
+    try {
+      const cookie = sessionCookie();
+      const state = cookie || JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      return state && state.version === version ? state : null;
+    } catch { return null; }
+  }
 
   function saveSession() {
-    const value = Math.floor(elapsedVisibleMs) + '.' + (dismissed ? '1' : '0');
+    if (!messageVersion) return;
+    const value = messageVersion + '.' + Math.floor(elapsedVisibleMs) + '.' + (dismissed ? '1' : '0');
     try {
       document.cookie = SESSION_COOKIE + '=' + value + '; Path=/; SameSite=Lax'
         + (location.protocol === 'https:' ? '; Secure' : '');
     } catch { /* Some privacy settings block first-party cookies. */ }
     try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ elapsedVisibleMs, dismissed }));
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ version: messageVersion, elapsedVisibleMs, dismissed }));
     } catch { /* Session persistence is best effort when storage is blocked. */ }
   }
   // Keep the current tab in sync with an announcement dismissed in another tab.
   function syncFromCookie() {
     const shared = sessionCookie();
-    if (!shared) return;
+    if (!shared || shared.version !== messageVersion) return;
     if (shared.dismissed && !dismissed) {
       dismissed = true;
       stopCounting();
@@ -94,9 +99,10 @@
     banner.classList.add('zann-fading');
     banner.setAttribute('aria-hidden', 'true');
     // Retain the element long enough to animate instead of hiding instantly.
-    window.setTimeout(() => {
+    fadeTimeout = window.setTimeout(() => {
       banner.hidden = true;
       fading = false;
+      fadeTimeout = null;
       banner.classList.remove('zann-fading');
     }, 300);
   }
@@ -155,9 +161,32 @@
     });
   }
 
-  function showMessage(value) {
-    message = typeof value === 'string' ? value : '';
-    if (text.textContent !== message) text.textContent = message;
+  function showMessage(value, version) {
+    const nextMessage = typeof value === 'string' ? value : '';
+    const nextVersion = nextMessage && /^\d+$/.test(String(version ?? ''))
+      ? String(version) : '';
+    if (message !== nextMessage || messageVersion !== nextVersion) {
+      stopCounting(); // Save the previous announcement's exposure first.
+      message = nextMessage;
+      messageVersion = nextVersion;
+      dismissed = false;
+      elapsedVisibleMs = 0;
+      if (fadeTimeout !== null) {
+        clearTimeout(fadeTimeout);
+        fadeTimeout = null;
+      }
+      fading = false;
+      banner.classList.remove('zann-fading');
+      banner.removeAttribute('aria-hidden');
+      const state = messageVersion ? restoreForVersion(messageVersion) : null;
+      if (state) {
+        elapsedVisibleMs = Number.isFinite(state.elapsedVisibleMs)
+          ? Math.min(VIEW_LIMIT_MS, Math.max(0, state.elapsedVisibleMs)) : 0;
+        dismissed = state.dismissed === true;
+      }
+      saveSession(); // Old dismissal must never hide a newly published notice.
+    }
+    if (text.textContent !== nextMessage) text.textContent = nextMessage;
     syncVisibility();
   }
 
@@ -173,7 +202,7 @@
       if (!response.ok) throw new Error('Announcement unavailable');
       const result = await response.json();
       if (requestedRevision !== revision) return;
-      showMessage(result.message);
+      showMessage(result.message, result.revision);
       admin?.load(message);
     } catch {
       admin?.offline();
@@ -244,7 +273,7 @@
         revision++;
         live = data.message;
         field.value = live;
-        showMessage(live);
+        showMessage(live, data.revision);
         status.textContent = live ? 'Announcement is live.' : 'Announcement taken down.';
       } catch (error) {
         status.textContent = error.message || 'Announcement could not be saved.';

@@ -22,6 +22,7 @@
     root.classList.toggle('zui-founder-theme', themeOn());
     if (themeOn()) root.classList.add('zui-active');
     else if (typeof window.ZorviAppearance?.sync === 'function') void window.ZorviAppearance.sync();
+    syncFounderBrand();
   }
   function showRegistrationBanner() {
     if (location.pathname !== '/register' || Date.now() < startsAt || Date.now() >= endsAt) return;
@@ -72,23 +73,73 @@
     }
   }
 
-  // Founder visuals are decorative only; no action or media player is covered.
+  // The Founder crest REPLACES the original site mark in the top header.
+  // Keep the same button/link element, handlers and home-navigation behavior.
+  let founderBrand = null, originalBrandMarkup = null, originalBrandLabel = null;
+  const founderBrandMarkup =
+    '<span class="zf-brand-sigil" aria-hidden="true">' +
+      '<span class="zf-brand-ring zf-brand-ring-outer"></span>' +
+      '<span class="zf-brand-ring zf-brand-ring-inner"></span>' +
+      '<span class="zf-brand-star">✧</span>' +
+    '</span>' +
+    '<span class="zf-brand-lettering"><strong>ZORVI</strong>' +
+    '<small>✦ FOUNDER’S GALAXY ✦</small></span>';
+  function findSiteBrand() {
+    return document.querySelector([
+      'header.topbar > .brand',
+      'header.z-header > .logo',
+      'header.auth-header > .auth-logo',
+      'header.zwlt-header > .zwlt-logo',
+      'header.top > .brand',
+      'header.zl-header .zl-brand',
+      'header.party-topbar > .brand'
+    ].join(','));
+  }
+  function syncFounderBrand() {
+    const element = founderBrand || findSiteBrand();
+    if (!element) return;
+    if (!founderBrand) {
+      founderBrand = element;
+      originalBrandMarkup = element.innerHTML;
+      originalBrandLabel = element.getAttribute('aria-label');
+    }
+    if (themeOn()) {
+      if (!element.classList.contains('zf-founder-brand')) {
+        element.innerHTML = founderBrandMarkup;
+        element.classList.add('zf-founder-brand');
+        element.setAttribute('aria-label','Zorvi Founder Edition — Home');
+      }
+    } else if (element.classList.contains('zf-founder-brand')) {
+      element.classList.remove('zf-founder-brand');
+      element.innerHTML = originalBrandMarkup;
+      if (originalBrandLabel == null) element.removeAttribute('aria-label');
+      else element.setAttribute('aria-label',originalBrandLabel);
+    }
+    // Remove the old oversized Founder overlay from the featured-film hero.
+    document.getElementById('zf-hero-identity')?.remove();
+  }
+  function installFounderBackground() {
+    // Use the existing BACKGROUND containers so motion stays behind all content.
+    // No canvas/intervals/particles over the player, page or accessible controls.
+    const host = document.querySelector('.galaxy-atmosphere, .nebula');
+    if (!host || host.querySelector('.zf-animated-sky')) return;
+    const sky = make('div','zf-animated-sky',
+      '<span class="zf-aurora zf-aurora-gold"></span>' +
+      '<span class="zf-aurora zf-aurora-blue"></span>' +
+      '<span class="zf-stars zf-stars-near"></span>' +
+      '<span class="zf-stars zf-stars-far"></span>' +
+      '<span class="zf-shooting-star zf-shooting-star-one"></span>' +
+      '<span class="zf-shooting-star zf-shooting-star-two"></span>');
+    sky.setAttribute('aria-hidden','true');
+    host.prepend(sky);
+  }
   function installFounderIdentity() {
     if (!isOwner() && !isDemo()) return;
-    const hero = $('heroSection');
-    if (hero && !$('zf-hero-identity')) {
-      const ornament = make('div','zf-hero-identity',
-        '<div class="zf-sigil" aria-hidden="true"><span class="zf-sigil-ring"></span>' +
-        '<span class="zf-sigil-ring"></span><span class="zf-sigil-star">✧</span></div>' +
-        '<span class="zf-sigil-subtitle">FOUNDER’S GALAXY</span>' +
-        '<span class="zf-sigil-small">THE FIRST LIGHT · MMXXVI</span>');
-      ornament.id='zf-hero-identity';
-      ornament.setAttribute('aria-hidden','true');
-      hero.append(ornament);
-    }
-    const profileHero=document.querySelector('.profile-hero');
+    installFounderBackground();
+    syncFounderBrand();
+    const profileHero = document.querySelector('.profile-hero');
     if (profileHero && !profileHero.querySelector('.zf-profile-watermark')) {
-      const watermark=make('span','zf-profile-watermark','✦');
+      const watermark = make('span','zf-profile-watermark','✦');
       watermark.setAttribute('aria-hidden','true');
       profileHero.append(watermark);
     }

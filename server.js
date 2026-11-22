@@ -461,17 +461,23 @@ if (!process.env.DATABASE_URL) {
     res.set('Cache-Control','private, no-store').json({appearance:appearanceValue({}),user_id:Number(req.user.id),saved:false});
   }));
 
-  // Founder Edition test: enabled only for requests to zorvi.onrender.com.
-  // Eligibility is derived from the permanent users.created_at timestamp.
-  // No client clock, query parameter or spoofed profile value can grant membership.
+  // Founder membership was earned during the November 22, 2026 Pacific event.
+  // The commemorative badge is restricted to eligible signups; the visual theme
+  // is now available to ALL signed-in accounts, including earlier registrations.
+  // Eligibility comes from server-side immutable registration timestamps.
   const founderStartsAt = Date.parse('2026-11-22T08:00:00.000Z');
   const founderEndsAt = Date.parse('2026-11-23T08:00:00.000Z');
-  const onFounderTestHost = req => (req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
+  const founderHostAllowed = req => {
+    const hostName = String(req.get('host') || '').split(':')[0].toLowerCase();
+    return hostName === 'zorvi.onrender.com' || hostName === 'zorvi.live' || hostName === 'www.zorvi.live';
+  };
   app.get('/api/founder/status', asyncHandler(async (req, res) => {
-    if (!onFounderTestHost(req)) return res.status(404).json({ error: 'Not found' });
+    if (!founderHostAllowed(req)) return res.status(404).json({ error: 'Not found' });
     const active = Date.now() >= founderStartsAt && Date.now() < founderEndsAt;
     const user = await userFromRequest(req);
-    if (!user) return res.json({ active, eligible: false, enabled: false, ends_at: founderEndsAt });
+    if (!user) return res.json({
+      active, eligible: false, theme_available: false, enabled: false, ends_at: founderEndsAt
+    });
     const result = await query(
       'SELECT u.created_at, COALESCE(s.founder_theme_enabled,false) AS enabled FROM users u ' +
       'LEFT JOIN zorvi_profile_settings s ON s.user_id=u.id WHERE u.id=$1',
@@ -480,24 +486,24 @@ if (!process.env.DATABASE_URL) {
     const row = result.rows[0];
     const registered = Number(row?.created_at);
     const eligible = Number.isFinite(registered) && registered >= founderStartsAt && registered < founderEndsAt;
-    res.json({ active, eligible, enabled: eligible && row.enabled === true, ends_at: founderEndsAt });
+    res.json({
+      active, eligible, theme_available: true,
+      enabled: row?.enabled === true, ends_at: founderEndsAt
+    });
   }));
   app.put('/api/founder/theme', requireUser, limit('founder-theme-write', 12, 60000), asyncHandler(async (req, res) => {
-    if (!onFounderTestHost(req)) return res.status(404).json({ error: 'Not found' });
+    if (!founderHostAllowed(req)) return res.status(404).json({ error: 'Not found' });
     if (typeof req.body?.enabled !== 'boolean' || Object.keys(req.body).length !== 1) {
       return res.status(400).json({ error: 'Choose whether to enable the Founder theme.' });
     }
-    const result = await query('SELECT created_at FROM users WHERE id=$1', [req.user.id]);
-    const registered = Number(result.rows[0]?.created_at);
-    if (!(registered >= founderStartsAt && registered < founderEndsAt)) {
-      return res.status(403).json({ error: 'Founder Edition is only available to eligible accounts.' });
-    }
+    // Any authenticated Zorvi member may choose the animated Founder theme.
+    // This updates only the cosmetic preference, not commemorative badge eligibility.
     await query(
       'INSERT INTO zorvi_profile_settings(user_id,founder_theme_enabled) VALUES($1,$2) ' +
       'ON CONFLICT(user_id) DO UPDATE SET founder_theme_enabled=EXCLUDED.founder_theme_enabled',
       [req.user.id, req.body.enabled]
     );
-    res.json({ eligible: true, enabled: req.body.enabled });
+    res.json({ theme_available: true, enabled: req.body.enabled });
   }));
 
   function readProgress(row) {

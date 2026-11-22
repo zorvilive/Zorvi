@@ -308,7 +308,7 @@
       let result, message;
       state.actionBusy=true;
       if (action==='promote') {
-        if (!confirm(`Give admin dashboard access to ${row.email}?\n\nThis lets them view account activity and manage announcements. Only you can grant admins or delete accounts.`)) return;
+        if (!confirm(`Give admin dashboard access to ${row.email}?\n\nThis gives them staff and admin dashboard access. Only you can publish announcements, grant admin access, or delete accounts.`)) return;
         result=await mutate(`/api/admin/users/${id}/role`,'PUT',{role:'admin'});
         message=`Admin access granted to ${row.email}.`;
       } else if (action==='demote') {
@@ -676,7 +676,7 @@
 
 </script><link rel="stylesheet" href="/assets/zorvi-homepage-admin.css?v=phase3-1">
 <script src="/assets/zorvi-homepage-admin.js?v=phase3-1" defer></script>
-<script src="/assets/zorvi-announcement.js?v=bottom-aligned-20261122" defer></script>
+<script src="/assets/zorvi-announcement.js?v=owner-only-20261122" defer></script>
 <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
 <script>
 if(location.hostname==='zorvi.onrender.com'){

@@ -39,7 +39,7 @@
     const pair = document.cookie.split(';').map(part => part.trim())
       .find(part => part.startsWith(SESSION_COOKIE + '='));
     if (!pair) return null;
-    const match = /^(\\d+)\\.(0|1)$/.exec(pair.slice(SESSION_COOKIE.length + 1));
+    const match = /^(\d+)\.(0|1)$/.exec(pair.slice(SESSION_COOKIE.length + 1));
     return match ? { elapsedVisibleMs: Math.min(VIEW_LIMIT_MS, Number(match[1])), dismissed: match[2] === '1' } : null;
   };
   try {
@@ -67,8 +67,8 @@
     const shared = sessionCookie();
     if (!shared) return;
     if (shared.dismissed && !dismissed) {
-      stopCounting();
       dismissed = true;
+      stopCounting();
       banner.hidden = true;
     } else if (!dismissed && shared.elapsedVisibleMs > elapsedVisibleMs && visibleSince === null) {
       elapsedVisibleMs = shared.elapsedVisibleMs;

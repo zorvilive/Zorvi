@@ -335,6 +335,14 @@
   });
   function wire(){
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
+    document.querySelectorAll('[data-queue]').forEach(b=>b.addEventListener('click',()=>{
+      if(!permitted(b.dataset.queue))return;
+      $('caseType').value=b.dataset.queue;
+      st.casesPage=1;
+      navigate('cases');
+      $('zscTitle').textContent=b.textContent.trim()+'.';
+      $('zscSubtitle').textContent='Prioritize and resolve '+name(b.dataset.queue).toLowerCase()+' with clear assignments and history.';
+    }));
     document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.go)));
     $('refreshView').addEventListener('click',()=>navigate(st.view));
     $('zscNewCase').addEventListener('click',()=>openCreate());

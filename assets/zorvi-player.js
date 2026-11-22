@@ -127,6 +127,8 @@
   let overlay = null;
   let syncEpisodePicker = null;
   let mediaId = null;
+  let blockedProviders = new Set();
+  let sourcePolicyTicket = 0;
   let mediaTitle = '';
   let lastCardId = null;
   let currentSource = null;
@@ -587,6 +589,30 @@
     }
     return url.protocol === 'https:' ? url : null;
   }
+  // Apply editorial repair decisions stored by Zorvi staff. Provider issues are
+  // scoped to the selected title/episode; no outside embeds are added.
+  async function refreshSourceBlocks() {
+    const ticket=++sourcePolicyTicket;
+    const selected=mediaId,selectedSeason=season,selectedEpisode=episode;
+    blockedProviders=new Set();
+    const match=/^(movie|tv)-([1-9]\\d{0,9})$/.exec(selected||'');
+    if(!match)return;
+    const params=new URLSearchParams({
+      media_type:match[1],media_id:match[2],
+      season:String(match[1]==='tv'?selectedSeason:0),
+      episode:String(match[1]==='tv'?selectedEpisode:0)
+    });
+    try{
+      const response=await fetch('/api/player/source-policy?'+params,{
+        credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)
+      });
+      if(!response.ok)return;
+      const data=await response.json();
+      if(ticket!==sourcePolicyTicket||mediaId!==selected||
+         season!==selectedSeason||episode!==selectedEpisode)return;
+      blockedProviders=new Set(Array.isArray(data.blocked)?data.blocked.filter(p=>typeof p==='string'):[]);
+    }catch(_){/* A diagnostics endpoint outage must never blank a player's source menu. */}
+  }
   function configuredForCurrent() {
     const media = /^(movie|tv)-([1-9]\d*)$/.exec(mediaId || '');
     if (!media) return [];
@@ -595,11 +621,12 @@
     const result = [];
     const manual = SOURCES_BY_TITLE[key()] || [];
     for (const source of manual) {
+      if(blockedProviders.has(source.provider))continue;
       const provider = PROVIDERS.find(p => p.id === source.provider);
       if (provider && urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
     }
     for (const provider of PROVIDERS) {
-      if (!provider.host) continue;
+      if (!provider.host || blockedProviders.has(provider.id)) continue;
       const url = `https://${provider.host}${provider.path(kind,id,season,episode)}`;
       const source = { provider: provider.id, name: provider.name, kind: 'iframe', url, documented: true };
       if (urlFor(source) && (!tvPlayback || tvPlayback.supports(source))) result.push(source);
@@ -1116,12 +1143,17 @@
     overlay.querySelector('.zpv-episode-caption').textContent = `Season ${season} · Episode ${episode}`;
     reportWatchIdentity('zorvi:watch-page-changed');
     reportPlaybackState('unconfirmed');
-    loadPreferredServer(preferredProvider);
+    const requestedKey=key();
+    void refreshSourceBlocks().then(()=>{
+      if(overlay&&key()===requestedKey&&!currentSource)loadPreferredServer(preferredProvider);
+    });
     syncEpisodePicker?.();
   }
 
   function close() {
     if (!overlay) return;
+    sourcePolicyTicket++;
+    blockedProviders=new Set();
     document.dispatchEvent(new Event('zorvi:watch-page-closed'));
     stopMedia();
     overlay.remove();
@@ -1189,6 +1221,7 @@
     if (overlay) return;
     mediaId = getCurrentId();
     if (!mediaId) return;
+    blockedProviders=new Set();
     mediaTitle = $('detailTitle')?.textContent?.trim() || 'Selected title';
     const series = mediaId.startsWith('tv-');
     season = series && typeof currentSeason !== 'undefined' ? episodeNumber(currentSeason) : 1;
@@ -1304,8 +1337,8 @@
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
-    void checkPremiumSession().then(() => {
-      if (overlay === opening && !currentSource) loadPreferredServer();
+    void Promise.allSettled([checkPremiumSession(),refreshSourceBlocks()]).then(()=>{
+      if(overlay===opening&&!currentSource)loadPreferredServer();
     });
   }
 

@@ -93,11 +93,11 @@
     if (!document.querySelector('script[data-zorvi-requests]')) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = '/assets/zorvi-title-requests.css?v=1';
+      css.href = '/assets/zorvi-title-requests.css?v=mobile-donate-20261122';
       css.dataset.zorviRequests = 'style';
       document.head.append(css);
       const script = document.createElement('script');
-      script.src = '/assets/zorvi-title-requests.js?v=1';
+      script.src = '/assets/zorvi-title-requests.js?v=mobile-donate-20261122';
       script.dataset.zorviRequests = 'script';
       document.head.append(script);
     }

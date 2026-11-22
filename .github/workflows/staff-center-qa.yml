@@ -7,6 +7,7 @@ on:
       - 'zorvi-staff.html'
       - 'zorvi-report-issue.html'
       - 'assets/zorvi-staff.js'
+      - 'assets/zorvi-player.js'
       - 'assets/zorvi-staff.css'
       - 'test/staff-center.test.cjs'
       - 'test/staff-ui.test.cjs'
@@ -31,6 +32,7 @@ jobs:
           node --check server.js
           node --check zorvi-staff-routes.js
           node --check assets/zorvi-staff.js
+          node --check assets/zorvi-player.js
           node --check assets/zorvi-announcement.js
           node --check test/staff-center.test.cjs
           npm run check
@@ -58,6 +60,12 @@ jobs:
           assert(!route.includes("'/api/staff/announcements'"));
           assert(!html.includes('viewAnnouncements'));
           assert(!ui.includes('/api/staff/announcements'));
+          assert(route.includes('/api/staff/team/:id/access'));
+          assert(route.includes('/api/staff/source-policy'));
+          assert(route.includes('sourceTable(req)'));
+          const player=fs.readFileSync('assets/zorvi-player.js','utf8');
+          assert(player.includes('refreshSourceBlocks'));
+          assert(player.includes('blockedProviders.has(provider.id)'));
           const adminRoutes=fs.readFileSync('zorvi-admin-routes.js','utf8');
           assert(adminRoutes.includes("app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler"));
           assert(adminRoutes.includes("app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler"));

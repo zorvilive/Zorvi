@@ -1,0 +1,56 @@
+name: Zorvi Staff Center staging security and syntax QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'zorvi-staff-routes.js'
+      - 'zorvi-staff.html'
+      - 'zorvi-report-issue.html'
+      - 'assets/zorvi-staff.js'
+      - 'assets/zorvi-staff.css'
+      - 'test/staff-center.test.cjs'
+      - '.github/workflows/staff-center-qa.yml'
+      - 'server.js'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check actual JavaScript and server syntax
+        run: |
+          node --check server.js
+          node --check zorvi-staff-routes.js
+          node --check assets/zorvi-staff.js
+          node --check test/staff-center.test.cjs
+          npm run check
+      - name: Test staff permissions, staging boundary, reports and schema
+        run: node --test test/staff-center.test.cjs
+      - name: Run existing admin security regression suite
+        run: node --test test/security.test.cjs
+      - name: Check host gates, HTML and API wiring
+        run: |
+          node <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const route=fs.readFileSync('zorvi-staff-routes.js','utf8');
+          const ui=fs.readFileSync('assets/zorvi-staff.js','utf8');
+          const html=fs.readFileSync('zorvi-staff.html','utf8');
+          const report=fs.readFileSync('zorvi-report-issue.html','utf8');
+          const admin=fs.readFileSync('zorvi-admin.html','utf8');
+          const help=fs.readFileSync('zorvi-help.html','utf8');
+          assert(route.includes("zorvi.onrender.com"));
+          assert(!route.includes("res.redirect(302,'/admin')"));
+          assert(!route.includes("UPDATE zorvi_announcement "));
+          assert(!route.includes("UPDATE zorvi_homepage "));
+          assert(ui.includes("location.hostname!=='zorvi.onrender.com'"));
+          assert(report.includes("location.hostname!=='zorvi.onrender.com'"));
+          assert(admin.includes('id="zscStaffLink"')&&admin.includes('hidden'));
+          assert(help.includes('id="zscReportLink"')&&help.includes('hidden'));
+          for(const id of ['viewDashboard','viewCases','viewRequests','viewPlayback','viewAnnouncements','viewTeam','viewActivity','caseDialog','caseList','requestList','draftList','teamList'])
+            assert(html.includes('id="'+id+'"'),'Missing HTML target: '+id);
+          console.log('Staging host gates, original admin separation, accessible UI structure: PASS');
+          JS

@@ -71,6 +71,28 @@
       if (area) area.parentElement.insertBefore(detail,area);
     }
   }
+
+  // Founder visuals are decorative only; no action or media player is covered.
+  function installFounderIdentity() {
+    if (!isOwner() && !isDemo()) return;
+    const hero = $('heroSection');
+    if (hero && !$('zf-hero-identity')) {
+      const ornament = make('div','zf-hero-identity',
+        '<div class="zf-sigil" aria-hidden="true"><span class="zf-sigil-ring"></span>' +
+        '<span class="zf-sigil-ring"></span><span class="zf-sigil-star">✧</span></div>' +
+        '<span class="zf-sigil-subtitle">FOUNDER’S GALAXY</span>' +
+        '<span class="zf-sigil-small">THE FIRST LIGHT · MMXXVI</span>');
+      ornament.id='zf-hero-identity';
+      ornament.setAttribute('aria-hidden','true');
+      hero.append(ornament);
+    }
+    const profileHero=document.querySelector('.profile-hero');
+    if (profileHero && !profileHero.querySelector('.zf-profile-watermark')) {
+      const watermark=make('span','zf-profile-watermark','✦');
+      watermark.setAttribute('aria-hidden','true');
+      profileHero.append(watermark);
+    }
+  }
   function mountThemeCard() {
     if ((!isOwner() && !isDemo()) || location.pathname !== '/profile/settings') return false;
     const studio = document.querySelector('#zuiAppearancePane .zui-studio');
@@ -78,9 +100,9 @@
     if (!studio || !footer) return false;
     if ($('zf-theme-option')) return true;
     const card = make('section','zf-theme-option',
-      '<div class="zf-theme-visual"><div class="zf-theme-emblem" aria-hidden="true">✦</div><div>' +
-      '<small>'+(isDemo()?'DESIGN PREVIEW':'PERMANENT MEMBER EXCLUSIVE')+'</small>' +
-      '<strong>Founder’s Galaxy</strong><p>Midnight surfaces, champagne-gold accents and a subtle celestial glow. Your usual layout and colors remain saved.</p></div></div>' +
+      '<div class="zf-theme-visual"><div class="zf-theme-emblem" aria-hidden="true"><span>✦</span></div><div>' +
+      '<small>✦ THE FIRST LIGHT · '+(isDemo()?'DESIGN PREVIEW':'LIFETIME EXCLUSIVE')+'</small>' +
+      '<strong>Founder’s Galaxy — Ascendant</strong><p>A luminous celestial seal, orbiting gold constellations, midnight-sapphire panels and gilded cinematic details. Your original theme preferences stay saved.</p></div></div>' +
       '<button type="button" id="zf-theme-switch"></button><div class="zf-theme-feedback" id="zf-theme-feedback" role="status" aria-live="polite"></div>');
     card.id='zf-theme-option';
     studio.insertBefore(card,footer);
@@ -129,6 +151,7 @@
     showRegistrationBanner();
     showHomeBanner();
     showProfileBadge();
+    installFounderIdentity();
     applyTheme();
     // Appearance Studio can finish its own asynchronous sync after this addon.
     // Keep the preview active without overwriting the user's saved preferences.

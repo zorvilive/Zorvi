@@ -51,7 +51,7 @@
           body.append(tr);
         }
       }
-      set('playbackUpdated',`Updated ${new Date(data.as_of).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${days} days`);
+      set('playbackUpdated',`Updated ${new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(data.as_of))} · ${days} days`);
     } catch (error) {
       set('playbackUpdated',`Unable to load playback diagnostics: ${error.message}`);
     } finally {loading=false;}

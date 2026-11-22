@@ -520,7 +520,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     res.json({ message: result.rows[0]?.message || '', revision: String(result.rows[0]?.revision ?? '0') });
   }));
 
-  app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
+  app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler(async (req, res) => {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message || message.length > 360 || message.includes('\u0000')) {
       return res.status(400).json({ error: 'Enter an announcement of 1–360 characters.' });
@@ -534,7 +534,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     res.json({ message, revision: String(changed.rows[0]?.revision ?? '0') });
   }));
 
-  app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
+  app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler(async (req, res) => {
     await query('DELETE FROM zorvi_announcement WHERE singleton = TRUE');
     res.json({ message: '' });
   }));

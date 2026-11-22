@@ -644,6 +644,11 @@ if (!process.env.DATABASE_URL) {
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler
   });
+  // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
+  // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
+  const staffCenter = require('./zorvi-staff-routes')({
+    app, query, requireUser, userFromRequest, asyncHandler, admin
+  });
   const discovery = require('./zorvi-discovery-routes')({
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
   });
@@ -729,6 +734,7 @@ if (!process.env.DATABASE_URL) {
     await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();
+    await staffCenter.initialize();
     await playbackDiagnostics.initialize();
     await discovery.initialize();
     await initializeRetention();

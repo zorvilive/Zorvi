@@ -2,7 +2,7 @@
   position: fixed;
   z-index: 2147483100;
   box-sizing: border-box;
-  inset: auto 12px max(14px, env(safe-area-inset-bottom)) 12px;
+  inset: auto 12px max(84px, calc(80px + env(safe-area-inset-bottom))) 12px;
   width: fit-content;
   max-width: min(680px, calc(100vw - 24px));
   margin: 0 auto;
@@ -58,12 +58,9 @@
 .zorvi-announcement-actions button:disabled { opacity: .48; cursor: default; }
 .zorvi-announcement-editor [role=status] { margin: 8px 0 0; color: #cfc0e6; }
 
-/* On wide screens, don't push Christmas/Donate/Request/Help upward for the banner. */
-@media(min-width:1050px) {
-  body:has(#zorvi-announcement:not([hidden])) #zorvi-announcement {
-    left:max(16px,env(safe-area-inset-left));
-    right:auto;
-    margin:0;
-    max-width:min(680px,calc(100vw - 565px));
+/* Centered above the bottom-right action dock: no horizontal or vertical collision. */
+@media(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse) {
+  .zorvi-mobile-ready #zorvi-announcement {
+    bottom:calc(var(--mobile-dock-height, 72px) + 12px);
   }
 }

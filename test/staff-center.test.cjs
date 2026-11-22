@@ -1,0 +1,149 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const install=require('../zorvi-staff-routes');
+process.env.ZORVI_ADMIN_EMAIL='owner@example.test';
+process.env.ZORVI_ADMIN_USER_ID='42';
+function setup(){
+  const routes=[];
+  const app={};
+  for(const verb of ['get','post','patch','put','delete'])
+    app[verb]=(path,...actions)=>routes.push({verb,path,actions});
+  const queries=[];
+  async function query(sql,args=[]){
+    queries.push({sql,args});
+    if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
+    if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
+    if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:'support'}],rowCount:1};
+    if(sql.includes('SELECT COUNT(*) FROM zorvi_staff_cases'))return {rows:[{count:0}],rowCount:1};
+    if(sql.includes('INSERT INTO zorvi_staff_cases'))return {rows:[{id:'52'}],rowCount:1};
+    return {rows:[],rowCount:0};
+  }
+  const requireUser=(req,res,next)=>req.user?next():res.status(401).json({error:'Please sign in'});
+  const admin={isAdmin:async u=>u && [42,9].includes(Number(u.id))};
+  const installed=install({app,query,requireUser,userFromRequest:async req=>req.user,
+    asyncHandler:f=>f,admin});
+  const find=(method,path)=>{
+    const route=routes.find(x=>x.verb===method&&x.path===path);
+    assert.ok(route,'Missing route '+method+' '+path);return route;
+  };
+  const makeRes=()=>({
+    statusCode:200,ended:false,headers:{},
+    set(k,v){this.headers[k]=v;return this},
+    status(n){this.statusCode=n;return this},
+    json(o){this.body=o;this.ended=true;return this},
+    send(o){this.body=o;this.ended=true;return this},
+    type(){return this},
+    redirect(n,url){this.statusCode=n;this.redirectUrl=url;this.ended=true;return this},
+    sendFile(path){this.file=path;this.ended=true;return this},
+    end(){this.ended=true;return this}
+  });
+  async function run(method,path,{user=null,host='zorvi.onrender.com',body={},params={},query:qs={}}={}){
+    const req={user,body,params,query:qs,headers:{},get:k=>k==='host'?host:null};
+    const res=makeRes(),route=find(method,path);
+    for(const handler of route.actions){
+      let nextWasCalled=false,err=null;
+      await Promise.resolve(handler(req,res,e=>{nextWasCalled=true;err=e||null}));
+      if(err)throw err;
+      if(!nextWasCalled||res.ended)break;
+    }
+    return {req,res};
+  }
+  return {installed,routes,queries,run};
+}
+const owner={id:42,email:'owner@example.test'};
+const staff={id:9,email:'staff@example.test'};
+const member={id:18,email:'member@example.test'};
+test('Staff Center registers all 24 stage-only operations plus member inbox',()=>{
+  const s=setup();
+  for(const [method,path] of [
+    ['get','/staff'],['get','/report-issue'],
+    ['get','/api/staff/me'],['get','/api/staff/dashboard'],
+    ['get','/api/staff/cases'],['post','/api/staff/cases'],
+    ['get','/api/staff/cases/:id'],['patch','/api/staff/cases/:id'],
+    ['post','/api/staff/cases/:id/notes'],['post','/api/staff/cases/:id/reply'],
+    ['get','/api/staff/requests'],['post','/api/staff/requests/:id/track'],
+    ['get','/api/staff/team'],['put','/api/staff/team/:id/role'],
+    ['get','/api/staff/playback'],['get','/api/staff/announcements'],
+    ['post','/api/staff/announcements'],['patch','/api/staff/announcements/:id'],
+    ['get','/api/staff/audit'],['post','/api/staff/report'],
+    ['get','/api/staff/my-reports'],['get','/api/staff/my-reports/:id'],
+    ['post','/api/staff/my-reports/:id/reply']])s.routes.find(x=>x.verb===method&&x.path===path)||assert.fail('Missing '+method+' '+path);
+});
+test('Every Staff Center API is absent from zorvi.live even for owner',async()=>{
+  const s=setup();
+  for(const route of s.routes.filter(r=>r.path.startsWith('/api/staff/')||r.path==='/staff'||r.path==='/report-issue')){
+    const {res}=await s.run(route.verb,route.path,{host:'zorvi.live',user:owner,
+      body:{title:'Valid title',description:'Sufficient test details',type:'support'}});
+    assert.equal(res.statusCode,404,route.verb+' '+route.path);
+  }
+});
+test('Guests cannot access the staff action dashboard and cannot create reports',async()=>{
+  const s=setup();
+  for(const [method,path] of [['get','/api/staff/me'],['get','/api/staff/dashboard'],['post','/api/staff/report']]){
+    const {res}=await s.run(method,path);
+    assert.equal(res.statusCode,401,path);
+  }
+});
+test('Authenticated ordinary members are denied staff access',async()=>{
+  const s=setup();
+  for(const path of ['/api/staff/me','/api/staff/team','/api/staff/cases']){
+    const {res}=await s.run('get',path,{user:member});
+    assert.equal(res.statusCode,403,path);
+  }
+});
+test('Granted admins have support role by default, not owner privileges',async()=>{
+  const s=setup();
+  const {res}=await s.run('get','/api/staff/me',{user:staff});
+  assert.equal(res.statusCode,200);
+  assert.equal(res.body.role,'support');
+  assert.equal(res.body.owner,false);
+  assert.deepEqual(res.body.permissions,['support','playback']);
+  const ownerCheck=await s.run('get','/api/staff/me',{user:owner});
+  assert.equal(ownerCheck.res.body.role,'owner');
+  assert.equal(ownerCheck.res.body.owner,true);
+});
+test('Support staff cannot create homepage change or access owner activity log',async()=>{
+  const s=setup();
+  const a=await s.run('post','/api/staff/cases',{user:staff,body:{
+    type:'homepage',title:'Featured card change',description:'Please update homepage'}});
+  assert.equal(a.res.statusCode,403);
+  const b=await s.run('get','/api/staff/audit',{user:staff});
+  assert.equal(b.res.statusCode,403);
+  const c=await s.run('put','/api/staff/team/:id/role',{user:staff,params:{id:'18'},body:{role:'senior_admin'}});
+  assert.equal(c.res.statusCode,403);
+  assert.ok(!s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_staff_roles')),
+    'Unauthorized role escalation must not write to database');
+});
+test('Owner cannot change the protected owner role',async()=>{
+  const s=setup();
+  const {res}=await s.run('put','/api/staff/team/:id/role',
+    {user:owner,params:{id:'42'},body:{role:'support'}});
+  assert.equal(res.statusCode,400);
+});
+test('Member report submission requires session and is stored as private staging report',async()=>{
+  const s=setup();
+  const {res}=await s.run('post','/api/staff/report',{user:member,body:{
+    type:'repair',title:'Episode seven fails',description:'Episode 7 on the Fire TV keeps showing an error'}});
+  assert.equal(res.statusCode,201);
+  assert.equal(res.body.reference,'52');
+  assert.ok(s.queries.some(q=>q.sql.includes("source_type,reporter_id,created_at,updated_at") && q.args.includes(18)));
+});
+test('Owner can open Staff Center and member is forbidden',async()=>{
+  const s=setup();
+  const a=await s.run('get','/staff',{user:owner});
+  assert.ok(a.res.file?.endsWith('zorvi-staff.html'));
+  const b=await s.run('get','/staff',{user:member});
+  assert.equal(b.res.statusCode,403);
+});
+test('New database objects are additive and do not rewrite production content',async()=>{
+  const s=setup();await s.installed.initialize();
+  const statements=s.queries.map(q=>q.sql).join('\n');
+  for(const name of ['zorvi_staff_roles','zorvi_staff_cases','zorvi_staff_notes','zorvi_staff_messages',
+    'zorvi_staff_announcements','zorvi_staff_audit']){
+    assert.ok(statements.includes('CREATE TABLE IF NOT EXISTS '+name),name);
+  }
+  assert.ok(!statements.includes('DROP TABLE'));
+  assert.ok(!statements.includes('UPDATE zorvi_announcement'));
+  assert.ok(!statements.includes('DELETE FROM users'));
+});

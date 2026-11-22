@@ -66,3 +66,16 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:850px){.zsc-app{display:block}.zsc-sidebar{position:relative;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;padding:13px}.zsc-side-label,.zsc-stage,.zsc-sidebar-bottom{display:none}.zsc-nav{display:flex;gap:3px;overflow-x:auto;max-width:100%}.zsc-nav button{width:auto;white-space:nowrap;padding:8px 11px}.zsc-brand{font-size:17px}.zsc-brand small{font-size:8px}.zsc-orb{width:34px;height:34px;flex-basis:34px}.zsc-main{padding:0 14px 30px}.zsc-header{padding:25px 20px}.zsc-topbar{height:58px}}
 @media(max-width:500px){.zsc-metrics{gap:10px}.zsc-metric{padding:16px;min-height:125px}.zsc-metric strong{font-size:28px}.zsc-panel{padding:18px 15px}.zsc-item{grid-template-columns:32px minmax(0,1fr);padding:12px}.zsc-item-symbol{height:32px;width:32px;font-size:18px}.zsc-item>button,.zsc-item>a{grid-column:2;justify-self:start}.zsc-top-actions #zscTimestamp{display:none}.zsc-dialog{padding:21px 17px}.zsc-two-fields{grid-template-columns:1fr}.zsc-header h1{font-size:30px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Owner-managed team roster and safe content operations */
+.zsc-owner-tools,.zsc-source-manager{border:1px solid #b69fe94d;background:linear-gradient(135deg,#25203b,#11192d);border-radius:15px;padding:20px;margin:17px 0 20px}
+.zsc-three-fields{display:grid;grid-template-columns:1fr 1.25fr 1.25fr;gap:12px}
+.zsc-source-manager .zsc-split-head,.zsc-owner-tools .zsc-split-head{margin-top:0}
+.zsc-source-manager .zsc-muted,.zsc-owner-tools .zsc-muted{margin:4px 0 16px;line-height:1.7}
+.zsc-owner-tools .zsc-row button{align-self:end}
+.zsc-request-actions,.zsc-team-actions{display:flex;flex-direction:column;gap:8px;min-width:158px;align-items:stretch}
+.zsc-request-actions select,.zsc-team-actions select{border:1px solid #b49ce375;background:#15152c;color:#f8f2ff;border-radius:10px;padding:10px;font:600 11px 'DM Sans',sans-serif;max-width:225px}
+.zsc-request-actions button,.zsc-team-actions button{min-height:37px;white-space:normal}
+.zsc-request-actions button:hover,.zsc-team-actions button:hover{background:#574077}
+#sourcePolicyManager button,#teamOwnerTools button{touch-action:manipulation}
+@media(max-width:640px){.zsc-three-fields{grid-template-columns:1fr}.zsc-source-manager,.zsc-owner-tools{padding:15px 12px}.zsc-request-actions,.zsc-team-actions{grid-column:2;min-width:0;width:100%}.zsc-request-actions select,.zsc-team-actions select{max-width:100%}}

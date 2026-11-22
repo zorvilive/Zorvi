@@ -145,6 +145,27 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
       PRIMARY KEY(user_id, day)
     )`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_user_activity_by_day ON zorvi_user_activity_daily(day)`);
+    // Pacific reporting is separate from legacy UTC-day records. Those rows
+    // contain no individual event times, so relabeling them would misstate history.
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_user_activity_pacific_daily (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day DATE NOT NULL,
+      PRIMARY KEY(user_id,day)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_user_activity_pacific_day_idx
+      ON zorvi_user_activity_pacific_daily(day)`);
+    // Backfill safely from exact latest-seen instants, not guessed UTC-day boundaries.
+    await query(`INSERT INTO zorvi_user_activity_pacific_daily(user_id,day)
+      SELECT user_id,
+        (to_timestamp(last_seen_at / 1000.0) AT TIME ZONE 'America/Los_Angeles')::date
+      FROM zorvi_user_activity
+      WHERE last_seen_at > 0 ON CONFLICT DO NOTHING`);
+    await query(`INSERT INTO zorvi_user_activity_pacific_daily(user_id,day)
+      SELECT converted_user_id,
+        (to_timestamp(last_seen_at / 1000.0) AT TIME ZONE 'America/Los_Angeles')::date
+      FROM zorvi_guests
+      WHERE converted_user_id IS NOT NULL AND last_seen_at > 0
+      ON CONFLICT DO NOTHING`);
     await query(`ALTER TABLE zorvi_watch_progress
       ADD COLUMN IF NOT EXISTS tracked_seconds DOUBLE PRECISION NOT NULL DEFAULT 0`);
     // Page dwell is deliberately separate from playback progress and Continue Watching.
@@ -365,8 +386,11 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         last_page=COALESCE(EXCLUDED.last_page,zorvi_user_device_presence.last_page),
         last_seen_at=GREATEST(zorvi_user_device_presence.last_seen_at,EXCLUDED.last_seen_at)`,
       [req.user.id,device.key,device.label,page,now]);
+    // Retain UTC legacy rows for compatibility, but track authoritative Pacific days separately.
     await query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
       VALUES($1, (now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
+    await query(`INSERT INTO zorvi_user_activity_pacific_daily(user_id,day)
+      VALUES($1, (now() AT TIME ZONE 'America/Los_Angeles')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
     res.status(204).end();
   }));
 
@@ -527,8 +551,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     const [activity, pageTime, completed, saved, daily, popular, guests] = await Promise.all([
       optionalMetrics('activity', `SELECT
         (SELECT COUNT(*)::integer FROM zorvi_user_activity WHERE last_seen_at >= $1) AS active_users,
-        (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily
-          WHERE day = (now() AT TIME ZONE 'UTC')::date) AS active_today`, [lastFive], warnings),
+        (SELECT COUNT(*)::integer FROM zorvi_user_activity_pacific_daily
+          WHERE day = (now() AT TIME ZONE 'America/Los_Angeles')::date) AS active_today`, [lastFive], warnings),
       optionalMetrics('watch_page_time', `SELECT
         COUNT(DISTINCT user_id)::integer AS page_viewers,
         COALESCE(SUM(page_seconds),0) AS page_seconds
@@ -540,20 +564,20 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
           WHERE media_type='tv' AND completed=1) AS completed_episodes`, [], warnings),
       optionalMetrics('saved_titles', `SELECT COUNT(*)::integer AS saved_titles FROM watchlist`, [], warnings),
       optionalMetrics('daily_activity', `WITH days AS (
-        SELECT ((now() AT TIME ZONE 'UTC')::date - offsets.n)::date AS day
+        SELECT ((now() AT TIME ZONE 'America/Los_Angeles')::date - offsets.n)::date AS day
         FROM generate_series(6, 0, -1) AS offsets(n)
       )
       SELECT d.day::text AS day,
-        (SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day) AS registered_active,
-        (SELECT COUNT(*)::integer FROM zorvi_guest_daily gd
+        (SELECT COUNT(*)::integer FROM zorvi_user_activity_pacific_daily a WHERE a.day=d.day) AS registered_active,
+        (SELECT COUNT(*)::integer FROM zorvi_guest_pacific_daily gd
             JOIN zorvi_guests g ON g.id=gd.guest_id
             WHERE gd.day=d.day AND g.converted_user_id IS NULL) AS guest_active,
-        ((SELECT COUNT(*)::integer FROM zorvi_user_activity_daily a WHERE a.day=d.day)
-          + (SELECT COUNT(*)::integer FROM zorvi_guest_daily gd
+        ((SELECT COUNT(*)::integer FROM zorvi_user_activity_pacific_daily a WHERE a.day=d.day)
+          + (SELECT COUNT(*)::integer FROM zorvi_guest_pacific_daily gd
             JOIN zorvi_guests g ON g.id=gd.guest_id
             WHERE gd.day=d.day AND g.converted_user_id IS NULL)) AS active_users,
         (SELECT COUNT(*)::integer FROM users u WHERE
-          (to_timestamp(u.created_at / 1000.0) AT TIME ZONE 'UTC')::date=d.day) AS new_users
+          (to_timestamp(u.created_at / 1000.0) AT TIME ZONE 'America/Los_Angeles')::date=d.day) AS new_users
       FROM days d ORDER BY d.day`, [], warnings),
       optionalMetrics('popular_watch_pages', `SELECT media_type, media_id, MAX(title) AS title,
         COUNT(DISTINCT user_id)::integer AS viewers,
@@ -566,14 +590,18 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
           WHERE converted_user_id IS NULL) AS guest_users,
         (SELECT COUNT(*)::integer FROM zorvi_guests
           WHERE converted_user_id IS NULL AND last_seen_at >= $1) AS guest_active_now,
-        (SELECT COUNT(*)::integer FROM zorvi_guest_daily d
+        (SELECT COUNT(*)::integer FROM zorvi_guest_pacific_daily d
           JOIN zorvi_guests g ON g.id=d.guest_id
           WHERE g.converted_user_id IS NULL
-            AND d.day=(now() AT TIME ZONE 'UTC')::date) AS guest_active_today`, [lastFive], warnings)
+            AND d.day=(now() AT TIME ZONE 'America/Los_Angeles')::date) AS guest_active_today`, [lastFive], warnings)
     ]);
 
     res.json({
       as_of: now,
+      reporting_time_zone: 'America/Los_Angeles',
+      // Before this release, legacy activity was saved only as UTC calendar
+      // dates. Exact historical Pacific-day membership cannot be recovered.
+      historical_pacific_days_partial: true,
       active_window_minutes: 5,
       counts: {
         ...members.rows[0],

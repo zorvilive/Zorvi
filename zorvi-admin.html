@@ -106,7 +106,7 @@
 <article class="stat-card"><div class="stat-top"><span>ACTIVE NOW</span><span class="stat-symbol cyan">◌</span></div><div class="stat-number" id="activeNow">—</div><p>Members and guests · last 5 min</p><span class="stat-line cyan-line"></span></article>
 <article class="stat-card"><div class="stat-top"><span>TOTAL MEMBERS</span><span class="stat-symbol purple">♙</span></div><div class="stat-number" id="registeredUsers">—</div><p><span id="registeredBreakdown">—</span> registered · <span id="guestBreakdown">—</span> guests</p><p><span id="newRegistrations">—</span> new accounts in 7 days</p><span class="stat-line purple-line"></span></article>
 <article class="stat-card"><div class="stat-top"><span>TIME ON WATCH PAGES</span><span class="stat-symbol cyan">◷</span></div><div class="stat-number" id="watchTime">—</div><p>Visible movie and episode pages</p><span class="stat-line cyan-line"></span></article>
-<article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Registered and guest visitors · UTC</p><span class="stat-line gold-line"></span></article></div>
+<article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Registered and guest visitors · Los Angeles time</p><span class="stat-line gold-line"></span></article></div>
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active accounts and guests across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active accounts and guests</span><span class="muted">New account counts below each day</span></div></section>
 <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
 <section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most visited watch pages</h2><p>Sorted by time spent on watch pages</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading watch-page activity…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active visitor counts include signed-in accounts and anonymous guest cookies from visible tabs. A guest tag identifies one browser, not necessarily one person; different browsers or cleared cookies can create multiple tags. After signup or login, a guest's activity days move to the account and the guest is not counted again. Watch-page time measures how long signed-in members keep a movie or episode viewer open in a visible tab, even if playback never starts. It is <strong>not actual playback time</strong>. Hidden tabs and closed viewing pages stop the timer.</p></section>
@@ -153,15 +153,15 @@
   <div class="table-footer" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span id="guestDirectoryCount" role="status">—</span><span class="admin-pagination"><button class="refresh" id="guestsPrev" type="button" aria-label="Previous guests page" disabled>← Previous</button> <span id="guestsPageLabel" aria-live="polite">Page 1</span> <button class="refresh" id="guestsNext" type="button" aria-label="Next guests page" disabled>Next →</button></span></div>
 </section></div>
   <div class="admin-audience-view" id="audienceActivity" role="tabpanel" aria-labelledby="audienceTabActivity" hidden>
-    <section class="panel"><div class="panel-heading"><div><div class="small-kicker">SEPARATE ACTIVITY REPORTS</div><h2>Members vs guests</h2><p>Unique browser guest tags and registered accounts recorded during each UTC day.</p></div><span class="tiny-pill">7 DAYS</span></div>
+    <section class="panel"><div class="panel-heading"><div><div class="small-kicker">SEPARATE ACTIVITY REPORTS</div><h2>Members vs guests</h2><p>Unique browser guest tags and registered accounts recorded during each Los Angeles calendar day (PST/PDT).</p></div><span class="tiny-pill">7 DAYS</span></div>
       <div class="admin-activity-grid">
         <div class="admin-activity-metric"><span>Members active today</span><strong id="audienceRegisteredToday">—</strong></div>
         <div class="admin-activity-metric"><span>Guests active today</span><strong id="audienceGuestsToday">—</strong></div>
         <div class="admin-activity-metric"><span>Members active now</span><strong id="audienceRegisteredNow">—</strong></div>
         <div class="admin-activity-metric"><span>Guests active now</span><strong id="audienceGuestsNow">—</strong></div>
       </div>
-      <div class="table-scroll"><table class="admin-activity-table"><thead><tr><th>DAY (UTC)</th><th>REGISTERED MEMBERS</th><th>GUEST TAGS</th><th>TOTAL ACTIVE</th></tr></thead><tbody id="audienceDailyRows"><tr><td colspan="4">Loading daily activity…</td></tr></tbody></table></div>
-      <p class="admin-activity-note">Today and active-now totals count guest browser identities separately from registered accounts. These aren't guaranteed unique people. Guest activity is transferred on sign-in or account creation.</p>
+      <div class="table-scroll"><table class="admin-activity-table"><thead><tr><th>DAY (LOS ANGELES)</th><th>REGISTERED MEMBERS</th><th>GUEST TAGS</th><th>TOTAL ACTIVE</th></tr></thead><tbody id="audienceDailyRows"><tr><td colspan="4">Loading daily activity…</td></tr></tbody></table></div>
+      <p class="admin-activity-note">Los Angeles time (automatically PST/PDT). Earlier daily history may be incomplete because past activity was originally stored only by UTC day. Today and active-now totals count guest browser identities separately from registered accounts. These aren't guaranteed unique people. Guest activity is transferred on sign-in or account creation.</p>
     </section>
   </div>
 </section>
@@ -183,6 +183,13 @@
 /* Zorvi admin app. Every number comes from the protected, authenticated API. */
 (() => {
   const $ = id => document.getElementById(id);
+  const ADMIN_TIME_ZONE = 'America/Los_Angeles';
+  const localDate = value => new Intl.DateTimeFormat('en-US', {
+    timeZone: ADMIN_TIME_ZONE,year:'numeric',month:'short',day:'numeric'
+  }).format(new Date(Number(value)));
+  const localTime = value => new Intl.DateTimeFormat('en-US', {
+    timeZone: ADMIN_TIME_ZONE,hour:'numeric',minute:'2-digit',timeZoneName:'short'
+  }).format(new Date(Number(value)));
   const state = { overview: null, users: [], guests: [], guestTotal: 0, guestPage: 1, guestPages: 1, guestRequest: 0, audience: 'members', tab: 'overview', busy: false, page:1, pages:1, total:0, usersRequest:0, owner: false, actionBusy: false, requestsPage: 1, requestsPages: 1, requestLoading: false };
   const num = value => Number(value) || 0;
   const integer = value => value == null ? '—' : new Intl.NumberFormat('en-US').format(num(value));
@@ -191,7 +198,7 @@
     const n = num(seconds);
     return n >= 3600 ? `${(n / 3600).toFixed(1)} hrs` : n >= 60 ? `${Math.round(n / 60)} min` : `${Math.round(n)} sec`;
   };
-  const dateText = t => t ? new Date(Number(t)).toLocaleDateString(undefined, {year:'numeric',month:'short',day:'numeric'}) : '—';
+  const dateText = t => t ? localDate(t) : '—';
   const lastSeen = t => {
     if (!t) return 'Not recorded';
     const seconds = Math.max(0, Math.floor((Date.now()-Number(t))/1000));
@@ -332,7 +339,7 @@
         const item=el('div','admin-audit-row');
         const left=el('div');left.append(el('strong','',String(entry.action).replaceAll('_',' ')));
         left.append(el('small','',` · account #${entry.target_id}${entry.detail?' · '+entry.detail:''}`));
-        const right=el('small','',`${entry.actor_email} · ${new Date(entry.at_ms).toLocaleString()}`);
+        const right=el('small','',`${entry.actor_email} · ${new Intl.DateTimeFormat('en-US',{timeZone:ADMIN_TIME_ZONE,year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(entry.at_ms))}`);
         item.append(left,right);host.append(item);
       }
     }catch(e){host.replaceChildren(el('div','empty',`Could not load audit history: ${e.message}`));}
@@ -375,7 +382,7 @@
       const bar=el('div','chart-bar');
       const height=num(day.active_users)===0?3:Math.max(9,num(day.active_users)/max*145);
       bar.style.height=`${height}px`;
-      const label=el('span','chart-day',new Date(`${day.day}T12:00:00Z`).toLocaleDateString(undefined,{weekday:'short'}));
+      const label=el('span','chart-day',new Date(`${day.day}T18:00:00Z`).toLocaleDateString('en-US',{timeZone:ADMIN_TIME_ZONE,weekday:'short'}));
       const count=el('span','chart-count',`${integer(day.active_users)} active · ${integer(day.new_users)} new`);
       col.title=`${day.day}: ${integer(day.active_users)} active users, ${integer(day.new_users)} new registrations`;
       bars.append(bar);col.append(bars,label,count);chart.append(col);
@@ -609,7 +616,7 @@
       if(state.tab==='playback') await window.zorviLoadPlayback?.();
       if(state.tab==='homepage') await window.zorviLoadHomepage?.();
       $('serviceStatus').textContent=unavailable.length?'Some metrics unavailable':'Connected to Zorvi';
-      $('lastUpdated').textContent=`Updated ${new Date(data.as_of).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
+      $('lastUpdated').textContent=`Updated ${localTime(data.as_of)}`;
       if(unavailable.length)error(`Some statistics could not be loaded (${unavailable.join(', ')}). Your available figures are shown. Check Render logs for the underlying database error.`);
     }catch(e){error(`Could not load admin statistics: ${e.message}`);$('serviceStatus').textContent='Connection unavailable';}
     finally{state.busy=false;btn.disabled=false;}

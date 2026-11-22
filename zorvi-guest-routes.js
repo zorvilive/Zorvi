@@ -43,6 +43,19 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
       PRIMARY KEY(guest_id,day)
     )`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_guest_daily_by_day ON zorvi_guest_daily(day)`);
+    // Track independent Los Angeles calendar days without overwriting past UTC rows.
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_guest_pacific_daily (
+      guest_id TEXT NOT NULL REFERENCES zorvi_guests(id) ON DELETE CASCADE,
+      day DATE NOT NULL,
+      PRIMARY KEY(guest_id,day)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_guest_pacific_day_idx
+      ON zorvi_guest_pacific_daily(day)`);
+    await query(`INSERT INTO zorvi_guest_pacific_daily(guest_id,day)
+      SELECT id,
+        (to_timestamp(last_seen_at / 1000.0) AT TIME ZONE 'America/Los_Angeles')::date
+      FROM zorvi_guests
+      WHERE last_seen_at > 0 ON CONFLICT DO NOTHING`);
     // Anonymous watch-PAGE time is not playback time. It stays linked to the
     // guest tag until signup; we never invent a stream resume position.
     await query(`CREATE TABLE IF NOT EXISTS zorvi_guest_watch_page_time (
@@ -141,6 +154,8 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
       }
       await client.query(`INSERT INTO zorvi_guest_daily(guest_id,day)
         VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [row.id]);
+      await client.query(`INSERT INTO zorvi_guest_pacific_daily(guest_id,day)
+        VALUES($1,(now() AT TIME ZONE 'America/Los_Angeles')::date) ON CONFLICT DO NOTHING`, [row.id]);
       return row;
     });
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge: COOKIE_AGE });
@@ -159,6 +174,9 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
       if (!row) return false;
       await client.query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
         SELECT $1, day FROM zorvi_guest_daily WHERE guest_id=$2
+        ON CONFLICT DO NOTHING`, [userId,row.id]);
+      await client.query(`INSERT INTO zorvi_user_activity_pacific_daily(user_id,day)
+        SELECT $1, day FROM zorvi_guest_pacific_daily WHERE guest_id=$2
         ON CONFLICT DO NOTHING`, [userId,row.id]);
       await client.query(`INSERT INTO zorvi_watch_page_time
         (user_id,media_type,media_id,season_number,episode_number,title,page_seconds,last_seen_at)

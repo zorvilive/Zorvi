@@ -154,6 +154,7 @@ if (!process.env.DATABASE_URL) {
     )`);
     // Appearance Studio is additive. Existing profile names, autoplay and motion settings stay intact.
     await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS appearance JSONB NOT NULL DEFAULT '{}'::jsonb`);
+    await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS founder_theme_enabled BOOLEAN NOT NULL DEFAULT FALSE`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_progress (
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
@@ -459,6 +460,46 @@ if (!process.env.DATABASE_URL) {
     await query(`UPDATE zorvi_profile_settings SET appearance='{}'::jsonb WHERE user_id=$1`,[req.user.id]);
     res.set('Cache-Control','private, no-store').json({appearance:appearanceValue({}),user_id:Number(req.user.id),saved:false});
   }));
+
+  // Founder Edition test: enabled only for requests to zorvi.onrender.com.
+  // Eligibility is derived from the permanent users.created_at timestamp.
+  // No client clock, query parameter or spoofed profile value can grant membership.
+  const founderStartsAt = Date.parse('2026-11-22T08:00:00.000Z');
+  const founderEndsAt = Date.parse('2026-11-23T08:00:00.000Z');
+  const onFounderTestHost = req => (req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
+  app.get('/api/founder/status', asyncHandler(async (req, res) => {
+    if (!onFounderTestHost(req)) return res.status(404).json({ error: 'Not found' });
+    const active = Date.now() >= founderStartsAt && Date.now() < founderEndsAt;
+    const user = await userFromRequest(req);
+    if (!user) return res.json({ active, eligible: false, enabled: false, ends_at: founderEndsAt });
+    const result = await query(
+      'SELECT u.created_at, COALESCE(s.founder_theme_enabled,false) AS enabled FROM users u ' +
+      'LEFT JOIN zorvi_profile_settings s ON s.user_id=u.id WHERE u.id=$1',
+      [user.id]
+    );
+    const row = result.rows[0];
+    const registered = Number(row?.created_at);
+    const eligible = Number.isFinite(registered) && registered >= founderStartsAt && registered < founderEndsAt;
+    res.json({ active, eligible, enabled: eligible && row.enabled === true, ends_at: founderEndsAt });
+  }));
+  app.put('/api/founder/theme', requireUser, limit('founder-theme-write', 12, 60000), asyncHandler(async (req, res) => {
+    if (!onFounderTestHost(req)) return res.status(404).json({ error: 'Not found' });
+    if (typeof req.body?.enabled !== 'boolean' || Object.keys(req.body).length !== 1) {
+      return res.status(400).json({ error: 'Choose whether to enable the Founder theme.' });
+    }
+    const result = await query('SELECT created_at FROM users WHERE id=$1', [req.user.id]);
+    const registered = Number(result.rows[0]?.created_at);
+    if (!(registered >= founderStartsAt && registered < founderEndsAt)) {
+      return res.status(403).json({ error: 'Founder Edition is only available to eligible accounts.' });
+    }
+    await query(
+      'INSERT INTO zorvi_profile_settings(user_id,founder_theme_enabled) VALUES($1,$2) ' +
+      'ON CONFLICT(user_id) DO UPDATE SET founder_theme_enabled=EXCLUDED.founder_theme_enabled',
+      [req.user.id, req.body.enabled]
+    );
+    res.json({ eligible: true, enabled: req.body.enabled });
+  }));
+
   function readProgress(row) {
     return {
       ...row, user_id: undefined, media_id: Number(row.media_id),

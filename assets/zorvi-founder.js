@@ -1,0 +1,140 @@
+/* Zorvi Founder Edition — hostname-gated preview and server-verified rewards. */
+(() => {
+  'use strict';
+  if (location.hostname.toLowerCase() !== 'zorvi.onrender.com') return;
+  const startsAt = Date.parse('2026-11-22T08:00:00.000Z');
+  const endsAt = Date.parse('2026-11-23T08:00:00.000Z');
+  const preview = new URLSearchParams(location.search).get('founderPreview') === '1';
+  let state = null;
+  let demoEnabled = true;
+  const $ = id => document.getElementById(id);
+  const make = (tag, className, html) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (html != null) element.innerHTML = html; // All strings are controlled static markup.
+    return element;
+  };
+  const isOwner = () => Boolean(state && state.eligible);
+  const isDemo = () => Boolean(preview && !isOwner());
+  const themeOn = () => isOwner() ? Boolean(state.enabled) : isDemo() && demoEnabled;
+  function applyTheme() {
+    const root = document.documentElement;
+    root.classList.toggle('zui-founder-theme', themeOn());
+    if (themeOn()) root.classList.add('zui-active');
+    else if (typeof window.ZorviAppearance?.sync === 'function') void window.ZorviAppearance.sync();
+  }
+  function showRegistrationBanner() {
+    if (location.pathname !== '/register' || Date.now() < startsAt || Date.now() >= endsAt) return;
+    const card = document.querySelector('.auth-card');
+    const target = card?.querySelector('.auth-eyebrow');
+    if (!card || !target || $('zf-auth-promo')) return;
+    const banner = make('section','zf-auth-promo',
+      '<small>✦ NOVEMBER 22 ONLY · FOUNDER EDITION</small><strong>Unlock your permanent OG status</strong>' +
+      '<p>Create your Zorvi account today to receive the <em>OG Founder badge</em>, golden profile effects and the <em>exclusive Founder theme</em>. Yours to keep forever.</p>');
+    card.insertBefore(banner,target);
+  }
+  function showHomeBanner() {
+    const main = $('mainContent');
+    if (!main || $('zf-promo')) return;
+    const eventActive = Date.now() >= startsAt && Date.now() < endsAt;
+    if (!eventActive && !isOwner() && !isDemo()) return;
+    const ownerText = isOwner();
+    const desc = ownerText
+      ? 'Your permanent badge, golden profile and exclusive theme are ready.'
+      : 'Sign up today for a permanent OG badge, gold profile effects and a private theme.';
+    const banner = make('section','zf-promo',
+      '<div class="zf-promo-content"><div class="zf-promo-crown" aria-hidden="true">♛</div><div>' +
+      '<small>'+(ownerText?'FOUNDERS EDITION · UNLOCKED':(isDemo()?'FOUNDER EDITION · PREVIEW':'24-HOUR FOUNDER EVENT · NOV 22'))+'</small>' +
+      '<strong>'+(ownerText?'Welcome to the Founders Club':'Become a Zorvi OG Founder')+'</strong>' +
+      '<span>'+desc+'</span></div></div>' +
+      '<a href="'+(ownerText?'/profile':'/register')+'">'+(ownerText?'View my rewards':'Claim Founder rewards')+'</a>');
+    main.insertBefore(banner,main.firstChild);
+  }
+  function showProfileBadge() {
+    if (!location.pathname.startsWith('/profile') || (!isOwner() && !isDemo())) return;
+    const hero = document.querySelector('.profile-hero');
+    const title = $('profileName');
+    if (!hero || !title || $('zf-nameplate')) return;
+    document.body.classList.add('zf-founder-profile');
+    const plate = make('span','zf-nameplate',isDemo() ? '♛ &nbsp;OG FOUNDER · DESIGN PREVIEW' : '♛ &nbsp;OG FOUNDER · 2026');
+    plate.id='zf-nameplate';
+    if(isDemo())plate.dataset.preview='true';
+    title.parentElement.insertBefore(plate,title);
+    if (location.pathname.replace(/\/$/,'') === '/profile') {
+      const detail = make('section','zf-member-box',
+        '<div><strong>✦ '+(isDemo()?'Founder Edition preview':'Your Founder rewards are unlocked')+'</strong>' +
+        '<p>'+(isDemo()
+          ? 'This preview lets you test the badge and theme. It does not grant membership or change your saved settings.'
+          : 'Permanent OG Founder badge · gold name and avatar frame · exclusive Founder theme.')+'</p></div>' +
+        '<a href="/profile/settings'+(isDemo()?'?founderPreview=1':'')+'#appearance">View Founder theme</a>');
+      const area = $('routeContent');
+      if (area) area.parentElement.insertBefore(detail,area);
+    }
+  }
+  function mountThemeCard() {
+    if ((!isOwner() && !isDemo()) || location.pathname !== '/profile/settings') return false;
+    const studio = document.querySelector('#zuiAppearancePane .zui-studio');
+    const footer = studio?.querySelector('.zui-studio-footer');
+    if (!studio || !footer) return false;
+    if ($('zf-theme-option')) return true;
+    const card = make('section','zf-theme-option',
+      '<div class="zf-theme-visual"><div class="zf-theme-emblem" aria-hidden="true">✦</div><div>' +
+      '<small>'+(isDemo()?'DESIGN PREVIEW':'PERMANENT MEMBER EXCLUSIVE')+'</small>' +
+      '<strong>Founder’s Galaxy</strong><p>Midnight surfaces, champagne-gold accents and a subtle celestial glow. Your usual layout and colors remain saved.</p></div></div>' +
+      '<button type="button" id="zf-theme-switch"></button><div class="zf-theme-feedback" id="zf-theme-feedback" role="status" aria-live="polite"></div>');
+    card.id='zf-theme-option';
+    studio.insertBefore(card,footer);
+    const button = $('zf-theme-switch');
+    const feedback = $('zf-theme-feedback');
+    const repaint = () => { button.textContent=themeOn()?'Use original appearance':(isDemo()?'Preview Founder theme':'Activate Founder theme'); };
+    repaint();
+    button.addEventListener('click',async () => {
+      button.disabled=true;
+      feedback.textContent='';
+      try {
+        if (isDemo()) demoEnabled=!demoEnabled;
+        else {
+          const response = await fetch('/api/founder/theme',{
+            method:'PUT',credentials:'same-origin',cache:'no-store',
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!state.enabled})
+          });
+          const data = await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error(data.error||'Could not save theme. Try again.');
+          state.enabled=Boolean(data.enabled);
+        }
+        applyTheme();
+        repaint();
+        feedback.textContent=isDemo()?'Preview updated. Nothing was saved.':(themeOn()?'Founder theme saved to your account.':'Original appearance restored.');
+      } catch(error){ feedback.textContent=error.message||'Could not update theme.'; }
+      finally{button.disabled=false;}
+    });
+    return true;
+  }
+  function waitForThemeCard() {
+    if (mountThemeCard()) return;
+    if (location.pathname !== '/profile/settings') return;
+    const target = $('routeContent') || document.body;
+    const observer = new MutationObserver(() => { if(mountThemeCard())observer.disconnect(); });
+    observer.observe(target,{childList:true,subtree:true});
+    window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+  }
+  async function boot() {
+    let data;
+    try {
+      const response=await fetch('/api/founder/status',{credentials:'same-origin',cache:'no-store'});
+      if (!response.ok) return;
+      data=await response.json();
+    } catch(_) { return; }
+    state=data;
+    showRegistrationBanner();
+    showHomeBanner();
+    showProfileBadge();
+    applyTheme();
+    waitForThemeCard();
+    window.addEventListener('zorvi:appearance-changed',()=>{
+      if(themeOn())requestAnimationFrame(()=>document.documentElement.classList.add('zui-active'));
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void boot(),{once:true});
+  else void boot();
+})();

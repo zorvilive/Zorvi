@@ -1,0 +1,49 @@
+/* Founder Edition — limited to zorvi.onrender.com by its JavaScript host guard.
+   Scoped classes never modify playback/TV controls or regular account appearance. */
+.zf-promo,.zf-auth-promo,.zf-member-box,.zf-theme-option{box-sizing:border-box;font-family:'DM Sans',system-ui,sans-serif}
+.zf-promo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:17px 20px;margin:0 0 18px;border:1px solid rgba(238,190,112,.45);border-radius:17px;background:radial-gradient(ellipse at 90% 0%,rgba(207,143,59,.21),transparent 42%),linear-gradient(110deg,#211928,#12111d);box-shadow:0 10px 38px #0003}
+.zf-promo-content{display:flex;align-items:center;gap:13px;min-width:220px;flex:1}
+.zf-promo-crown{flex:0 0 43px;width:43px;height:43px;display:grid;place-items:center;color:#f9d998;font-size:25px;border:1px solid #d9aa6388;border-radius:13px;background:#6b4a2d3d}
+.zf-promo small,.zf-auth-promo small{display:block;font-size:10px;letter-spacing:.13em;font-weight:850;color:#e8bc78;margin-bottom:5px}
+.zf-promo strong{display:block;font-size:15px;color:#fff5dd;margin-bottom:4px}
+.zf-promo span,.zf-auth-promo p{display:block;color:#d1c5d6;font-size:12px;line-height:1.5}
+.zf-promo a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border-radius:11px;border:1px solid #edca8e;background:linear-gradient(110deg,#f6d99b,#d3a25a);padding:10px 15px;color:#211913;font-size:12px;font-weight:850;text-decoration:none;white-space:nowrap}
+.zf-promo a:hover,.zf-promo a:focus-visible{filter:brightness(1.09)}
+.zf-auth-promo{margin:8px 0 22px;padding:16px;border:1px solid #d6ac6477;border-radius:15px;background:radial-gradient(ellipse at 85% 0%,#b0783638,transparent 55%),#2a2030}
+.zf-auth-promo strong{display:block;color:#fff0cc;font-size:17px;margin-bottom:5px}
+.zf-auth-promo p{margin:0}.zf-auth-promo em{font-style:normal;color:#efcc83;font-weight:800}
+.zf-founder-profile .profile-hero{border-color:#d3aa6380!important;background:radial-gradient(circle at 90% 22%,rgba(198,144,64,.18),transparent 40%),linear-gradient(130deg,#29212f,#151220)!important}
+.zf-founder-profile .profile-hero .avatar{border:2px solid #edca83!important;box-shadow:0 0 0 5px #e8bc6630,0 0 28px #ecc27740!important;background:linear-gradient(145deg,#75573f,#382441)!important;position:relative}
+.zf-founder-profile #profileName{color:#f1cf87;text-shadow:0 0 17px #daac5344}
+.zf-nameplate{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;color:#ffe2a1;border-radius:99px;border:1px solid #dfb36c9c;background:linear-gradient(110deg,#6044288a,#352334d9);box-shadow:inset 0 1px #ffefc02d;font-weight:850;font-size:10px;letter-spacing:.07em}
+.zf-nameplate[data-preview=true]{border-style:dashed}
+.zf-member-box{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:17px 0 5px;padding:18px 20px;border:1px solid #c49a5880;border-radius:17px;background:radial-gradient(ellipse at 100% 0%,#8c5c384a,transparent 45%),linear-gradient(130deg,#29202f,#171221)}
+.zf-member-box strong{display:block;font-size:16px;color:#f9deaa;margin-bottom:6px}.zf-member-box p{margin:0;color:#d6c7d5;font-size:12px;line-height:1.5}
+.zf-member-box a{display:inline-flex;min-height:40px;align-items:center;background:#edc886;border-radius:10px;padding:10px 14px;color:#241a18;font-weight:850;text-decoration:none;font-size:12px}
+.zf-theme-option{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:17px;padding:20px;margin:14px 0 22px;border:1px solid #ddbb7c75;border-radius:17px;background:radial-gradient(ellipse at 90% 0%,#b18b4c3a,transparent 48%),linear-gradient(110deg,#24202c,#19161e)}
+.zf-theme-visual{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 215px}
+.zf-theme-emblem{width:54px;height:54px;flex-shrink:0;display:grid;place-items:center;font-size:27px;color:#f4d39a;border:1px solid #ddb8788c;border-radius:15px;background:linear-gradient(135deg,#58412b,#312332);box-shadow:0 0 21px #e7ba6933}
+.zf-theme-option small{display:block;font-weight:850;font-size:10px;letter-spacing:.15em;color:#f0c789;margin:0 0 5px}
+.zf-theme-option strong{color:#fff2d5;font-size:16px}.zf-theme-option p{font-size:12px;color:#d0c4ca;margin:6px 0 0;line-height:1.5}
+.zf-theme-option button{padding:11px 15px;border-radius:11px;background:linear-gradient(110deg,#efd499,#d3a65e);color:#1f1b16;font-size:12px;font-weight:850;border:1px solid #f1dba5;cursor:pointer;min-height:42px}
+.zf-theme-option button:disabled{opacity:.65;cursor:wait}
+.zf-theme-feedback{width:100%;font-size:12px;min-height:0;color:#d4edbd}
+.zf-theme-feedback:empty{display:none}
+html.zui-founder-theme{--zui-accent:#ecc683!important;--zui-pale:#fff1cd!important;--zui-soft:#dfad6536!important;--zui-border:#dfb97969!important;--zui-glow:#ce9b5b44!important;--zui-page:#0d0c12!important;--zui-page-glow:#8e653b44!important;--zui-deep:#111017!important;--zui-panel:#211b26!important;--zui-panel-raised:#342a2e!important;--zui-glass:#1d1923eb!important;--zui-muted-theme:#cbbfc3!important;--accent:#ecc683!important;--violet:#ecc683!important;--gold:#ecc683!important;--line:#d2b06a5c!important}
+html.zui-founder-theme body:not(.zresp-tv){background:radial-gradient(ellipse 75% 50% at 85% 0%,#664c3a67,transparent 73%),radial-gradient(ellipse 45% 55% at 0% 90%,#3c28447a,transparent 75%),#0d0c12!important}
+html.zui-founder-theme .galaxy-atmosphere{background:radial-gradient(ellipse 45% 40% at 70% 10%,#8a603b5c,transparent 78%),radial-gradient(ellipse 38% 40% at 0% 90%,#51394a50,transparent),#0d0c12!important}
+html.zui-founder-theme .galaxy-vignette{background:linear-gradient(transparent,#0d0c12dd)!important}
+html.zui-founder-theme .topnav-item.is-active,html.zui-founder-theme .side-link.is-active,html.zui-founder-theme .profile-nav a.active{border-color:#e1bc7a70!important;background:#a27a4540!important;color:#fff0d0!important}
+html.zui-founder-theme .brand-name,html.zui-founder-theme .logo{color:#fff7e9}
+html.zui-founder-theme .brand-plus,html.zui-founder-theme .logo span,html.zui-founder-theme .hero-title em{color:#f3cf88!important;text-shadow:0 0 22px #cfa25988}
+html.zui-founder-theme .glass,html.zui-founder-theme .glass-panel,html.zui-founder-theme .sidebar{border-color:#d3aa6857!important}
+html.zui-founder-theme .btn-primary,html.zui-founder-theme .auth-primary{background:linear-gradient(110deg,#f7ddab,#d3a25b)!important;color:#221914!important;border-color:#f6d68f!important}
+html.zui-founder-theme .hero-shade{background:linear-gradient(90deg,#100d18f5,#100d18d0 33%,#100d1866 70%,transparent),linear-gradient(0deg,#0d0c12,transparent 28%)!important}
+html.zui-founder-theme .zui-studio{border-color:#ccab7266!important}
+html.zui-founder-theme .zui-studio .zui-kicker,html.zui-founder-theme .zui-studio .zui-section-index{color:#e8bb73!important}
+html.zui-founder-theme .zf-theme-option{border-color:#f0d28b}
+html.zui-founder-theme .avatar-btn{border-color:#e1bd75!important;box-shadow:0 0 15px #b4874538}
+@media(min-width:700px){.zf-founder-profile #profileName{animation:zf-nameglow 3.5s ease-in-out infinite alternate}}
+@keyframes zf-nameglow{0%{text-shadow:0 0 8px #e9bc5940}100%{text-shadow:0 0 22px #f7d88a82}}
+@media(max-width:650px){.zf-promo{padding:14px}.zf-promo a{width:100%}.zf-founder-profile .profile-hero{gap:12px}.zf-member-box{padding:15px}.zf-theme-option{padding:14px}.zf-theme-option button{width:100%}}
+@media(prefers-reduced-motion:reduce){.zf-founder-profile #profileName{animation:none!important}html.zui-founder-theme *{scroll-behavior:auto!important}}

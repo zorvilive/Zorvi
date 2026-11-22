@@ -140,3 +140,26 @@ test('Admin Studio denies account directories to ordinary users and delegates de
     if(oldId===undefined)delete process.env.ZORVI_ADMIN_USER_ID; else process.env.ZORVI_ADMIN_USER_ID=oldId;
   }
 });
+
+test('Regular admins cannot publish or remove announcements; only owner can',async()=>{
+  const oldEmail=process.env.ZORVI_ADMIN_EMAIL,oldId=process.env.ZORVI_ADMIN_USER_ID;
+  process.env.ZORVI_ADMIN_EMAIL='owner@example.test';
+  process.env.ZORVI_ADMIN_USER_ID='42';
+  try {
+    const host=makeApp();
+    const query=async(sql,params)=>({rows:[],rowCount:sql.includes('SELECT 1 FROM zorvi_admin_grants')&&params?.[0]===9?1:0});
+    installAdmin({app:host.app,query,requireUser:allowUser,userFromRequest:async()=>null,asyncHandler});
+    for(const verb of ['put','delete']){
+      const route=host.find(verb,'/api/admin/announcement');
+      const nonOwner=await checkMiddlewares(route,{id:9,email:'moderator@example.test'});
+      assert.equal(nonOwner.res.statusCode,403,'A regular admin must not be able to '+verb+' announcements');
+      assert.equal(nonOwner.reachedHandler,false);
+      const owner=await checkMiddlewares(route,{id:42,email:'owner@example.test'});
+      assert.equal(owner.res.statusCode,200);
+      assert.equal(owner.reachedHandler,true);
+    }
+  } finally {
+    if(oldEmail===undefined)delete process.env.ZORVI_ADMIN_EMAIL;else process.env.ZORVI_ADMIN_EMAIL=oldEmail;
+    if(oldId===undefined)delete process.env.ZORVI_ADMIN_USER_ID;else process.env.ZORVI_ADMIN_USER_ID=oldId;
+  }
+});

@@ -146,6 +146,7 @@
     if (!host) {
       host = make('div', 'zf-global-space');
       host.setAttribute('aria-hidden', 'true');
+      document.body.classList.add('zf-has-global-space');
       document.body.prepend(host);
     }
     if (host.querySelector('.zf-animated-sky')) return;

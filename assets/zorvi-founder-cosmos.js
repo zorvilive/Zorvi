@@ -1,7 +1,7 @@
 /* Founder’s Galaxy: opt-in cinematic starfield. No canvas appears on normal Zorvi. */
 (() => {
   'use strict';
-  if (location.hostname !== 'zorvi.onrender.com') return;
+  if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const host = document.querySelector('.zf-animated-sky');

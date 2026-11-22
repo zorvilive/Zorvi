@@ -501,3 +501,225 @@ html.zui-founder-theme .zf-brand-lettering strong{
  html.zui-founder-theme .zf-brand-lettering strong{animation:none!important}
  html.zui-founder-theme .zf-cosmos-canvas{display:none!important}
 }
+
+
+/* ==========================================================
+   FOUNDER'S GALAXY V5 — FIX DEPTH / VISIBLE CINEMATIC MOTION
+   This fixes the invisible -2/-1 stacking of the original
+   galaxy and places local animated light above the featured
+   movie BACKDROP, but beneath real interactive hero content.
+   ========================================================== */
+
+/* The previous sky was positioned at -2, behind the page paint.
+   Raise only the atmospheric layer, then stack the actual UI over it. */
+html.zui-founder-theme body.zorvi-browse-page > .galaxy-atmosphere{
+  z-index:0!important;
+  background:radial-gradient(ellipse 74% 58% at 85% 10%,#b88c574a,transparent 68%),
+             radial-gradient(ellipse 84% 70% at 4% 75%,#356fb655,transparent 68%),
+             linear-gradient(155deg,#080e21,#111b36 53%,#080d1d)!important;
+  opacity:1!important;
+  isolation:isolate;
+}
+html.zui-founder-theme body.zorvi-browse-page > .galaxy-atmosphere .galaxy-vignette{
+  opacity:.20!important;
+}
+html.zui-founder-theme body.zorvi-browse-page > .galaxy-atmosphere > .zf-animated-sky{
+  z-index:2!important;opacity:1!important;mix-blend-mode:screen;
+}
+html.zui-founder-theme body.zorvi-browse-page > .main-stage{
+  position:relative;z-index:2;
+}
+html.zui-founder-theme body.zorvi-browse-page > .topbar{
+  position:relative;z-index:20;
+}
+html.zui-founder-theme body.zorvi-browse-page > .sidebar{
+  z-index:18;
+}
+/* Profile also has a -1 nebula backdrop, so it needs the same lift. */
+html.zui-founder-theme body.zresp-profile > .nebula{
+  z-index:0!important;opacity:1!important;
+}
+html.zui-founder-theme body.zresp-profile > .nebula > .zf-animated-sky{
+  z-index:2!important;mix-blend-mode:screen;
+}
+html.zui-founder-theme body.zresp-profile > .layout{
+  position:relative;z-index:2;
+}
+html.zui-founder-theme body.zresp-profile > .z-header{
+  position:relative;z-index:20;
+}
+/* Prevent layout clipping and preserve readable navigation. */
+html.zui-founder-theme .topbar,
+html.zui-founder-theme .sidebar,
+html.zui-founder-theme .main-stage{
+  isolation:auto;
+}
+/* Strongly visible motion in open page areas. */
+html.zui-founder-theme .zf-cosmos-canvas{
+  opacity:1!important;mix-blend-mode:screen!important;
+  filter:drop-shadow(0 0 4px #f2cc85aa)!important;
+}
+html.zui-founder-theme .zf-aurora-gold{
+  opacity:.96!important;
+  filter:blur(30px) saturate(1.45)!important;
+}
+html.zui-founder-theme .zf-aurora-blue{
+  opacity:.94!important;
+  filter:blur(35px) saturate(1.4)!important;
+}
+html.zui-founder-theme .zf-aurora-violet{
+  opacity:.78!important;filter:blur(41px) saturate(1.38)!important;
+}
+html.zui-founder-theme .zf-cosmic-ribbon{
+  opacity:.88;filter:blur(26px) saturate(1.32);
+}
+/* Feature film art remains an ordinary image and all its controls stay untouched.
+   This luminous FX occupies only a non-interactive layer. */
+.zf-hero-atmosphere{display:none}
+html.zui-founder-theme body.zorvi-browse-page:not(.is-detail-page) .hero .zf-hero-atmosphere{
+  display:block;position:absolute;inset:0;z-index:0;overflow:hidden;
+  pointer-events:none;contain:paint;isolation:isolate;
+  mix-blend-mode:screen;
+}
+html.zui-founder-theme body.zorvi-browse-page:not(.is-detail-page) .hero .zf-hero-atmosphere::before{
+  content:"";position:absolute;inset:-30%;pointer-events:none;
+  background:
+    radial-gradient(ellipse 31% 48% at 81% 47%,#f8d98f92,transparent 64%),
+    radial-gradient(ellipse 30% 40% at 55% 73%,#6f9ded72,transparent 78%),
+    conic-gradient(from 210deg at 75% 53%,transparent 10deg,#deac6961 58deg,
+      #e6d3a744 90deg,transparent 148deg,#65a9e85a 227deg,transparent 283deg);
+  opacity:.62;filter:blur(38px);
+  animation:zf5-hero-aurora 8.5s ease-in-out infinite alternate;
+}
+html.zui-founder-theme body.zorvi-browse-page:not(.is-detail-page) .hero .zf-hero-atmosphere::after{
+  content:"";position:absolute;inset:-20% -80%;pointer-events:none;
+  background:linear-gradient(114deg,transparent 42%,#ffdf9f00 44%,#ffd88b35 50%,#9fcaff26 54%,transparent 59%);
+  animation:zf5-hero-lightpass 9.5s ease-in-out infinite;
+  opacity:.88;filter:blur(5px);
+}
+html.zui-founder-theme body.zorvi-browse-page:not(.is-detail-page) .hero .hero-galaxy{
+  z-index:0!important;opacity:1!important;mix-blend-mode:screen;
+}
+html.zui-founder-theme body.zorvi-browse-page:not(.is-detail-page) .hero .hero-galaxy::before{
+  background:
+    radial-gradient(ellipse 24% 42% at 72% 23%,#e7c68059,transparent 80%),
+    radial-gradient(ellipse 26% 38% at 89% 68%,#66bdff6d,transparent 77%),
+    radial-gradient(ellipse 30% 24% at 43% 80%,#9a77e959,transparent 72%)!important;
+  opacity:.95!important;filter:blur(24px)!important;
+  animation:zf5-existing-galaxy 8s ease-in-out infinite alternate!important;
+}
+html.zui-founder-theme body.zorvi-browse-page:not(.is-detail-page) .hero .hero-star{
+  background:#fff2c6;box-shadow:0 0 10px 3px #f6d48bb2,0 0 29px #f9d99ba8;
+  animation-duration:2.8s;
+}
+html.zui-founder-theme .zf-hero-ribbon{
+  position:absolute;width:160%;height:46%;left:-20%;top:23%;
+  background:linear-gradient(180deg,transparent,#f1c87e12 18%,#edc26e54 45%,#81bfff36 55%,transparent 93%);
+  filter:blur(29px);transform:rotate(-20deg);
+  opacity:.72;animation:zf5-ribbon-stream 10.5s ease-in-out infinite alternate;
+}
+html.zui-founder-theme .zf-hero-stardust{
+  position:absolute;inset:0;
+  background-image:
+    radial-gradient(circle,#ffebbe 0 1.4px,transparent 2.4px),
+    radial-gradient(circle,#add9ff 0 1px,transparent 2px),
+    radial-gradient(circle,#fff7ed 0 1.25px,transparent 2px),
+    radial-gradient(circle,#e0b8ff 0 .8px,transparent 1.9px);
+  background-size:95px 121px,140px 170px,207px 186px,171px 155px;
+  background-position:11px 30px,78px 53px,47px 15px,33px 91px;
+  -webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 60%,#000 100%);
+  mask-image:linear-gradient(90deg,transparent 15%,#000 60%,#000 100%);
+  filter:drop-shadow(0 0 5px #f6d18ec2);opacity:.8;
+  animation:zf5-stardust-march 14s linear infinite,zf5-stardust-pulse 3.8s ease-in-out infinite alternate;
+}
+html.zui-founder-theme .zf-hero-orbit{
+  position:absolute;width:470px;height:470px;right:-195px;top:-150px;border-radius:50%;
+  border:2px solid #ecd39b51;border-top-color:#ffe9afc4;border-left-color:#b7c9fa6d;
+  box-shadow:0 0 28px #ffcb755d,inset 0 0 34px #ffe1a82d;
+  filter:blur(.6px);opacity:.65;animation:zf5-hero-orbit 22s linear infinite;
+}
+html.zui-founder-theme .zf-hero-comet{
+  position:absolute;top:29%;left:-200px;width:170px;height:2px;opacity:0;
+  border-radius:100px;transform:rotate(-19deg);
+  background:linear-gradient(90deg,transparent,#aaceff91 58%,#ffe3a9);
+  box-shadow:0 0 11px #f6d28dc9;
+  animation:zf5-hero-comet 9s linear infinite;
+}
+html.zui-founder-theme .zf-hero-comet-two{
+  top:68%;animation-delay:-5s;animation-duration:13s;
+  background:linear-gradient(90deg,transparent,#adadff8d 58%,#fff3cb);
+}
+html.zui-founder-theme .zf-hero-glimmer{
+  position:absolute;display:block;width:5px;height:5px;border-radius:50%;
+  background:#fff4cf;box-shadow:0 0 5px 2px #ffefbd,0 0 18px 6px #e9c478a3;
+  animation:zf5-hero-sparkle 4.1s ease-in-out infinite alternate;
+}
+html.zui-founder-theme .zf-glimmer-one{left:62%;top:15%;animation-delay:-1s}
+html.zui-founder-theme .zf-glimmer-two{left:84%;top:81%;animation-delay:-2.2s}
+html.zui-founder-theme .zf-glimmer-three{left:48%;top:56%;animation-delay:-3s}
+html.zui-founder-theme .hero{animation:zf5-hero-halo 6s ease-in-out infinite alternate}
+html.zui-founder-theme .hero .hero-content,
+html.zui-founder-theme .hero .feature-poster{
+  z-index:3!important;position:relative;
+}
+html.zui-founder-theme .hero .feature-poster{
+  position:absolute;box-shadow:0 0 0 3px #f2ca7840,0 0 32px #eec982a5,0 0 58px #6ea6ff7b!important;
+}
+html.zui-founder-theme .hero .hero-counter{z-index:3}
+@keyframes zf5-hero-aurora{
+  from{transform:translate3d(-12%,-5%,0) rotate(-18deg) scale(.85);opacity:.4}
+  to{transform:translate3d(13%,10%,0) rotate(26deg) scale(1.14);opacity:.84}
+}
+@keyframes zf5-hero-lightpass{
+  0%,14%{transform:translateX(-40%);opacity:0}
+  30%{opacity:.87}
+  69%{opacity:.58}
+  85%,100%{transform:translateX(40%);opacity:0}
+}
+@keyframes zf5-existing-galaxy{
+  from{transform:translate(-4%,-5%) scale(.92)}
+  to{transform:translate(8%,7%) scale(1.18)}
+}
+@keyframes zf5-ribbon-stream{
+  from{transform:translate3d(-14%,-3%,0) rotate(-25deg) scale(.92);opacity:.34}
+  to{transform:translate3d(13%,13%,0) rotate(-7deg) scale(1.1);opacity:.85}
+}
+@keyframes zf5-stardust-march{
+  from{background-position:11px 30px,78px 53px,47px 15px,33px 91px}
+  to{background-position:171px 130px,-48px 186px,185px -65px,-71px 162px}
+}
+@keyframes zf5-stardust-pulse{from{opacity:.45}to{opacity:.95}}
+@keyframes zf5-hero-orbit{to{transform:rotate(360deg)}}
+@keyframes zf5-hero-comet{
+  0%,56%{opacity:0;transform:translateX(0) rotate(-19deg)}
+  59%{opacity:0}
+  65%{opacity:.94}
+  78%{opacity:0;transform:translateX(125vw) rotate(-19deg)}
+  100%{opacity:0;transform:translateX(125vw) rotate(-19deg)}
+}
+@keyframes zf5-hero-sparkle{
+  from{opacity:.25;transform:scale(.6);filter:brightness(.8)}
+  to{opacity:1;transform:scale(1.55);filter:brightness(1.4)}
+}
+@keyframes zf5-hero-halo{
+  from{box-shadow:inset 0 0 0 1px #fff4d01c,0 24px 67px #030412ad,0 0 30px #d9ae4b39}
+  to{box-shadow:inset 0 0 0 1px #f9cf8966,0 24px 67px #030412ad,0 0 59px #e9b85a82}
+}
+@media(max-width:760px){
+  html.zui-founder-theme .zf-hero-orbit{width:210px;height:210px;right:-120px;top:-45px;opacity:.3}
+  html.zui-founder-theme .zf-hero-stardust{opacity:.6}
+  html.zui-founder-theme .zf-hero-ribbon{filter:blur(22px);opacity:.5}
+  html.zui-founder-theme .zf-hero-atmosphere::before{filter:blur(27px)!important;opacity:.4!important}
+  html.zui-founder-theme .zf-glimmer-three,
+  html.zui-founder-theme .zf-hero-comet-two{display:none}
+  html.zui-founder-theme .zf-cosmos-canvas{filter:none!important;opacity:.9!important}
+}
+@media(prefers-reduced-motion:reduce){
+  html.zui-founder-theme .zf-hero-atmosphere *,
+  html.zui-founder-theme .zf-hero-atmosphere::before,
+  html.zui-founder-theme .zf-hero-atmosphere::after,
+  html.zui-founder-theme .hero,
+  html.zui-founder-theme .hero .hero-galaxy::before{
+    animation:none!important;
+  }
+}

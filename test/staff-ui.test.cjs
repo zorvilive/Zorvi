@@ -34,13 +34,19 @@ function mockPage(pageHtml,url,script){
     } else if(path==='/api/staff/cases/52'&&method==='GET'){
       body={case:item,notes:[{id:'1',author:'staff@example.test',body:'Investigating this issue.',created_at:1795380000000}],
         messages:[{id:'1',sender_kind:'member',sender:'Member',body:'My remote cannot select login.',created_at:1795380000000}]};
+    } else if(path.startsWith('/api/staff/team/candidates?')){
+      body={members:[{id:'77',email:'candidate@example.test'}]};
     } else if(path==='/api/staff/team'){
       body={owner:true,roles:['support','content_manager','moderator','senior_admin'],
         team:[{id:'42',email:'owner@example.test',role:'owner',open_cases:1},{id:'9',email:'agent@example.test',role:'support',open_cases:0}]};
     } else if(path.startsWith('/api/staff/requests?')){
       body={requests:[{id:'24',media_type:'tv',title:'Example series',status:'pending',note:'Season 2',created_at:1795380000000,requester_email:'member@example.test',case_id:null}],page:1,pages:1,total:1};
+    } else if(path.startsWith('/api/staff/source-policy?')){
+      body={blocks:[],allowed_providers:['cinesrc','stellar']};
     } else if(path.startsWith('/api/staff/playback?')){
       body={providers:[{provider:'cinesrc',device:'fire_tv',attempts:5,confirmed_starts:3,provider_errors:1,reported_failures:1,retries:1}]};
+    } else if(path==='/api/staff/team/77/access'&&method==='PUT'){
+      body={ok:true,id:'77',access:'admin',role:'support'};
     } else if(path==='/api/staff/audit'){
       body={events:[{id:'1',actor_email:'owner@example.test',action:'case_created',target_id:'52',detail:'support',at_ms:1795380000000}]};
     } else if(path==='/api/staff/my-reports'){
@@ -120,5 +126,37 @@ test('Member report page reads only the authenticated report inbox',async()=>{
     w.document.querySelector('#reportList button').click();
     await wait(30);
     assert.match(w.document.getElementById('reportThread').textContent,/Please restart the app/);
+  }finally{dom.window.close()}
+});
+
+test('Owner can search a member and promote them without source access',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+  try{
+    await wait(75);
+    w.document.querySelector('[data-view="team"]').click();
+    await wait(40);
+    assert.equal(w.document.getElementById('teamOwnerTools').hidden,false);
+    w.document.getElementById('memberLookup').value='candidate';
+    w.document.getElementById('searchMembers').click();
+    await wait(35);
+    assert.match(w.document.getElementById('memberCandidates').textContent,/candidate@example.test/);
+    w.document.querySelector('#memberCandidates button').click();
+    await wait(55);
+    assert(calls.some(x=>x.path==='/api/staff/team/77/access'&&x.body?.role==='support'));
+  }finally{dom.window.close()}
+});
+test('Content manager can save an existing provider restriction without source code',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+  try{
+    await wait(75);
+    w.document.querySelector('[data-view="playback"]').click();
+    await wait(40);
+    assert.equal(w.document.getElementById('sourcePolicyManager').hidden,false);
+    w.document.getElementById('policyId').value='12345';
+    w.document.getElementById('sourcePolicyForm').elements.reason.value='Verified the selected stream fails repeatedly';
+    w.document.getElementById('sourcePolicyForm').dispatchEvent(
+      new w.Event('submit',{bubbles:true,cancelable:true}));
+    await wait(50);
+    assert(calls.some(x=>x.path==='/api/staff/source-policy'&&x.method==='PUT'&&x.body?.disabled===true));
   }finally{dom.window.close()}
 });

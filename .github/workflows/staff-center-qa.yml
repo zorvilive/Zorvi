@@ -12,6 +12,10 @@ on:
       - 'test/staff-ui.test.cjs'
       - '.github/workflows/staff-center-qa.yml'
       - 'server.js'
+      - 'zorvi-admin-routes.js'
+      - 'assets/zorvi-announcement.js'
+      - 'zorvi-admin.html'
+      - 'test/security.test.cjs'
 permissions:
   contents: read
 jobs:
@@ -27,6 +31,7 @@ jobs:
           node --check server.js
           node --check zorvi-staff-routes.js
           node --check assets/zorvi-staff.js
+          node --check assets/zorvi-announcement.js
           node --check test/staff-center.test.cjs
           npm run check
       - name: Test staff permissions, staging boundary, reports and schema
@@ -50,6 +55,12 @@ jobs:
           assert(route.includes("zorvi.onrender.com"));
           assert(!route.includes("res.redirect(302,'/admin')"));
           assert(!route.includes("UPDATE zorvi_announcement "));
+          assert(!route.includes("'/api/staff/announcements'"));
+          assert(!html.includes('viewAnnouncements'));
+          assert(!ui.includes('/api/staff/announcements'));
+          const adminRoutes=fs.readFileSync('zorvi-admin-routes.js','utf8');
+          assert(adminRoutes.includes("app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler"));
+          assert(adminRoutes.includes("app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler"));
           assert(!route.includes("UPDATE zorvi_homepage "));
           assert(ui.includes("location.hostname!=='zorvi.onrender.com'"));
           assert(report.includes("location.hostname!=='zorvi.onrender.com'"));

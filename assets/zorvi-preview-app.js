@@ -87,6 +87,13 @@
   const $ = id => document.getElementById(id);
   const item = tag => document.createElement(tag);
   const options = Object.keys(steps);
+  const oldGuideAliases = {
+    fireos:'fire-tv',fire:'fire-tv',android:'android-tv',mobile:'android-phone',
+    firetablet:'android-phone',box:'android-tv',chromebook:'computer',
+    samsung:'smart-tv',lg:'smart-tv',roku:'smart-tv',apple:'smart-tv',
+    vega:'smart-tv',other:'smart-tv'
+  };
+  const normalizeKey = key => steps[key] ? key : (oldGuideAliases[key] || null);
   function recommended() {
     const ua = navigator.userAgent || '';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
@@ -124,10 +131,11 @@
     }
   }
   buttons.forEach(b => b.addEventListener('click',()=>draw(b.dataset.device,true)));
-  const hash=decodeURIComponent(location.hash.replace(/^#/,''));draw(options.includes(hash)?hash:recommended());
+  const hash=decodeURIComponent(location.hash.replace(/^#/,''));draw(normalizeKey(hash) || recommended());
   window.addEventListener('hashchange',() => {
     const h=decodeURIComponent(location.hash.replace(/^#/, ''));
-    if(options.includes(h)) draw(h);
+    const key=normalizeKey(h);
+    if(key) draw(key);
   });
   $('pvCopyCode').addEventListener('click',async () => {
     let success = false;

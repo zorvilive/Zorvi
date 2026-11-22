@@ -671,6 +671,12 @@ if (!process.env.DATABASE_URL) {
     if (!renderPreviewOnly(req)) return res.status(404).end();
     res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-get-app.html'));
   });
+  // Old download-guide links also lead to the ONE new preview installer.
+  // The production zorvi.live install page continues to work as before.
+  app.get('/assets/tv.html', (req, res, next) => {
+    if (!renderPreviewOnly(req)) return next();
+    return res.redirect(302, '/get-app');
+  });
   app.get('/', (req, res) => res.sendFile(page('index.html')));
   app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));

@@ -252,7 +252,10 @@
   const link = create('a', 'Open Help Center', 'zhelp-center-link');
   link.href = '/help';
   panel.append(link);
-  widget.append(toggle, panel);
+  const support = create('a', 'Donate', 'zhelp-donate');
+  support.href = '/support';
+  support.setAttribute('aria-label', 'Leave an optional tip to support Zorvi');
+  widget.append(support, toggle, panel);
   document.body.append(widget);
 
   function setOpen(open) {

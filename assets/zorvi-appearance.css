@@ -1,0 +1,218 @@
+/* Zorvi Appearance Studio v1 · fixed dark contrast + layout-safe design tokens. */
+.zui-studio, .zui-studio * {box-sizing:border-box}
+.zui-studio{--zui-white:#f8f2ff;--zui-muted:#ad9fbf;--zui-inset:#181126;--zui-line:rgba(215,185,255,.17);--zui-purple:#c7a0ff;
+  color:var(--zui-white);padding:30px;border-radius:26px;margin:25px 0 8px;
+  border:1px solid rgba(204,166,248,.25);background:radial-gradient(ellipse at 91% 0%,rgba(107,62,163,.19),transparent 43%),linear-gradient(150deg,rgba(29,19,49,.97),rgba(13,10,27,.98));
+  box-shadow:0 32px 74px rgba(0,0,0,.29),inset 0 1px rgba(255,255,255,.05)}
+.zui-studio button,.zui-studio input{font:inherit}
+.zui-studio button:focus-visible,.zui-studio input:focus-visible{outline:3px solid #f2d9ff;outline-offset:3px}
+.zui-kicker,.zui-section-index{font:800 10px/1.3 'DM Sans',system-ui,sans-serif;letter-spacing:.19em;color:#c9a0ec}
+.zui-heading-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-top:7px;margin-bottom:23px}
+.zui-heading-row h2{margin:0;font:800 clamp(27px,3vw,40px)/1.1 'Outfit','DM Sans',system-ui,sans-serif;letter-spacing:-.05em;color:#fff5ff}
+.zui-heading-row p{font-size:13px;line-height:1.65;color:#c2b5d0;max-width:650px;margin:11px 0 0}
+.zui-settings-safe{font-size:10px;font-weight:800;letter-spacing:.045em;white-space:nowrap;color:#aee6c9;border-radius:999px;border:1px solid rgba(131,232,189,.32);background:rgba(88,170,137,.08);padding:8px 10px;margin-top:4px}
+.zui-studio-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:23px;align-items:start}
+.zui-editor{min-width:0}.zui-editor-section{padding:21px 0 19px;border-top:1px solid var(--zui-line)}
+.zui-editor-section:first-child{border-top:0;padding-top:5px}
+.zui-section-title{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-bottom:15px}
+.zui-section-title h3{font:800 20px/1.25 'Outfit','DM Sans',system-ui,sans-serif;letter-spacing:-.025em;margin:5px 0 0;color:#f8efff}
+.zui-side-note{font-size:10px;white-space:nowrap;color:#aaa0ba}
+.zui-helptext{color:#bdb0ce;font-size:12px;line-height:1.6;margin:0 0 15px}
+.zui-layout-choices{display:grid;gap:9px}
+.zui-layout-card{display:flex;align-items:center;gap:13px;text-align:left;padding:10px 12px;border:1px solid rgba(193,169,239,.17);border-radius:15px;
+  background:linear-gradient(115deg,#251a38,#1a142b);color:#f7eeff;cursor:pointer;transition:background .17s,border-color .17s,transform .17s;min-width:0}
+.zui-layout-card:hover{border-color:#b18ad7a8;background:#2b1c43;transform:translateY(-1px)}
+.zui-layout-card.is-selected{background:linear-gradient(110deg,#3c2859,#241a3d);border-color:#d4a4ff;box-shadow:0 0 0 1px #9b74ce41,inset 0 1px #ffffff13}
+.zui-layout-mini{width:94px;height:64px;flex:0 0 94px;background:linear-gradient(120deg,#0a0a1a,#25143a);border:1px solid #755a9e77;border-radius:8px;
+  display:grid;gap:4px;padding:7px;overflow:hidden;position:relative}
+.zui-layout-mini:before{content:'';position:absolute;inset:3px auto auto 6px;width:30px;height:2px;background:#bb86f7;border-radius:3px}
+.zui-layout-mini i{display:block;border:1px solid #c3a7e65a;border-radius:3px;background:linear-gradient(135deg,#9563be,#422458)}
+.zui-layout-mini-cinematic{grid-template-columns:repeat(3,1fr);grid-template-rows:1.3fr 1fr}
+.zui-layout-mini-showcase{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
+.zui-layout-mini-showcase i:first-child{grid-row:span 2;grid-column:span 2;background:linear-gradient(135deg,#d49bdc,#6540ab)}
+.zui-layout-mini-gallery{grid-template-columns:repeat(6,1fr);grid-template-rows:1fr}
+.zui-layout-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.zui-layout-info b{font:780 14px/1.25 'DM Sans',system-ui,sans-serif;color:#fcf4ff}
+.zui-layout-info small{font-size:11px;color:#b6a8c6;line-height:1.45}
+.zui-layout-check{width:25px;height:25px;display:grid;place-items:center;flex:0 0 25px;border-radius:50%;border:1px solid #685081;color:#9e8daa;background:#1e162d;opacity:.65}
+.is-selected .zui-layout-check{color:#251237;opacity:1;background:#e3c4ff;border-color:#e3c4ff}
+.zui-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.zui-swatch{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid rgba(202,175,232,.17);border-radius:13px;background:#1c1629;color:#ebe1f2;text-align:left;cursor:pointer;transition:border-color .18s,background .18s}
+.zui-swatch small{font-weight:700;font-size:11px;line-height:1.3}
+.zui-swatch.is-selected{border-color:#cfb0fb;background:#34264a}
+.zui-swatch-dot{width:23px;height:23px;flex:0 0 23px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 1px 2px #fff5,0 0 0 2px #ffffff0a;display:grid;place-items:center;color:#251632}
+.zui-swatch-dot span{display:none;font-size:13px;font-weight:900}.is-selected .zui-swatch-dot span{display:inline}
+.zui-custom-row{display:flex;align-items:center;gap:10px;margin-top:12px;border-radius:13px;border:1px solid rgba(180,149,213,.23);background:#151021;padding:11px 12px;min-width:0}
+.zui-color-well{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.zui-color-well label{font-weight:750;font-size:12px;color:#f2e7fd}.zui-color-well span{font-size:10px;color:#a99dbd}
+#zuiColorPicker{flex:0 0 42px;width:42px;height:40px;border:2px solid #a99abe66;border-radius:10px;padding:2px;cursor:pointer;background:#241c35}
+.zui-hex-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#zuiColorHex{width:92px;min-width:0;flex:0 0 92px;background:#21182f;border:1px solid #6e587e;border-radius:8px;color:#f9efff;font:760 12px 'DM Sans',monospace,sans-serif;text-transform:uppercase;padding:11px 8px;text-align:center}
+#zuiColorHex[aria-invalid=true]{border-color:#ff8797}
+.zui-finish-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.zui-setting-group{border:0;padding:0;margin:0;min-width:0}.zui-setting-group legend{font-size:12px;font-weight:740;color:#eee2f8;margin-bottom:8px}
+.zui-choice-row{display:flex;align-items:center;gap:5px;padding:4px;border-radius:12px;background:#151020;border:1px solid #473653}
+.zui-choice-row button{flex:1;min-width:0;padding:9px 5px;border-radius:8px;border:1px solid transparent;background:transparent;color:#b6a7c6;font-size:11px;font-weight:750;cursor:pointer}
+.zui-choice-row button.is-selected{background:#483360;color:#f8eeff;border-color:#a781c7;box-shadow:0 4px 13px #0003}
+.zui-preview-column{min-width:0;position:sticky;top:18px;padding:17px;border-radius:19px;border:1px solid rgba(196,159,243,.23);background:linear-gradient(165deg,#241834,#171124 70%);box-shadow:0 15px 43px rgba(0,0,0,.28)}
+.zui-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;color:#cab3e3;font-size:10px;font-weight:900;letter-spacing:.15em}
+.zui-preview-indicator{color:#afebcd;font-size:9px;letter-spacing:.055em;white-space:nowrap}
+.zui-preview-device{--preview-accent:#c6a3f5;--preview-soft:#b98be127;
+  aspect-ratio: .94;max-height:425px;min-height:300px;overflow:hidden;display:flex;flex-direction:column;
+  color:#fff;border:6px solid #0f0d18;border-radius:17px;background:linear-gradient(160deg,var(--preview-panel,#161024),var(--preview-deep,#0c0b17));
+  box-shadow:0 0 0 1px #8b74a34f,0 24px 36px #0006;position:relative;isolation:isolate}
+.zui-preview-device:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 85% 10%,var(--preview-soft),transparent 55%)}
+.zui-preview-device[data-surface=midnight]{background:#0c0c14}
+.zui-preview-topbar{height:48px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 15px;background:var(--preview-deep,#0c0b17);border-bottom:1px solid #ffffff19;font-size:9px}
+.zui-preview-topbar strong{font-size:13px;letter-spacing:.13em;white-space:nowrap}.zui-preview-topbar strong i{font-style:normal;color:var(--preview-accent)}
+.zui-preview-topbar>span{color:#b4adc3;white-space:nowrap;font-size:8px}
+.zui-preview-avatar{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--preview-accent);border-radius:50%;color:#fff;background:var(--preview-soft)}
+.zui-preview-hero{height:47%;min-height:120px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;flex:0 0 auto;
+  padding:25px 19px 15px;background:radial-gradient(ellipse at 84% 35%,var(--preview-glow,#9c75cb77),transparent 47%),linear-gradient(110deg,var(--preview-surface,#21132f),var(--preview-deep,#0e0d1b) 70%)}
+.zui-preview-hero>span{font-size:8px;font-weight:900;letter-spacing:.18em;color:var(--preview-accent)}
+.zui-preview-hero h3{color:#fff;line-height:1.02;font:850 clamp(24px,3vw,35px)/1.02 'Outfit',system-ui,sans-serif;letter-spacing:-.06em;margin:10px 0 8px}
+.zui-preview-hero p{color:#d8cbdc;font-size:10px;margin:0 0 10px}.zui-preview-action{font-size:9px;font-weight:850;padding:9px 13px;background:var(--preview-accent);color:#16101f;border-radius:10px}
+.zui-preview-shelf{flex:1;min-height:0;padding:14px 13px 8px;display:flex;flex-direction:column;gap:9px}
+.zui-preview-shelf-title{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#f1e9f5;font-size:10px}.zui-preview-shelf-title span{color:var(--preview-accent);font-size:8px;font-weight:850}
+.zui-preview-posters{flex:1;min-height:0;display:flex;gap:6px;overflow:hidden}
+.zui-preview-posters i{display:block;flex:1;min-width:0;border-radius:6px;border:1px solid #c6a1dc55;overflow:hidden;
+  background:linear-gradient(155deg,#ac82d2,#35234e 80%)}
+.zui-preview-posters i:nth-child(2){background:linear-gradient(150deg,#709dd2,#171b3e)}
+.zui-preview-posters i:nth-child(3){background:linear-gradient(140deg,#d49e90,#422137)}
+.zui-preview-posters i:nth-child(4){background:linear-gradient(130deg,#70a4a7,#1d3939)}
+.zui-preview-posters i:nth-child(5){background:linear-gradient(130deg,#deb788,#4a2c4c)}
+.zui-preview-posters i:nth-child(6){background:linear-gradient(130deg,#976bca,#372e62)}
+.zui-preview-device[data-layout=showcase] .zui-preview-posters{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
+.zui-preview-device[data-layout=showcase] .zui-preview-posters i:first-child{grid-column:span 2;grid-row:span 2}
+.zui-preview-device[data-layout=gallery] .zui-preview-posters{display:grid;grid-template-columns:repeat(6,1fr)}
+.zui-preview-device[data-layout=gallery] .zui-preview-posters i{border-radius:3px}
+.zui-preview-device[data-density=compact] .zui-preview-shelf{padding:8px 9px 7px;gap:4px}
+.zui-preview-device[data-density=compact] .zui-preview-posters{gap:3px}
+.zui-preview-device[data-density=compact] .zui-preview-hero{padding:16px}
+.zui-preview-footer{display:flex;justify-content:space-between;gap:7px;margin:auto 13px 0;padding:10px 0;border-top:1px solid #ffffff1d;color:#9b8eaa;font-size:8px}
+.zui-preview-footer span:first-child{color:var(--preview-accent)}
+.zui-preview-caption{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:15px 0 4px;color:#b7a4ca;font-size:11px}
+.zui-caption-layout{font-weight:850;color:#f6e9ff;font-size:13px}
+.zui-preview-notice{margin:7px 0 0;font-size:11px;line-height:1.55;color:#a99bbd}
+.zui-studio-footer{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid var(--zui-line);padding-top:21px;margin-top:9px}
+.zui-studio-footer strong{font-size:12px;color:#f5eafd}.zui-studio-footer p{font-size:11px;line-height:1.6;color:#ac9cbf;margin:5px 0 0;max-width:340px}
+.zui-studio-actions{display:flex;flex-wrap:wrap;gap:10px}
+.zui-studio-actions button{border:1px solid #7c668c;border-radius:11px;font-size:12px;font-weight:850;padding:12px 15px;cursor:pointer;white-space:nowrap}
+.zui-studio-actions .zui-reset{background:#231a31;color:#ddcde8}.zui-studio-actions .zui-reset:hover{background:#372444}
+.zui-studio-actions .zui-save{display:flex;gap:18px;align-items:center;background:linear-gradient(110deg,#e8c8fc,#bb98ed);border-color:#e5c5fc;color:#211332;box-shadow:0 10px 30px #9452bf29}
+.zui-studio-actions .zui-save:hover{filter:brightness(1.08)}.zui-studio-actions button:disabled{opacity:.55;cursor:wait}
+.zui-feedback{min-height:0;margin:13px 0 0;font-size:12px;color:#aee6c9}.zui-feedback:empty{display:none}.zui-feedback.is-error{color:#ffb2ba}
+/* Accent application: only interactive and decorative accents. We never recolor a movie poster,
+   native video, player overlays, body copy, or whole layout backgrounds. */
+html.zui-active body{--zui-current:var(--zui-accent)}
+html.zui-active .btn:not(.ghost):not(.btn-glass),
+html.zui-active .zl-btn-main,
+html.zui-active .zwlt-country-cta,
+html.zui-active .zr-match-go{background:var(--zui-accent);border-color:var(--zui-pale);color:#140f1b}
+html.zui-active .view-layout-name,
+html.zui-active .view-tools-note>span,
+html.zui-active .zui-swatch.is-selected,
+html.zui-active .zwlt-overline,
+html.zui-active .zwlt-category-number,
+html.zui-active .zr-eyebrow,
+html.zui-active .zl-brand-emblem,
+html.zui-active .zl-eyebrow{color:var(--zui-accent)}
+html.zui-active .sidebar-heading,
+html.zui-active .eyebrow,
+html.zui-active .profile-nav a.active,
+html.zui-active .z-header .logo span{color:var(--zui-accent)}
+html.zui-active .profile-nav a.active{border-color:var(--zui-border);background:var(--zui-soft)}
+html.zui-active .avatar{border-color:var(--zui-border);background:linear-gradient(145deg,var(--zui-soft),#271a46)}
+html.zui-active .view-tools-link:hover,
+html.zui-active .zwlt-channel-cell.is-selected,
+html.zui-active .zr-match[aria-selected=true]{border-color:var(--zui-border);box-shadow:inset 0 0 0 1px var(--zui-soft)}
+html.zui-active .zwlt-replays-category,
+html.zui-active .zwlt-category.is-active,
+html.zui-active .zwlt-mobile-nav [aria-current=page]{border-color:var(--zui-border)}
+html.zui-active .zr-filter-row button[aria-pressed=true],
+html.zui-active .zr-sports button[aria-pressed=true],
+html.zui-active .zr-filters button[aria-pressed=true]{border-color:var(--zui-border);background:var(--zui-soft);color:#fff}
+html.zui-density-compact .rail{margin-top:22px;margin-bottom:24px}
+html.zui-density-compact .rails{gap:19px}
+html.zui-density-compact .poster-card{border-radius:12px}
+html.zui-density-compact .rail-track{gap:10px}
+html.zui-density-compact .zwlt-channel-cell{padding-top:9px;padding-bottom:9px}
+html.zui-density-compact .zr-match{padding-top:10px;padding-bottom:10px}
+html.zui-density-compact .zl-collection-grid{gap:12px}
+html.zui-surface-midnight body:not(.zresp-tv){background:#0c0c13}
+html.zui-surface-midnight .nebula{background:linear-gradient(#0d0d19,#090a11)}
+html.zui-surface-midnight .glass{background:rgba(23,22,34,.87);backdrop-filter:none}
+html.zui-surface-midnight .zui-studio{background:linear-gradient(140deg,#1d1b2b,#11111b)}
+@media(max-width:1150px){.zui-studio{padding:22px}.zui-studio-grid{grid-template-columns:minmax(0,1fr)}.zui-preview-column{position:static;max-width:470px}.zui-preview-device{aspect-ratio:1.2;min-height:0;max-height:365px}}
+@media(max-width:680px){.zui-studio{padding:16px;border-radius:19px}.zui-heading-row{flex-direction:column;gap:10px}.zui-settings-safe{margin-top:0}.zui-swatches{grid-template-columns:repeat(2,minmax(0,1fr))}.zui-finish-grid{grid-template-columns:1fr}.zui-studio-footer{align-items:stretch;flex-direction:column}.zui-studio-actions{width:100%}.zui-studio-actions button{flex:1}.zui-preview-column{padding:13px}}
+@media(max-width:390px){.zui-layout-mini{width:71px;flex-basis:71px}.zui-layout-info small{font-size:10px}.zui-custom-row{gap:6px;padding:8px}.zui-color-well span{display:none}#zuiColorHex{width:83px;flex-basis:83px}.zui-preview-device{min-height:275px}}
+@media(prefers-reduced-motion:reduce){.zui-studio *, .zui-studio *:before, .zui-studio *:after{transition:none!important;animation:none!important}}
+
+/* Browsing layout presets also refine non-home poster collections; functional players stay fixed. */
+@media(min-width:820px){
+ html[data-zorvi-layout=showcase] .media-grid{grid-template-columns:repeat(auto-fill,minmax(235px,1fr))}
+ html[data-zorvi-layout=gallery] .media-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+ html[data-zorvi-layout=showcase] .zl-collection-grid{grid-template-columns:repeat(auto-fit,minmax(275px,1fr))}
+ html[data-zorvi-layout=gallery] .zl-collection-grid{grid-template-columns:repeat(auto-fit,minmax(205px,1fr))}
+}
+
+/* Coordinated user themes: neutral text, tinted deep surfaces, no purple-on-green mismatch.
+   Scoped to opted-in web pages. Never tint the video element/iframe itself or TV-native UI. */
+html.zui-active {--bg:var(--zui-page);--glass:var(--zui-glass);--glassStrong:var(--zui-panel);--line:var(--zui-border);--lineBright:var(--zui-accent)}
+html.zui-active body:not(.zresp-tv){
+  background:radial-gradient(ellipse 64% 45% at 77% -4%,var(--zui-page-glow),transparent 73%),
+             linear-gradient(175deg,var(--zui-deep),var(--zui-page) 70%) !important;
+  background-attachment:fixed !important;
+}
+html.zui-active .nebula{background:radial-gradient(ellipse 65% 47% at 88% 8%,var(--zui-page-glow),transparent 73%),linear-gradient(170deg,var(--zui-deep),var(--zui-page)) !important}
+html.zui-active .glass, html.zui-active .glass-panel,
+html.zui-active .zui-studio,html.zui-active .zui-preview-column{
+  background:linear-gradient(145deg,var(--zui-glass),var(--zui-deep)) !important;
+  border-color:var(--zui-border) !important;
+}
+html.zui-active .topnav, html.zui-active .topbar,
+html.zui-active .sidebar, html.zui-active .main-menu,
+html.zui-active .zwlt-header,
+html.zui-active .zwlt-main aside,
+html.zui-active .zwlt-panel,
+html.zui-active .zwlt-channel-cell,
+html.zui-active .zwlt-country-card,
+html.zui-active .zwlt-player-info,
+html.zui-active .zr-list-panel,html.zui-active .zr-player-panel,
+html.zui-active .zr-match{
+  background:linear-gradient(140deg,var(--zui-panel),var(--zui-deep)) !important;
+  border-color:var(--zui-border) !important;
+}
+html.zui-active .zwlt-body{--w-accent:var(--zui-accent);--w-border:var(--zui-border)}
+html.zui-active .zwlt-channel-cell:hover,
+html.zui-active .zr-match:hover,
+html.zui-active .profile-nav a:hover{
+  background:var(--zui-panel-raised) !important;
+  border-color:var(--zui-border) !important;
+}
+html.zui-active .zui-layout-card,
+html.zui-active .zui-swatch,
+html.zui-active .zui-custom-row,
+html.zui-active .zui-choice-row,
+html.zui-active .zui-preview-topbar{
+  background:var(--zui-panel) !important;border-color:var(--zui-border) !important;
+}
+html.zui-active .zui-layout-card.is-selected,
+html.zui-active .zui-swatch.is-selected,
+html.zui-active .zui-choice-row button.is-selected{
+  background:var(--zui-panel-raised) !important;border-color:var(--zui-accent) !important;
+}
+html.zui-active .zui-layout-mini{background:var(--zui-deep) !important}
+html.zui-active .zui-layout-mini i{background:var(--zui-panel-raised) !important;border-color:var(--zui-border) !important}
+html.zui-active .zui-preview-hero,html.zui-active .zui-preview-device{
+  color:#fff;
+}
+html.zui-active .zui-save,html.zui-active .zui-preview-action{
+  background:var(--zui-accent) !important;color:#121019 !important;border-color:var(--zui-accent) !important;
+}
+/* Midnight keeps its matte finish while still respecting the chosen signature hue. */
+html.zui-active.zui-surface-midnight .glass,
+html.zui-active.zui-surface-midnight .glass-panel,
+html.zui-active.zui-surface-midnight .zr-list-panel,
+html.zui-active.zui-surface-midnight .zr-player-panel{background:var(--zui-deep) !important;backdrop-filter:none}

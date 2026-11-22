@@ -148,6 +148,8 @@ if (!process.env.DATABASE_URL) {
       autoplay_next INTEGER NOT NULL DEFAULT 0,
       reduced_motion INTEGER NOT NULL DEFAULT 0
     )`);
+    // Appearance Studio is additive. Existing profile names, autoplay and motion settings stay intact.
+    await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS appearance JSONB NOT NULL DEFAULT '{}'::jsonb`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_progress (
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
@@ -200,15 +202,7 @@ if (!process.env.DATABASE_URL) {
       (req, res, next) => Promise.resolve(fn(req, res)).catch(next), production
   });
   // Register TV pairing API and the /tv/activate website route.
-  require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit,
-    setBrowserSession: (req, res, token) => {
-      // Preserve the newer website-to-TV sign-in pairing bridge.
-      const origin = req.get('origin');
-      if (origin && !isZorviOrigin(req, origin)) return;
-      res.cookie(cookieName, token, { httpOnly: true, secure: production,
-        sameSite: 'strict', path: '/', maxAge: sessionAge });
-    }
-  });
+  require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
   async function requireUser(req, res, next) {
     try {
       req.user = await userFromRequest(req);
@@ -427,6 +421,40 @@ if (!process.env.DATABASE_URL) {
       autoplay_next=EXCLUDED.autoplay_next,reduced_motion=EXCLUDED.reduced_motion`, record);
     res.json({ success: true, settings: { display_name: record[1], autoplay_next: record[2], reduced_motion: record[3] } });
   }));
+  // Read/write a bounded, signed-in appearance preset. The browser never stores an API key.
+  const appearanceDefault = Object.freeze({ layout:'cinematic', color:'#B18AFF', density:'balanced', surface:'nebula' });
+  const appearanceLayouts = new Set(['cinematic','showcase','gallery']);
+  function appearanceValue(raw) {
+    const v = raw && typeof raw==='object' && !Array.isArray(raw) ? raw : {};
+    return {
+      layout: appearanceLayouts.has(v.layout) ? v.layout : appearanceDefault.layout,
+      color: typeof v.color==='string' && /^#[0-9a-fA-F]{6}$/.test(v.color) ? v.color.toUpperCase() : appearanceDefault.color,
+      density: v.density==='compact' ? 'compact' : 'balanced',
+      surface: v.surface==='midnight' ? 'midnight' : 'nebula'
+    };
+  }
+  app.get('/api/profile/appearance', requireUser, asyncHandler(async (req,res) => {
+    const result=await query('SELECT appearance FROM zorvi_profile_settings WHERE user_id=$1',[req.user.id]);
+    const value=result.rows[0]?.appearance || {};
+    res.set('Cache-Control','private, no-store').json({appearance:appearanceValue(value),user_id:Number(req.user.id),saved:Boolean(value && Object.keys(value).length)});
+  }));
+  app.put('/api/profile/appearance',requireUser,limit('appearance-write',20,60000),asyncHandler(async (req,res) => {
+    const v=req.body;
+    if(!v || typeof v!=='object' || Array.isArray(v) ||
+       Object.keys(v).length!==4 || !['layout','color','density','surface'].every(k=>Object.prototype.hasOwnProperty.call(v,k)) ||
+       !appearanceLayouts.has(v.layout) || typeof v.color!=='string' || !/^#[0-9a-fA-F]{6}$/.test(v.color) ||
+       !['balanced','compact'].includes(v.density) || !['nebula','midnight'].includes(v.surface)) {
+      return res.status(400).json({error:'Choose a supported layout, color, spacing, and surface style.'});
+    }
+    const appearance=appearanceValue(v);
+    await query(`INSERT INTO zorvi_profile_settings(user_id,appearance) VALUES($1,$2::jsonb)
+      ON CONFLICT(user_id) DO UPDATE SET appearance=EXCLUDED.appearance`,[req.user.id,JSON.stringify(appearance)]);
+    res.set('Cache-Control','private, no-store').json({appearance,user_id:Number(req.user.id),saved:true});
+  }));
+  app.delete('/api/profile/appearance',requireUser,limit('appearance-reset',20,60000),asyncHandler(async (req,res) => {
+    await query(`UPDATE zorvi_profile_settings SET appearance='{}'::jsonb WHERE user_id=$1`,[req.user.id]);
+    res.set('Cache-Control','private, no-store').json({appearance:appearanceValue({}),user_id:Number(req.user.id),saved:false});
+  }));
   function readProgress(row) {
     return {
       ...row, user_id: undefined, media_id: Number(row.media_id),
@@ -557,17 +585,10 @@ if (!process.env.DATABASE_URL) {
   });
   require('./zorvi-cinevid-events')(app);
   require('./zorvi-sports-routes')(app);
-  // Web/mobile-only Live TV guide. Does not modify /sports, /tv, or APK endpoints.
-  require('./zorvi-web-live-routes')(app, { userFromRequest });
 
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler
   });
-  // Retain the optional release-approval workflow from later Zorvi patches,
-  // without requiring it on installations that have not deployed that patch.
-  const releasePath = path.join(__dirname, 'zorvi-release-routes.js');
-  const releaseGate = require('node:fs').existsSync(releasePath)
-    ? require('./zorvi-release-routes')({ app, query, requireUser, asyncHandler }) : null;
   const discovery = require('./zorvi-discovery-routes')({
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
   });
@@ -601,7 +622,6 @@ if (!process.env.DATABASE_URL) {
     res.sendFile(page('zorvi-party.html'));
   }));
   app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
-  app.get(['/live-tv', '/live-tv/'], (req, res) => res.sendFile(page('zorvi-web-live.html')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
   // Fire TV startup routes: serve the dedicated remote-friendly interface.
@@ -632,7 +652,6 @@ if (!process.env.DATABASE_URL) {
     await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();
-    if (releaseGate) await releaseGate.initialize();
     await playbackDiagnostics.initialize();
     await discovery.initialize();
     await initializeRetention();

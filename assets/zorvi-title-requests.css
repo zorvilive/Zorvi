@@ -32,3 +32,22 @@
   .zrequest-overlay .zrequest-close{min-width:44px;min-height:44px;}
   .zrequest-mobile-more-action,.zrequest-more-link{touch-action:manipulation}
 }
+
+/* Compact Donate next to Request Title in mobile page content, not over playback. */
+@media (max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse) {
+  .zrequest-mobile-shortcut { flex-wrap:wrap; row-gap:7px; }
+  .zrequest-mobile-donate {
+    box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+    min-height:44px; padding:9px 14px; border:1px solid #9e78d8; border-radius:999px;
+    background:#211537; color:#f4e3ff; text-decoration:none;
+    font:750 12px/1.2 "DM Sans",system-ui,sans-serif;
+    white-space:nowrap; box-shadow:0 3px 16px #09061248;
+  }
+  .zrequest-mobile-donate:focus-visible { outline:2px solid #e2b8ff; outline-offset:3px; }
+  .zorvi-mobile-more-links .zorvi-more-donate {
+    border-color:#9e78d8; background:linear-gradient(110deg,#3d2456,#5b358a);
+    color:#fff; font-weight:800;
+  }
+  body:has(.zpv-overlay) .zrequest-mobile-donate,
+  body.tv-playing .zrequest-mobile-donate {display:none!important}
+}

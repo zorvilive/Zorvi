@@ -17,7 +17,7 @@
   bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 9000;
 }
-body:has(#zorvi-announcement:not([hidden])) .zhelp-widget { bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* The announcement is placed above these controls instead of moving the controls. */
 body:has(.zpv-overlay) .zhelp-widget, .tv-playing .zhelp-widget { display: none; }
 .zhelp-card {
   box-sizing: border-box;
@@ -100,10 +100,4 @@ body:has(.zpv-overlay) .zhelp-widget, .tv-playing .zhelp-widget { display: none;
   height:44px;
   white-space:nowrap;
 }
-@media(min-width:1050px) {
-  /* Announcements sit on the left at desktop widths, so this dock remains
-     anchored in the bottom-right corner even with a live announcement. */
-  body:has(#zorvi-announcement:not([hidden])) .zhelp-widget {
-    bottom:max(16px,env(safe-area-inset-bottom));
-  }
-}
+/* The right-hand buttons retain a stable bottom anchor while the centered banner is visible. */

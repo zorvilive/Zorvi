@@ -773,3 +773,27 @@ html.zorvi-tv .zpv-overlay.tv-controls-hidden.tv-iframe-focused .tv-player-trans
     transition-duration: 0ms !important;
   }
 }
+
+/* Remote-friendly optional support link: compact, never floating over playback. */
+html.zorvi-tv .tv-tools .tv-donate-link {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  flex:0 0 auto; padding:0 calc(.85 * var(--u)); height:calc(2.8 * var(--u));
+  border:1px solid #aa81ee; border-radius:999px; background:#392058;
+  color:#fff; text-decoration:none; white-space:nowrap;
+  font:750 max(12px,calc(.95 * var(--u)))/1 "DM Sans",system-ui,sans-serif;
+}
+html.zorvi-tv .tv-tools .tv-donate-link:hover,
+html.zorvi-tv .tv-tools .tv-donate-link:focus-visible {
+  background:#633995; border-color:#e9c9ff;
+  outline:2px solid #fff; outline-offset:2px;
+}
+
+/* Narrow TV screens: compact icon-only Donate, still focusable by remote. */
+@media(max-width:1500px) {
+  html.zorvi-tv .tv-tools .tv-donate-link {
+    font-size:0; width:calc(2.8 * var(--u)); padding:0;
+  }
+  html.zorvi-tv .tv-tools .tv-donate-link::before {
+    content:"♡"; font-size:max(18px,calc(1.8 * var(--u))); line-height:1;
+  }
+}

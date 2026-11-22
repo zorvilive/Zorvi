@@ -6,7 +6,7 @@
   position:fixed; right:max(16px,env(safe-area-inset-right));
   bottom:max(16px,env(safe-area-inset-bottom)); z-index:8990;
 }
-.zchristmas-toggle, .zchristmas-help-link {
+.zchristmas-toggle, .zchristmas-help-link, .zchristmas-donate-link {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   min-height:44px; padding:8px 14px; border-radius:999px;
   border:1px solid rgba(227,194,245,.66);background:#291d40;
@@ -14,8 +14,8 @@
   font:750 13px/1.25 "DM Sans",system-ui,sans-serif;
   text-decoration:none;cursor:pointer;white-space:nowrap;
 }
-.zchristmas-toggle:hover,.zchristmas-help-link:hover{filter:brightness(1.14)}
-.zchristmas-toggle:focus-visible,.zchristmas-help-link:focus-visible{outline:2px solid #f9db9d;outline-offset:3px}
+.zchristmas-toggle:hover,.zchristmas-help-link:hover,.zchristmas-donate-link:hover{filter:brightness(1.14)}
+.zchristmas-toggle:focus-visible,.zchristmas-help-link:focus-visible,.zchristmas-donate-link:focus-visible{outline:2px solid #f9db9d;outline-offset:3px}
 .zchristmas-on .zchristmas-toggle {border-color:#f3d99b;color:#fff5dc;background:linear-gradient(125deg,#174d48,#124c3b 55%,#244e43);box-shadow:0 0 21px #6eb9a14d,inset 0 1px #ffffff30}
 .zchristmas-snow {position:fixed;z-index:75;inset:0;overflow:hidden;pointer-events:none;contain:layout paint;isolation:isolate}
 .zchristmas-flake {position:absolute;top:-32px;left:0;color:#e8fbff;opacity:var(--flake-opacity);font-size:var(--flake-size);text-shadow:0 0 8px #d2f4ff99;line-height:1;will-change:transform;animation:zchristmas-fall var(--fall-time) linear infinite;animation-delay:var(--fall-delay)}
@@ -51,3 +51,5 @@ body:has(.zpv-overlay) .zchristmas-snow,body:has(.zpv-overlay) .zchristmas-garla
 .zchristmas-on .rail-seasonal .rail-title::before{content:'❄';padding-right:8px;color:#deeff1;text-shadow:0 0 13px #c8f5ff}
 .zchristmas-on .rail:not(.rail-seasonal) .rail-title::before{content:'✦';padding-right:8px;color:#f8ce8d}
 .zchristmas-on .poster-card:focus-visible{outline:2px solid #ffe2a3;outline-offset:3px}
+
+.zchristmas-donate-link {background:#241736;color:#f0ddff;border-color:#9e78d8}

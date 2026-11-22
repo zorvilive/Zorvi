@@ -573,6 +573,10 @@ if (!process.env.DATABASE_URL) {
 
   // Music and Live Sports & PPV (web site). These modules and pages ship with the site but were
   // no longer mounted, so /music, /sports and their APIs returned 404. Not used by /tv.
+  // Restore the web/mobile Live TV route registration after the Appearance Studio update.
+  // This module owns /livetv, /livetv/replays and /api/web-live; native /tv stays separate.
+  // Mount it before legacy /sports handlers and before the final 404 handler.
+  require('./zorvi-web-live-routes')(app, { userFromRequest });
   require('./zorvi-music-routes')(app);
   require('./zorvi-raptor-routes')(app);
   app.get([

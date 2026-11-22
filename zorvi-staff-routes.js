@@ -6,6 +6,8 @@ const CASE_TYPES = ['repair','support','playback','community','homepage','playli
 const STATUSES = ['new','assigned','investigating','waiting','resolved','closed'];
 const PRIORITIES = ['low','normal','high','urgent'];
 const ROLES = ['support','content_manager','moderator','senior_admin'];
+// Approved first-party player adapters only. Never let staff inject a new embed URL.
+const STREAM_PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
 const ROLE_PERMISSIONS = {
   support: ['support','playback','repair'],
   content_manager: ['repair','playback','homepage','playlist','request'],
@@ -17,8 +19,8 @@ const text = (value,max=1000) => typeof value==='string'
   ? value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max+1) : '';
 const numId = value => /^[1-9]\d{0,14}$/.test(String(value||'')) ? String(value) : null;
 const stageHost = req => String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
-module.exports = function installZorviStaff({app, query, requireUser, userFromRequest, asyncHandler, admin}) {
-  if (!app || !query || !requireUser || !userFromRequest || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
+module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin}) {
+  if (!app || !query || !requireUser || !userFromRequest || !transaction || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
   const ownerEmail=String(process.env.ZORVI_ADMIN_EMAIL||'').trim().toLowerCase();
   const ownerId=numId(ownerIdRaw);
@@ -70,6 +72,17 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
       [req.user.id,req.user.email,action,String(target),String(detail).slice(0,250),Date.now()]);
   }
   async function initialize() {
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_staff_source_blocks (
+      media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+      media_id BIGINT NOT NULL CHECK(media_id BETWEEN 1 AND 2147483647),
+      season INTEGER NOT NULL DEFAULT 0 CHECK(season BETWEEN 0 AND 999),
+      episode INTEGER NOT NULL DEFAULT 0 CHECK(episode BETWEEN 0 AND 999),
+      provider TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 8 AND 350),
+      updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY(media_type,media_id,season,episode,provider)
+    )`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_staff_roles(
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       role TEXT NOT NULL CHECK (role IN ('support','content_manager','moderator','senior_admin')),
@@ -133,6 +146,65 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
       return res.status(403).type('text/plain').send('Staff access denied');
     res.set('Cache-Control','private, no-store');
     return res.sendFile(path.join(__dirname,'zorvi-staff.html'));
+  }));
+  // Public read-only policy for the existing player. No admin data or repair reason is exposed.
+  app.get('/api/player/source-policy',asyncHandler(async(req,res)=>{
+    res.set('Cache-Control','public, max-age=15');
+    const type=String(req.query.media_type||''),id=numId(req.query.media_id);
+    const season=Number(req.query.season||0),episode=Number(req.query.episode||0);
+    if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647||
+       !Number.isInteger(season)||season<0||season>999||
+       !Number.isInteger(episode)||episode<0||episode>999 ||
+       (type==='movie'&&(season!==0||episode!==0)))
+      return res.status(400).json({error:'Invalid title or episode'});
+    const result=await query(`SELECT DISTINCT provider FROM zorvi_staff_source_blocks
+      WHERE media_type=$1 AND media_id=$2 AND
+        ((season=0 AND episode=0) OR (season=$3 AND episode=$4))`,
+      [type,id,season,episode]);
+    res.json({blocked:result.rows.map(r=>r.provider).filter(p=>STREAM_PROVIDERS.has(p))});
+  }));
+  app.get('/api/staff/source-policy',...staff,asyncHandler(async(req,res)=>{
+    if(!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback'))
+      return res.status(403).json({error:'Content repair access required'});
+    const type=String(req.query.media_type||''),id=numId(req.query.media_id);
+    if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647)
+      return res.status(400).json({error:'Enter a valid movie or series ID'});
+    const result=await query(`SELECT media_type,media_id,season,episode,provider,reason,updated_at
+      FROM zorvi_staff_source_blocks WHERE media_type=$1 AND media_id=$2
+      ORDER BY season,episode,provider LIMIT 120`,[type,id]);
+    res.json({blocks:result.rows.map(x=>({...x,media_id:String(x.media_id),updated_at:Number(x.updated_at)})),
+      allowed_providers:[...STREAM_PROVIDERS]});
+  }));
+  app.put('/api/staff/source-policy',...staff,asyncHandler(async(req,res)=>{
+    if(!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback'))
+      return res.status(403).json({error:'Content repair access required'});
+    const body=req.body||{},type=String(body.media_type||''),id=numId(body.media_id),
+      provider=String(body.provider||''),
+      season=Number(body.season??0),episode=Number(body.episode??0),
+      disabled=body.disabled,reason=text(body.reason,350);
+    if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647||
+       !STREAM_PROVIDERS.has(provider)||typeof disabled!=='boolean'||
+       !Number.isInteger(season)||season<0||season>999||
+       !Number.isInteger(episode)||episode<0||episode>999||
+       (type==='movie'&&(season!==0||episode!==0))||
+       (type==='tv'&&((season===0)!==(episode===0)))||
+       (disabled&&(reason.length<8||reason.length>350)))
+      return res.status(400).json({error:'Enter a valid title, provider, episode and reason (at least 8 characters)'});
+    if(disabled){
+      await query(`INSERT INTO zorvi_staff_source_blocks
+        (media_type,media_id,season,episode,provider,reason,updated_by,updated_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT (media_type,media_id,season,episode,provider) DO UPDATE SET
+        reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at`,
+        [type,id,season,episode,provider,reason,req.user.id,Date.now()]);
+    }else{
+      await query(`DELETE FROM zorvi_staff_source_blocks WHERE media_type=$1 AND media_id=$2
+        AND season=$3 AND episode=$4 AND provider=$5`,
+        [type,id,season,episode,provider]);
+    }
+    await audit(req,disabled?'provider_paused':'provider_restored',type+'-'+id,
+      provider+(season?' S'+season+'E'+episode:' (all)'));
+    res.json({ok:true,provider,disabled,applies_to:'new player selections'});
   }));
   app.get('/api/staff/me',...staff,(req,res)=>{
     res.json({role:req.staffRole,owner:req.staffRole==='owner',
@@ -308,7 +380,26 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
     res.json({requests:rows.rows.map(x=>({...x,id:String(x.id),
       case_id:x.case_id==null?null:String(x.case_id),created_at:Number(x.created_at)})),
       page,pages:Math.max(1,Math.ceil(n/20)),total:n,
-      note:'Request statuses are read-only during staging; tracked work does not update the live request.'});
+      note:'Changing a request status updates its real member-facing status. Mark Added only when confirmed.'});
+  }));
+  app.patch('/api/staff/requests/:id/status',...staff,asyncHandler(async(req,res)=>{
+    if(!allowType(req,res,'request'))return;
+    const id=numId(req.params.id),status=String(req.body?.status||'');
+    if(!id||!['pending','planned','added','declined'].includes(status))
+      return res.status(400).json({error:'Choose a valid request and status'});
+    // Same atomic member notification semantics as the existing Admin Studio.
+    const result=await query(`WITH updated AS (
+      UPDATE zorvi_title_requests SET status=$2,updated_at=$3,handled_by=$4 WHERE id=$1
+        RETURNING id,status,user_id
+      ), notified AS (
+        INSERT INTO zorvi_title_request_notices(request_id,user_id,created_at)
+        SELECT id,user_id,$3 FROM updated WHERE status='added' AND user_id IS NOT NULL
+        ON CONFLICT(request_id) DO NOTHING RETURNING request_id
+      ) SELECT updated.id,updated.status,EXISTS(SELECT 1 FROM notified) AS requester_notified
+      FROM updated`,[id,status,Date.now(),req.user.id]);
+    if(!result.rowCount)return res.status(404).json({error:'Request not found'});
+    await audit(req,'request_status',id,status);
+    res.json({ok:true,id,status,requester_notified:result.rows[0].requester_notified===true});
   }));
   app.post('/api/staff/requests/:id/track',...staff,asyncHandler(async(req,res)=>{
     if(!allowType(req,res,'request'))return;
@@ -328,6 +419,51 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
       source_type='title_request' AND source_id=$1`,[id])).rows[0];
     if(result.rowCount)await audit(req,'request_tracked',existing.id,'Original request untouched');
     res.json({ok:true,id:String(existing.id),existing:!result.rowCount});
+  }));
+  // Owner-only lookup of registered members to promote, without exposing all member emails to staff.
+  app.get('/api/staff/team/candidates',...staff,asyncHandler(async(req,res)=>{
+    if(req.staffRole!=='owner')return res.status(403).json({error:'Owner access required'});
+    const search=text(req.query.q,100).toLowerCase();
+    if(search.length<3)return res.json({members:[]});
+    const result=await query(`SELECT u.id,u.email FROM users u
+      LEFT JOIN zorvi_admin_grants g ON g.user_id=u.id
+      WHERE u.id<>$1 AND g.user_id IS NULL AND LOWER(u.email) LIKE '%'||$2||'%'
+      ORDER BY u.email LIMIT 12`,[ownerId,search]);
+    res.json({members:result.rows.map(u=>({id:String(u.id),email:u.email}))});
+  }));
+  // Owner-only real admin grants: granting access here is exactly equivalent to Admin Studio.
+  app.put('/api/staff/team/:id/access',...staff,asyncHandler(async(req,res)=>{
+    if(req.staffRole!=='owner')return res.status(403).json({error:'Only the owner can grant admin access'});
+    const id=numId(req.params.id),access=String(req.body?.access||''),
+      role=String(req.body?.role||'support');
+    if(!id||id===ownerId||String(req.user.id)===id||
+       !['admin','member'].includes(access)||(access==='admin'&&!ROLES.includes(role)))
+      return res.status(400).json({error:'Choose a valid member, access level and staff role'});
+    await transaction(async client=>{
+      const target=await client.query('SELECT id,email FROM users WHERE id=$1 FOR UPDATE',[id]);
+      if(!target.rowCount)throw Object.assign(Error('Member not found'),{status:404});
+      if(access==='admin'){
+        await client.query(`INSERT INTO zorvi_admin_grants(user_id,granted_by,granted_at)
+          VALUES($1,$2,$3) ON CONFLICT(user_id) DO NOTHING`,[id,req.user.id,Date.now()]);
+        await client.query(`INSERT INTO zorvi_staff_roles(user_id,role,updated_by,updated_at)
+          VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET
+          role=EXCLUDED.role,updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at`,
+          [id,role,req.user.id,Date.now()]);
+      }else{
+        await client.query('DELETE FROM zorvi_admin_grants WHERE user_id=$1',[id]);
+        await client.query('DELETE FROM zorvi_staff_roles WHERE user_id=$1',[id]);
+        await client.query(`UPDATE zorvi_staff_cases SET assigned_to=NULL,
+          status=CASE WHEN status='assigned' THEN 'new' ELSE status END,updated_at=$2
+          WHERE assigned_to=$1`,[id,Date.now()]);
+        await client.query('DELETE FROM sessions WHERE user_id=$1',[id]);
+      }
+      await client.query(`INSERT INTO zorvi_admin_audit
+        (actor_id,actor_email,action,target_id,detail,at_ms)
+        VALUES($1,$2,$3,$4,$5,$6)`,
+        [req.user.id,req.user.email,access==='admin'?'admin_granted':'admin_revoked',id,'Staff Center',Date.now()]);
+    });
+    await audit(req,access==='admin'?'staff_promoted':'staff_demoted',id,access==='admin'?role:'member');
+    res.json({ok:true,id,access,role:access==='admin'?role:null});
   }));
   app.get('/api/staff/team',...staff,asyncHandler(async(req,res)=>{
     const result=await query(`SELECT u.id,u.email,COALESCE(r.role,'support') AS role,
@@ -355,7 +491,7 @@ module.exports = function installZorviStaff({app, query, requireUser, userFromRe
       role=EXCLUDED.role,updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at`,
       [id,role,req.user.id,Date.now()]);
     await audit(req,'staff_role_changed',id,role);
-    res.json({ok:true,id,role,scope:'staff_center_only'});
+    res.json({ok:true,id,role,scope:'staff_center_permissions'});
   }));
   app.get('/api/staff/playback',...staff,asyncHandler(async(req,res)=>{
     if(!allowType(req,res,'playback'))return;

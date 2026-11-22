@@ -6,6 +6,28 @@ on:
 permissions:
   contents: read
 jobs:
+  live-site-deploy-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check public Zorvi TV HTML, production JS and OnRender preview
+        run: |
+          python3 - <<'PY'
+          import urllib.request
+          def get(url):
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 Zorvi-Release-QA/1.0','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=25) as r:
+                  data=r.read(250000).decode('utf-8','replace')
+                  print(r.status,url,'bytes',len(data))
+                  return data
+          live=get('https://zorvi.live/tv?release-check=20261122')
+          assert 'zorvi-tv-pairing-live.js?v=production-20261122-1' in live, 'Production TV script is not yet deployed'
+          script=get('https://zorvi.live/assets/zorvi-tv-pairing-live.js?v=production-20261122-1')
+          assert "location.hostname !== 'zorvi.live'" in script,'Production TV script content mismatch'
+          assert 'zorvi-tv-activate-qr.png' in script,'Production QR not referenced'
+          preview=get('https://zorvi.onrender.com/tv?release-check=20261122')
+          assert 'zorvi-tv-pairing-preview.js?v=onrender-20261122-4' in preview, 'OnRender preview script not present'
+          print('Live site and OnRender preview deployment verified')
+          PY
   code-check:
     runs-on: ubuntu-latest
     steps:

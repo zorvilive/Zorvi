@@ -1,0 +1,27 @@
+name: Verify Zorvi Downloader code 6361974 destination
+on:
+  push:
+    branches: [test/verify-zorvi-downloader-code-20261122]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  code-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public AFTVnews short URL destination
+        run: |
+          python3 - <<'PY'
+          import urllib.request,re
+          for url in ('https://go.aftvnews.com/6361974+','https://go.aftvnews.com/6361974'):
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
+                  with urllib.request.urlopen(req,timeout=20) as resp:
+                      final=resp.geturl()
+                      html=resp.read(100000).decode('utf-8','replace')
+                      found=re.findall(r'https?://[^\s\'\\"<>]+',html)
+                      print('ORIGINAL',url,'FINAL',final,'STATUS',resp.status)
+                      print('LINKS',sorted(set(x[:250] for x in found if any(term in x.lower() for term in ('zorvi','github','download'))))[:15])
+                      print('PAGE',re.sub(r'\s+',' ',html[:700]))
+              except Exception as e: print('CHECK_ERR',url,type(e).__name__,str(e)[:250])
+          PY

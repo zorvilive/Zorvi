@@ -87,19 +87,38 @@
     </svg>`;
   // Each page only has one main header logo; don't alter duplicate footer marks.
   const findLogo=()=>document.querySelector(logoSelectors.join(','));
+  // Canonical Profile identity, shared by every page. Do not reuse the
+  // homepage's .brand-planet: its legacy pseudo-elements and transforms
+  // made Home render differently from Profile despite shared CSS.
   function ensurePlanet(logo){
     if(!logo || logo.classList.contains('zf-founder-brand') ||
-      root.classList.contains('zui-founder-theme'))return;
-    const native=logo.querySelector(':scope > .brand-planet');
-    let planet=native || logo.querySelector(':scope > .zpv-planet');
-    if(!planet){
-      planet=document.createElement('span');
-      planet.className='zpv-planet';
-      logo.prepend(planet);
+      root.classList.contains('zui-founder-theme')) return;
+    if(logo.querySelector(':scope > .zpv-planet > svg.zpv-celestial') &&
+      logo.querySelector(':scope > .zpv-wordmark > .zpv-name') &&
+      logo.querySelector(':scope > .zpv-wordmark > .zpv-brand-sparkle') &&
+      logo.children.length===2) {
+      if(!logo.classList.contains('zpv-logo-brand'))
+        logo.classList.add('zpv-logo-brand');
+      return;
     }
+    // Build from a single literal template, irrespective of the original page.
+    const planet=document.createElement('span');
+    planet.className='zpv-planet';
+    planet.setAttribute('aria-hidden','true');
+    planet.innerHTML=planetMarkup;
+    const wordmark=document.createElement('span');
+    wordmark.className='zpv-wordmark';
+    const name=document.createElement('span');
+    name.className='zpv-name';
+    name.textContent='ZORVI';
+    const sparkle=document.createElement('span');
+    sparkle.className='zpv-brand-sparkle';
+    sparkle.setAttribute('aria-hidden','true');
+    sparkle.textContent='✦';
+    wordmark.append(name,sparkle);
+    logo.replaceChildren(planet,wordmark);
     logo.classList.add('zpv-logo-brand');
-    planet.classList.add('zpv-planet');
-    if(!planet.querySelector(':scope > svg.zpv-celestial')) planet.innerHTML=planetMarkup;
+    if (!logo.hasAttribute('aria-label')) logo.setAttribute('aria-label', logo.getAttribute('href') === '/' || logo.dataset.page === 'home' ? 'Zorvi home' : 'Zorvi');
   }
   // Strictly idempotent: assigning the same root class inside a class
   // MutationObserver creates an endless mutation/microtask loop in browsers.
@@ -129,6 +148,13 @@
     edge.style.backgroundRepeat=computed.backgroundRepeat;
   }
   function boot(){
+    if (!document.querySelector('link[href*="family=Outfit"]')) {
+      const fontLink=document.createElement('link');
+      fontLink.rel='stylesheet';
+      fontLink.href='https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&display=swap';
+      fontLink.dataset.zpvFont='true';
+      document.head.append(fontLink);
+    }
     sync();
     syncTopEdge();
     const logo=findLogo();

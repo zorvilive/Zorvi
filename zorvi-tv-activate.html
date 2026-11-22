@@ -5,9 +5,9 @@
 <link rel="stylesheet" href="/assets/zorvi-founder-menus.css?v=seamless-all-pages-20261122-1">
 <script src="/assets/zorvi-founder.js?v=founder-live-v1-20261122" defer></script>
 
-  <link rel="stylesheet" href="/assets/zorvi-planet-preview.css?v=profile-match-top-edge-20261122-1">
+  <link rel="stylesheet" href="/assets/zorvi-planet-preview.css?v=profile-canonical-v2-20261122-1">
   <link rel="stylesheet" href="/assets/zorvi-updates-preview.css?v=popup-20261122-1">
-  <script src="/assets/zorvi-planet-preview.js?v=profile-match-top-edge-20261122-1" defer></script>
+  <script src="/assets/zorvi-planet-preview.js?v=profile-canonical-v2-20261122-1" defer></script>
   <script src="/assets/zorvi-updates-preview.js?v=popup-20261122-1" defer></script>
 </head><body><main class="panel"><div class="logo">ZORVI</div><h1>Connect your TV</h1><p>Sign in to your Zorvi account on this phone or computer, then enter the code shown on your TV. Only approve a TV you recognize.</p><form id="form"><label for="code">TV pairing code</label><input id="code" name="code" maxlength="11" autocomplete="off" spellcheck="false" placeholder="ABCDE-12345" required><button id="submit">Connect TV</button></form><div id="message" role="status"></div><p><a id="tvActivationSignIn" href="/login?return=%2Ftv%2Factivate">Sign in to Zorvi</a> · <a id="tvActivationRegister" href="/register?return=%2Ftv%2Factivate">Create a free account</a></p></main><script>
 const $=id=>document.getElementById(id);const incoming=new URLSearchParams(location.search).get('code');if(incoming)$('code').value=incoming;const back='/tv/activate'+(incoming?'?code='+encodeURIComponent(incoming):'');$('tvActivationSignIn').href='/login?return='+encodeURIComponent(back);$('tvActivationRegister').href='/register?return='+encodeURIComponent(back);

@@ -27,7 +27,19 @@ async function request(path, options = {}) {
   });
   const value = await response.json().catch(() => null);
   if (!response.ok || !value) {
-    console.error('Stripe API request failed with status', response.status);
+    // Stripe validation errors only: no keys, request body or payment data.
+    const d = value?.error || {};
+    const clean = x => typeof x === 'string'
+      ? x.slice(0, 350).replace(/(?:sk|rk)_(?:test|live)_[A-Za-z0-9]+|whsec_[A-Za-z0-9]+/g, '[redacted]')
+      : undefined;
+    console.error('Stripe API request rejected', JSON.stringify({
+      status: response.status,
+      type: clean(d.type),
+      code: clean(d.code),
+      param: clean(d.param),
+      message: clean(d.message),
+      requestId: clean(response.headers.get('request-id'))
+    }));
     throw new Error('Stripe checkout temporarily unavailable');
   }
   return value;

@@ -22,17 +22,14 @@
   // Always display the newest five highlights. Add new announcements at the front:
   // introducing a new one automatically retires the oldest visible update.
   const MAX_VISIBLE_UPDATES = 5;
-  const isOnRender = location.hostname.toLowerCase() === 'zorvi.onrender.com';
-  if (isOnRender) {
-    // Stage this viewer-facing announcement on OnRender before the live rollout.
-    entries[0].featured = false;
-    entries.unshift({
-      icon:'↓',symbol:'download',tone:'blue',featured:true,badge:'FIRE TV UPDATE',date:'NOV 22',
-      title:'Zorvi TV just got better',
-      desc:'Our Fire TV app has a fresh update! Enjoy a smaller download, smoother remote navigation and easier sign-in or account creation right on your TV. Already have Zorvi? Install the latest version to enjoy the improvements.',
-      action:'Get the updated app',href:'/get-app#fire-tv'
-    });
-  }
+  // Approved for all Zorvi website domains: newest entry replaces oldest.
+  entries[0].featured = false;
+  entries.unshift({
+    icon:'↓',symbol:'download',tone:'blue',featured:true,badge:'FIRE TV UPDATE',date:'NOV 22',
+    title:'Zorvi TV just got better',
+    desc:'Our Fire TV app has a fresh update! Enjoy a smaller download, smoother remote navigation and easier sign-in or account creation right on your TV. Already have Zorvi? Install the latest version to enjoy the improvements.',
+    action:'Get the updated app',href:'/get-app#fire-tv'
+  });
   entries.splice(MAX_VISIBLE_UPDATES);
   // Five bespoke vector logos shared by both Zorvi web domains.
   const previewIcons = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());

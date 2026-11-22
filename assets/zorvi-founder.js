@@ -77,8 +77,9 @@
     }
   }
   function mountFounderCountdown(parent){
-    // Always preview on .onrender first; .live remains untouched.
-    if(!isRenderPreview||!parent||parent.querySelector('.zf-event-countdown'))return;
+    // Approved countdown runs on all supported Zorvi website domains.
+    // Eligibility and the closing time remain server-controlled.
+    if(!parent||parent.querySelector('.zf-event-countdown'))return;
     if(Date.now()<startsAt||Date.now()>=founderDeadline())return;
     const block=make('div','zf-event-countdown',
       '<div class="zf-event-countdown-top"><span class="zf-event-spark" aria-hidden="true">✦</span>'+

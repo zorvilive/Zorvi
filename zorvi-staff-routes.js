@@ -19,6 +19,8 @@ const text = (value,max=1000) => typeof value==='string'
   ? value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max+1) : '';
 const numId = value => /^[1-9]\d{0,14}$/.test(String(value||'')) ? String(value) : null;
 const stageHost = req => String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+// Separate preview restrictions from live ones, even though both use one database.
+const sourceTable=req=>stageHost(req)?'zorvi_staff_source_blocks_preview':'zorvi_staff_source_blocks';
 module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin}) {
   if (!app || !query || !requireUser || !userFromRequest || !transaction || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
@@ -73,6 +75,17 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
   }
   async function initialize() {
     await query(`CREATE TABLE IF NOT EXISTS zorvi_staff_source_blocks (
+      media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+      media_id BIGINT NOT NULL CHECK(media_id BETWEEN 1 AND 2147483647),
+      season INTEGER NOT NULL DEFAULT 0 CHECK(season BETWEEN 0 AND 999),
+      episode INTEGER NOT NULL DEFAULT 0 CHECK(episode BETWEEN 0 AND 999),
+      provider TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 8 AND 350),
+      updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY(media_type,media_id,season,episode,provider)
+    )`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_staff_source_blocks_preview (
       media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
       media_id BIGINT NOT NULL CHECK(media_id BETWEEN 1 AND 2147483647),
       season INTEGER NOT NULL DEFAULT 0 CHECK(season BETWEEN 0 AND 999),
@@ -157,7 +170,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
        !Number.isInteger(episode)||episode<0||episode>999 ||
        (type==='movie'&&(season!==0||episode!==0)))
       return res.status(400).json({error:'Invalid title or episode'});
-    const result=await query(`SELECT DISTINCT provider FROM zorvi_staff_source_blocks
+    const result=await query(`SELECT DISTINCT provider FROM ${sourceTable(req)}
       WHERE media_type=$1 AND media_id=$2 AND
         ((season=0 AND episode=0) OR (season=$3 AND episode=$4))`,
       [type,id,season,episode]);
@@ -170,7 +183,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647)
       return res.status(400).json({error:'Enter a valid movie or series ID'});
     const result=await query(`SELECT media_type,media_id,season,episode,provider,reason,updated_at
-      FROM zorvi_staff_source_blocks WHERE media_type=$1 AND media_id=$2
+      FROM ${sourceTable(req)} WHERE media_type=$1 AND media_id=$2
       ORDER BY season,episode,provider LIMIT 120`,[type,id]);
     res.json({blocks:result.rows.map(x=>({...x,media_id:String(x.media_id),updated_at:Number(x.updated_at)})),
       allowed_providers:[...STREAM_PROVIDERS]});
@@ -191,14 +204,14 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
        (disabled&&(reason.length<8||reason.length>350)))
       return res.status(400).json({error:'Enter a valid title, provider, episode and reason (at least 8 characters)'});
     if(disabled){
-      await query(`INSERT INTO zorvi_staff_source_blocks
+      await query(`INSERT INTO ${sourceTable(req)}
         (media_type,media_id,season,episode,provider,reason,updated_by,updated_at)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8)
         ON CONFLICT (media_type,media_id,season,episode,provider) DO UPDATE SET
         reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at`,
         [type,id,season,episode,provider,reason,req.user.id,Date.now()]);
     }else{
-      await query(`DELETE FROM zorvi_staff_source_blocks WHERE media_type=$1 AND media_id=$2
+      await query(`DELETE FROM ${sourceTable(req)} WHERE media_type=$1 AND media_id=$2
         AND season=$3 AND episode=$4 AND provider=$5`,
         [type,id,season,episode,provider]);
     }

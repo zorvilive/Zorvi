@@ -50,31 +50,16 @@
   // Keep existing page markup, but replace the old manual code control with account choices.
   signup.hidden = false;
   signin.hidden = false;
-  signup.textContent = 'Create account';
-  signin.textContent = 'Sign in';
+  signup.textContent = 'Create account on TV';
+  signin.textContent = 'Sign in on TV';
   oldRetry.hidden = true;
   oldRetry.disabled = true;
   oldRetry.setAttribute('aria-hidden','true');
   signup.setAttribute('aria-controls', 'tvPairDirectForm');
   signin.setAttribute('aria-controls', 'tvPairDirectForm');
 
-  const form = document.createElement('form');
-  form.className = 'tv-pair-form';
-  form.id = 'tvPairDirectForm';
-  form.hidden = true;
-  form.setAttribute('autocomplete', 'on');
-  form.innerHTML = `
-    <label for="tvPairEmail">Email address
-      <input id="tvPairEmail" type="email" inputmode="email" autocapitalize="none" autocomplete="username" spellcheck="false" maxlength="254" required>
-    </label>
-    <label for="tvPairPassword">Password
-      <input id="tvPairPassword" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
-    </label>
-    <button type="submit" id="tvPairSubmit">Sign in</button>
-    <button type="button" id="tvPairByPhone" class="tv-pair-alternative">Use phone pairing instead</button>
-    <p>Sign in securely using your Fire TV keyboard. Passwords are sent only to Zorvi over HTTPS, never stored by this screen.</p>
-  `;
-  panel.querySelector('.tv-pair-right').appendChild(form);
+  const form = $('tvPairDirectForm');
+  if (!form) throw new Error('TV login form is missing');
   const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
   const byPhone = $('tvPairByPhone');
   const help = document.createElement('p');
@@ -97,6 +82,8 @@
   }
   function focus() {
     if (!locked) return;
+    if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
+        !document.activeElement.hidden) return;
     const target = mode === 'phone' ? signin : email;
     if (target && !target.hidden && !target.disabled) target.focus({ preventScroll: true });
   }
@@ -236,7 +223,7 @@
     if (action !== 'login' && action !== 'register') return;
     const emailValue = email.value.trim();
     const pass = password.value;
-    if (pass.length < 12) { message('Password must have at least 12 characters.'); return; }
+    if (action === 'register' && pass.length < 12) { message('New passwords must have at least 12 characters.'); return; }
     submit.disabled = true;
     message(action === 'register' ? 'Creating your account securely…' : 'Signing in…');
     try {
@@ -303,7 +290,13 @@
         event.preventDefault();event.stopImmediatePropagation();
         active.click();
       }
-      // GeckoView opens the native keyboard when an <input> receives OK.
+      // Some GeckoView/Fire OS versions need an explicit click for the soft keyboard.
+      if (active && active.tagName === 'INPUT' && dialog.contains(active)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        active.focus({preventScroll:true});
+        active.click();
+      }
       return;
     }
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(raw)) return;

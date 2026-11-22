@@ -42,7 +42,9 @@ function installTVAuth(app, { pool, query, userFromRequest, limit, setBrowserSes
     // Non-browser/native clients still receive their existing Bearer response.
     const origin = String(req.get('origin')||'');
     const selfOrigin = `${req.protocol}://${req.get('host')}`;
-    if (origin !== selfOrigin) return;
+    // GeckoView may omit Origin on same-site requests; still reject explicit cross-site origins.
+    const fetchSite = String(req.get('sec-fetch-site')||'');
+    if ((origin && origin !== selfOrigin) || (fetchSite && !['same-origin','none'].includes(fetchSite))) return;
     if (setBrowserSession) {
       setBrowserSession(req,res,token);
     } else {
@@ -77,7 +79,7 @@ function installTVAuth(app, { pool, query, userFromRequest, limit, setBrowserSes
         if (i===4) throw Error('Could not allocate pairing code');
       }
       res.set('Cache-Control','no-store').status(201).json({
-        code,deviceSecret:secret,verificationUrl:'https://zorvi.live/tv/activate',expiresIn:300,pollAfter:4
+        code,deviceSecret:secret,verificationUrl:`${req.protocol}://${req.get('host')}/tv/activate`,expiresIn:300,pollAfter:4
       });
     } catch(error) { next(error); }
   });

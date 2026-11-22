@@ -10,7 +10,7 @@
   const roleName={owner:'Site owner',support:'Support specialist',content_manager:'Content manager',
     moderator:'Community moderator',senior_admin:'Senior admin'};
   const roles={owner:Object.keys(labels),senior_admin:Object.keys(labels),
-    support:['support','playback'],content_manager:['repair','playback','homepage','playlist','request'],
+    support:['support','playback','repair'],content_manager:['repair','playback','homepage','playlist','request'],
     moderator:['community','support']};
   const pages={dashboard:['Home','Your staff home','See new reports and tasks that need your attention.'],
     cases:['Tasks','Your task list','Open a task, assign an admin, and track the result.'],

@@ -76,7 +76,12 @@
       helpLink.href = '/help';
       helpLink.className = 'zchristmas-help-link';
       helpLink.textContent = 'Help';
-      holder.append(helpLink);
+      const donateLink = document.createElement('a');
+      donateLink.href = '/support';
+      donateLink.className = 'zchristmas-donate-link';
+      donateLink.textContent = 'Donate';
+      donateLink.setAttribute('aria-label', 'Donate to support Zorvi');
+      holder.append(donateLink, helpLink);
       document.body.append(holder);
     }
     button = document.createElement('button');

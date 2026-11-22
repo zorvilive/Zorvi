@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#080917">
+<meta name="robots" content="noindex,nofollow"><title>Zorvi · Staff Center (Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/zorvi-staff.css?v=staging-1">
+<script src="/assets/zorvi-staff.js?v=staging-1" defer></script>
+</head>
+<body>
+<div class="zsc-app" id="zscApp">
+  <aside class="zsc-sidebar" aria-label="Staff Center navigation">
+    <a href="/" class="zsc-brand"><span class="zsc-orb">✦</span><span>ZORVI<span class="zsc-dot">.</span><small>STAFF CENTER</small></span></a>
+    <div class="zsc-stage"><span class="zsc-light"></span> ONRENDER PREVIEW <small>Internal testing · never public</small></div>
+    <p class="zsc-side-label">WORKSPACE</p>
+    <nav class="zsc-nav" aria-label="Staff sections">
+      <button type="button" data-view="dashboard" class="active"><span>◈</span>Action Center</button>
+      <button type="button" data-view="cases"><span>▤</span>Work Queue <b id="navCases">0</b></button>
+      <button type="button" data-view="requests" data-permission="request"><span>✧</span>Member Requests</button>
+      <button type="button" data-view="playback" data-permission="playback"><span>▷</span>Playback Monitor</button>
+      <button type="button" data-view="announcements" data-permission="announcements"><span>◉</span>Announcements</button>
+    </nav>
+    <p class="zsc-side-label">MANAGEMENT</p>
+    <nav class="zsc-nav" aria-label="Staff management">
+      <button type="button" data-view="team"><span>♧</span>Team & Roles</button>
+      <button type="button" data-view="activity" data-permission="audit"><span>◷</span>Activity Log</button>
+    </nav>
+    <div class="zsc-sidebar-bottom">
+      <div class="zsc-identity"><div class="zsc-avatar">✦</div><div><strong id="staffRole">Verifying access</strong><small id="staffName">Zorvi Staff</small></div></div>
+      <a href="/admin">← Existing Admin Studio</a><a href="/">↖ Back to Zorvi</a>
+    </div>
+  </aside>
+  <main class="zsc-main">
+    <header class="zsc-topbar">
+      <div class="zsc-breadcrumb">ZORVI <span>/</span> STAFF CENTER <span>/</span> <b id="currentCrumb">ACTION CENTER</b></div>
+      <div class="zsc-top-actions"><span id="zscTimestamp">Private preview</span><button type="button" class="zsc-outline" id="refreshView">↻ Refresh</button></div>
+    </header>
+    <div class="zsc-alert" id="zscAlert" role="status" aria-live="polite" hidden></div>
+    <div class="zsc-header">
+      <div class="zsc-eyebrow">OPERATIONS <span>✦</span> YOUR TEAM, CONNECTED</div>
+      <h1 id="zscTitle">Your command center<span>.</span></h1>
+      <p id="zscSubtitle">Real tasks, clear ownership, and a better experience for every Zorvi member.</p>
+      <div class="zsc-header-actions"><button id="zscNewCase" class="zsc-primary" type="button">＋ Create staff task</button><span class="zsc-preview-note">Changes stay in this private OnRender workspace.</span></div>
+    </div>
+    <section id="viewDashboard" class="zsc-view" aria-label="Action Center">
+      <div class="zsc-metrics">
+        <article class="zsc-metric"><span>OPEN WORK</span><strong id="metricOpen">—</strong><small>Not yet resolved</small><i></i></article>
+        <article class="zsc-metric"><span>NEEDS ATTENTION</span><strong id="metricUrgent">—</strong><small>High & urgent priority</small><i></i></article>
+        <article class="zsc-metric"><span>OVERDUE / AGING</span><strong id="metricOverdue">—</strong><small>Due or more than 48h old</small><i></i></article>
+        <article class="zsc-metric"><span>TITLE REQUESTS</span><strong id="metricRequests">—</strong><small>Awaiting review</small><i></i></article>
+      </div>
+      <div class="zsc-layout-2">
+        <section class="zsc-panel">
+          <div class="zsc-panel-top"><div><small>WHAT NEEDS DOING</small><h2>Latest staff activity</h2><p>Prioritize reports, support conversations, and outstanding work.</p></div><button type="button" data-go="cases" class="zsc-link-btn">View all work →</button></div>
+          <div id="dashboardCases" class="zsc-card-list" aria-live="polite"><div class="zsc-empty">Loading the latest work…</div></div>
+        </section>
+        <section class="zsc-panel">
+          <div class="zsc-panel-top"><div><small>TEAM GUIDANCE</small><h2>Ways to contribute</h2></div></div>
+          <div class="zsc-guide"><span>01</span><div><strong>Help a member</strong><p>Investigate reports and reply to people waiting for assistance.</p></div></div>
+          <div class="zsc-guide"><span>02</span><div><strong>Keep content healthy</strong><p>Track broken playback, movie requests and homepage plans.</p></div></div>
+          <div class="zsc-guide"><span>03</span><div><strong>Work as one team</strong><p>Assign ownership, add notes and log every change.</p></div></div>
+          <div class="zsc-notice">The Staff Center is in preview. No task, draft or status change here edits the public homepage or sends a live announcement.</div>
+        </section>
+      </div>
+    </section>
+    <section id="viewCases" class="zsc-view" aria-label="Work Queue" hidden>
+      <div class="zsc-panel">
+        <div class="zsc-panel-top"><div><small>ONE PLACE FOR EVERYTHING</small><h2>Work Queue</h2><p>Repair reports, support, playback, community reviews, homepage and playlist plans.</p></div></div>
+        <div class="zsc-filters">
+          <label>Queue<select id="caseType"><option value="all">All permitted queues</option></select></label>
+          <label>Status<select id="caseStatus"><option value="all">All statuses</option><option value="new">New</option><option value="assigned">Assigned</option><option value="investigating">Investigating</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+          <label>Assigned<select id="caseAssigned"><option value="all">Everyone</option><option value="me">Mine</option><option value="unassigned">Unassigned</option></select></label>
+          <label class="zsc-grow">Search<input id="caseSearch" type="search" maxlength="100" placeholder="Search title or details"></label>
+          <button type="button" id="caseSearchBtn" class="zsc-outline">Search</button>
+        </div>
+        <div class="zsc-card-list" id="caseList"></div>
+        <div class="zsc-pagination"><button type="button" id="casePrev">← Previous</button><span id="casePage">Page 1</span><button type="button" id="caseNext">Next →</button></div>
+      </div>
+    </section>
+    <section id="viewRequests" class="zsc-view" aria-label="Member Requests" hidden>
+      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>LISTEN TO THE COMMUNITY</small><h2>Movie, TV & feature requests</h2><p>Review existing member suggestions and create a linked staff task to follow through.</p></div></div>
+        <div class="zsc-row"><label>Status<select id="requestStatus"><option value="pending">Pending</option><option value="planned">Planned</option><option value="added">Added</option><option value="declined">Declined</option><option value="all">All</option></select></label><span class="zsc-muted">Tracking a request here does not change its public status.</span></div>
+        <div class="zsc-card-list" id="requestList"></div><div class="zsc-pagination"><button id="requestPrev">← Previous</button><span id="requestPage">Page 1</span><button id="requestNext">Next →</button></div>
+      </div>
+    </section>
+    <section id="viewPlayback" class="zsc-view" aria-label="Playback Diagnostics" hidden>
+      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>REAL SIGNALS, NOT GUESSES</small><h2>Playback Monitor</h2><p>Recent provider errors and confirmed playback starts from signed-in viewers.</p></div><label>Period<select id="playbackDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
+        <div class="zsc-notice">A loaded player iframe does not prove that playback started. External players may not report reliable events.</div>
+        <div class="zsc-table-wrap"><table><thead><tr><th>Provider</th><th>Device</th><th>Selected</th><th>Confirmed plays</th><th>Errors</th><th>Viewer reports</th><th>Retries</th><th>Action</th></tr></thead><tbody id="playbackRows"></tbody></table></div>
+      </div>
+    </section>
+    <section id="viewAnnouncements" class="zsc-view" aria-label="Announcement Drafts" hidden>
+      <div class="zsc-layout-2">
+        <div class="zsc-panel"><div class="zsc-panel-top"><div><small>WORDS THAT MATTER</small><h2>Announcement Studio</h2><p>Prepare, review and approve internal announcements before a separate public release.</p></div></div>
+          <form id="draftForm" class="zsc-form">
+            <label>Headline<input name="title" type="text" maxlength="100" minlength="3" placeholder="What's new on Zorvi?" required></label>
+            <label>Announcement<textarea name="body" maxlength="360" minlength="3" rows="5" placeholder="Tell members what's changed…" required></textarea></label>
+            <button type="submit" class="zsc-primary">Save new draft</button>
+          </form><div class="zsc-notice">Even approved drafts stay private. Publishing announcements on `.live` requires a separate owner-controlled action.</div>
+        </div>
+        <div class="zsc-panel"><div class="zsc-panel-top"><div><small>REVIEW QUEUE</small><h2>Saved drafts</h2></div></div><div id="draftList" class="zsc-card-list"></div></div>
+      </div>
+    </section>
+    <section id="viewTeam" class="zsc-view" aria-label="Team and Roles" hidden>
+      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>RIGHT PEOPLE, RIGHT ACCESS</small><h2>Team & Roles</h2><p>Staff members are drawn from your existing authorized admin accounts. Only the owner can change Staff Center roles.</p></div></div>
+        <div id="teamList" class="zsc-card-list"></div>
+        <div class="zsc-notice">Staff roles control this preview center only. The existing admin-grant system and owner-only account deletion remain unchanged. Promote or demote admins in the original Admin Studio.</div>
+      </div>
+    </section>
+    <section id="viewActivity" class="zsc-view" aria-label="Staff Activity" hidden>
+      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>ACCOUNTABILITY BUILT IN</small><h2>Staff Activity Log</h2><p>See who created work, changed roles, replied to members or reviewed announcements.</p></div></div><div id="auditList" class="zsc-card-list"></div></div>
+    </section>
+  </main>
+</div>
+<div id="caseDialog" class="zsc-overlay" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+  <section class="zsc-dialog"><header><div><span class="zsc-eyebrow">STAFF WORK ITEM</span><h2 id="dialogTitle">New staff task</h2></div><button type="button" id="closeCase" class="zsc-close" aria-label="Close">×</button></header>
+    <div id="newCasePanel">
+      <form id="createCaseForm" class="zsc-form">
+        <label>Category<select name="type" id="createCaseType"></select></label>
+        <label>Short title<input name="title" type="text" maxlength="160" minlength="3" required placeholder="What needs attention?"></label>
+        <label>Details<textarea name="description" rows="5" maxlength="2500" placeholder="What happened, which title, and what needs doing?"></textarea></label>
+        <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+        <button class="zsc-primary" type="submit">Create task</button>
+      </form>
+    </div>
+    <div id="editCasePanel" hidden>
+      <div id="caseDetails" class="zsc-case-details"></div>
+      <form id="editCaseForm" class="zsc-form">
+        <div class="zsc-two-fields">
+          <label>Status<select name="status" id="editStatus"><option value="new">New</option><option value="assigned">Assigned</option><option value="investigating">Investigating</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+          <label>Priority<select name="priority" id="editPriority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+        </div>
+        <div class="zsc-two-fields"><label>Assigned to<select name="assigned_to" id="editAssignee"><option value="">Unassigned</option></select></label><label>Due date<input type="date" id="editDue" name="due"></label></div>
+        <label>Resolution / outcome<textarea name="resolution" id="editResolution" rows="3" maxlength="1200" placeholder="What was fixed or decided?"></textarea></label>
+        <button type="submit" class="zsc-primary">Save case changes</button>
+      </form>
+      <div class="zsc-split-head"><h3>Internal notes</h3><span>Only staff can read these</span></div><div id="caseNotes" class="zsc-thread"></div>
+      <form id="noteForm" class="zsc-form zsc-inline"><textarea name="body" rows="2" maxlength="1500" placeholder="Add an investigation note…" required></textarea><button type="submit" class="zsc-outline">Add note</button></form>
+      <div id="memberThread" hidden><div class="zsc-split-head"><h3>Member conversation</h3><span>Replies are visible to the reporting member</span></div><div id="caseMessages" class="zsc-thread"></div>
+        <form id="replyForm" class="zsc-form zsc-inline"><textarea name="body" rows="2" maxlength="1200" placeholder="Write a helpful reply to this member…" required></textarea><button class="zsc-primary" type="submit">Send to member</button></form>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

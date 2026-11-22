@@ -107,8 +107,30 @@
     if (!root.classList.contains('zpv-logo-on')) root.classList.add('zpv-logo-on');
     if (!root.classList.contains('zui-founder-theme')) ensurePlanet(findLogo());
   }
+  // Paint the first 10 viewport pixels with the very same full-height
+  // atmosphere as the page. This eliminates the dark top-edge seam without
+  // moving the header or placing a solid bar above the site.
+  function syncTopEdge(){
+    if(!document.body || document.body.classList.contains('zresp-tv'))return;
+    let edge=document.getElementById('zpvTopEdge');
+    if(!edge){
+      edge=document.createElement('div');
+      edge.id='zpvTopEdge';
+      edge.className='zpv-top-edge';
+      edge.setAttribute('aria-hidden','true');
+      document.body.append(edge);
+    }
+    const source=document.querySelector('body > .nebula, body > .galaxy-atmosphere') || document.body;
+    const computed=getComputedStyle(source);
+    edge.style.background=computed.background;
+    edge.style.backgroundColor=computed.backgroundColor;
+    edge.style.backgroundSize=computed.backgroundSize;
+    edge.style.backgroundPosition=computed.backgroundPosition;
+    edge.style.backgroundRepeat=computed.backgroundRepeat;
+  }
   function boot(){
     sync();
+    syncTopEdge();
     const logo=findLogo();
     if(logo){
       // Founder toggle restores the original brand HTML: reattach this
@@ -122,6 +144,7 @@
     // retrigger this observer and freeze the site before first paint.
     new MutationObserver(()=>{
       if (!root.classList.contains('zui-founder-theme')) ensurePlanet(findLogo());
+      syncTopEdge();
     }).observe(root,{attributes:true,attributeFilter:['class']});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});

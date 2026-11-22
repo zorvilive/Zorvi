@@ -17,6 +17,7 @@
   <script src="/assets/zorvi-samsung-remote.js?v=2" defer></script>
   <script src="/assets/zorvi-tv-pairing.js?v=1" defer></script>
   <script src="/assets/zorvi-tv-pairing-preview.js?v=onrender-20261122-4" defer></script>
+  <script src="/assets/zorvi-tv-pairing-live.js?v=production-20261122-1" defer></script>
   <script src="/assets/zorvi-tv.js?v=pairing-locale-20261121-poster-contain-20261121" defer></script>
   <script src="/assets/zorvi-player.js?v=phase1-20261121" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
@@ -125,7 +126,7 @@
       <div class="tv-pair-left">
         <p class="tv-pair-kicker">ZORVI <span aria-hidden="true">✦</span> FIRE TV</p>
         <h1 id="tvPairTitle">Welcome to Zorvi</h1>
-        <p id="tvPairIntro">Connect your free Zorvi account to start watching.</p>
+        <p id="tvPairIntro">Sign in or create your Zorvi account here on the TV, or use your phone.</p>
         <div class="tv-pair-qrframe"><img id="tvPairQR" src="/assets/zorvi-tv-activate-qr.png" width="280" height="280" alt="Scan with your phone to open Zorvi TV activation"></div>
         <p id="tvPairQRCaption" class="tv-pair-qr-caption">Scan with your phone camera</p>
       </div>
@@ -134,12 +135,12 @@
         <p id="tvPairPhoneInstructions" class="tv-pair-guide">Scan the code and sign in, or open <strong>zorvi.live/tv/activate</strong>.</p>
         <p class="tv-pair-step">STEP 2 — ENTER THIS CODE ON YOUR PHONE</p>
         <div id="tvPairCode" class="tv-pair-code" aria-label="One-time TV pairing code">—</div>
-        <p class="tv-pair-expiry">The code expires after 10 minutes. Only connect TVs you recognize.</p>
+        <p class="tv-pair-expiry">Your pairing code updates automatically every five minutes.</p>
         <p id="tvPairMessage" class="tv-pair-status" role="status" aria-live="polite">Checking your account…</p>
         <div class="tv-pair-actions">
-          <button id="tvPairSignUp" type="button" class="tv-pair-primary">Sign up — free</button>
-          <button id="tvPairSignIn" type="button" class="tv-pair-secondary" hidden>Back to sign in</button>
-          <button id="tvPairRetry" type="button" class="tv-pair-secondary">New TV code</button>
+          <button id="tvPairSignIn" type="button" class="tv-pair-primary">Sign in on TV</button>
+          <button id="tvPairSignUp" type="button" class="tv-pair-secondary">Create account on TV</button>
+          <button id="tvPairRetry" type="button" hidden disabled aria-hidden="true" tabindex="-1">Legacy control</button>
         </div>
       </div>
     </div>

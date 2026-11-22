@@ -1,0 +1,77 @@
+name: Zorvi TV production-site pairing checks
+on:
+  push:
+    branches: [test/zorvi-tv-live-promotion-20261122]
+    paths:
+      - 'assets/zorvi-tv-pairing*.js'
+      - 'zorvi-tv-device-auth.js'
+      - 'zorvi-tv.html'
+      - '.github/workflows/zorvi-tv-live-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax and site syntax
+        run: |
+          node --check assets/zorvi-tv-pairing-live.js
+          node --check assets/zorvi-tv-pairing-preview.js
+          node --check assets/zorvi-tv-pairing.js
+          node --check zorvi-tv-device-auth.js
+          npm run check
+      - name: Check separated host behavior and approved TV login features
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const read=p=>fs.readFileSync(p,'utf8');
+          const live=read('assets/zorvi-tv-pairing-live.js');
+          const preview=read('assets/zorvi-tv-pairing-preview.js');
+          const old=read('assets/zorvi-tv-pairing.js');
+          const auth=read('zorvi-tv-device-auth.js');
+          const html=read('zorvi-tv.html');
+          assert.match(live,/location\.hostname !== 'zorvi\.live'/);
+          assert.match(preview,/location\.hostname !== 'zorvi\.onrender\.com'/);
+          assert.match(old,/location\.hostname === 'zorvi\.onrender\.com' \|\| location\.hostname === 'zorvi\.live'/);
+          assert.match(live,/tvPairDirectForm/);
+          assert.match(live,/api\/auth\/register/);
+          assert.match(live,/api\/auth\/login/);
+          assert.match(live,/rotateTimer = setTimeout/);
+          assert.match(live,/zo?rvi-tv-activate-qr\.png/);
+          assert.doesNotMatch(live,/zorvi\.onrender\.com/);
+          assert.match(auth,/\['zorvi\.onrender\.com','zorvi\.live'\]/);
+          assert.match(auth,/ttl = trial \? 5 \* 60 \* 1000 : TTL/);
+          assert.match(auth,/res\.cookie\('zorvi_sid'/);
+          assert.match(html,/zorvi-tv-pairing-live\.js/);
+          assert.match(html,/zorvi-tv-pairing-preview\.js/);
+          assert.match(html,/Sign in on TV/);
+          assert.match(html,/Create account on TV/);
+          console.log('Host separation, login, QR, signing session and five-minute codes: passed');
+          JS
+      - name: Verify live pairing QR PNG integrity
+        run: |
+          node <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const data=fs.readFileSync('assets/zorvi-tv-activate-qr.png');
+          assert.equal(data.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+          let off=8,count=0;
+          function crc32(buf){
+            let crc=0xffffffff;
+            for(const byte of buf){crc^=byte;for(let i=0;i<8;i++) crc=(crc&1)?(0xedb88320^(crc>>>1)):(crc>>>1)}
+            return (crc^0xffffffff)>>>0;
+          }
+          while(off+12<=data.length){
+            const n=data.readUInt32BE(off),type=data.toString('ascii',off+4,off+8);
+            assert(off+n+12<=data.length);
+            assert.equal(crc32(data.subarray(off+4,off+8+n)),data.readUInt32BE(off+8+n),'CRC failed for '+type);
+            count++;off+=12+n;if(type==='IEND')break;
+          }
+          assert.equal(off,data.length);assert(count>=3);
+          console.log('Live Zorvi activation QR PNG passes checksum verification');
+          JS

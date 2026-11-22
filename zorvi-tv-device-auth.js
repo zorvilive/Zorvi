@@ -15,8 +15,8 @@ function makeCode() {
 function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSession}) {
   if (!app || !pool || !query || !userFromRequest) throw Error('Missing Zorvi auth dependencies');
   const safeLimit=(name,n,period)=>limit?limit(name,n,period):(_req,_res,next)=>next();
-  // Preview is confined to the original test hostname, not the public .live website.
-  const previewHost = req => String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+  // Five-minute pairing is enabled only for verified Zorvi site hostnames.
+  const enhancedHost = req => ['zorvi.onrender.com','zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
   const startLimit=safeLimit('tv-pair-start',12,15*60*1000), pollLimit=safeLimit('tv-pair-poll',120,60*1000), approveLimit=safeLimit('tv-pair-approve',10,15*60*1000);
   let init;
   async function ensure() {
@@ -45,7 +45,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       const name = String(req.body?.deviceName||'Zorvi TV').replace(/[^a-zA-Z0-9 ._-]/g,'').slice(0,40) || 'Zorvi TV';
       const secret = crypto.randomBytes(32).toString('hex');
       const now = Date.now();
-      const trial = previewHost(req);
+      const trial = enhancedHost(req);
       const ttl = trial ? 5 * 60 * 1000 : TTL;
       const previousSecret = String(req.body?.previousSecret||'');
       // Reuse no codes. Retry collisions; prune expired/consumed rows.
@@ -61,7 +61,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
         if (r.rowCount) break;
         if (i===4) throw Error('Could not allocate pairing code');
       }
-      res.status(201).json({code,deviceSecret:secret,verificationUrl:trial?'https://zorvi.onrender.com/tv/activate':'https://zorvi.live/tv/activate',expiresIn:trial?300:600,pollAfter:4});
+      res.status(201).json({code,deviceSecret:secret,verificationUrl:trial?'https://'+String(req.get('host')||'').split(':')[0].toLowerCase()+'/tv/activate':'https://zorvi.live/tv/activate',expiresIn:trial?300:600,pollAfter:4});
     } catch(e){next(e)}
   });
   app.post('/api/tv/device/approve',approveLimit,async (req,res,next)=>{
@@ -97,11 +97,11 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       await client.query(`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)`,[h(token),row.user_id,Date.now()+SESSION_AGE]);
       await client.query(`UPDATE zorvi_tv_pairing SET consumed_at=$2 WHERE secret_hash=$1`,[h(secret),Date.now()]);
       await client.query('COMMIT');
-      if (previewHost(req)) {
+      if (enhancedHost(req)) {
         const origin=String(req.get('origin')||'');
         const fetchSite=String(req.get('sec-fetch-site')||'');
-        // Only a same-origin OnRender request may set the TV browser cookie.
-        if ((origin==='https://zorvi.onrender.com' || (!origin && (!fetchSite || fetchSite==='same-origin'))) &&
+        // Only a same-origin Zorvi website request may set the TV browser cookie.
+        if ((origin==='https://'+String(req.get('host')||'').split(':')[0].toLowerCase() || (!origin && (!fetchSite || fetchSite==='same-origin'))) &&
             (!fetchSite || fetchSite==='same-origin' || fetchSite==='none')) {
           res.cookie('zorvi_sid',token,{httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:SESSION_AGE});
         }

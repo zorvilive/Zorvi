@@ -29,7 +29,7 @@ import org.mozilla.geckoview.GeckoView;
  * preventing the blank white intermediate frame shown on slower Fire TVs.
  */
 public final class MainActivity extends Activity {
-    private static final String SITE = "https://zorvi.onrender.com/tv";
+    private static final String SITE = "https://zorvi.live/tv";
     private static final int BACKGROUND = Color.rgb(9, 7, 22);
     private static GeckoRuntime runtime;
 

@@ -122,3 +122,15 @@ body.pv-page{min-height:100vh;margin:0;color:var(--pv-white);font-family:Inter,"
 body.pv-page > .pv-sky{z-index:0}
 body.pv-page > .pv-shell,body.pv-page > .pv-footer{position:relative;z-index:1}
 body.pv-page > .pv-top{z-index:3}
+
+/* Match the homepage's ringed planet, with no extra circular badge. */
+.pv-page .pv-logo.pv-original-mark{
+  display:inline-flex;align-items:center;gap:12px;
+  font-size:19px;letter-spacing:.31em;font-weight:650;
+  color:#fff6ff;white-space:nowrap;flex:0 0 auto;
+}
+.pv-page .pv-original-mark .pv-wordmark{display:inline-block;white-space:nowrap}
+.pv-page .pv-original-mark .pv-logo-star{padding-left:4px;color:#fd8bd4}
+@media(max-width:720px){
+ .pv-page .pv-logo.pv-original-mark{gap:8px;font-size:16px;letter-spacing:.20em}
+}

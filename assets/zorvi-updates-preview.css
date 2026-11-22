@@ -1,0 +1,55 @@
+/* Recent Updates — Zorvi onrender preview, no changes to live site.
+   One accessible overlay on the existing website, not a separate updates page. */
+.zvu-modal[hidden],.zvu-modal [hidden]{display:none!important}
+.zvu-modal{position:fixed;inset:0;z-index:2147483500;display:grid;place-items:center;padding:22px;background:rgba(4,4,13,.79);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);isolation:isolate;overflow-y:auto;overscroll-behavior:contain}
+.zvu-modal,.zvu-modal *,.zvu-modal *::before,.zvu-modal *::after{box-sizing:border-box}
+.zvu-modal .zvu-panel{position:relative;width:min(660px,100%);max-height:min(780px,calc(100dvh - 44px));display:flex;flex-direction:column;overflow:hidden;border-radius:23px;border:1px solid #bca1d775;background:linear-gradient(140deg,#221835,#12182c 63%,#121125);color:#f6f0fc;box-shadow:0 35px 110px #000c,0 0 45px #a879bf24;font:14px/1.5 "DM Sans",Inter,system-ui,sans-serif;animation:zvu-pop .29s cubic-bezier(.2,.85,.2,1) both}
+.zvu-modal .zvu-head{flex:0 0 auto;position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;overflow:hidden;padding:27px 28px 21px;border-bottom:1px solid #eac89d25;background:radial-gradient(ellipse 77% 120% at 100% -20%,#a77b9f4c,transparent 78%),linear-gradient(120deg,#2b1f3d,#1d1a35)}
+.zvu-modal .zvu-head::after{content:"";position:absolute;right:71px;top:-45px;width:140px;height:140px;border:1px solid #e1bf8980;border-radius:50%;box-shadow:0 0 0 23px #c3b3ff09,0 0 27px #b48de942;pointer-events:none;animation:zvu-orbit 23s linear infinite}
+.zvu-modal .zvu-kicker{display:flex;align-items:center;gap:8px;color:#efd0a2;font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;position:relative;z-index:1}
+.zvu-modal .zvu-kicker::before{content:"";width:7px;height:7px;display:block;border-radius:50%;background:#ffe2a5;box-shadow:0 0 10px #f2ce7e;animation:zvu-glow 2.3s ease-in-out infinite alternate}
+.zvu-modal h2{position:relative;z-index:1;font:850 clamp(25px,4.2vw,35px)/1.1 Outfit,"DM Sans",system-ui,sans-serif;letter-spacing:-.055em;margin:11px 0 8px;color:#fff3fb}
+.zvu-modal h2 em{font-style:normal;background:linear-gradient(100deg,#ffe6b6,#d4a5fa);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.zvu-modal .zvu-desc{font-size:12.5px;color:#cfc1dd;margin:0;max-width:480px;line-height:1.6}
+.zvu-modal .zvu-close{position:relative;z-index:2;display:grid;place-items:center;flex:0 0 39px;width:39px;height:39px;border:1px solid #e8d5f347;background:#b98de01a;border-radius:11px;color:#fff;font-size:23px;font-weight:500;cursor:pointer}
+.zvu-modal .zvu-close:hover{background:#d5a6f43e}
+.zvu-modal .zvu-scroll{overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;padding:20px 25px 14px}
+.zvu-modal .zvu-section-note{font-size:11px;font-weight:800;color:#c2afcf;letter-spacing:.08em;margin:0 0 13px;text-transform:uppercase}
+.zvu-modal .zvu-updates{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.zvu-modal .zvu-card{position:relative;display:flex;align-items:flex-start;gap:15px;padding:17px;border:1px solid #b9a1ce43;border-radius:16px;background:linear-gradient(120deg,#2a2039b3,#171c32c7);box-shadow:inset 0 1px #fff3df0d;transition:border-color .2s,transform .2s}
+.zvu-modal .zvu-card:hover{border-color:#e0bc977d;transform:translateY(-1px)}
+.zvu-modal .zvu-card.featured{border-color:#deba7e8a;background:radial-gradient(ellipse at 0% 0%,#8e70384a,transparent 76%),linear-gradient(117deg,#33263f,#1b2238)}
+.zvu-modal .zvu-card-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:14px;color:#ffe6ad;background:linear-gradient(120deg,#8d634b63,#53346f76);border:1px solid #deb57c74;font:600 27px Georgia,serif;text-shadow:0 0 14px #e4b77a88}
+.zvu-modal .zvu-card-icon.blue{background:#335b8880;border-color:#93c1ee7b;color:#cbe6ff}
+.zvu-modal .zvu-card-icon.violet{background:#59408380;border-color:#caa1f17b;color:#efd4ff}
+.zvu-modal .zvu-card-icon.pink{background:#783b6b80;border-color:#f2abd37b;color:#ffe0f4}
+.zvu-modal .zvu-card-main{min-width:0;flex:1}
+.zvu-modal .zvu-date{display:flex;gap:9px;align-items:center;color:#b9aac8;letter-spacing:.08em;font-size:9px;font-weight:800}
+.zvu-modal .zvu-date strong{display:inline-flex;padding:3px 7px;background:#ad8bd23c;color:#e5ccff;border-radius:99px;letter-spacing:.05em}
+.zvu-modal .zvu-card.featured .zvu-date strong{background:#e5b86e3d;color:#ffe0a0}
+.zvu-modal .zvu-card h3{font:800 16px/1.25 Outfit,"DM Sans",system-ui,sans-serif;letter-spacing:-.025em;margin:7px 0 6px;color:#fff6ff}
+.zvu-modal .zvu-card p{margin:0;color:#c6bad0;font-size:12px;line-height:1.6}
+.zvu-modal .zvu-card a{display:inline-flex;align-items:center;gap:5px;margin-top:10px;color:#f4d3a0!important;text-decoration:none;font-weight:850;font-size:12px;border-bottom:1px solid #dfb9785f;padding-bottom:3px}
+.zvu-modal .zvu-card a:hover{color:#fff5dd!important;border-color:#ffecba}
+.zvu-modal .zvu-footer{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 25px 19px;border-top:1px solid #f0d9aa1e;background:#101527aa}
+.zvu-modal .zvu-footer span{font-size:11px;color:#ab9eba}
+.zvu-modal .zvu-done{min-height:42px;border:1px solid #ffe0aa;border-radius:11px;background:linear-gradient(110deg,#f5d4a2,#d4b6fa);color:#2d1d35;font-weight:850;font-size:12px;padding:10px 19px;cursor:pointer}
+.zvu-modal button:focus-visible,.zvu-modal a:focus-visible{outline:2px solid #ffe3ae;outline-offset:3px}
+body.zvu-open{overflow:hidden}
+@keyframes zvu-pop{from{opacity:0;transform:translateY(15px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes zvu-orbit{to{transform:rotate(360deg)}}
+@keyframes zvu-glow{from{opacity:.5}to{opacity:1}}
+@media(max-width:650px){
+ .zvu-modal{padding:10px}
+ .zvu-modal .zvu-panel{width:100%;max-height:calc(100dvh - 20px);border-radius:18px}
+ .zvu-modal .zvu-head{padding:20px 18px 18px}
+ .zvu-modal .zvu-head::after{width:100px;height:100px;right:55px}
+ .zvu-modal h2{font-size:27px}
+ .zvu-modal .zvu-scroll{padding:14px 12px}
+ .zvu-modal .zvu-card{padding:14px 12px;gap:12px}
+ .zvu-modal .zvu-card-icon{width:41px;height:41px;flex-basis:41px;font-size:24px;border-radius:11px}
+ .zvu-modal .zvu-card h3{font-size:15px}
+ .zvu-modal .zvu-card p{font-size:11.5px}
+ .zvu-modal .zvu-footer{padding:13px 14px 16px}
+}
+@media(prefers-reduced-motion:reduce){.zvu-modal *, .zvu-modal *::before,.zvu-modal *::after{animation:none!important;transition:none!important}}

@@ -67,7 +67,7 @@
       const appLink = document.createElement('a');
       appLink.href = '/get-app'; appLink.textContent = '✦ Get Zorvi App';
       const updatesLink = document.createElement('a');
-      updatesLink.href = '/updates'; updatesLink.textContent = '✦ Recent Updates';
+      updatesLink.href = '/?updates=1'; updatesLink.dataset.zorviUpdatesOpen = ''; updatesLink.textContent = '✦ Recent Updates';
       links.insertBefore(appLink, anchor);
       links.insertBefore(updatesLink, appLink);
     }

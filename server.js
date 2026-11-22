@@ -665,7 +665,7 @@ if (!process.env.DATABASE_URL) {
     String(req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
   app.get('/updates', (req, res) => {
     if (!renderPreviewOnly(req)) return res.status(404).end();
-    res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-updates.html'));
+    return res.redirect(302, '/?updates=1');
   });
   app.get('/get-app', (req, res) => {
     if (!renderPreviewOnly(req)) return res.status(404).end();

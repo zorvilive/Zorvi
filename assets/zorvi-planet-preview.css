@@ -1,0 +1,105 @@
+/* The real Zorvi purple ringed planet, animated on ONRENDER site pages.
+   Never overrides the gold Founder insignia, layouts, TV app or live site. */
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand){
+  display:inline-flex!important;align-items:center!important;gap:10px!important;
+  text-decoration:none!important;vertical-align:middle;
+}
+html.zpv-logo-on .zpv-planet{
+  position:relative;display:inline-grid;place-items:center;
+  width:56px;height:42px;flex:0 0 56px;
+  isolation:isolate;overflow:visible;
+  transform:rotate(-22deg);
+  filter:drop-shadow(0 0 8px #a85cf798);
+  animation:zpv-whole-breathe 4.5s ease-in-out infinite alternate;
+}
+html.zpv-logo-on .zpv-planet::before{
+  content:"";position:absolute;z-index:1;
+  width:34px;height:34px;left:11px;top:4px;border-radius:50%;
+  background:radial-gradient(circle at 29% 21%,#fff1ff 0,#dba1f8 15%,#9251d2 42%,#371a75 67%,#111032 84%);
+  box-shadow:inset -5px -6px 11px #0c0b34bb,0 0 15px #bd73fdce,0 0 29px #9c4dfb60;
+}
+html.zpv-logo-on .zpv-planet::after{
+  content:"";position:absolute;z-index:3;top:12px;left:1px;right:1px;height:17px;
+  border:2.5px solid #e4a8ff;border-left-color:#a660f88c;border-top-color:#fae1ff;
+  border-radius:50%;box-shadow:0 0 13px #ac59f3a6,inset 0 0 7px #df9df87d;
+  transform-origin:50% 50%;
+  animation:zpv-orbit-ring 4.8s linear infinite;
+}
+html.zpv-logo-on .zpv-planet .zpv-ring-track{
+  position:absolute;z-index:2;inset:10px 1px 11px;
+  border-radius:50%;border:1px solid #d69fff88;
+  border-right-color:transparent;
+  animation:zpv-inner-ring 7.6s linear infinite reverse;
+}
+html.zpv-logo-on .zpv-planet .zpv-planet-star{
+  position:absolute;z-index:4;width:5px;height:5px;
+  border-radius:50%;background:#fff4ff;left:16px;top:8px;
+  box-shadow:0 0 9px 3px #fff1ff96;
+  animation:zpv-glint 3.5s ease-in-out infinite alternate;
+}
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand):hover .zpv-planet{
+  filter:drop-shadow(0 0 15px #d18dffcf);
+}
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand):hover .zpv-planet::after{
+  animation-duration:2.5s;
+}
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand) .brand-name,
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand) .pv-wordmark{
+  white-space:nowrap;
+}
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand) .brand-plus,
+html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand) .pv-logo-star{
+  color:#f49cdc!important;text-shadow:0 0 12px #f19ad6b9;
+  animation:zpv-letter-sparkle 4.5s ease-in-out infinite alternate;
+}
+/* The homepage already contains a native, perfectly matched Zorvi planet.
+   Restyle its ring to orbit smoothly rather than adding a duplicate. */
+html.zpv-logo-on .brand-planet.zpv-orbiting{
+  filter:drop-shadow(0 0 7px #a05cf390);
+  animation:zpv-whole-breathe 4.5s ease-in-out infinite alternate;
+}
+html.zpv-logo-on .brand-planet.zpv-orbiting::after{
+  animation:zpv-orbit-ring 4.8s linear infinite;
+}
+html.zpv-logo-on .brand-planet.zpv-orbiting::before{
+  animation:zpv-globe-glow 3.3s ease-in-out infinite alternate;
+}
+html.zpv-logo-on .zf-founder-brand .zpv-planet,
+html.zpv-logo-on .zf-founder-brand .brand-planet{display:none!important}
+html.zpv-logo-on .zpv-logo-brand .zl-brand-emblem,
+html.zpv-logo-on .zpv-logo-brand .brand-orb,
+html.zpv-logo-on .zpv-logo-brand .mark{display:none!important}
+@keyframes zpv-orbit-ring{
+  0%{transform:rotateY(0deg) rotateZ(0deg);opacity:.87}
+  25%{transform:rotateY(75deg) rotateZ(9deg);opacity:1}
+  50%{transform:rotateY(180deg) rotateZ(0deg);opacity:.90}
+  75%{transform:rotateY(285deg) rotateZ(-9deg);opacity:1}
+  100%{transform:rotateY(360deg) rotateZ(0deg);opacity:.87}
+}
+@keyframes zpv-inner-ring{to{transform:rotateZ(360deg)}}
+@keyframes zpv-whole-breathe{from{filter:drop-shadow(0 0 5px #a45df17d)}to{filter:drop-shadow(0 0 13px #c994ffbd)}}
+@keyframes zpv-globe-glow{from{box-shadow:0 0 14px #b66eff82}to{box-shadow:0 0 26px #d189ffdb}}
+@keyframes zpv-glint{from{opacity:.35;transform:scale(.65)}to{opacity:1;transform:scale(1.5)}}
+@keyframes zpv-letter-sparkle{from{opacity:.7}to{opacity:1}}
+@media(max-width:820px){
+ html.zpv-logo-on .zpv-planet{width:44px;height:34px;flex-basis:44px}
+ html.zpv-logo-on .zpv-planet::before{width:28px;height:28px;left:8px;top:3px}
+ html.zpv-logo-on .zpv-planet::after{height:14px;top:10px}
+ html.zpv-logo-on .zpv-planet .zpv-ring-track{inset:8px 1px 9px}
+ html.zpv-logo-on .zpv-planet .zpv-planet-star{left:13px;top:6px}
+ html.zpv-logo-on .zpv-logo-brand:not(.zf-founder-brand){gap:6px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html.zpv-logo-on .zpv-planet,
+ html.zpv-logo-on .zpv-planet::before,
+ html.zpv-logo-on .zpv-planet::after,
+ html.zpv-logo-on .zpv-planet .zpv-ring-track,
+ html.zpv-logo-on .zpv-planet .zpv-planet-star,
+ html.zpv-logo-on .brand-planet.zpv-orbiting,
+ html.zpv-logo-on .brand-planet.zpv-orbiting::before,
+ html.zpv-logo-on .brand-planet.zpv-orbiting::after,
+ html.zpv-logo-on .zpv-logo-brand .brand-plus,
+ html.zpv-logo-on .zpv-logo-brand .pv-logo-star{
+   animation:none!important;
+ }
+}

@@ -12,8 +12,69 @@
   const title = document.createElement('strong');
   title.textContent = 'Announcement';
   const text = document.createElement('p');
-  banner.append(title, text);
+  const heading = document.createElement('div');
+  heading.className = 'zann-heading';
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'zann-close';
+  closeButton.setAttribute('aria-label', 'Dismiss announcement until next browser session');
+  closeButton.title = 'Close announcement';
+  closeButton.textContent = '×';
+  heading.append(title, closeButton);
+  banner.append(heading, text);
   document.body.append(banner);
+
+  // Only sessionStorage is used: no account setting or permanent dismissal.
+  // It survives same-tab Zorvi page navigation and normally resets on close.
+  const SESSION_KEY = 'zorvi_announcement_session_v2';
+  const VIEW_LIMIT_MS = 5 * 60 * 1000;
+  let elapsedVisibleMs = 0;
+  let dismissed = false;
+  let visibleSince = null;
+  let expiryTimer = null;
+  let fading = false;
+  try {
+    const state = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    if (state && typeof state === 'object') {
+      elapsedVisibleMs = Number.isFinite(state.elapsedVisibleMs)
+        ? Math.min(VIEW_LIMIT_MS, Math.max(0, state.elapsedVisibleMs)) : 0;
+      dismissed = state.dismissed === true;
+    }
+  } catch { /* Private browsing or blocked storage: current page still works. */ }
+
+  function saveSession() {
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ elapsedVisibleMs, dismissed }));
+    } catch { /* Session persistence is best effort when storage is blocked. */ }
+  }
+
+  function stopCounting() {
+    if (expiryTimer !== null) clearTimeout(expiryTimer);
+    expiryTimer = null;
+    if (visibleSince === null) return;
+    elapsedVisibleMs = Math.min(VIEW_LIMIT_MS,
+      elapsedVisibleMs + Math.max(0, performance.now() - visibleSince));
+    visibleSince = null;
+    saveSession();
+  }
+
+  function dismissAnnouncement() {
+    if (dismissed) return;
+    stopCounting();
+    dismissed = true;
+    saveSession();
+    fading = true;
+    banner.classList.add('zann-fading');
+    banner.setAttribute('aria-hidden', 'true');
+    // Retain the element long enough to animate instead of hiding instantly.
+    window.setTimeout(() => {
+      banner.hidden = true;
+      fading = false;
+      banner.classList.remove('zann-fading');
+    }, 300);
+  }
+
+  closeButton.addEventListener('click', dismissAnnouncement);
 
   let message = '';
   let revision = 0;
@@ -29,7 +90,33 @@
   }
 
   function syncVisibility() {
-    banner.hidden = !message || mediaIsActive();
+    if (dismissed) {
+      if (!fading) banner.hidden = true;
+      return;
+    }
+
+    // Count only time spent viewing the visible announcement. Navigating
+    // elsewhere on Zorvi keeps the accumulated time within this tab session.
+    const canDisplay = Boolean(message) && !document.hidden && !mediaIsActive();
+    if (!canDisplay) {
+      stopCounting();
+      banner.hidden = true;
+      return;
+    }
+    if (elapsedVisibleMs >= VIEW_LIMIT_MS) {
+      dismissAnnouncement();
+      return;
+    }
+    banner.hidden = false;
+    banner.removeAttribute('aria-hidden');
+    if (visibleSince === null) {
+      visibleSince = performance.now();
+      expiryTimer = window.setTimeout(() => {
+        stopCounting();
+        if (elapsedVisibleMs >= VIEW_LIMIT_MS) dismissAnnouncement();
+        else syncVisibility();
+      }, Math.ceil(VIEW_LIMIT_MS - elapsedVisibleMs));
+    }
   }
 
   function scheduleVisibility() {
@@ -177,6 +264,10 @@
       syncVisibility();
       void refresh();
     }
+  });
+  window.addEventListener('pagehide', () => {
+    stopCounting();
+    banner.hidden = true;
   });
   window.addEventListener('pageshow', () => { syncVisibility(); void refresh(); });
   setInterval(refresh, 10000);

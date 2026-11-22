@@ -226,7 +226,19 @@
     syncVisibility();
   }
 
-  const admin = buildAdminControls();
+  // Only the immutable, server-verified owner can see the publishing editor.
+  // A regular admin still sees normal site announcements as a viewer.
+  let admin = null;
+  if (/^\\/admin\\/?$/i.test(location.pathname)) {
+    fetch('/api/admin/me', {credentials:'same-origin',cache:'no-store',
+      signal:AbortSignal.timeout(8000)})
+      .then(async response => response.ok ? response.json() : null)
+      .then(profile => {
+        if (profile?.owner !== true) return;
+        admin = buildAdminControls();
+        admin?.load(message);
+      }).catch(() => { /* No owner verification means no publishing controls. */ });
+  }
   async function refresh() {
     if (refreshing || document.hidden) return;
     const requestedRevision = revision;

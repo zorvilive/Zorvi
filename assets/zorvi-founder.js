@@ -1,10 +1,12 @@
-/* Zorvi Founder Edition — hostname-gated preview and server-verified rewards. */
+/* Zorvi Founder Edition — account-saved theme for all members, earned OG badges. */
 (() => {
   'use strict';
-  if (location.hostname.toLowerCase() !== 'zorvi.onrender.com') return;
+  const hostName = location.hostname.toLowerCase();
+  const isRenderPreview = hostName === 'zorvi.onrender.com';
+  if (!isRenderPreview && hostName !== 'zorvi.live' && hostName !== 'www.zorvi.live') return;
   const startsAt = Date.parse('2026-11-22T08:00:00.000Z');
   const endsAt = Date.parse('2026-11-23T08:00:00.000Z');
-  const preview = new URLSearchParams(location.search).get('founderPreview') === '1';
+  const preview = isRenderPreview && new URLSearchParams(location.search).get('founderPreview') === '1';
   let state = null;
   let demoEnabled = true;
   const $ = id => document.getElementById(id);
@@ -14,16 +16,21 @@
     if (html != null) element.innerHTML = html; // All strings are controlled static markup.
     return element;
   };
-  const isOwner = () => Boolean(state && state.eligible);
-  const isDemo = () => Boolean(preview && !isOwner());
-  const themeOn = () => isOwner() ? Boolean(state.enabled) : isDemo() && demoEnabled;
+  const isOwner = () => Boolean(state && state.eligible); // Earned OG badge only.
+  const hasThemeAccess = () => Boolean(state && state.theme_available); // All registered members.
+  const isDemo = () => Boolean(preview && !hasThemeAccess());
+  const themeOn = () => hasThemeAccess() ? Boolean(state.enabled) : isDemo() && demoEnabled;
   function applyTheme() {
     const root = document.documentElement;
     root.classList.toggle('zui-founder-theme', themeOn());
     if (themeOn()) root.classList.add('zui-active');
     else if (typeof window.ZorviAppearance?.sync === 'function') void window.ZorviAppearance.sync();
     syncFounderBrand();
-    if (themeOn()) loadFounderCosmos();
+    if (themeOn()) {
+      installFounderBackground();
+      installFounderHeroLighting();
+      loadFounderCosmos();
+    }
   }
   let cosmosRequested = false;
   function loadFounderCosmos() {
@@ -99,10 +106,14 @@
       'header.topbar > .brand',
       'header.z-header > .logo',
       'header.auth-header > .auth-logo',
-      'header.zwlt-header > .zwlt-logo',
+      'header.zwlt-header .zwlt-logo',
+      'header.zr-header .zr-brand',
+      'header.site-nav .brand',
       'header.top > .brand',
       'header.zl-header .zl-brand',
-      'header.party-topbar > .brand'
+      'header.party-topbar > .brand',
+      'body.zresp-admin .sidebar > a.brand',
+      'header .brand'
     ].join(','));
   }
   function syncFounderBrand() {
@@ -131,8 +142,13 @@
   function installFounderBackground() {
     // Use the existing BACKGROUND containers so motion stays behind all content.
     // No canvas/intervals/particles over the player, page or accessible controls.
-    const host = document.querySelector('.galaxy-atmosphere, .nebula');
-    if (!host || host.querySelector('.zf-animated-sky')) return;
+    let host = document.querySelector('.galaxy-atmosphere, .nebula');
+    if (!host) {
+      host = make('div', 'zf-global-space');
+      host.setAttribute('aria-hidden', 'true');
+      document.body.prepend(host);
+    }
+    if (host.querySelector('.zf-animated-sky')) return;
     const sky = make('div','zf-animated-sky',
       '<span class="zf-aurora zf-aurora-gold"></span>' +
       '<span class="zf-aurora zf-aurora-blue"></span>' +
@@ -167,8 +183,8 @@
     else hero.append(lights);
   }
   function installFounderIdentity() {
-    if (!isOwner() && !isDemo()) return;
-    installFounderBackground();
+    if (!isOwner() && !isDemo() && !themeOn()) return;
+    if (themeOn()) installFounderBackground();
     installFounderHeroLighting();
     syncFounderBrand();
     const profileHero = document.querySelector('.profile-hero');
@@ -179,15 +195,15 @@
     }
   }
   function mountThemeCard() {
-    if ((!isOwner() && !isDemo()) || location.pathname !== '/profile/settings') return false;
+    if ((!hasThemeAccess() && !isDemo()) || location.pathname !== '/profile/settings') return false;
     const studio = document.querySelector('#zuiAppearancePane .zui-studio');
     const footer = studio?.querySelector('.zui-studio-footer');
     if (!studio || !footer) return false;
     if ($('zf-theme-option')) return true;
     const card = make('section','zf-theme-option',
       '<div class="zf-theme-visual"><div class="zf-theme-emblem" aria-hidden="true"><span>✦</span></div><div>' +
-      '<small>✦ THE FIRST LIGHT · '+(isDemo()?'DESIGN PREVIEW':'LIFETIME EXCLUSIVE')+'</small>' +
-      '<strong>Founder’s Galaxy — Ascendant</strong><p>A luminous celestial seal, orbiting gold constellations, midnight-sapphire panels and gilded cinematic details. Your original theme preferences stay saved.</p></div></div>' +
+      '<small>✦ THE FIRST LIGHT · '+(isDemo()?'DESIGN PREVIEW':(isOwner()?'OG FOUNDER EDITION':'AVAILABLE TO ALL ZORVI MEMBERS'))+'</small>' +
+      '<strong>Founder’s Galaxy — Ascendant</strong><p>Golden nebulae, orbiting constellations, midnight-sapphire panels and cinematic motion. Available to all registered members; your OG Founder badge remains an earned reward.</p></div></div>' +
       '<button type="button" id="zf-theme-switch"></button><div class="zf-theme-feedback" id="zf-theme-feedback" role="status" aria-live="polite"></div>');
     card.id='zf-theme-option';
     studio.insertBefore(card,footer);

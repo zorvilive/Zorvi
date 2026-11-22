@@ -1,9 +1,9 @@
 /* Public Zorvi "Get App" device guide. Works alongside existing mobile PWA install prompt. */
 (function () {
   'use strict';
-  // Render-only experiment: one simple install page instead of two competing dialogs.
-  // Live Zorvi keeps its current Get App pop-up.
-  if (location.hostname.toLowerCase() === 'zorvi.onrender.com') {
+  // The approved unified install page replaces competing header dialogs on Zorvi websites.
+  // Other hosts keep their previous install flow.
+  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     var previewHeader = document.querySelector('.topbar .header-actions');
     if (!previewHeader) return;
     var previewButton = document.createElement('button');

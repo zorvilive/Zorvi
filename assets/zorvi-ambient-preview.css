@@ -314,3 +314,32 @@ html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet{
   html.zambient-on .zambient-atmosphere .za-comet,
   html.zambient-on .zambient-atmosphere .za-flying-star{display:none!important}
 }
+
+
+/* Production rollout QA: narrow-screen motion and reduced-motion overrides.
+   Higher specificity beats desktop !important comet declarations. */
+@media(max-width:680px){
+  html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet-b,
+  html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet-c{
+    display:none!important;
+  }
+  html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet-a{
+    display:block!important;
+    --za-comet-duration:12s;
+  }
+  html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-stars-b{
+    display:none!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  html.zambient-on body .zambient-atmosphere :is(.za-cloud,.za-stars,.za-comet,.za-flying-star){
+    animation:none!important;
+    will-change:auto!important;
+  }
+  html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet,
+  html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-flying-star,
+  html.zambient-on body .zambient-atmosphere .za-comet,
+  html.zambient-on body .zambient-atmosphere .za-flying-star{
+    display:none!important;
+  }
+}

@@ -1,7 +1,7 @@
-/* Render preview: relevant viewer updates in an accessible in-page popup. */
+/* Zorvi web: relevant viewer updates in an accessible in-page popup. */
 (() => {
   'use strict';
-  if(location.hostname.toLowerCase() !== 'zorvi.onrender.com') return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
   const entries=[
     {icon:'✧',tone:'gold',featured:true,badge:'NEW LOOK',date:'NOV 22',title:'A galaxy made for Zorvi',
       desc:'Founder’s Galaxy brings animated stars, glowing gold details and a new look. Members can turn it on or off in Appearance settings.',

@@ -221,10 +221,10 @@
   }
   // Viewers can still explicitly choose any source. Stellar is the website
   // default for signed-in users; anonymous viewers keep the guest sources.
-  // Preview uses CineSrc as the primary default for newly opened films/shows.
-  // The production website retains its current default pending approval.
-  const CINESRC_PREVIEW = location.hostname.toLowerCase() === 'zorvi.onrender.com';
-  const DEFAULT_WEBSITE_PROVIDER = CINESRC_PREVIEW ? 'cinesrc' : 'stellar';
+  // Zorvi's main website domains use CineSrc as the primary default for films/shows.
+  // Explicit viewer preferences and confirmed playback failures still override this.
+  const CINESRC_PRIMARY = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
+  const DEFAULT_WEBSITE_PROVIDER = CINESRC_PRIMARY ? 'cinesrc' : 'stellar';
   const WEBSITE_PREFERENCE_KEY = 'zorvi:preferred-server:v1';
   const STELLAR_ORIGIN = 'https://stellar.rip';
   function userPreferredProvider() {
@@ -889,9 +889,9 @@
     if (!host) return;
     host.replaceChildren();
     const sources = configuredForCurrent();
-    // Keep CineSrc at the top of the preview's available source menu.
+    // Keep CineSrc at the top of the website's available source menu.
     // This changes only presentation, not user/server authentication.
-    if (CINESRC_PREVIEW && !tvPlayback) {
+    if (CINESRC_PRIMARY && !tvPlayback) {
       sources.sort((left, right) =>
         Number(right.provider === 'cinesrc') - Number(left.provider === 'cinesrc'));
     }
@@ -906,7 +906,8 @@
         const option = make('button', 'zpv-source', name);
         option.type = 'button';
         option.dataset.provider = source.provider;
-        if (CINESRC_PREVIEW && !tvPlayback && source.provider === 'cinesrc') {
+        if (CINESRC_PRIMARY && !tvPlayback && source.provider === 'cinesrc' &&
+          !userPreferredProvider() && !recentlyFailed(source) && !premiumLocked(source)) {
           option.append(make('small', '', '✦ Default'));
         }
         const evidence = readSourceMemory()[key()]?.[source.provider] || {};
@@ -949,10 +950,10 @@
     if (tvPlayback && preferred) return preferred; // CineSrc only: remote commands.
     const explicit = preferredProvider || userPreferredProvider();
     if (explicit && preferred && !recentlyFailed(preferred)) return preferred;
-    // Historical reliability scores can otherwise promote Stellar back above
+    // Historical reliability scores can otherwise promote other providers above
     // the site's default. A fresh viewer should get CineSrc first whenever
     // it is accessible and has not been reported failing for this title.
-    if (CINESRC_PREVIEW && !explicit && preferred && !recentlyFailed(preferred)) {
+    if (CINESRC_PRIMARY && !explicit && preferred && !recentlyFailed(preferred)) {
       return preferred;
     }
     return smartSourceOrder(accessible, effectivePreference)[0];

@@ -59,8 +59,8 @@
       <a href="/help">Help Center</a>
     </div>`;
 
-  // Keep mobile More useful during the onrender preview; normal live menu is unchanged.
-  if (location.hostname.toLowerCase() === 'zorvi.onrender.com') {
+  // Show unified Get App and Recent Updates shortcuts on Zorvi websites.
+  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     const links = more.querySelector('.zorvi-mobile-more-links');
     const anchor = links?.firstElementChild;
     if (anchor) {

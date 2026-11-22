@@ -1,7 +1,7 @@
-/* TV install navigation. Render preview swaps the header slot for Recent Updates. */
+/* TV install navigation. Zorvi website uses Recent Updates in the header slot; TV app itself is unchanged. */
 (function () {
   'use strict';
-  var preview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  var preview = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   var target = preview ? '/?updates=1' : '/assets/tv.html';
   var installTarget = preview ? '/get-app' : '/assets/tv.html';
   function navigate(event, url) {

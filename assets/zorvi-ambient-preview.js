@@ -1,9 +1,9 @@
-/* More animated Zorvi backgrounds — preview ONLY.
+/* More animated Zorvi backgrounds — for Zorvi supported web hosts.
    A single inert decorative layer; no canvas loop or DOM observer.
    Keeps playback, the Founder cosmos, Christmas, themes and navigation untouched. */
 (() => {
   'use strict';
-  if(location.hostname.toLowerCase() !== 'zorvi.onrender.com') return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
   function mount(){
     const body=document.body;
     if(!body || body.classList.contains('zresp-tv') ||

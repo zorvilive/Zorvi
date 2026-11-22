@@ -1,10 +1,10 @@
-/* Zorvi orbital identity v3 — actual DOM/SVG motion, only on the Render test host.
+/* Zorvi orbital identity v3 — actual DOM/SVG motion, on Zorvi's supported website domains.
    The original purple ringed planet is retained, with layered orbit geometry,
    a travelling energy streak, refracted planet light and twinkling satellites.
    Gold Founder identity, page navigation and TV player are not modified. */
 (() => {
   'use strict';
-  if(location.hostname.toLowerCase() !== 'zorvi.onrender.com') return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
 
   const root=document.documentElement;
   const logoSelectors=[
@@ -19,6 +19,7 @@
     'header.party-topbar > .brand',
     'body.zresp-admin .sidebar > a.brand',
     'header.pv-top .pv-logo',
+    'header .brand',
     'header a.brand',
     'header a.logo'
   ];
@@ -59,7 +60,16 @@
     // Do not replace the link/button itself: preserve handlers and routing.
     logo.replaceChildren(planet,wordmark);
     logo.classList.add('zpv-logo-brand');
-    if(!logo.hasAttribute('aria-label'))logo.setAttribute('aria-label','Zorvi home');
+    // Give non-home destinations an accurate accessible name while keeping
+    // the single visual Profile logo identical on every page.
+    const href=(logo.getAttribute('href')||'').split(/[?#]/)[0];
+    const label=href==='/livetv' ? 'Zorvi Live TV' :
+      href==='/admin' ? 'Zorvi Admin Studio' :
+      href==='/sports-ppv' ? 'Zorvi Sports' :
+      href && href!=='/' ? 'Zorvi navigation' : 'Zorvi home';
+    const currentLabel=logo.getAttribute('aria-label')||'';
+    if(!currentLabel || (href && href!=='/' && /^Zorvi home$/i.test(currentLabel)))
+      logo.setAttribute('aria-label',label);
   }
   // Strictly idempotent: assigning the same root class inside a class
   // MutationObserver creates an endless mutation/microtask loop in browsers.

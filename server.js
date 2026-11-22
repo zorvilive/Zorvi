@@ -660,21 +660,24 @@ if (!process.env.DATABASE_URL) {
   app.get('/zorvi-sw.js', (req, res) => {
     res.set('Cache-Control', 'no-cache').sendFile(page('zorvi-sw.js'));
   });
-  // Two opt-in preview pages. They do not change routes or the UI on zorvi.live.
-  const renderPreviewOnly = req =>
-    String(req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
+  // The approved Recent Updates and unified Get App pages are available
+  // on both Zorvi website domains. Native /tv and Fire TV APK are untouched.
+  const enhancedWebsite = req =>
+    ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(
+      String(req.get('host') || '').split(':')[0].toLowerCase()
+    );
   app.get('/updates', (req, res) => {
-    if (!renderPreviewOnly(req)) return res.status(404).end();
+    if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');
   });
   app.get('/get-app', (req, res) => {
-    if (!renderPreviewOnly(req)) return res.status(404).end();
+    if (!enhancedWebsite(req)) return res.status(404).end();
     res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-get-app.html'));
   });
-  // Old download-guide links also lead to the ONE new preview installer.
-  // The production zorvi.live install page continues to work as before.
+  // Legacy download-guide links redirect to the approved unified installer.
+  // The native TV interface, APK links and /tv route remain independent.
   app.get('/assets/tv.html', (req, res, next) => {
-    if (!renderPreviewOnly(req)) return next();
+    if (!enhancedWebsite(req)) return next();
     return res.redirect(302, '/get-app');
   });
   app.get('/', (req, res) => res.sendFile(page('index.html')));

@@ -461,9 +461,9 @@ if (!process.env.DATABASE_URL) {
     res.set('Cache-Control','private, no-store').json({appearance:appearanceValue({}),user_id:Number(req.user.id),saved:false});
   }));
 
-  // Founder membership was earned during the November 22, 2026 Pacific event.
-  // The commemorative badge is restricted to eligible signups; the visual theme
-  // is now available to ALL signed-in accounts, including earlier registrations.
+  // Founder status includes everyone registered before the November 22, 2026
+  // Pacific promotion ended: earlier members are grandfathered in permanently.
+  // Later members can still choose the animated theme, but do not earn OG status.
   // Eligibility comes from server-side immutable registration timestamps.
   const founderStartsAt = Date.parse('2026-11-22T08:00:00.000Z');
   const founderEndsAt = Date.parse('2026-11-23T08:00:00.000Z');
@@ -485,7 +485,7 @@ if (!process.env.DATABASE_URL) {
     );
     const row = result.rows[0];
     const registered = Number(row?.created_at);
-    const eligible = Number.isFinite(registered) && registered >= founderStartsAt && registered < founderEndsAt;
+    const eligible = Number.isFinite(registered) && registered > 0 && registered < founderEndsAt;
     res.json({
       active, eligible, theme_available: true,
       enabled: row?.enabled === true, ends_at: founderEndsAt

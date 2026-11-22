@@ -24,28 +24,55 @@
   banner.append(heading, text);
   document.body.append(banner);
 
-  // Only sessionStorage is used: no account setting or permanent dismissal.
-  // It survives same-tab Zorvi page navigation and normally resets on close.
+  // A session cookie shares the banner state across site pages and tabs.
+  // No expiry is assigned: the browser normally clears it when fully closed.
+  // sessionStorage is a fallback when first-party cookies are unavailable.
   const SESSION_KEY = 'zorvi_announcement_session_v2';
+  const SESSION_COOKIE = 'zorvi_announcement_session';
   const VIEW_LIMIT_MS = 5 * 60 * 1000;
   let elapsedVisibleMs = 0;
   let dismissed = false;
   let visibleSince = null;
   let expiryTimer = null;
   let fading = false;
+  const sessionCookie = () => {
+    const pair = document.cookie.split(';').map(part => part.trim())
+      .find(part => part.startsWith(SESSION_COOKIE + '='));
+    if (!pair) return null;
+    const match = /^(\\d+)\\.(0|1)$/.exec(pair.slice(SESSION_COOKIE.length + 1));
+    return match ? { elapsedVisibleMs: Math.min(VIEW_LIMIT_MS, Number(match[1])), dismissed: match[2] === '1' } : null;
+  };
   try {
-    const state = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    const cookie = sessionCookie();
+    const state = cookie || JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
     if (state && typeof state === 'object') {
       elapsedVisibleMs = Number.isFinite(state.elapsedVisibleMs)
         ? Math.min(VIEW_LIMIT_MS, Math.max(0, state.elapsedVisibleMs)) : 0;
       dismissed = state.dismissed === true;
     }
-  } catch { /* Private browsing or blocked storage: current page still works. */ }
+  } catch { /* Browser privacy restrictions: current-page behavior remains available. */ }
 
   function saveSession() {
+    const value = Math.floor(elapsedVisibleMs) + '.' + (dismissed ? '1' : '0');
+    try {
+      document.cookie = SESSION_COOKIE + '=' + value + '; Path=/; SameSite=Lax'
+        + (location.protocol === 'https:' ? '; Secure' : '');
+    } catch { /* Some privacy settings block first-party cookies. */ }
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ elapsedVisibleMs, dismissed }));
     } catch { /* Session persistence is best effort when storage is blocked. */ }
+  }
+  // Keep the current tab in sync with an announcement dismissed in another tab.
+  function syncFromCookie() {
+    const shared = sessionCookie();
+    if (!shared) return;
+    if (shared.dismissed && !dismissed) {
+      stopCounting();
+      dismissed = true;
+      banner.hidden = true;
+    } else if (!dismissed && shared.elapsedVisibleMs > elapsedVisibleMs && visibleSince === null) {
+      elapsedVisibleMs = shared.elapsedVisibleMs;
+    }
   }
 
   function stopCounting() {
@@ -90,6 +117,7 @@
   }
 
   function syncVisibility() {
+    syncFromCookie();
     if (dismissed) {
       if (!fading) banner.hidden = true;
       return;

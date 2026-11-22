@@ -1,0 +1,55 @@
+name: Zorvi Staff Center staging HTTP smoke
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/staff-center-http-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify staged staff endpoints and production isolation
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,time
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self,req,fp,code,msg,headers,newurl):return None
+          opener=urllib.request.build_opener(NoRedirect())
+          checks=[
+            ('https://zorvi.onrender.com/staff',302,'/login?return=%2Fstaff'),
+            ('https://zorvi.onrender.com/api/staff/me',401,None),
+            ('https://zorvi.onrender.com/api/staff/dashboard',401,None),
+            ('https://zorvi.onrender.com/api/staff/my-reports',401,None),
+            ('https://zorvi.onrender.com/report-issue',200,'ZORVI MEMBER SUPPORT'),
+            ('https://zorvi.onrender.com/assets/zorvi-staff.js',200,'caseDialog'),
+            ('https://zorvi.onrender.com/assets/zorvi-staff.css',200,'.zsc-app'),
+            ('https://zorvi.live/staff',404,None),
+            ('https://zorvi.live/report-issue',404,None),
+            ('https://zorvi.live/api/staff/me',404,None),
+            ('https://zorvi.live/api/staff/dashboard',404,None),
+            ('https://zorvi.live/api/staff/my-reports',404,None),
+            ('https://zorvi.live/api/staff/team',404,None),
+            ('https://zorvi.live/api/staff/audit',404,None)
+          ]
+          for attempt in range(12):
+            failures=[]
+            for url,expected,marker in checks:
+              req=urllib.request.Request(url,headers={'User-Agent':'Zorvi-Staff-CI/1.0','Cache-Control':'no-cache'})
+              try:
+                response=opener.open(req,timeout=20)
+              except urllib.error.HTTPError as error:
+                response=error
+              code=response.code;data=response.read(500000).decode('utf-8','replace')
+              location=response.headers.get('Location','')
+              if code!=expected or marker and marker not in data and marker not in location:
+                failures.append((url,code,expected,marker,location))
+            if not failures:
+              print('PASS: OnRender staff routes, auth requirements, and live 404 boundaries verified')
+              break
+            print('Attempt',attempt+1,'pending:',failures[:5])
+            if attempt==11:raise AssertionError('Staging HTTP smoke did not pass')
+            time.sleep(6)
+          PY

@@ -5,7 +5,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.TypedValue;
@@ -25,9 +24,9 @@ import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.GeckoView;
 
 /**
- * Fullscreen Zorvi Fire TV app, with the GeckoView engine that rendered actual
- * picture + audio on Fire OS 8.1.8.6. Same GeckoView version/settings/site.
- * Only the Android window/theme and native loading overlay have changed.
+ * Zorvi Fire TV: keep the proven GeckoView playback engine and user agent.
+ * Startup handoff waits for BOTH first content paint and a completed page load,
+ * preventing the blank white intermediate frame shown on slower Fire TVs.
  */
 public final class MainActivity extends Activity {
     private static final String SITE = "https://zorvi.live/tv";
@@ -38,7 +37,9 @@ public final class MainActivity extends Activity {
     private FrameLayout splash;
     private GeckoView view;
     private GeckoSession session;
-    private boolean finishedFirstPaint = false;
+    private boolean firstPaint = false;
+    private boolean pageComplete = false;
+    private boolean splashDismissed = false;
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
@@ -48,12 +49,12 @@ public final class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
     private TextView text(String value, int sp, int color, float spacing, boolean bold) {
@@ -69,17 +70,17 @@ public final class MainActivity extends Activity {
 
     private void showBrandedSplash() {
         splash = new FrameLayout(this);
-        splash.setClickable(true);
-        splash.setFocusable(true);
+        // A focusable splash stole D-pad focus before the TV app rendered.
+        splash.setFocusable(false);
+        splash.setClickable(false);
         splash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] { 0xff090617, 0xff1a102b, 0xff080816 }));
+                new int[]{0xff090617, 0xff1a102b, 0xff080816}));
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
 
-        // Gentle lavender glow behind the logo; all views are Android-native.
         View glow = new View(this);
         GradientDrawable halo = new GradientDrawable();
         halo.setShape(GradientDrawable.OVAL);
-        halo.setColors(new int[] { 0x598d50cf, 0x00211040 });
+        halo.setColors(new int[]{0x598d50cf, 0x00211040});
         halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         halo.setGradientRadius(dp(210));
         glow.setBackground(halo);
@@ -92,15 +93,12 @@ public final class MainActivity extends Activity {
 
         TextView symbol = text("✦", 47, 0xffd2a9ff, 0f, true);
         center.addView(symbol, new LinearLayout.LayoutParams(-1, dp(68)));
-
         TextView brand = text("ZORVI", 61, 0xfff7f1ff, .22f, true);
         center.addView(brand, new LinearLayout.LayoutParams(dp(510), dp(90)));
-
         TextView tagline = text("YOUR ENTERTAINMENT UNIVERSE", 14, 0xffc4abd9, .26f, false);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(4);
         center.addView(tagline, tp);
-
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminate(true);
         spinner.setIndeterminateTintList(ColorStateList.valueOf(0xffc6a0ff));
@@ -108,28 +106,26 @@ public final class MainActivity extends Activity {
         spin.topMargin = dp(42);
         spin.gravity = Gravity.CENTER_HORIZONTAL;
         center.addView(spinner, spin);
-
         TextView loading = text("PREPARING YOUR EXPERIENCE", 11, 0xffa998c7, .20f, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(18);
         center.addView(loading, lp);
     }
 
-    private void hideSplashWhenRendered() {
-        if (finishedFirstPaint) return;
-        finishedFirstPaint = true;
-        if (root == null || splash == null) return;
+    private void finishSplashWhenReady() {
+        if (splashDismissed || !firstPaint || !pageComplete || root == null || splash == null) return;
+        splashDismissed = true;
         final FrameLayout shown = splash;
-        // The contentful-paint event is the handoff, not a fixed load-duration guess.
+        // CSS and the auth overlay need a moment to settle after page load.
         root.postDelayed(() -> {
-            if (isFinishing() || splash != shown) return;
-            shown.animate().alpha(0f).setDuration(420)
+            if (isFinishing() || root == null || splash != shown) return;
+            shown.animate().alpha(0f).setDuration(350)
                     .withEndAction(() -> {
                         if (root != null && shown.getParent() == root) root.removeView(shown);
                         if (splash == shown) splash = null;
                         if (view != null) view.requestFocus();
                     }).start();
-        }, 240);
+        }, 650);
     }
 
     @Override public void onCreate(Bundle state) {
@@ -140,8 +136,8 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(BACKGROUND);
         root.setFitsSystemWindows(false);
-
         view = new GeckoView(this);
+        view.setBackgroundColor(BACKGROUND);
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
@@ -149,9 +145,7 @@ public final class MainActivity extends Activity {
         showBrandedSplash();
 
         if (runtime == null) runtime = GeckoRuntime.create(getApplicationContext());
-
-        // Identical Gecko engine + TV user agent + viewport to the version whose
-        // video and audio succeeded. Do NOT migrate the media playback engine.
+        // Keep the working GeckoView playback and embedded player configuration.
         GeckoSessionSettings config = new GeckoSessionSettings.Builder()
                 .allowJavascript(true)
                 .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
@@ -161,7 +155,7 @@ public final class MainActivity extends Activity {
         session = new GeckoSession(config);
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
             @Override public void onFirstContentfulPaint(GeckoSession page) {
-                runOnUiThread(() -> hideSplashWhenRendered());
+                runOnUiThread(() -> { firstPaint = true; finishSplashWhenReady(); });
             }
             @Override public void onFullScreen(GeckoSession page, boolean fullScreen) {
                 runOnUiThread(() -> immersive());
@@ -169,17 +163,19 @@ public final class MainActivity extends Activity {
         });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStop(GeckoSession page, boolean success) {
-                if (!success && !finishedFirstPaint) {
-                    runOnUiThread(() -> {
-                        if (splash == null) return;
+                runOnUiThread(() -> {
+                    if (success) {
+                        pageComplete = true;
+                        finishSplashWhenReady();
+                    } else if (splash != null) {
                         TextView error = text("CONNECTION UNAVAILABLE • CHECK YOUR NETWORK", 12,
                                 0xffffc4d9, .10f, false);
                         FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(-1, -2,
                                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
                         pos.bottomMargin = dp(36);
                         splash.addView(error, pos);
-                    });
-                }
+                    }
+                });
             }
         });
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {

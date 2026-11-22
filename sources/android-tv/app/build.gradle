@@ -4,12 +4,15 @@ android {
     compileSdk 36
 
     defaultConfig {
-        // Side-by-side TEST app; do not replace the existing Zorvi install.
         applicationId 'com.zorvi.tv.official'
         minSdk 26
         targetSdk 28
-        versionCode 3
-        versionName '1.7.0-zorvi-tv'
+        versionCode 5
+        versionName '1.7.2-zorvi-tv'
+        ndk {
+            // Current supported 32-bit Fire TV build; prevents 64-bit/desktop GeckoView libraries.
+            abiFilters 'armeabi-v7a'
+        }
     }
 
     compileOptions {
@@ -26,6 +29,6 @@ android {
     }
 }
 dependencies {
-    // Stable GeckoView, shipped inside the APK: no separate browser installation.
+    // Keep the exact GeckoView version used in the working v1.7.0 release.
     implementation 'org.mozilla.geckoview:geckoview:153.0.20260810162159'
 }

@@ -82,6 +82,9 @@ function mountCheckout(app, {limit,publicOrigin}) {
     try {
       const body = {
         mode:'payment',
+        // Optional tips are not eligible digital products for Managed Payments.
+        // Explicitly use standard Stripe Payments for this Checkout Session.
+        'managed_payments[enabled]':'false',
         'line_items[0][price_data][currency]':'usd',
         'line_items[0][price_data][unit_amount]':String(amount),
         'line_items[0][price_data][product_data][name]':'Zorvi voluntary support tip',

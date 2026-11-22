@@ -167,19 +167,25 @@
     for (const item of [...requestNotices].reverse()) {
       const row = node('div');
       row.className = 'zret-episode zret-request-alert' + (item.unread ? ' is-unread' : '');
-      const title = link('Added: ' + item.title, '/?search=1');
-      title.addEventListener('click', event => {
-        event.preventDefault();
-        panel.close();
-        $('openSearch')?.click();
-        const search = $('searchInput');
-        if (search) {
-          search.value = item.title;
-          search.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      });
-      const info = node('small', 'Your ' + (item.media_type === 'tv' ? 'series' : 'movie') +
-        ' request has been marked Added. Select to find it in Zorvi.');
+      const feature = item.media_type === 'feature';
+      const title = feature ? node('strong', 'Feature added: ' + item.title)
+        : link('Added: ' + item.title, '/?search=1');
+      if (!feature) {
+        title.addEventListener('click', event => {
+          event.preventDefault();
+          panel.close();
+          $('openSearch')?.click();
+          const search = $('searchInput');
+          if (search) {
+            search.value = item.title;
+            search.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        });
+      }
+      const info = node('small', feature
+        ? 'Your feature request has been marked Added by the Zorvi team.'
+        : 'Your ' + (item.media_type === 'tv' ? 'series' : 'movie') +
+          ' request has been marked Added. Select to find it in Zorvi.');
       row.append(title,info);
       host.prepend(row);
     }

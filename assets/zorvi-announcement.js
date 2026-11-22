@@ -113,6 +113,41 @@
   let revision = 0;
   let refreshing = false;
   let visibilityFrame = 0;
+  let placementFrame = 0;
+
+  // Keep the announcement level with the bottom-right actions on wide screens.
+  // If the two would touch on a narrower desktop, raise ONLY the announcement.
+  function placeBanner() {
+    if (banner.hidden) return;
+    const controls = document.querySelector('.zhelp-widget, .zchristmas-controls');
+    const mobileDock = document.querySelector('.zorvi-mobile-dock');
+    const mobileVisible = mobileDock && mobileDock.getClientRects().length > 0;
+    if (!controls || !controls.getClientRects().length || mobileVisible) {
+      banner.classList.remove('zann-raised');
+      banner.style.removeProperty('--zann-footer-clearance');
+      return;
+    }
+    const actionRect = controls.getBoundingClientRect();
+    const noticeRect = banner.getBoundingClientRect();
+    const horizontalConflict = noticeRect.left < actionRect.right + 12 &&
+      noticeRect.right + 12 > actionRect.left;
+    if (horizontalConflict) {
+      const requiredBottom = Math.max(16, window.innerHeight - actionRect.top + 12);
+      banner.style.setProperty('--zann-footer-clearance', Math.ceil(requiredBottom) + 'px');
+      banner.classList.add('zann-raised');
+    } else {
+      banner.classList.remove('zann-raised');
+      banner.style.removeProperty('--zann-footer-clearance');
+    }
+  }
+
+  function schedulePlacement() {
+    if (placementFrame) return;
+    placementFrame = requestAnimationFrame(() => {
+      placementFrame = 0;
+      placeBanner();
+    });
+  }
 
   function mediaIsActive() {
     if (document.fullscreenElement || document.pictureInPictureElement) return true;
@@ -143,6 +178,7 @@
     }
     banner.hidden = false;
     banner.removeAttribute('aria-hidden');
+    schedulePlacement();
     if (visibleSince === null) {
       visibleSince = performance.now();
       expiryTimer = window.setTimeout(() => {
@@ -314,7 +350,17 @@
       : [...record.addedNodes, ...record.removedNodes].some(node =>
         node instanceof Element && (node.matches(mediaSelector) || node.querySelector(mediaSelector))));
     if (relevant) scheduleVisibility();
+    // Help and Christmas action docks can be appended after this script starts.
+    if (records.some(record => record.type === 'childList' &&
+      [...record.addedNodes, ...record.removedNodes].some(node =>
+        node instanceof Element && (
+          node.matches('.zhelp-widget, .zchristmas-controls') ||
+          node.querySelector('.zhelp-widget, .zchristmas-controls')
+        )))) schedulePlacement();
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'data-zorvi-playback'] });
+  window.addEventListener('resize', schedulePlacement);
+  window.addEventListener('orientationchange', schedulePlacement);
+  document.fonts?.ready?.then(schedulePlacement).catch(() => {});
 
   document.addEventListener('visibilitychange', () => {
     // Pause the five-minute counter when the tab enters the background.

@@ -165,3 +165,23 @@ html.zui-founder-theme body:not(.zf-founder-profile) .profile-hero #profileName{
  html.zui-founder-theme .zf-global-space::before{animation:none!important}
  html.zui-founder-theme :is(.nav-action,.topnav-item,.profile-nav a){transition:none!important}
 }
+
+
+/* Home navigation continuity repair (2026-11-22).
+   Appearance Studio previously gave the WHOLE topbar an opaque rectangular
+   surface. Keep only its rounded nav/actions glass, as in the original UI.
+   Applies whether the Founder theme is on or another saved appearance is
+   selected. All existing spacing, nav controls and the Founder banner remain. */
+html:is(.zui-active,.zui-founder-theme) body.zorvi-browse-page > header.topbar{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  outline:none!important;
+}
+html.zui-founder-theme body.zorvi-browse-page > header.topbar::after{
+  content:none!important;
+}
+/* Do not flatten individual navigation capsules: they retain glass styling. */

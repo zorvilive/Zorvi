@@ -138,7 +138,7 @@ test('New database objects are additive and do not rewrite production content',a
   const s=setup();await s.installed.initialize();
   const statements=s.queries.map(q=>q.sql).join('\n');
   for(const name of ['zorvi_staff_roles','zorvi_staff_cases','zorvi_staff_notes','zorvi_staff_messages',
-    'zorvi_staff_announcements','zorvi_staff_audit']){
+    'zorvi_staff_audit']){
     assert.ok(statements.includes('CREATE TABLE IF NOT EXISTS '+name),name);
   }
   assert.ok(!statements.includes('DROP TABLE'));

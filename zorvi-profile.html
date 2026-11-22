@@ -4,6 +4,16 @@
 
 .profile-nav a[href="/admin"]{color:#dcf4f0;background:linear-gradient(100deg,#9675d628,#60c2b222);border-color:#91d8d535;font-weight:750}.profile-nav a[href="/admin"]:hover{background:linear-gradient(100deg,#9675d643,#60c2b234)}
 
+
+/* Zorvi Settings: separate Account and Appearance tabs, keyboard/mobile friendly. */
+.zui-settings-tabbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px;margin:20px 0 22px;border:1px solid var(--line);border-radius:18px;background:rgba(24,17,43,.7);max-width:560px}
+.zui-settings-tabbar button{display:flex;align-items:center;justify-content:center;gap:9px;flex:1;min-width:160px;min-height:45px;padding:11px 17px;color:#ccbedb;border:1px solid transparent;border-radius:13px;background:transparent;cursor:pointer;font-size:13px;font-weight:750;transition:background .15s,border-color .15s,color .15s}
+.zui-settings-tabbar button:hover{color:white;background:rgba(174,120,235,.12)}
+.zui-settings-tabbar button[aria-selected="true"]{color:#fff;border-color:rgba(199,166,255,.43);background:linear-gradient(115deg,rgba(119,70,180,.41),rgba(67,47,112,.41));box-shadow:inset 0 1px rgba(255,255,255,.12)}
+.zui-settings-tabbar button:focus-visible{outline:2px solid #e2b8ff;outline-offset:3px}
+#zuiAccountPane[hidden],#zuiAppearancePane[hidden]{display:none!important}
+#zuiAppearancePane .zui-studio{margin:0 0 12px}
+@media(max-width:600px){.zui-settings-tabbar{margin-top:16px;padding:5px;gap:5px;flex-wrap:nowrap}.zui-settings-tabbar button{min-width:0;min-height:43px;padding:11px 8px;font-size:12px}#zuiAppearancePane .zui-studio{padding:18px}}
 </style><link rel="stylesheet" href="/assets/zorvi-announcement.css">
 <link rel="stylesheet" href="/assets/zorvi-help.css">
 <script src="/assets/zorvi-help.js" defer></script>
@@ -28,7 +38,7 @@
 <script src="/assets/zorvi-appearance.js?v=studio-coordinated-20261121-2" defer></script>
 </head>
 <body class="zresp zresp-profile"><div class="nebula" aria-hidden="true"></div><header class="z-header"><a href="/" class="logo" aria-label="Zorvi homepage">ZORVI<span>✦</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">TV Series</a><a href="/my-list">My List</a></nav><span class="header-tag">YOUR UNIVERSE</span></header>
-<div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a href="/friends">✧ Friends &amp; Watch Parties</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a></nav><button id="logout" class="logout">Sign out</button></aside>
+<div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a href="/friends">✧ Friends &amp; Watch Parties</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a><a class="zui-nav-appearance" data-route="/profile/settings#appearance" href="/profile/settings#appearance">✧ Appearance</a></nav><button id="logout" class="logout">Sign out</button></aside>
 <main id="main" class="main"><section class="profile-hero glass"><div class="avatar" aria-hidden="true">Z</div><div><p class="eyebrow">WELCOME TO YOUR SPACE</p><h1 id="profileName">Your Profile</h1><p class="muted" id="profileEmail">Loading your account…</p><p class="muted small" id="joined"></p></div><a class="btn ghost profile-settings-link" href="/profile/settings">Settings</a></section>
 <section id="routeContent" aria-live="polite"><div class="loading">Loading your Zorvi profile…</div></section><p class="footnote">Your watch history is private to your account. Embedded players can save the episode you opened. Exact playback position requires a player that reports it.</p></main></div>
 <script>'use strict';
@@ -128,14 +138,30 @@
     area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.','',route.endsWith('/continue')?'continue':'progress'));
   }
   function settingsView(){
-    area.append(header(...label[route]));const form=elt('form','settings-form glass');
+    area.append(header(...label[route]));
+    // Account & Appearance have their own accessible, persistent tabs.
+    // Using a hash keeps the already-supported /profile/settings server route intact.
+    const tabbar=elt('div','zui-settings-tabbar');
+    tabbar.setAttribute('role','tablist');tabbar.setAttribute('aria-label','Settings sections');
+    function tab(id,title,panel){
+      const button=elt('button','',title);
+      button.type='button';button.id=id;button.setAttribute('role','tab');
+      button.setAttribute('aria-controls',panel);tabbar.append(button);return button;
+    }
+    const accountTab=tab('zuiAccountTab','⚙ Account','zuiAccountPane');
+    const appearanceTab=tab('zuiAppearanceTab','✧ Appearance','zuiAppearancePane');
+    const accountPane=elt('div');accountPane.id='zuiAccountPane';accountPane.setAttribute('role','tabpanel');accountPane.setAttribute('aria-labelledby',accountTab.id);
+    const appearancePane=elt('div');appearancePane.id='zuiAppearancePane';appearancePane.setAttribute('role','tabpanel');appearancePane.setAttribute('aria-labelledby',appearanceTab.id);
+    area.append(tabbar,accountPane,appearancePane);
+
+    // Existing account settings and notifications stay exactly in Account.
+    const form=elt('form','settings-form glass');
     const labelName=elt('label','','Display name');labelName.htmlFor='displayName';const name=elt('input');name.type='text';name.id='displayName';name.maxLength=40;name.value=settings.display_name||'';form.append(labelName,name);
     const toggles=[['autoplay_next','Automatically play the next episode'],['reduced_motion','Reduce animations']];const elements={};
     for(const [key,title] of toggles){const label=elt('label','check');const check=elt('input');check.type='checkbox';check.checked=Boolean(settings[key]);label.append(check,elt('span','',title));form.append(label);elements[key]=check;}
     const submit=elt('button','btn','Save settings');submit.type='submit';const status=elt('p','form-message');status.setAttribute('role','status');form.append(submit,status);
     form.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;status.textContent='Saving…';try{const result=await api('/api/profile/settings',{method:'PUT',body:JSON.stringify({display_name:name.value,autoplay_next:elements.autoplay_next.checked,reduced_motion:elements.reduced_motion.checked})});status.textContent='Settings saved';settings=result.settings;document.documentElement.classList.toggle('reduce-motion',Boolean(settings.reduced_motion)); $('profileName').textContent=settings.display_name||profile.email.split('@')[0];}catch(e){status.textContent=e.message;}finally{submit.disabled=false;}});
-
-area.append(form);
+    accountPane.append(form);
     const notifyBox = elt('section','settings-form glass');
     notifyBox.style.marginTop='20px';
     notifyBox.append(elt('h3','','Episode notifications'),elt('p','muted','New episode alerts appear in the Zorvi notification bell. Weekly emails are optional.'));
@@ -143,7 +169,7 @@ area.append(form);
     const notifyToggle=elt('input');notifyToggle.type='checkbox';notifyToggle.disabled=true;
     notifyLabel.append(notifyToggle,elt('span','','Email me one weekly episode roundup'));
     const notifyStatus=elt('p','form-message');notifyStatus.setAttribute('role','status');
-    notifyBox.append(notifyLabel,notifyStatus);area.append(notifyBox);
+    notifyBox.append(notifyLabel,notifyStatus);accountPane.append(notifyBox);
     api('/api/notifications/preferences').then(result=>{
       notifyToggle.checked=Boolean(result.preferences.email_weekly);
       notifyToggle.disabled=!result.preferences.email_available;
@@ -157,20 +183,50 @@ area.append(form);
       }catch(e){notifyToggle.checked=!notifyToggle.checked;notifyStatus.textContent=e.message;}
       finally{notifyToggle.disabled=false;}
     });
-// Appearance Studio: profile-aware account settings and live, contrast-safe preview.
-    const appearance=elt('section','zui-studio');
-    area.append(appearance);
-    if(window.ZorviAppearance && typeof window.ZorviAppearance.mountSettings==='function') {
-      window.ZorviAppearance.mountSettings(appearance,{userId:profile.id});
-    } else {
-      appearance.textContent='Appearance editor could not load. Refresh this page to try again.';
-    }
-const security=elt('a','btn ghost','Change account password');
+    const security=elt('a','btn ghost','Change account password');
+    security.href='/profile/security';security.style.display='inline-block';security.style.marginTop='18px';accountPane.append(security);
 
-    security.href='/profile/security';
-    security.style.display='inline-block';
-    security.style.marginTop='18px';
-    area.append(security);
+    // The existing Appearance Studio is mounted only inside the Appearance tab.
+    // Keep its saved presets, color picker, contrast safeguards and API unchanged.
+    let appearanceMounted=false;
+    function mountAppearance(){
+      if(appearanceMounted)return;
+      appearanceMounted=true;
+      const appearance=elt('section','zui-studio');
+      appearancePane.append(appearance);
+      if(window.ZorviAppearance && typeof window.ZorviAppearance.mountSettings==='function') {
+        window.ZorviAppearance.mountSettings(appearance,{userId:profile.id});
+      } else {
+        appearance.textContent='Appearance editor could not load. Refresh this page to try again.';
+      }
+    }
+    function activateTab(which){
+      const isAppearance=which==='appearance';
+      accountTab.setAttribute('aria-selected',String(!isAppearance));accountTab.tabIndex=isAppearance?-1:0;
+      appearanceTab.setAttribute('aria-selected',String(isAppearance));appearanceTab.tabIndex=isAppearance?0:-1;
+      accountPane.hidden=isAppearance;appearancePane.hidden=!isAppearance;
+      // Both links share /profile/settings; only the visible tab should appear selected.
+      for(const navLink of document.querySelectorAll('#profileNavigation a[data-route]')){
+        if(navLink.dataset.route==='/profile/settings'||navLink.dataset.route==='/profile/settings#appearance'){
+          const selected=navLink.dataset.route===(isAppearance?'/profile/settings#appearance':'/profile/settings');
+          navLink.classList.toggle('active',selected);
+          if(selected)navLink.setAttribute('aria-current','page');else navLink.removeAttribute('aria-current');
+        }
+      }
+      if(isAppearance)mountAppearance();
+    }
+    function activeFromUrl(){activateTab(location.hash.toLowerCase()==='#appearance'?'appearance':'account');}
+    accountTab.addEventListener('click',()=>{if(location.hash!=='#account')location.hash='account';else activeFromUrl();});
+    appearanceTab.addEventListener('click',()=>{if(location.hash!=='#appearance')location.hash='appearance';else activeFromUrl();});
+    tabbar.addEventListener('keydown',event=>{
+      if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
+      const tabs=[accountTab,appearanceTab],current=tabs.indexOf(document.activeElement);
+      if(current<0)return;event.preventDefault();
+      const next=event.key==='Home'?0:event.key==='End'?1:event.key==='ArrowRight'?(current+1)%2:(current+1)%2;
+      tabs[next].click();tabs[next].focus();
+    });
+    window.addEventListener('hashchange',activeFromUrl);
+    activeFromUrl();
   }
   async function reloadHistory() {
     history = (await api('/api/progress')).results || [];

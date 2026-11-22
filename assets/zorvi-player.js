@@ -595,7 +595,7 @@
     const ticket=++sourcePolicyTicket;
     const selected=mediaId,selectedSeason=season,selectedEpisode=episode;
     blockedProviders=new Set();
-    const match=/^(movie|tv)-([1-9]\\d{0,9})$/.exec(selected||'');
+    const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(selected||'');
     if(!match)return;
     const params=new URLSearchParams({
       media_type:match[1],media_id:match[2],

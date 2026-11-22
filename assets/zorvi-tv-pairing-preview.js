@@ -37,7 +37,7 @@
     .tv-pair-form button:focus{outline:4px solid #fff;outline-offset:2px}
     .tv-pair-form .tv-pair-alternative{background:#291e3c}
     .tv-pair-form p{font-size:13px;color:#c9bad9;line-height:1.4;margin:0}
-    .tv-pair-direct .tv-pair-qrframe,.tv-pair-direct .tv-pair-qr-caption,
+    /* Always keep the pairing QR visible, including while the TV form is open. */
     .tv-pair-direct #tvPairPhoneInstructions,.tv-pair-direct #tvPairCode,
     .tv-pair-direct .tv-pair-expiry,.tv-pair-direct .tv-pair-step{display:none!important}
     .tv-pair-direct .tv-pair-panel{max-width:990px}
@@ -79,7 +79,12 @@
   panel.querySelector('.tv-pair-right').appendChild(form);
   const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
   const byPhone = $('tvPairByPhone');
-  qr.src = '/assets/zorvi-tv-preview-qr.png';
+  qr.src = '/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1';
+  qr.loading = 'eager';
+  qr.addEventListener('error', () => {
+    qrCaption.textContent = 'Open zorvi.onrender.com/tv/activate on your phone';
+    message('QR image unavailable. Enter the address shown and use the code displayed on your TV.');
+  });
   const help = document.createElement('p');
   help.className = 'tv-pair-help';
   help.textContent = 'Remote: ↑ ↓ ← → move · OK select · Back to phone pairing';
@@ -154,7 +159,7 @@
     } else {
       signup.setAttribute('aria-pressed', 'false');
       signin.setAttribute('aria-pressed', 'false');
-      qr.src = '/assets/zorvi-tv-preview-qr.png';
+      qr.src = '/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1';
       qr.alt = 'Scan with your phone to activate Zorvi TV';
       qrCaption.textContent = 'Scan with your phone camera';
       phoneText.textContent = 'Sign in or register on your phone, then visit zorvi.onrender.com/tv/activate and enter this code.';

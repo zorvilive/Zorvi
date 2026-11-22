@@ -59,6 +59,20 @@
       <a href="/help">Help Center</a>
     </div>`;
 
+  // Keep mobile More useful during the onrender preview; normal live menu is unchanged.
+  if (location.hostname.toLowerCase() === 'zorvi.onrender.com') {
+    const links = more.querySelector('.zorvi-mobile-more-links');
+    const anchor = links?.firstElementChild;
+    if (anchor) {
+      const appLink = document.createElement('a');
+      appLink.href = '/get-app'; appLink.textContent = '✦ Get Zorvi App';
+      const updatesLink = document.createElement('a');
+      updatesLink.href = '/updates'; updatesLink.textContent = '✦ Recent Updates';
+      links.insertBefore(appLink, anchor);
+      links.insertBefore(updatesLink, appLink);
+    }
+  }
+
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
   function openMore() {

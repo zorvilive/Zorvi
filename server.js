@@ -660,6 +660,17 @@ if (!process.env.DATABASE_URL) {
   app.get('/zorvi-sw.js', (req, res) => {
     res.set('Cache-Control', 'no-cache').sendFile(page('zorvi-sw.js'));
   });
+  // Two opt-in preview pages. They do not change routes or the UI on zorvi.live.
+  const renderPreviewOnly = req =>
+    String(req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
+  app.get('/updates', (req, res) => {
+    if (!renderPreviewOnly(req)) return res.status(404).end();
+    res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-updates.html'));
+  });
+  app.get('/get-app', (req, res) => {
+    if (!renderPreviewOnly(req)) return res.status(404).end();
+    res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-get-app.html'));
+  });
   app.get('/', (req, res) => res.sendFile(page('index.html')));
   app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));

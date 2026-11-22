@@ -1,3 +1,38 @@
-/* Zorvi TV download navigation — never mislabel an incompatible package as a one-click installer. */
-(function(){'use strict';var path='/assets/tv.html';function go(e){if(e&&e.preventDefault)e.preventDefault();window.location.href=path;}function attach(){var btn=document.getElementById('tvShortcutOpen');if(!btn){var header=document.querySelector('.topbar .header-actions');if(header){btn=document.createElement('button');btn.type='button';btn.className='ztd-launch';btn.textContent='Get TV App';header.insertBefore(btn,header.firstChild);}}if(btn){btn.removeAttribute('aria-haspopup');btn.removeAttribute('aria-controls');btn.setAttribute('aria-label','TV downloads and installation guide');btn.addEventListener('click',go);}var extra=document.querySelectorAll('[data-zorvi-tv-install]');for(var i=0;i<extra.length;i++)extra[i].addEventListener('click',go);var force=/(?:^|[?&])(?:tv-download|downloads)=1(?:&|$)/.test(window.location.search);if(force)window.location.replace(path);}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach);else attach();})();
+/* TV install navigation. Render preview swaps the header slot for Recent Updates. */
+(function () {
+  'use strict';
+  var preview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  var target = preview ? '/updates' : '/assets/tv.html';
+  var installTarget = preview ? '/get-app' : '/assets/tv.html';
+  function navigate(event, url) {
+    if (event && event.preventDefault) event.preventDefault();
+    window.location.href = url;
+  }
+  function attach() {
+    var btn = document.getElementById('tvShortcutOpen');
+    if (!btn) {
+      var header = document.querySelector('.topbar .header-actions');
+      if (header) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ztd-launch' + (preview ? ' ztd-updates-launch' : '');
+        if (preview) btn.innerHTML = '<span aria-hidden="true">✦</span> <span>Recent Updates</span><span class="ztd-updates-new">NEW</span>';
+        else btn.textContent = 'Get TV App';
+        header.insertBefore(btn, header.firstChild);
+      }
+    }
+    if (btn) {
+      btn.removeAttribute('aria-haspopup');
+      btn.removeAttribute('aria-controls');
+      btn.setAttribute('aria-label',preview ? 'Recent Zorvi updates' : 'TV downloads and installation guide');
+      btn.addEventListener('click',function(event){navigate(event,target);});
+    }
+    var extra = document.querySelectorAll('[data-zorvi-tv-install]');
+    for(var i=0;i<extra.length;i++)
+      extra[i].addEventListener('click',function(event){navigate(event,installTarget);});
+    var force=/(?:^|[?&])(?:tv-download|downloads)=1(?:&|$)/.test(location.search);
+    if(force) window.location.replace(installTarget);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',attach);
+  else attach();
+})();

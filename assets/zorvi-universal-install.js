@@ -1,6 +1,20 @@
 /* Public Zorvi "Get App" device guide. Works alongside existing mobile PWA install prompt. */
 (function () {
   'use strict';
+  // Render-only experiment: one simple install page instead of two competing dialogs.
+  // Live Zorvi keeps its current Get App pop-up.
+  if (location.hostname.toLowerCase() === 'zorvi.onrender.com') {
+    var previewHeader = document.querySelector('.topbar .header-actions');
+    if (!previewHeader) return;
+    var previewButton = document.createElement('button');
+    previewButton.type = 'button';
+    previewButton.className = 'z-universal-install-trigger';
+    previewButton.innerHTML = '<span aria-hidden="true">✦</span> <span class="z-get-app-full">Get App</span><span class="z-get-app-short">App</span>';
+    previewButton.setAttribute('aria-label','Get the Zorvi app for your device');
+    previewButton.addEventListener('click', function () { location.href = '/get-app'; });
+    previewHeader.insertBefore(previewButton, previewHeader.firstChild);
+    return;
+  }
   var ua = navigator.userAgent || '';
   var appleMobile = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var android = /Android/i.test(ua) && !/TV/i.test(ua);

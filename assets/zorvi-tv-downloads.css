@@ -1,1 +1,6 @@
 .ztd-launch{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(115deg,#6539a8,#352044);border:1px solid #946dc2;border-radius:999px;color:#f6edff;padding:9px 15px;white-space:nowrap;font:750 13px/1.3 system-ui;cursor:pointer}.ztd-launch:focus-visible{outline:3px solid white;outline-offset:3px}@media(max-width:760px){.ztd-launch{padding:9px 12px;font-size:12px}}
+/* Render-only replacement button; the production Get TV App is unaffected. */
+.ztd-launch.ztd-updates-launch{display:inline-flex;gap:7px;align-items:center;justify-content:center;border-color:#e3b572a1;color:#fff1db;background:linear-gradient(125deg,#624375,#38253f 62%,#362d45);box-shadow:0 0 15px #d5a65b35,inset 0 1px #fff2d51b;transition:filter .18s,box-shadow .18s}
+.ztd-launch.ztd-updates-launch:hover{filter:brightness(1.12);box-shadow:0 0 21px #e9bf735c}
+.ztd-updates-new{font:850 9px/1 system-ui,sans-serif;padding:5px 6px;border-radius:99px;color:#261c22;background:#f4d08e;letter-spacing:.05em}
+@media(max-width:1000px){.ztd-updates-new{display:none}.ztd-launch.ztd-updates-launch{gap:5px;padding:8px 10px;font-size:11px}}

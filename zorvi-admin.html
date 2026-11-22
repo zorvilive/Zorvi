@@ -165,10 +165,10 @@
     </section>
   </div>
 </section>
-<section id="requestsPage" hidden aria-label="Requested movies and series">
+<section id="requestsPage" hidden aria-label="Requested movies, series and features">
   <div class="panel request-panel">
     <div class="panel-heading request-heading">
-      <div><div class="small-kicker">COMMUNITY REQUESTS</div><h2>Title requests</h2><p>Movies and series your members would love to see on Zorvi.</p></div>
+      <div><div class="small-kicker">COMMUNITY REQUESTS</div><h2>Title requests</h2><p>Movies, TV series, and website features your members would like to see on Zorvi.</p></div>
       <div class="request-tools"><label for="requestStatus">Show</label>
         <select id="requestStatus" aria-label="Filter title requests"><option value="pending">Pending</option><option value="planned">Planned</option><option value="added">Added</option><option value="declined">Declined</option><option value="all">All requests</option></select>
       </div>
@@ -264,7 +264,7 @@
       for(const item of items){
         const card=el('article','request-item');
         const details=el('div');
-        details.append(el('span','request-type',item.media_type==='tv'?'TV series':'Movie'));
+        details.append(el('span','request-type',item.media_type==='feature'?'Feature request':item.media_type==='tv'?'TV series':'Movie'));
         details.append(el('h3','',`${item.title}${item.release_year?' ('+item.release_year+')':''}`));
         details.append(el('div','request-meta',`From ${item.requester_email||'Deleted account'} · ${dateText(item.created_at)}`));
         if(item.note)details.append(el('p','request-note',item.note));
@@ -626,7 +626,7 @@
     state.tab=tab;
     $('overviewPage').hidden=tab!=='overview';$('usersPage').hidden=tab!=='users';$('requestsPage').hidden=tab!=='requests';$('playbackPage').hidden=tab!=='playback';$('homepagePage').hidden=tab!=='homepage';
     $('pageTitle').innerHTML=tab==='overview'?'Control room<em>.</em>':tab==='users'?'Your community<em>.</em>':tab==='playback'?'Playback health<em>.</em>':tab==='homepage'?'Homepage editor<em>.</em>':'Title requests<em>.</em>';
-    $('pageSubtitle').textContent=tab==='overview'?'Your audience at a glance: accounts, guest visitors and activity.':tab==='users'?'Registered members and anonymous guests, with separate account-only statistics.':tab==='playback'?'Confirmed starts, provider errors and viewer recovery for the last 7 or 30 days.':tab==='homepage'?'Control your curated collections and choose featured titles.':'Review the movies and TV series your viewers want to see.';
+    $('pageSubtitle').textContent=tab==='overview'?'Your audience at a glance: accounts, guest visitors and activity.':tab==='users'?'Registered members and anonymous guests, with separate account-only statistics.':tab==='playback'?'Confirmed starts, provider errors and viewer recovery for the last 7 or 30 days.':tab==='homepage'?'Control your curated collections and choose featured titles.':'Review the movie, TV series and website feature requests from members.';
     $('breadcrumb').textContent=tab==='overview'?'OVERVIEW':tab==='users'?'USERS':tab==='playback'?'PLAYBACK':tab==='homepage'?'HOMEPAGE':'REQUESTS';
     document.querySelectorAll('[data-tab]').forEach(button=>{
       const selected=button.dataset.tab===tab;

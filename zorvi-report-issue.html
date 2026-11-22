@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0a0b1b">
+<title>Zorvi · Help & Report Center (Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080a19;--line:#ba9cec45;--text:#f6f1ff;--muted:#b4abce}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#5f3ca947,transparent 40%),radial-gradient(circle at 0% 100%,#19486339,transparent 40%),var(--bg);color:var(--text);font:14px/1.6 'DM Sans',system-ui,sans-serif}
+main{width:min(1100px,100%);margin:auto;padding:28px 20px 70px}a{color:#c7afff;text-decoration:none}a:hover{text-decoration:underline}
+.header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 25px}
+.brand{font:800 23px Outfit,sans-serif;letter-spacing:.17em;color:#f6e7ff}.brand i{color:#86e5d7;font-style:normal}
+.hero{border:1px solid var(--line);background:linear-gradient(120deg,#261a41,#14182c);border-radius:23px;padding:30px 35px;margin-bottom:17px}
+small.eyebrow{font-size:10px;font-weight:800;letter-spacing:.2em;color:#9be9d7}.hero h1{font:800 clamp(30px,4vw,45px) Outfit,sans-serif;margin:7px 0 8px;letter-spacing:-.04em}.hero p{margin:0;color:#c0b3d1;max-width:700px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.panel{min-width:0;border:1px solid var(--line);background:#141626e8;padding:25px;border-radius:18px}.panel h2{font:800 21px Outfit,sans-serif;margin:0 0 7px}.panel>p{color:#aaa2be;font-size:12px;margin:0 0 20px}
+form{display:grid;gap:14px}label{display:grid;gap:6px;font-size:11px;font-weight:800;color:#c6b6e5}input,select,textarea{font:inherit;background:#090d21;color:white;border:1px solid #b29cdd87;border-radius:10px;min-height:45px;padding:12px;width:100%;outline:none}textarea{min-height:135px;resize:vertical}
+button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradient(115deg,#dac6ff,#b7a0ff,#8be7dd);color:#21143a;border:0;border-radius:10px;padding:12px 17px;min-height:43px}button:disabled{opacity:.5}
+.status{border-radius:10px;padding:10px 14px;border:1px solid #ab8cce8f;background:#33264f;color:#eee0ff;min-height:44px;margin:15px 0}.status[hidden]{display:none}
+.ticket{padding:14px;border:1px solid #a291c34c;background:#241e3b7b;border-radius:12px;display:grid;gap:5px;margin-bottom:10px}
+.ticket h3{font-size:13px;margin:0}.ticket p{margin:0;color:#bbb1d0;font-size:11px}.ticket button{justify-self:start;padding:8px 13px;min-height:33px}
+.thread{display:grid;gap:9px;margin:15px 0}.message{padding:12px;border:1px solid #b3a2d33c;border-radius:10px;background:#29243a}.message.staff{background:#1f364064;border-color:#71bcb66e}.message strong{font-size:11px}.message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:4px 0}.note{margin-top:18px;padding:14px;border:1px solid #a99a6d54;background:#554b2b25;border-radius:10px;color:#d8cbb0;font-size:11px}
+[hidden]{display:none!important}:focus-visible{outline:2px solid #8be7dd;outline-offset:3px}
+@media(max-width:780px){.two{grid-template-columns:1fr}.hero,.panel{padding:20px 17px}}
+</style>
+</head><body>
+<main>
+<div class="header"><a class="brand" href="/">✦ ZORVI<i>.</i></a><a href="/help">← Back to Help</a></div>
+<section class="hero"><small class="eyebrow">ZORVI MEMBER SUPPORT · PREVIEW</small>
+<h1>We're here to help<span style="color:#c5abff">.</span></h1>
+<p>Found a broken movie, playback issue, account problem or community concern? Send it to the team and follow your report here. This is the OnRender test version.</p></section>
+<div id="reportStatus" class="status" role="status" aria-live="polite" hidden></div>
+<div class="two">
+<section class="panel"><h2>Report an issue</h2><p>Include enough detail for our staff to investigate. No need to share passwords or payment information.</p>
+<form id="reportForm">
+<label>What do you need help with?<select name="type" required><option value="repair">A movie or episode is broken</option><option value="playback">Playback or a streaming server</option><option value="support">Account or general help</option><option value="community">Community or Watch Together concern</option></select></label>
+<label>Short summary<input name="title" required minlength="3" maxlength="160" placeholder="What went wrong?"></label>
+<label>Describe the issue<textarea name="description" required minlength="8" maxlength="2500" placeholder="Which film, episode, device, or screen? What did you expect to happen?"></textarea></label>
+<button type="submit">Send report to Zorvi staff</button>
+</form>
+<div class="note">For your privacy, don't enter passwords or sensitive personal information. Sign in to your Zorvi account to send and track a report.</div>
+</section>
+<section class="panel"><h2>Your reports</h2><p>Updates from the team appear here. You can reply while a ticket is still open.</p>
+<div id="reportList">Loading your reports…</div>
+<div id="reportDetail" hidden>
+<hr style="border:0;border-top:1px solid #d9b9ff29;margin:17px 0">
+<h3 id="detailTitle"></h3><p id="detailStatus"></p><div id="reportThread" class="thread"></div>
+<form id="memberReplyForm"><label>Reply to the Zorvi team<textarea name="body" rows="3" minlength="1" maxlength="1200" required placeholder="Add helpful details or answer our team's questions…"></textarea></label><button type="submit">Send reply</button></form>
+</div>
+</section></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  if(location.hostname!=='zorvi.onrender.com')return;
+  const $=id=>document.getElementById(id);let current=null;
+  const say=(msg,fail=false)=>{const el=$('reportStatus');el.textContent=msg;el.hidden=false;el.style.borderColor=fail?'#dc849f':'#9bcaba'};
+  const el=(tag,content)=>{const a=document.createElement(tag);if(content!==undefined)a.textContent=String(content);return a};
+  async function api(path,method='GET',body=null){
+    const r=await fetch(path,{method,credentials:'same-origin',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},
+      body:body?JSON.stringify(body):undefined});
+    const data=await r.json().catch(()=>({}));
+    if(r.status===401){say('Sign in to send and view reports. Opening your sign-in page…',true);
+      location.href='/login?return=%2Freport-issue';throw Error('Sign-in needed')}
+    if(!r.ok)throw Error(data.error||'Unable to complete this request');
+    return data;
+  }
+  async function load(){
+    const r=await api('/api/staff/my-reports');const list=$('reportList');list.replaceChildren();
+    if(!r.reports?.length){list.append(el('p','No reports yet. New tickets you submit will appear here.'));return}
+    for(const item of r.reports){
+      const card=el('article');card.className='ticket';
+      card.append(el('h3','#'+item.id+' · '+item.title),el('p','Status: '+item.status+' · '+item.staff_replies+' staff replies'));
+      const b=el('button','Read conversation');b.type='button';
+      b.addEventListener('click',()=>openReport(item.id).catch(e=>say(e.message,true)));
+      card.append(b);list.append(card);
+    }
+  }
+  async function openReport(id){
+    const r=await api('/api/staff/my-reports/'+id);current=id;
+    $('reportDetail').hidden=false;$('detailTitle').textContent='#'+id+' · '+r.case.title;
+    $('detailStatus').textContent='Status: '+r.case.status+' · Submitted '+new Date(r.case.created_at).toLocaleDateString();
+    $('memberReplyForm').hidden=r.case.status==='closed';
+    const thread=$('reportThread');thread.replaceChildren();
+    if(!r.messages.length)thread.append(el('p','The team has not replied yet.'));
+    for(const message of r.messages){
+      const box=el('article');box.className='message'+(message.sender_kind==='staff'?' staff':'');
+      box.append(el('strong',message.sender_kind==='staff'?'Zorvi staff':'You'),el('p',message.body));
+      thread.append(box);
+    }
+  }
+  $('reportForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=event.currentTarget;if(!form.reportValidity())return;
+    const btn=form.querySelector('button');btn.disabled=true;
+    try{const r=await api('/api/staff/report','POST',Object.fromEntries(new FormData(form)));
+      say('Report #'+r.reference+' sent. Staff can now review and reply.');form.reset();await load();await openReport(r.reference)}
+    catch(e){say(e.message,true)}finally{btn.disabled=false}
+  });
+  $('memberReplyForm').addEventListener('submit',async event=>{
+    event.preventDefault();if(!current)return;const form=event.currentTarget,btn=form.querySelector('button');btn.disabled=true;
+    try{await api('/api/staff/my-reports/'+current+'/reply','POST',{body:form.elements.body.value});
+      form.reset();await openReport(current);say('Your reply was sent to the team.')}
+    catch(e){say(e.message,true)}finally{btn.disabled=false}
+  });
+  load().catch(e=>say(e.message,true));
+})();
+</script>
+</body></html>

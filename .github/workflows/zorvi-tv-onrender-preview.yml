@@ -80,7 +80,7 @@ jobs:
           unset ZORVI_TV_STORE_PASSWORD
           "$buildtools/apksigner" verify --min-sdk-version 26 --verbose --print-certs release/Zorvi-TV.apk
           "$buildtools/aapt" dump badging release/Zorvi-TV.apk | grep "application-label:'Zorvi TV'"
-          "$buildtools/aapt" dump badging release/Zorvi-TV.apk | grep "package: name='com.zorvi.tv.official' versionCode='5'"
+          "$buildtools/aapt" dump badging release/Zorvi-TV.apk | grep "package: name='com.zorvi.tv.official' versionCode='6'"
           unzip -t release/Zorvi-TV.apk | tail -1
           unzip -Z -1 release/Zorvi-TV.apk | grep -F 'lib/armeabi-v7a/libxul.so'
           unzip -Z -1 release/Zorvi-TV.apk | grep -F 'lib/armeabi-v7a/libgkcodecs.so'

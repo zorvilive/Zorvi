@@ -54,7 +54,7 @@ function setup(){
 const owner={id:42,email:'owner@example.test'};
 const staff={id:9,email:'staff@example.test'};
 const member={id:18,email:'member@example.test'};
-test('Staff Center registers all 24 stage-only operations plus member inbox',()=>{
+test('Staff Center registers stage-only tasks, reports and member inbox',()=>{
   const s=setup();
   for(const [method,path] of [
     ['get','/staff'],['get','/report-issue'],
@@ -64,9 +64,7 @@ test('Staff Center registers all 24 stage-only operations plus member inbox',()=
     ['post','/api/staff/cases/:id/notes'],['post','/api/staff/cases/:id/reply'],
     ['get','/api/staff/requests'],['post','/api/staff/requests/:id/track'],
     ['get','/api/staff/team'],['put','/api/staff/team/:id/role'],
-    ['get','/api/staff/playback'],['get','/api/staff/announcements'],
-    ['post','/api/staff/announcements'],['patch','/api/staff/announcements/:id'],
-    ['get','/api/staff/audit'],['post','/api/staff/report'],
+    ['get','/api/staff/playback'],['get','/api/staff/audit'],['post','/api/staff/report'],
     ['get','/api/staff/my-reports'],['get','/api/staff/my-reports/:id'],
     ['post','/api/staff/my-reports/:id/reply']])s.routes.find(x=>x.verb===method&&x.path===path)||assert.fail('Missing '+method+' '+path);
 });
@@ -146,4 +144,30 @@ test('New database objects are additive and do not rewrite production content',a
   assert.ok(!statements.includes('DROP TABLE'));
   assert.ok(!statements.includes('UPDATE zorvi_announcement'));
   assert.ok(!statements.includes('DELETE FROM users'));
+});
+
+test('Announcement editing is not part of any Staff Center role or route', async()=>{
+  const s=setup();
+  for(const [verb,path] of [
+    ['get','/api/staff/announcements'],
+    ['post','/api/staff/announcements'],
+    ['patch','/api/staff/announcements/:id']
+  ]){
+    assert.equal(s.routes.some(r=>r.verb===verb && r.path===path),false,path+' must not exist');
+  }
+  for(const user of [owner,staff]){
+    const result=await s.run('get','/api/staff/me',{user});
+    assert.equal(result.res.statusCode,200);
+    assert.ok(!result.res.body.permissions.includes('announcements'));
+  }
+});
+test('Work queue supports member reports, team tasks and tracked requests',async()=>{
+  const s=setup();
+  const r=await s.run('get','/api/staff/cases',{user:owner,query:{
+    type:'all',status:'all',assigned:'all',origin:'member_report',page:'1'
+  }});
+  assert.equal(r.res.statusCode,200);
+  assert.ok(s.queries.some(q=>q.sql.includes('c.source_type=$6')&&q.args.includes('member_report')));
+  const bad=await s.run('get','/api/staff/cases',{user:owner,query:{origin:'bogus'}});
+  assert.equal(bad.res.statusCode,400);
 });

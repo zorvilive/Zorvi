@@ -13,9 +13,21 @@
   color: #fcf6ff;
   box-shadow: 0 8px 32px #0009;
   font: 500 14px/1.45 system-ui, sans-serif;
-  pointer-events: none;
+  pointer-events: auto;
+  transition: opacity .28s ease, transform .28s ease;
 }
 #zorvi-announcement[hidden] { display: none !important; }
+#zorvi-announcement.zann-fading { opacity: 0; transform: translateY(9px); pointer-events: none; }
+#zorvi-announcement .zann-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:2px; }
+#zorvi-announcement .zann-close {
+  flex:none; width:28px; height:28px; padding:0; border:1px solid #dbc5f077;
+  border-radius:8px; background:#ffffff12; color:#f8efff;
+  display:inline-grid; place-items:center; font:600 21px/1 system-ui,sans-serif;
+  cursor:pointer; touch-action:manipulation;
+}
+#zorvi-announcement .zann-close:hover { background:#ffffff2b; border-color:#e3c7ff; }
+#zorvi-announcement .zann-close:focus-visible { outline:2px solid #f5dbff; outline-offset:2px; }
+@media (prefers-reduced-motion: reduce) { #zorvi-announcement { transition:none; } }
 #zorvi-announcement strong { display: block; color: #e3c7ff; font-size: 12px; }
 #zorvi-announcement p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .zorvi-announcement-editor { margin-bottom: 15px; }

@@ -185,3 +185,32 @@ html.zui-founder-theme body.zorvi-browse-page > header.topbar::after{
   content:none!important;
 }
 /* Do not flatten individual navigation capsules: they retain glass styling. */
+
+
+/* Sitewide seamless web headers, retaining the original separated navigation pills.
+   Active Appearance Studio themes and Founder Edition must not tint the entire
+   outer page header into a rectangular block. Does not change page structure. */
+html:is(.zui-active,.zui-founder-theme) body :is(
+  header.topbar,header.z-header,header.zwlt-header,header.zl-header,
+  header.zr-header,header.site-nav,header.auth-header,header.top,header.party-topbar
+),
+html:is(.zui-active,.zui-founder-theme) body > header:not(.catalog-heading):not(.page-header){
+ background:transparent!important;
+ background-image:none!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ outline:none!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
+html:is(.zui-active,.zui-founder-theme) body :is(
+  header.topbar,header.z-header,header.zwlt-header,
+  header.zl-header,header.zr-header,header.site-nav,
+  header.auth-header,header.top
+)::after{content:none!important}
+/* Sticky live-navigation gently fades into the page; no solid hard edge. */
+html:is(.zui-active,.zui-founder-theme) body header.site-nav{
+ background:linear-gradient(180deg,rgba(9,12,27,.60),rgba(9,12,27,.17) 72%,transparent)!important;
+}
+/* Inner rounded controls, nav pills, dropdowns, action buttons and Founder
+   banner retain their original borders/backgrounds. */

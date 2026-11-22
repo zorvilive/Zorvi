@@ -7,7 +7,7 @@ const STATUSES = ['new','assigned','investigating','waiting','resolved','closed'
 const PRIORITIES = ['low','normal','high','urgent'];
 const ROLES = ['support','content_manager','moderator','senior_admin'];
 const ROLE_PERMISSIONS = {
-  support: ['support','playback'],
+  support: ['support','playback','repair'],
   content_manager: ['repair','playback','homepage','playlist','request'],
   moderator: ['community','support'],
   senior_admin: [...CASE_TYPES,'audit'],

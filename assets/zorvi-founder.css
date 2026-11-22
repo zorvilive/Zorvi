@@ -389,3 +389,115 @@ html.zui-founder-theme body:not(.zresp-tv){
  html.zui-founder-theme .zf-shooting-star{animation:none!important}
  html.zui-founder-theme .zf-shooting-star{display:none!important}
 }
+
+
+/* FOUNDER CINEMATIC MOTION V4 — brighter and distinctly animated,
+   scoped to .onrender Founder theme with motion and accessibility safeguards. */
+html.zui-founder-theme .zf-animated-sky{
+ opacity:1!important;overflow:hidden;isolation:isolate;
+}
+html.zui-founder-theme .zf-cosmos-canvas{
+ display:block;position:absolute;inset:0;z-index:5;
+ width:100%;height:100%;pointer-events:none;opacity:1;
+ mix-blend-mode:screen;filter:drop-shadow(0 0 2px #bba7d244);
+}
+html.zui-founder-theme .zf-animated-sky .zf-aurora{
+ mix-blend-mode:screen;filter:blur(48px);
+}
+html.zui-founder-theme .zf-aurora-gold{
+ opacity:.9!important;
+ background:conic-gradient(from 72deg at 45% 50%,transparent 0deg,
+ #c88b465e 28deg,#efc16baa 65deg,#ffe3a166 92deg,
+ transparent 148deg,transparent 218deg,
+ #9779e357 258deg,#5b86af6b 304deg,transparent 360deg)!important;
+ animation:zf4-aurora-gold 13.5s ease-in-out infinite alternate!important;
+}
+html.zui-founder-theme .zf-aurora-blue{
+ opacity:.84!important;
+ background:conic-gradient(from 40deg at 43% 52%,transparent 0deg,
+ #527eea7d 36deg,#5db9e67c 79deg,#d6a6ed7d 116deg,
+ transparent 169deg,transparent 230deg,#eabb7882 280deg,
+ transparent 349deg)!important;
+ animation:zf4-aurora-blue 17s ease-in-out infinite alternate!important;
+}
+html.zui-founder-theme .zf-aurora-violet{
+ display:block;left:-35%;top:16%;width:88vw;height:115vh;
+ opacity:.76;filter:blur(65px);
+ background:radial-gradient(ellipse at center,#4e68bd90 0%,#9b63bc65 31%,#f0b36a36 49%,transparent 73%);
+ animation:zf4-aurora-violet 15s ease-in-out infinite alternate;
+}
+.zf-cosmic-ribbon{position:absolute;z-index:1;pointer-events:none;opacity:.72;mix-blend-mode:screen}
+.zf-cosmic-ribbon-one{
+ width:150vw;height:36vh;left:-20%;top:24%;
+ background:linear-gradient(180deg,transparent 4%,#efd4950b 25%,#f2b95e36 46%,#b5a4f72c 59%,transparent 95%);
+ filter:blur(43px);transform:rotate(-19deg);
+ animation:zf4-ribbon-one 12s ease-in-out infinite alternate;
+}
+.zf-cosmic-ribbon-two{
+ width:150vw;height:28vh;left:-27%;top:59%;
+ background:linear-gradient(180deg,transparent 3%,#6eabf111 31%,#b4c5fa38 50%,#efcd9560 67%,transparent 96%);
+ filter:blur(37px);transform:rotate(16deg);
+ animation:zf4-ribbon-two 16s ease-in-out infinite alternate;
+}
+html.zui-founder-theme .zf-stars-near{
+ animation:zf-stars-drift 27s linear infinite,zf-stars-glitter 3.5s ease-in-out infinite alternate!important;
+}
+html.zui-founder-theme .zf-stars-far{
+ animation:zf-stars-drift-reverse 40s linear infinite,zf-stars-glitter-far 5s ease-in-out infinite alternate!important;
+}
+html.zui-founder-theme .zf-shooting-star-one{animation-duration:11s!important}
+html.zui-founder-theme .zf-shooting-star-two{animation-duration:15s!important}
+html.zui-founder-theme body:not(.zresp-tv){
+ animation:zf-body-drift 21s ease-in-out infinite alternate!important;
+}
+html.zui-founder-theme .zf-brand-sigil{animation:zf4-logo-float 3.4s ease-in-out infinite alternate}
+html.zui-founder-theme .zf-brand-ring-outer{animation-duration:6.5s!important}
+html.zui-founder-theme .zf-brand-ring-inner{animation-duration:10s!important}
+html.zui-founder-theme .zf-brand-star{animation-duration:2.4s!important}
+html.zui-founder-theme .zf-brand-lettering strong{
+ background:linear-gradient(105deg,#fff1c9 10%,#e7ad52 34%,#fffefa 48%,#e7ad52 63%,#fff1c9 89%);
+ background-size:280% 100%;
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+ animation:zf4-lettershine 5s linear infinite;
+}
+@keyframes zf4-aurora-gold{
+ from{transform:translate3d(-19%,-9%,0) rotate(-21deg) scale(.87)}
+ to{transform:translate3d(15%,17%,0) rotate(43deg) scale(1.24)}
+}
+@keyframes zf4-aurora-blue{
+ from{transform:translate3d(16%,14%,0) rotate(27deg) scale(1.19)}
+ to{transform:translate3d(-17%,-19%,0) rotate(-27deg) scale(.92)}
+}
+@keyframes zf4-aurora-violet{
+ from{transform:translate3d(-12%,-10%,0) rotate(-17deg) scale(.83)}
+ to{transform:translate3d(23%,18%,0) rotate(24deg) scale(1.18)}
+}
+@keyframes zf4-ribbon-one{
+ from{transform:translate3d(-13%,0,0) rotate(-25deg);opacity:.36}
+ to{transform:translate3d(15%,18%,0) rotate(-10deg);opacity:.88}
+}
+@keyframes zf4-ribbon-two{
+ from{transform:translate3d(16%,8%,0) rotate(20deg);opacity:.76}
+ to{transform:translate3d(-15%,-13%,0) rotate(9deg);opacity:.26}
+}
+@keyframes zf4-logo-float{
+ from{transform:translateY(-2px);filter:drop-shadow(0 0 4px #e6b56e78)}
+ to{transform:translateY(2px);filter:drop-shadow(0 0 15px #eccc8aee)}
+}
+@keyframes zf4-lettershine{from{background-position:180% 0}to{background-position:-150% 0}}
+@media(max-width:760px){
+ html.zui-founder-theme .zf-aurora-violet{filter:blur(40px);opacity:.43}
+ html.zui-founder-theme .zf-cosmic-ribbon{filter:blur(23px);opacity:.4}
+ html.zui-founder-theme .zf-animated-sky .zf-aurora{filter:blur(32px)}
+ html.zui-founder-theme .zf-cosmos-canvas{opacity:.86}
+}
+@media(prefers-reduced-motion:reduce){
+ html.zui-founder-theme body:not(.zresp-tv){animation:none!important}
+ html.zui-founder-theme .zf-animated-sky .zf-aurora,
+ html.zui-founder-theme .zf-cosmic-ribbon,
+ html.zui-founder-theme .zf-stars,
+ html.zui-founder-theme .zf-shooting-star,
+ html.zui-founder-theme .zf-brand-sigil,
+ html.zui-founder-theme .zf-brand-lettering strong{animation:none!important}
+ html.zui-founder-theme .zf-cosmos-canvas{display:none!important}
+}

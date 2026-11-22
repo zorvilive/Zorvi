@@ -1,0 +1,123 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {JSDOM}=require('jsdom');
+const html=fs.readFileSync('zorvi-staff.html','utf8');
+const client=fs.readFileSync('assets/zorvi-staff.js','utf8');
+const reportHtml=fs.readFileSync('zorvi-report-issue.html','utf8');
+const item={
+  id:'52',type:'support',title:'Account login on Fire TV',
+  description:'Login form is missing the keyboard.',
+  status:'new',priority:'high',source_type:'member_report',source_id:null,
+  assigned_to:null,assigned_email:null,reporter_email:'member@example.test',
+  created_by_email:null,resolution:'',created_at:1795380000000,updated_at:1795380000000,due_at:null
+};
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function mockPage(pageHtml,url,script){
+  const dom=new JSDOM(pageHtml,{url,runScripts:'outside-only',pretendToBeVisual:true});
+  const calls=[],w=dom.window;
+  if(!w.AbortSignal.timeout)w.AbortSignal.timeout=()=>undefined;
+  w.confirm=()=>true;
+  w.fetch=async(raw,options={})=>{
+    const path=String(raw),method=options.method||'GET';
+    calls.push({path,method,body:options.body?JSON.parse(options.body):null});
+    let body={},status=200;
+    if(path==='/api/staff/me'){
+      body={role:'owner',owner:true,permissions:['repair','support','playback','community','homepage','playlist','request','general','announcements','audit','team']};
+    } else if(path==='/api/staff/dashboard'){
+      body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[item],overdue:1,pending_requests:4};
+    } else if(path.startsWith('/api/staff/cases?')){
+      body={cases:[item],page:1,pages:1,total:1};
+    } else if(path==='/api/staff/cases'&&method==='POST'){
+      body={ok:true,id:'52'};
+    } else if(path==='/api/staff/cases/52'&&method==='GET'){
+      body={case:item,notes:[{id:'1',author:'staff@example.test',body:'Investigating this issue.',created_at:1795380000000}],
+        messages:[{id:'1',sender_kind:'member',sender:'Member',body:'My remote cannot select login.',created_at:1795380000000}]};
+    } else if(path==='/api/staff/team'){
+      body={owner:true,roles:['support','content_manager','moderator','senior_admin'],
+        team:[{id:'42',email:'owner@example.test',role:'owner',open_cases:1},{id:'9',email:'agent@example.test',role:'support',open_cases:0}]};
+    } else if(path.startsWith('/api/staff/requests?')){
+      body={requests:[{id:'24',media_type:'tv',title:'Example series',status:'pending',note:'Season 2',created_at:1795380000000,requester_email:'member@example.test',case_id:null}],page:1,pages:1,total:1};
+    } else if(path.startsWith('/api/staff/playback?')){
+      body={providers:[{provider:'cinesrc',device:'fire_tv',attempts:5,confirmed_starts:3,provider_errors:1,reported_failures:1,retries:1}]};
+    } else if(path==='/api/staff/announcements'&&method==='GET'){
+      body={drafts:[]};
+    } else if(path==='/api/staff/audit'){
+      body={events:[{id:'1',actor_email:'owner@example.test',action:'case_created',target_id:'52',detail:'support',at_ms:1795380000000}]};
+    } else if(path==='/api/staff/my-reports'){
+      body={reports:[{id:'52',title:'Account login on Fire TV',status:'new',staff_replies:1,created_at:1795380000000}]};
+    } else if(path==='/api/staff/my-reports/52'){
+      body={case:item,messages:[{id:'1',sender_kind:'staff',body:'Please restart the app.',created_at:1795380000000}]};
+    } else if(path==='/api/staff/report'&&method==='POST'){
+      body={ok:true,reference:'52'};
+    } else if(method==='POST'||method==='PATCH'||method==='PUT'){
+      body={ok:true,id:'52'};
+    } else {
+      status=404;body={error:'Missing fixture '+path};
+    }
+    return {status,ok:status>=200&&status<300,json:async()=>body};
+  };
+  w.eval(script);
+  return {dom,w,calls};
+}
+test('Staff UI boots, paints action metrics and navigates specialist queues',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+  try{
+    await wait(70);
+    assert.equal(w.document.getElementById('metricOpen').textContent,'2');
+    assert.equal(w.document.getElementById('metricUrgent').textContent,'2');
+    assert.match(w.document.getElementById('dashboardCases').textContent,/Account login on Fire TV/);
+    assert.ok(calls.some(c=>c.path==='/api/staff/me'));
+    const button=w.document.querySelector('[data-queue="support"]');button.click();
+    await wait(30);
+    assert.equal(w.document.getElementById('caseType').value,'support');
+    assert.equal(w.document.getElementById('viewCases').hidden,false);
+    assert.match(w.document.getElementById('caseList').textContent,/Account login on Fire TV/);
+    const requests=w.document.querySelector('[data-view="requests"]');requests.click();
+    await wait(30);
+    assert.match(w.document.getElementById('requestList').textContent,/Example series/);
+    const playback=w.document.querySelector('[data-view="playback"]');playback.click();
+    await wait(30);
+    assert.match(w.document.getElementById('playbackRows').textContent,/cinesrc/);
+    const team=w.document.querySelector('[data-view="team"]');team.click();
+    await wait(30);
+    assert.match(w.document.getElementById('teamList').textContent,/agent@example.test/);
+  }finally{dom.window.close()}
+});
+test('Staff can open, create and inspect a report without raw HTML injection',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+  try{
+    await wait(60);
+    w.document.getElementById('zscNewCase').click();
+    const form=w.document.getElementById('createCaseForm');
+    form.elements.title.value='Investigate remote navigation';
+    form.elements.description.value='Test a Fire TV login issue in staging';
+    form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    await wait(80);
+    assert.ok(calls.some(c=>c.path==='/api/staff/cases'&&c.method==='POST'));
+    assert.equal(w.document.getElementById('editCasePanel').hidden,false);
+    assert.match(w.document.getElementById('caseDetails').textContent,/Login form is missing/);
+    assert.match(w.document.getElementById('caseMessages').textContent,/My remote cannot select login/);
+    assert.equal(w.document.querySelectorAll('script[src*="onrender"]').length,0);
+  }finally{dom.window.close()}
+});
+test('Live hostname never starts staff UI JavaScript',async()=>{
+  const {dom,calls}=mockPage(html,'https://zorvi.live/staff',client);
+  await wait(20);
+  assert.equal(calls.length,0);
+  dom.window.close();
+});
+test('Member report page reads only the authenticated report inbox',async()=>{
+  const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(code);
+  const {dom,w,calls}=mockPage(reportHtml,'https://zorvi.onrender.com/report-issue',code);
+  try{
+    await wait(45);
+    assert.match(w.document.getElementById('reportList').textContent,/Account login on Fire TV/);
+    assert.deepEqual(calls.map(x=>x.path),['/api/staff/my-reports']);
+    w.document.querySelector('#reportList button').click();
+    await wait(30);
+    assert.match(w.document.getElementById('reportThread').textContent,/Please restart the app/);
+  }finally{dom.window.close()}
+});

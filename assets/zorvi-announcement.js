@@ -260,10 +260,9 @@
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'data-zorvi-playback'] });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      syncVisibility();
-      void refresh();
-    }
+    // Pause the five-minute counter when the tab enters the background.
+    syncVisibility();
+    if (!document.hidden) void refresh();
   });
   window.addEventListener('pagehide', () => {
     stopCounting();

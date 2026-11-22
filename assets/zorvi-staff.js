@@ -21,6 +21,8 @@
   const st={role:'',permissions:[],view:'dashboard',casesPage:1,casesPages:1,
     requestPage:1,requestPages:1,team:[],currentCase:null,lastFocus:null,searchTimer:null,busy:false};
   const name=part=>labels[part]||part;
+  const progressName={new:'New',assigned:'Assigned',investigating:'In progress',
+    waiting:'Waiting for reply',resolved:'Done',closed:'Closed'};
   const make=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e};
   const notice=(value,error=false)=>{const e=$('zscAlert');e.textContent=value;e.hidden=false;e.classList.toggle('is-error',error);
     clearTimeout(notice.timeoutId);notice.timeoutId=setTimeout(()=>{e.hidden=true},6500)};
@@ -54,7 +56,7 @@
     content.append(make('h3','zsc-item-title',caseItem.title));
     const tags=make('div','zsc-item-meta');
     const source={member_report:'Member report',manual:'Team task',title_request:'Member request'}[caseItem.source_type]||'Task';
-    tags.append(tag(source),tag(name(caseItem.type)),tag(caseItem.status,caseItem.status),tag(caseItem.priority,caseItem.priority));
+    tags.append(tag(source),tag(name(caseItem.type)),tag(progressName[caseItem.status]||caseItem.status,caseItem.status),tag(caseItem.priority,caseItem.priority));
     content.append(tags);
     if(caseItem.description)content.append(make('p','zsc-item-description',caseItem.description.slice(0,200)+(caseItem.description.length>200?'…':'')));
     content.append(make('div','zsc-item-sub',
@@ -246,7 +248,7 @@
       $('dialogTitle').textContent='#'+c.id+' · '+c.title;
       $('caseDetails').replaceChildren();
       $('caseDetails').append(make('div','zsc-item-meta'));
-      $('caseDetails').lastChild.append(tag(name(c.type)),tag(c.status,c.status),tag(c.priority,c.priority));
+      $('caseDetails').lastChild.append(tag(name(c.type)),tag(progressName[c.status]||c.status,c.status),tag(c.priority,c.priority));
       $('caseDetails').append(make('p','',c.description||'No details added.'));
       $('caseDetails').append(make('div','zsc-item-sub','Created '+fmt(c.created_at)+' · '+(c.reporter_email?'Reported by '+c.reporter_email:'Staff-created task')));
       $('editStatus').value=c.status;$('editPriority').value=c.priority;$('editResolution').value=c.resolution||'';

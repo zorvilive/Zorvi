@@ -12,6 +12,10 @@ function setup(){
   const queries=[];
   async function query(sql,args=[]){
     queries.push({sql,args});
+    if(sql.includes('SELECT id,email FROM users WHERE id=$1 FOR UPDATE'))
+      return {rows:[{id:args[0],email:'found@example.test'}],rowCount:1};
+    if(sql.includes('SELECT DISTINCT provider FROM zorvi_staff_source_blocks'))
+      return {rows:[{provider:'cinesrc'},{provider:'unapproved-provider'}],rowCount:2};
     if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:'support'}],rowCount:1};
@@ -21,7 +25,8 @@ function setup(){
   }
   const requireUser=(req,res,next)=>req.user?next():res.status(401).json({error:'Please sign in'});
   const admin={isAdmin:async u=>u && [42,9].includes(Number(u.id))};
-  const installed=install({app,query,requireUser,userFromRequest:async req=>req.user,
+  const transaction=async work=>work({query});
+  const installed=install({app,query,transaction,requireUser,userFromRequest:async req=>req.user,
     asyncHandler:f=>f,admin});
   const find=(method,path)=>{
     const route=routes.find(x=>x.verb===method&&x.path===path);
@@ -170,4 +175,52 @@ test('Work queue supports member reports, team tasks and tracked requests',async
   assert.ok(s.queries.some(q=>q.sql.includes('c.source_type=$6')&&q.args.includes('member_report')));
   const bad=await s.run('get','/api/staff/cases',{user:owner,query:{origin:'bogus'}});
   assert.equal(bad.res.statusCode,400);
+});
+
+test('Source selection policies are stage-isolated, validated, and only contain approved providers',async()=>{
+  const s=setup();
+  const preview=await s.run('get','/api/player/source-policy',{user:null,host:'zorvi.onrender.com',
+    query:{media_type:'movie',media_id:'12345'}});
+  assert.equal(preview.res.statusCode,200);
+  assert.deepEqual(preview.res.body.blocked,['cinesrc']);
+  assert(s.queries.some(q=>q.sql.includes('FROM zorvi_staff_source_blocks_preview')));
+  const live=await s.run('get','/api/player/source-policy',{user:null,host:'zorvi.live',
+    query:{media_type:'tv',media_id:'12345',season:'2',episode:'4'}});
+  assert.equal(live.res.statusCode,200);
+  assert(s.queries.some(q=>q.sql.includes('FROM zorvi_staff_source_blocks\n')));
+  const invalid=await s.run('get','/api/player/source-policy',{query:{media_type:'tv',media_id:'12abc'}});
+  assert.equal(invalid.res.statusCode,400);
+});
+test('Regular admins cannot promote accounts; owner can grant and revoke without exposing credentials',async()=>{
+  const s=setup();
+  const forbidden=await s.run('put','/api/staff/team/18/access',{user:staff,params:{id:'18'},
+    body:{access:'admin',role:'senior_admin'}});
+  assert.equal(forbidden.res.statusCode,403);
+  const promote=await s.run('put','/api/staff/team/18/access',{user:owner,params:{id:'18'},
+    body:{access:'admin',role:'support'}});
+  assert.equal(promote.res.statusCode,200);
+  assert(s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_admin_grants')));
+  const demote=await s.run('put','/api/staff/team/18/access',{user:owner,params:{id:'18'},
+    body:{access:'member'}});
+  assert.equal(demote.res.statusCode,200);
+  assert(s.queries.some(q=>q.sql.includes('DELETE FROM zorvi_admin_grants')));
+  assert(s.queries.some(q=>q.sql.includes('DELETE FROM sessions')));
+  const cannotDemoteOwner=await s.run('put','/api/staff/team/42/access',{user:owner,params:{id:'42'},
+    body:{access:'member'}});
+  assert.equal(cannotDemoteOwner.res.statusCode,400);
+});
+test('Content repairs never accept arbitrary provider URLs, and support staff can pause a listed player',async()=>{
+  const s=setup();
+  const bad=await s.run('put','/api/staff/source-policy',{user:staff,body:{
+    media_type:'movie',media_id:'123',provider:'custom-evil',disabled:true,reason:'Broken for viewers'}});
+  assert.equal(bad.res.statusCode,400);
+  const good=await s.run('put','/api/staff/source-policy',{user:staff,body:{
+    media_type:'tv',media_id:'123',season:2,episode:4,
+    provider:'cinesrc',disabled:true,reason:'Verified player error on Fire TV'}});
+  assert.equal(good.res.statusCode,200);
+  assert(s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_staff_source_blocks_preview')));
+  const restore=await s.run('put','/api/staff/source-policy',{user:staff,body:{
+    media_type:'tv',media_id:'123',season:2,episode:4,provider:'cinesrc',disabled:false}});
+  assert.equal(restore.res.statusCode,200);
+  assert(s.queries.some(q=>q.sql.includes('DELETE FROM zorvi_staff_source_blocks_preview')));
 });

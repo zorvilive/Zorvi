@@ -246,7 +246,7 @@ await query(`CREATE TABLE IF NOT EXISTS zorvi_title_requests (
          ADD CONSTRAINT zorvi_title_requests_kind_check
          CHECK (media_type IN ('movie','tv','feature'));
      END IF;
-   END
+   END;
  $feature_request_type$`);
  await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_queue
   ON zorvi_title_requests(status,created_at DESC,id DESC)`);

@@ -30,13 +30,13 @@ jobs:
             ('https://zorvi.onrender.com/report-issue',200,'ZORVI MEMBER SUPPORT'),
             ('https://zorvi.onrender.com/assets/zorvi-staff.js',200,'caseDialog'),
             ('https://zorvi.onrender.com/assets/zorvi-staff.css',200,'.zsc-app'),
-            ('https://zorvi.live/staff',404,None),
-            ('https://zorvi.live/report-issue',404,None),
-            ('https://zorvi.live/api/staff/me',404,None),
-            ('https://zorvi.live/api/staff/dashboard',404,None),
-            ('https://zorvi.live/api/staff/my-reports',404,None),
-            ('https://zorvi.live/api/staff/team',404,None),
-            ('https://zorvi.live/api/staff/audit',404,None)
+            ('https://zorvi.live/staff',302,'/login?return=%2Fstaff'),
+            ('https://zorvi.live/report-issue',200,'ZORVI MEMBER SUPPORT'),
+            ('https://zorvi.live/api/staff/me',401,None),
+            ('https://zorvi.live/api/staff/dashboard',401,None),
+            ('https://zorvi.live/api/staff/my-reports',401,None),
+            ('https://zorvi.live/api/staff/team',401,None),
+            ('https://zorvi.live/api/staff/audit',401,None)
           ]
           for attempt in range(12):
             failures=[]

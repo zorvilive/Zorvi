@@ -73,13 +73,17 @@ test('Staff Center registers stage-only tasks, reports and member inbox',()=>{
     ['get','/api/staff/my-reports'],['get','/api/staff/my-reports/:id'],
     ['post','/api/staff/my-reports/:id/reply']])s.routes.find(x=>x.verb===method&&x.path===path)||assert.fail('Missing '+method+' '+path);
 });
-test('Every Staff Center API is absent from zorvi.live even for owner',async()=>{
+test('Staff Center is available to authenticated staff on both Zorvi domains',async()=>{
   const s=setup();
-  for(const route of s.routes.filter(r=>r.path.startsWith('/api/staff/')||r.path==='/staff'||r.path==='/report-issue')){
-    const {res}=await s.run(route.verb,route.path,{host:'zorvi.live',user:owner,
-      body:{title:'Valid title',description:'Sufficient test details',type:'support'}});
-    assert.equal(res.statusCode,404,route.verb+' '+route.path);
+  for(const host of ['zorvi.onrender.com','zorvi.live','www.zorvi.live']){
+    const me=await s.run('get','/api/staff/me',{host,user:owner});
+    assert.equal(me.res.statusCode,200,host);
+    assert.equal(me.res.body.role,'owner');
+    const guest=await s.run('get','/api/staff/me',{host});
+    assert.equal(guest.res.statusCode,401,host);
   }
+  const external=await s.run('get','/api/staff/me',{host:'untrusted.invalid',user:owner});
+  assert.equal(external.res.statusCode,404);
 });
 test('Guests cannot access the staff action dashboard and cannot create reports',async()=>{
   const s=setup();

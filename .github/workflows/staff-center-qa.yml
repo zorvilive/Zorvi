@@ -70,8 +70,8 @@ jobs:
           assert(adminRoutes.includes("app.put('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler"));
           assert(adminRoutes.includes("app.delete('/api/admin/announcement', noCache, requireUser, requireAdmin, requireOwner, asyncHandler"));
           assert(!route.includes("UPDATE zorvi_homepage "));
-          assert(ui.includes("location.hostname!=='zorvi.onrender.com'"));
-          assert(report.includes("location.hostname!=='zorvi.onrender.com'"));
+          assert(ui.includes("'zorvi.live'")&&ui.includes("'zorvi.onrender.com'"));
+          assert(report.includes("'zorvi.live'")&&report.includes("'zorvi.onrender.com'"));
           assert(admin.includes('id="zscStaffLink"')&&admin.includes('hidden'));
           assert(help.includes('id="zscReportLink"')&&help.includes('hidden'));
           for(const id of ['viewDashboard','viewCases','viewRequests','viewPlayback','viewTeam','viewActivity','caseDialog','caseList','requestList','teamList','caseOrigin'])

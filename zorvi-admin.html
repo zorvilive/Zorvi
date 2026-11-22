@@ -679,7 +679,7 @@
 <script src="/assets/zorvi-announcement.js?v=owner-only-20261122" defer></script>
 <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
 <script>
-if(location.hostname==='zorvi.onrender.com'){
+if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
   document.getElementById('zscStaffLink').hidden=false;
 }
 </script></body></html>

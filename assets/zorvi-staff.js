@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  if(location.hostname!=='zorvi.onrender.com') return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
   const $=id=>document.getElementById(id);
   const labels={repair:'Movie & episode repairs',support:'Member support',playback:'Playback problems',
     community:'Community moderation',homepage:'Homepage plans',playlist:'Playlist plans',
@@ -390,7 +390,7 @@
   onSubmit($('replyForm'),async form=>{
     const c=st.currentCase;if(!c)throw Error('No open case');
     await api('/api/staff/cases/'+c.id+'/reply','POST',{body:form.elements.body.value});
-    form.reset();await openCase(c.id);notice('Reply sent to the member in the staging support inbox.');
+    form.reset();await openCase(c.id);notice('Reply sent to the member in their private Zorvi report inbox.');
   });
   function wire(){
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{

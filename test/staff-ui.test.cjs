@@ -109,11 +109,13 @@ test('Staff can open, create and inspect a report without raw HTML injection',as
     assert.equal(w.document.querySelectorAll('script[src*="onrender"]').length,0);
   }finally{dom.window.close()}
 });
-test('Live hostname never starts staff UI JavaScript',async()=>{
-  const {dom,calls}=mockPage(html,'https://zorvi.live/staff',client);
-  await wait(20);
-  assert.equal(calls.length,0);
-  dom.window.close();
+test('Live hostname starts the authenticated Staff Center',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.live/staff',client);
+  try{
+    await wait(75);
+    assert(calls.some(c=>c.path==='/api/staff/me'));
+    assert.equal(w.document.getElementById('metricOpen').textContent,'2');
+  }finally{dom.window.close()}
 });
 test('Member report page reads only the authenticated report inbox',async()=>{
   const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];

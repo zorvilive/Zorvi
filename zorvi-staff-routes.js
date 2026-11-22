@@ -1,5 +1,5 @@
 'use strict';
-// Zorvi Staff Center: independent, stage-only workflows using existing admin sessions.
+// Zorvi Staff Center: secure workflows using existing authorized Zorvi admin sessions.
 // No staff write endpoint updates the public homepage, user roles or published announcements.
 const path = require('node:path');
 const CASE_TYPES = ['repair','support','playback','community','homepage','playlist','request','general'];
@@ -19,6 +19,8 @@ const text = (value,max=1000) => typeof value==='string'
   ? value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max+1) : '';
 const numId = value => /^[1-9]\d{0,14}$/.test(String(value||'')) ? String(value) : null;
 const stageHost = req => String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+const staffHost = req => ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(
+  String(req.get('host')||'').split(':')[0].toLowerCase());
 // Separate preview restrictions from live ones, even though both use one database.
 const sourceTable=req=>stageHost(req)?'zorvi_staff_source_blocks_preview':'zorvi_staff_source_blocks';
 module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin}) {
@@ -30,7 +32,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     String(user.id)===ownerId && String(user.email||'').trim().toLowerCase()===ownerEmail);
   const permitted = (role,type) => ROLE_PERMISSIONS[role]?.includes(type)===true;
   const stage = (req,res,next) => {
-    if(!stageHost(req)) return res.status(404).json({error:'Not found'});
+    if(!staffHost(req)) return res.status(404).json({error:'Not found'});
     res.set('Cache-Control','private, no-store');
     next();
   };
@@ -221,8 +223,9 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
   }));
   app.get('/api/staff/me',...staff,(req,res)=>{
     res.json({role:req.staffRole,owner:req.staffRole==='owner',
-      permissions:ROLE_PERMISSIONS[req.staffRole]||[],host:'onrender',
-      note:'Staging workspace only. No changes here publish to zorvi.live.'});
+      permissions:ROLE_PERMISSIONS[req.staffRole]||[],
+      host:String(req.get('host')||'').split(':')[0].toLowerCase(),
+      note:'Owner-only staff access management; no source code access.'});
   });
   app.get('/api/staff/dashboard',...staff,asyncHandler(async(req,res)=>{
     const types=(ROLE_PERMISSIONS[req.staffRole]||[]).filter(x=>CASE_TYPES.includes(x));
@@ -584,5 +587,5 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
   app.get('/report-issue',stage,(req,res)=>{
     res.set('Cache-Control','private, no-store').sendFile(path.join(__dirname,'zorvi-report-issue.html'));
   });
-  return {initialize,stageHost,ROLE_PERMISSIONS};
+  return {initialize,stageHost,staffHost,ROLE_PERMISSIONS};
 };

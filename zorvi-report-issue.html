@@ -24,9 +24,9 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 </head><body>
 <main>
 <div class="header"><a class="brand" href="/">✦ ZORVI<i>.</i></a><a href="/help">← Back to Help</a></div>
-<section class="hero"><small class="eyebrow">ZORVI MEMBER SUPPORT · PREVIEW</small>
+<section class="hero"><small class="eyebrow">ZORVI MEMBER SUPPORT</small>
 <h1>We're here to help<span style="color:#c5abff">.</span></h1>
-<p>Found a broken movie, playback issue, account problem or community concern? Send it to the team and follow your report here. This is the OnRender test version.</p></section>
+<p>Found a broken movie, playback issue, account problem or community concern? Send it to the team and follow your report here. This is Zorvi's secure support center.</p></section>
 <div id="reportStatus" class="status" role="status" aria-live="polite" hidden></div>
 <div class="two">
 <section class="panel"><h2>Report an issue</h2><p>Include enough detail for our staff to investigate. No need to share passwords or payment information.</p>
@@ -50,7 +50,7 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 <script>
 (() => {
   'use strict';
-  if(location.hostname!=='zorvi.onrender.com')return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
   const $=id=>document.getElementById(id);let current=null;
   const say=(msg,fail=false)=>{const el=$('reportStatus');el.textContent=msg;el.hidden=false;el.style.borderColor=fail?'#dc849f':'#9bcaba'};
   const el=(tag,content)=>{const a=document.createElement(tag);if(content!==undefined)a.textContent=String(content);return a};

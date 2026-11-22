@@ -268,8 +268,11 @@
         select.addEventListener('change',async()=>{
           const newStatus=select.value;
           select.disabled=true;
-          try {await mutate(`/api/admin/title-requests/${encodeURIComponent(item.id)}`,'PATCH',{status:newStatus});
-            notice(`Request “${item.title}” marked ${newStatus}.`);
+          try {const result=await mutate(`/api/admin/title-requests/${encodeURIComponent(item.id)}`,'PATCH',{status:newStatus});
+            const notification = newStatus === 'added'
+              ? (result.requester_notified ? ' The requester has received a one-time notification.'
+                : ' No additional notification sent (already notified or account unavailable).') : '';
+            notice(`Request “${item.title}” marked ${newStatus}.${notification}`);
             await loadRequests(state.requestsPage);
           } catch(e) { select.value=item.status;error(`Could not update request: ${e.message}`); }
           finally {select.disabled=false;}

@@ -198,6 +198,18 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
       title:row.show_title,name:row.episode_title,date:row.air_date,status:'aired',
       unread:row.seen_at===null}));
   }
+  // Request fulfillment alerts are separate from episode-release notices,
+  // and belong strictly to the account which submitted each request.
+  async function getRequestNotices(userId){
+    const {rows}=await query(`SELECT n.request_id,n.created_at,n.seen_at,
+      r.title,r.media_type
+      FROM zorvi_title_request_notices n
+      JOIN zorvi_title_requests r ON r.id=n.request_id
+      WHERE n.user_id=$1 ORDER BY n.created_at DESC,n.request_id DESC LIMIT 60`,[userId]);
+    return rows.map(row=>({id:String(row.request_id),title:row.title,
+      media_type:row.media_type,created_at:Number(row.created_at),
+      unread:row.seen_at===null}));
+  }
   async function getPreferences(userId){
     const {rows}=await query('SELECT email_weekly FROM zorvi_notification_preferences WHERE user_id=$1',[userId]);
     return {email_weekly:rows[0]?.email_weekly===true, email_available:Boolean(mailKey&&mailFrom&&origin.startsWith('https://'))};
@@ -205,9 +217,12 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
 
   route('get','/api/releases',async(req,res)=>{
     const feed=await syncUserReleases(req.user.id);
-    const notifications=await getNotices(req.user.id);
-    const preferences=await getPreferences(req.user.id);
-    res.json({...feed,notifications,unread_count:notifications.filter(ep=>ep.unread).length,preferences});
+    const [notifications,request_notifications,preferences]=await Promise.all([
+      getNotices(req.user.id),getRequestNotices(req.user.id),getPreferences(req.user.id)
+    ]);
+    res.json({...feed,notifications,request_notifications,
+      unread_count:notifications.filter(ep=>ep.unread).length+
+        request_notifications.filter(item=>item.unread).length,preferences});
   });
 
   route('post','/api/notifications/read',async(req,res)=>{
@@ -225,6 +240,26 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
     }
     res.status(204).end();
   });
+  // A user can only mark their own request notices as seen. An admin cannot
+  // target somebody else's inbox through this endpoint.
+  route('get','/api/notifications/requests',async(req,res)=>{
+    const notifications=await getRequestNotices(req.user.id);
+    res.json({notifications,unread_count:notifications.filter(item=>item.unread).length});
+  });
+
+  route('post','/api/notifications/request-read',async(req,res)=>{
+    const ids=req.body?.ids;
+    if(!Array.isArray(ids)||ids.length>60||
+       !ids.every(id=>typeof id==='string'&&/^[1-9]\d{0,14}$/.test(id)))
+      return res.status(400).json({error:'Invalid request notification selection.'});
+    const unique=[...new Set(ids)];
+    if(unique.length) await query(`UPDATE zorvi_title_request_notices
+      SET seen_at=COALESCE(seen_at,$3)
+      WHERE user_id=$1 AND request_id=ANY($2::BIGINT[])`,
+      [req.user.id,unique,Date.now()]);
+    res.status(204).end();
+  });
+
   route('get','/api/notifications/preferences',async(req,res)=>{res.json({preferences:await getPreferences(req.user.id)});});
   route('put','/api/notifications/preferences',async(req,res)=>{
     const enabled=req.body?.email_weekly;

@@ -214,6 +214,16 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_queue
   ON zorvi_title_requests(status,created_at DESC,id DESC)`);
 await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
   ON zorvi_title_requests(user_id,created_at DESC)`);
+    // One in-site alert per request, even when an admin toggles its status
+    // multiple times or two admin sessions submit 'added' concurrently.
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_title_request_notices (
+      request_id BIGINT PRIMARY KEY REFERENCES zorvi_title_requests(id) ON DELETE CASCADE,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at BIGINT NOT NULL,
+      seen_at BIGINT
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_request_notices_by_user
+      ON zorvi_title_request_notices(user_id,created_at DESC)`);
   }
 
   // Authenticated suggestions only. Requester identity comes from the session,
@@ -282,12 +292,26 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     const status=req.body?.status;
     if(!id || !['pending','planned','added','declined'].includes(status))
       return res.status(400).json({error:'Choose a valid request and status.'});
-    const result=await query(`UPDATE zorvi_title_requests
-      SET status=$2,updated_at=$3,handled_by=$4 WHERE id=$1
-      RETURNING id,status,title`,[id,status,Date.now(),req.user.id]);
+    // One atomic statement updates the request and inserts the notification.
+    // If either operation fails, neither is committed. The request_id primary
+    // key makes delivery once-only, even if 'added' is selected repeatedly.
+    const result=await query(`WITH updated AS (
+      UPDATE zorvi_title_requests
+        SET status=$2,updated_at=$3,handled_by=$4 WHERE id=$1
+        RETURNING id,status,user_id
+    ), notified AS (
+      INSERT INTO zorvi_title_request_notices(request_id,user_id,created_at)
+        SELECT id,user_id,$3 FROM updated
+        WHERE status='added' AND user_id IS NOT NULL
+        ON CONFLICT(request_id) DO NOTHING
+        RETURNING request_id
+    ) SELECT updated.id,updated.status,
+        EXISTS(SELECT 1 FROM notified) AS requester_notified
+      FROM updated`,[id,status,Date.now(),req.user.id]);
     if(!result.rowCount) return res.status(404).json({error:'Request not found.'});
     await audit(req.user,'title_request_status',id,status);
-    return res.json({ok:true,id:String(result.rows[0].id),status:result.rows[0].status});
+    return res.json({ok:true,id:String(result.rows[0].id),status:result.rows[0].status,
+      requester_notified:result.rows[0].requester_notified===true});
   }));
 
   // A signed-in browser reports visibility once a minute, no IP addresses and

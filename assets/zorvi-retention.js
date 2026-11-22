@@ -128,6 +128,7 @@
   let followed = new Set();
   let episodeRows = [];
   let notices = [];
+  let requestNotices = [];
   let notifyPreferences = {email_weekly:false,email_available:false};
   let version = 0;
   let pendingFollow = false;
@@ -160,9 +161,32 @@
       host.append(row);
     }
   }
+  // Keep requested-title updates in the same notification bell as episode
+  // updates. Clicking a title searches Zorvi without inventing a TMDB match.
+  function renderRequestNotices(host) {
+    for (const item of [...requestNotices].reverse()) {
+      const row = node('div');
+      row.className = 'zret-episode zret-request-alert' + (item.unread ? ' is-unread' : '');
+      const title = link('Added: ' + item.title, '/?search=1');
+      title.addEventListener('click', event => {
+        event.preventDefault();
+        panel.close();
+        $('openSearch')?.click();
+        const search = $('searchInput');
+        if (search) {
+          search.value = item.title;
+          search.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      const info = node('small', 'Your ' + (item.media_type === 'tv' ? 'series' : 'movie') +
+        ' request has been marked Added. Select to find it in Zorvi.');
+      row.append(title,info);
+      host.prepend(row);
+    }
+  }
   function render() {
     const unread = notices.filter(ep => ep.unread);
-    const count = unread.length;
+    const count = unread.length + requestNotices.filter(item => item.unread).length;
     bell.querySelector('.notice-dot').hidden = count === 0;
     bell.setAttribute('aria-label', count ? `Notifications, ${count} unread episode updates` : 'Notifications');
     const signedIn = Boolean(currentUser);
@@ -172,15 +196,21 @@
     const alertDetail = !signedIn ? 'Your followed shows and alerts will appear here.' :
       !hasFollows ? 'Follow a series to receive new-episode alerts.' :
       'New episode announcements will appear here.';
-    episodeLinks($('releaseNotices'), notices, alertTitle, alertDetail);
+    const recent = $('releaseNotices');
+    episodeLinks(recent, notices, alertTitle, alertDetail);
+    if (requestNotices.length) {
+      if (!notices.length) recent.replaceChildren();
+      renderRequestNotices(recent);
+    }
     const upcoming = episodeRows.filter(ep => ep.status === 'upcoming');
     episodeLinks($('upcomingReleases'), upcoming, 'Nothing scheduled yet', 'Check back for upcoming episodes.');
     $('followCalendar').hidden = !hasFollows;
     if (!hasFollows) $('followedTitles').replaceChildren();
     const counter = $('releaseNoticesCount');
     if (counter) {
-      counter.hidden = notices.length === 0;
-      counter.textContent = notices.length === 1 ? '1 update' : `${notices.length} updates`;
+      const total = notices.length + requestNotices.length;
+      counter.hidden = total === 0;
+      counter.textContent = total === 1 ? '1 update' : `${total} updates`;
     }
     if (unavailable) $('releaseStatus').textContent = 'Some release dates are temporarily unavailable.';
     const digest = $('releaseDigest');
@@ -196,7 +226,7 @@
   async function refresh() {
     const request = ++version;
     if (!currentUser) {
-      followed = new Set(); episodeRows = []; notices = []; unavailable = 0;
+      followed = new Set(); episodeRows = []; notices = []; requestNotices = []; unavailable = 0;
       notifyPreferences = {email_weekly:false,email_available:false};
       updateButton(); render(); return;
     }
@@ -205,7 +235,8 @@
       if (request !== version) return;
       followed = new Set(shows.ids);
       episodeRows = feed.results || [];
-      notices = feed.notifications || [];
+      notices = Array.isArray(feed.notifications) ? feed.notifications : [];
+      requestNotices = Array.isArray(feed.request_notifications) ? feed.request_notifications : [];
       notifyPreferences = feed.preferences || {email_weekly:false,email_available:false};
       unavailable = feed.unavailable || 0;
       $('releaseStatus').textContent = '';
@@ -217,6 +248,20 @@
     render();
   }
 
+  // An inexpensive notification-only poll makes the bell update promptly.
+  let requestNoticePollBusy = false;
+  async function refreshRequestNotices() {
+    if (!currentUser || requestNoticePollBusy) return;
+    const userId = String(currentUser.id);
+    requestNoticePollBusy = true;
+    try {
+      const result = await api('/api/notifications/requests');
+      if (!currentUser || String(currentUser.id) !== userId) return;
+      requestNotices = Array.isArray(result.notifications) ? result.notifications : [];
+      render();
+    } catch { /* Keep the previous inbox on network failure. */ }
+    finally { requestNoticePollBusy = false; }
+  }
   follow.addEventListener('click', async () => {
     if (!currentUser) { location.assign(login()); return; }
     const id = currentId();
@@ -243,10 +288,15 @@
     await refresh();
     if (!panel.open || !currentUser) return;
     const keys = notices.filter(ep => ep.unread).map(ep => ep.key);
-    if (!keys.length) return;
+    const ids = requestNotices.filter(item => item.unread).map(item => item.id);
+    if (!keys.length && !ids.length) return;
     try {
-      await api('/api/notifications/read', 'POST', { keys });
+      await Promise.all([
+        ...(keys.length ? [api('/api/notifications/read', 'POST', { keys })] : []),
+        ...(ids.length ? [api('/api/notifications/request-read', 'POST', { ids })] : [])
+      ]);
       for (const ep of notices) if (keys.includes(ep.key)) ep.unread = false;
+      for (const item of requestNotices) if (ids.includes(item.id)) item.unread = false;
       render();
     } catch {
       $('releaseStatus').textContent = 'Could not save notification read status. Try again later.';
@@ -283,11 +333,12 @@
     }
   });
   document.addEventListener('zorvi:title', updateButton);
-  document.addEventListener('zorvi:account', () => { followed = new Set(); episodeRows = []; void refresh(); });
+  document.addEventListener('zorvi:account', () => { followed = new Set(); episodeRows = []; notices = []; requestNotices = []; void refresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   updateButton();
   render();
   void refresh();
   // The server also refreshes metadata periodically; client refresh is for the visible bell.
   setInterval(() => { if (!document.hidden && currentUser) void refresh(); }, 15*60*1000);
+  setInterval(() => { if (!document.hidden && currentUser) void refreshRequestNotices(); }, 30*1000);
 })();

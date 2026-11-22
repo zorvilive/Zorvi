@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#080917">
-<meta name="robots" content="noindex,nofollow"><title>Zorvi · Staff Center (Preview)</title>
+<meta name="robots" content="noindex,nofollow"><title>Zorvi · Staff Center</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/zorvi-staff.css?v=simple-workflow-20261122-1">
-<script src="/assets/zorvi-staff.js?v=simple-workflow-20261122-2" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-staff.css?v=staff-actions-20261122-1">
+<script src="/assets/zorvi-staff.js?v=staff-actions-20261122-1" defer></script>
 </head>
 <body>
 <div class="zsc-app" id="zscApp">
   <aside class="zsc-sidebar" aria-label="Staff Center navigation">
     <a href="/" class="zsc-brand"><span class="zsc-orb">✦</span><span>ZORVI<span class="zsc-dot">.</span><small>STAFF CENTER</small></span></a>
-    <div class="zsc-stage"><span class="zsc-light"></span> ONRENDER PREVIEW <small>Internal testing · never public</small></div>
+    <div class="zsc-stage"><span class="zsc-light"></span> ZORVI STAFF <small>Secure management · no source access</small></div>
     <p class="zsc-side-label">DAILY WORK</p>
     <nav class="zsc-nav" aria-label="Staff pages">
       <button type="button" data-view="dashboard" class="active"><span>◈</span>Home</button>
@@ -34,14 +34,14 @@
   <main class="zsc-main">
     <header class="zsc-topbar">
       <div class="zsc-breadcrumb">ZORVI <span>/</span> STAFF CENTER <span>/</span> <b id="currentCrumb">ACTION CENTER</b></div>
-      <div class="zsc-top-actions"><span id="zscTimestamp">Private preview</span><button type="button" class="zsc-outline" id="refreshView">↻ Refresh</button></div>
+      <div class="zsc-top-actions"><span id="zscTimestamp">Secure team workspace</span><button type="button" class="zsc-outline" id="refreshView">↻ Refresh</button></div>
     </header>
     <div class="zsc-alert" id="zscAlert" role="status" aria-live="polite" hidden></div>
     <div class="zsc-header">
       <div class="zsc-eyebrow">OPERATIONS <span>✦</span> YOUR TEAM, CONNECTED</div>
       <h1 id="zscTitle">Your staff home<span>.</span></h1>
       <p id="zscSubtitle">See what needs doing, who is working on it, and what has been finished.</p>
-      <div class="zsc-header-actions"><button id="zscNewCase" class="zsc-primary" type="button">＋ Add a task</button><span class="zsc-preview-note">Changes stay in this private OnRender workspace.</span></div>
+      <div class="zsc-header-actions"><button id="zscNewCase" class="zsc-primary" type="button">＋ Add a task</button><span class="zsc-preview-note">Only owners manage team access. Actions are logged.</span></div>
     </div>
     <section id="viewDashboard" class="zsc-view" aria-label="Action Center">
       <div class="zsc-metrics">
@@ -60,7 +60,7 @@
           <div class="zsc-guide"><span>01</span><div><strong>Member reports a problem</strong><p>A signed-in member uses <a href="/report-issue">Report an Issue</a>. Their report appears automatically in Member Reports.</p></div></div>
           <div class="zsc-guide"><span>02</span><div><strong>You give admins tasks</strong><p>Select <b>+ Add a task</b>, explain what needs doing, then open it to choose who handles it.</p></div></div>
           <div class="zsc-guide"><span>03</span><div><strong>Someone requests a movie or feature</strong><p>New requests appear in Movie &amp; TV Requests. Staff can select <b>Track this request</b> to create a task.</p></div></div>
-          <div class="zsc-notice">Simple routine: <b>Open a task → Assign someone → Investigate or reply → Mark resolved.</b> Nothing here publishes changes to your live site.</div>
+          <div class="zsc-notice">Daily routine: <b>Open a task → Assign someone → Investigate or reply → Mark done.</b> Content managers can update requests and pause verified broken servers without needing the website's code.</div>
         </section>
       </div>
     </section>
@@ -81,20 +81,43 @@
     </section>
     <section id="viewRequests" class="zsc-view" aria-label="Member Requests" hidden>
       <div class="zsc-panel"><div class="zsc-panel-top"><div><small>LISTEN TO THE COMMUNITY</small><h2>Movie, TV and feature requests</h2><p>Member requests appear here automatically. Choose “Track this request” to turn one into an assignable task.</p></div></div>
-        <div class="zsc-row"><label>Status<select id="requestStatus"><option value="pending">Pending</option><option value="planned">Planned</option><option value="added">Added</option><option value="declined">Declined</option><option value="all">All</option></select></label><span class="zsc-muted">Tracking creates a staff task; it does not tell the member the title has been added.</span></div>
+        <div class="zsc-row"><label>Status<select id="requestStatus"><option value="pending">Pending</option><option value="planned">Planned</option><option value="added">Added</option><option value="declined">Declined</option><option value="all">All</option></select></label><span class="zsc-muted">Tracking creates a staff task. Changing the request's status is a separate action; “Added” notifies the member.</span></div>
         <div class="zsc-card-list" id="requestList"></div><div class="zsc-pagination"><button id="requestPrev">← Previous</button><span id="requestPage">Page 1</span><button id="requestNext">Next →</button></div>
       </div>
     </section>
     <section id="viewPlayback" class="zsc-view" aria-label="Playback Diagnostics" hidden>
       <div class="zsc-panel"><div class="zsc-panel-top"><div><small>REAL SIGNALS, NOT GUESSES</small><h2>Playback problems</h2><p>See which servers may need attention. Select “Investigate” to create a task.</p></div><label>Period<select id="playbackDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
-        <div class="zsc-notice">A loaded player iframe does not prove that playback started. External players may not report reliable events.</div>
+        <div class="zsc-notice">A loaded player isn't proof that playback works. These are viewer-reported diagnostics. If a server is confirmed broken for a title, use the controls below to pause it for that movie or episode.</div>
         <div class="zsc-table-wrap"><table><thead><tr><th>Provider</th><th>Device</th><th>Selected</th><th>Confirmed plays</th><th>Errors</th><th>Viewer reports</th><th>Retries</th><th>Action</th></tr></thead><tbody id="playbackRows"></tbody></table></div>
+        <div id="sourcePolicyManager" class="zsc-source-manager" hidden>
+          <div class="zsc-split-head"><h3>Fix a broken server for one title</h3><span>Existing sources only · no new URLs</span></div>
+          <p class="zsc-muted">Enter the TMDB ID from the movie or series page. Pausing removes that server from new source selections; restoring makes it selectable again.</p>
+          <form id="sourcePolicyForm" class="zsc-form">
+            <div class="zsc-three-fields">
+              <label>Type<select name="media_type" id="policyType"><option value="movie">Movie</option><option value="tv">Series</option></select></label>
+              <label>TMDB ID<input name="media_id" id="policyId" inputmode="numeric" type="number" min="1" max="2147483647" required placeholder="12345"></label>
+              <label>Server<select name="provider" id="policyProvider"></select></label>
+            </div>
+            <div class="zsc-two-fields"><label>Season (0 = all)<input name="season" id="policySeason" type="number" min="0" max="999" value="0"></label>
+              <label>Episode (0 = all)<input name="episode" id="policyEpisode" type="number" min="0" max="999" value="0"></label></div>
+            <label>Why is it unavailable?<textarea name="reason" maxlength="350" minlength="8" rows="2" placeholder="Episode displays a player error. Reproduced on Fire TV."></textarea></label>
+            <div class="zsc-row"><button type="submit" class="zsc-primary" id="pauseProvider">Pause this server</button>
+              <button type="button" class="zsc-outline" id="restoreProvider">Restore this server</button>
+              <button type="button" class="zsc-outline" id="checkPolicy">View current restrictions</button></div>
+          </form><div id="policyList" class="zsc-card-list" aria-live="polite"></div>
+        </div>
       </div>
     </section>
     <section id="viewTeam" class="zsc-view" aria-label="Team and Roles" hidden>
-      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>RIGHT PEOPLE, RIGHT ACCESS</small><h2>Your team</h2><p>See who is handling tasks. Only the site owner can change staff responsibilities.</p></div></div>
+      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>RIGHT PEOPLE, RIGHT ACCESS</small><h2>Your team</h2><p>Add admins, set their responsibilities, remove access, and see who's handling tasks.</p></div></div>
+        <div id="teamOwnerTools" class="zsc-owner-tools" hidden>
+          <div class="zsc-split-head"><h3>Add a Zorvi staff member</h3><span>Owner only</span></div>
+          <p class="zsc-muted">Find an existing Zorvi account by email. Staff access is for this website dashboard, not the website code.</p>
+          <div class="zsc-row"><label class="zsc-grow">Search registered accounts<input id="memberLookup" type="search" maxlength="100" placeholder="Enter at least 3 letters from their email"></label><button type="button" id="searchMembers" class="zsc-outline">Find member</button></div>
+          <div id="memberCandidates" class="zsc-card-list"></div>
+        </div>
         <div id="teamList" class="zsc-card-list"></div>
-        <div class="zsc-notice">Staff roles control this preview center only. The existing admin-grant system and owner-only account deletion remain unchanged. Promote or demote admins in the original Admin Studio.</div>
+        <div class="zsc-notice">Only you can add/remove admins, assign roles or delete accounts. Admins don't receive Zorvi source code, hosting credentials or GitHub permissions. Removing staff access also signs that member out.</div>
       </div>
     </section>
     <section id="viewActivity" class="zsc-view" aria-label="Staff Activity" hidden>

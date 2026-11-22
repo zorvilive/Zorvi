@@ -168,7 +168,7 @@
       card.append(make('span','zsc-item-symbol','♧'));
       const main=make('div','zsc-item-main');
       main.append(make('h3','zsc-item-title',person.email));
-      main.append(make('div','zsc-item-meta',null));
+      main.append(make('div','zsc-item-meta'));
       main.lastChild.append(tag(roleName[person.role]||person.role));
       main.append(make('div','zsc-item-sub',num(person.open_cases)+' open assigned tasks'));
       card.append(main);
@@ -271,7 +271,7 @@
       const c=data.case;
       $('dialogTitle').textContent='#'+c.id+' · '+c.title;
       $('caseDetails').replaceChildren();
-      $('caseDetails').append(make('div','zsc-item-meta',null));
+      $('caseDetails').append(make('div','zsc-item-meta'));
       $('caseDetails').lastChild.append(tag(name(c.type)),tag(c.status,c.status),tag(c.priority,c.priority));
       $('caseDetails').append(make('p','',c.description||'No details added.'));
       $('caseDetails').append(make('div','zsc-item-sub','Created '+fmt(c.created_at)+' · '+(c.reporter_email?'Reported by '+c.reporter_email:'Staff-created task')));

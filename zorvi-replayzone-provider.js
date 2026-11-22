@@ -70,18 +70,19 @@ function extractPlayback(html){const sources=[],seen=new Set();const allowed=Str
  return sources.slice(0,8);
 }
 async function list(sport='',date='',q=''){const result=await catalogue();const term=clean(q,80).toLowerCase();return {items:result.items.filter(x=>(!sport||sport==='all'||x.sport===sport)&&(!date||x.date.slice(0,10)===date)&&(!term||[x.title,x.league].join(' ').toLowerCase().includes(term))).map(({_page,...r})=>r),error:result.notice};}
-async function sources(sport,id){const row=known.get(id);if(!row||row.sport!==sport||row.until<Date.now())return {sources:[],message:'Refresh Sports Replays and select the match again.'};
- const cache=playbackCache.get(id);if(cache&&cache.until>Date.now())return cache.value;
- let out;try{const data=await fetchPage(new URL(row.url).pathname);
-  // Public ReplayZone pages may build their player in client JavaScript. In that case
-  // keep the full replay page *inside* the Zorvi iframe (not a redirect or MP4).
-  // A host can still block framing via CSP/X-Frame-Options; the GUI must not promise playback.
-  const src=data.body?extractPlayback(data.body):[];
-  if(src.length)out={sources:src,available:true,message:'ReplayZone video embed found. Playback depends on the host and device.'};
-  else out={sources:[{url:row.url,type:'iframe',provider:'ReplayZone',label:'ReplayZone page (embedded)',pageEmbed:true}],available:true,
-    message:'Opening ReplayZone in Zorvi’s embedded player. If this site blocks framing, playback will not work here.'};
- }catch{out={sources:[{url:row.url,type:'iframe',provider:'ReplayZone',label:'ReplayZone page (embedded)',pageEmbed:true}],available:true,
-    message:'Opening the public ReplayZone replay page inside Zorvi. External framing may be blocked.'};}
+async function sources(sport,id){
+ const row=known.get(id);
+ if(!row||row.sport!==sport||row.until<Date.now())return {sources:[],message:'Refresh Sports Replays and select the match again.'};
+ const previous=playbackCache.get(id);if(previous&&previous.until>Date.now())return previous.value;
+ let out;
+ try{
+   const page=await fetchPage(new URL(row.url).pathname);
+   const direct=(page.body?extractPlayback(page.body):[]).filter(s=>['hls','mp4','webm'].includes(s.type)&&!/(?:youtube|youtu\.be|googlevideo)/i.test(new URL(s.url).hostname));
+   out={sources:direct,available:direct.length>0,message:direct.length?
+     'Direct media was published on the replay page. Zorvi is verifying it before playback.':
+     'ReplayZone does not expose a direct video for this match. External replay webpages and YouTube are not embedded.'};
+ }catch{out={sources:[],available:false,message:'Unable to inspect a direct replay media source.'};}
  playbackCache.set(id,{until:Date.now()+PLAY_TTL,value:out});if(playbackCache.size>500)playbackCache.clear();return out;
 }
+
 module.exports={SPORTS:ALLOWED,list,sources,_test:{makeRow,extractListings,extractSitemap,extractPlayback,pageUrl,publicMedia,classify}};

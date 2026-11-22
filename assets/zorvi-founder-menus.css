@@ -1,0 +1,167 @@
+/* Zorvi Founder's Galaxy — website-wide menu skin.
+   Account opt-in only. Native TV player and iframe/video controls unaffected.
+   The Founder API verifies the account; these styles never grant OG status. */
+html.zui-founder-theme{
+ background:radial-gradient(ellipse at 70% 10%,#57447555,transparent 55%),
+ radial-gradient(ellipse at 14% 80%,#244a7b55,transparent 60%),#080f21;
+}
+.zf-global-space{display:none}
+html.zui-founder-theme body.zf-has-global-space{
+ isolation:isolate;background:transparent!important;
+ background-color:transparent!important;
+ color:#f8f0df;
+}
+html.zui-founder-theme body.zf-has-global-space > .zf-global-space{
+ display:block;position:fixed;inset:0;z-index:-1;pointer-events:none;
+ overflow:hidden;contain:paint;isolation:isolate;
+ background:radial-gradient(ellipse 68% 55% at 78% 12%,#8c633c6e,transparent 78%),
+ radial-gradient(ellipse 60% 75% at 8% 78%,#385a8a7c,transparent 70%),
+ radial-gradient(ellipse 45% 55% at 95% 87%,#6350846a,transparent 75%),
+ linear-gradient(155deg,#090e20,#111b32 52%,#070a18);
+}
+html.zui-founder-theme .zf-global-space::before{
+ content:"";position:absolute;inset:-15%;pointer-events:none;
+ opacity:.72;filter:blur(27px);
+ background:radial-gradient(ellipse 36% 35% at 31% 45%,#d2a6624d,transparent 80%),
+ radial-gradient(ellipse 43% 46% at 79% 29%,#3a84b65e,transparent 80%),
+ radial-gradient(ellipse 29% 31% at 71% 73%,#a16aa15a,transparent 80%);
+ animation:zf-menus-nebula 12s ease-in-out infinite alternate;
+}
+html.zui-founder-theme .zf-global-space > .zf-animated-sky{
+ display:block!important;z-index:1!important;opacity:1!important;
+}
+html.zui-founder-theme .zf-global-space .zf-cosmos-canvas{
+ opacity:1!important;mix-blend-mode:screen;
+}
+/* Common site navigation and panels. No layout or dimension changes. */
+html.zui-founder-theme :is(
+ .topnav,.header-actions,.z-header,.zwlt-header,.zl-header,.zr-header,
+ .site-nav,.party-topbar,.profile-nav,.nav-more-menu,
+ .nav-dropdown,.nav-popover,.dropdown-menu,
+ .main-nav,.toplinks,.mobile-categories,.zorvi-mobile-dock,
+ .zui-studio,.zwlt-topnav,.zr-nav,.zl-nav,
+ .section-nav,.sidebar-primary,.sidebar-genres
+){
+ border-color:#d5ad766e!important;
+ color:#f5e8d1;
+}
+html.zui-founder-theme :is(
+ .topnav,.header-actions,.z-header,.zwlt-header,.zl-header,.zr-header,
+ .site-nav,.party-topbar,.nav-more-menu,
+ .dropdown-menu,.nav-popover,.mobile-categories,
+ .zorvi-mobile-dock,.zui-studio
+){
+ background:linear-gradient(118deg,#17233bee,#13182bea 56%,#30253aeb)!important;
+ box-shadow:inset 0 1px #ffe9b020,0 13px 40px #02081678,0 0 23px #edbc7130!important;
+}
+html.zui-founder-theme :is(
+ .topnav-item,.side-link,.side-genre,.profile-nav a,
+ .zwlt-topnav a,.zr-nav a,.zl-nav a,.toplinks a,
+ .nav-inner nav a,.section-nav button,.nav-action,
+ .nav-more-menu a,.dropdown-menu a,.main-nav a,
+ .zorvi-mobile-dock a,.zorvi-mobile-dock button
+){
+ color:#e7d9cc!important;
+ border-color:transparent;
+ transition:background-color .2s,color .2s,border-color .2s,box-shadow .2s;
+}
+html.zui-founder-theme :is(
+ .topnav-item,.side-link,.side-genre,.profile-nav a,
+ .zwlt-topnav a,.zr-nav a,.zl-nav a,.toplinks a,
+ .nav-inner nav a,.section-nav button,.nav-action,
+ .nav-more-menu a,.dropdown-menu a,.main-nav a,
+ .zorvi-mobile-dock a,.zorvi-mobile-dock button
+):hover{
+ color:#fff3ce!important;
+ border-color:#e1bb7c80!important;
+ background:linear-gradient(110deg,#a8783e54,#2a4c7055)!important;
+ box-shadow:inset 0 1px #fff3c52e,0 0 19px #dbae643b!important;
+}
+html.zui-founder-theme :is(
+ .topnav-item.is-active,.side-link.is-active,
+ .profile-nav a.active,.profile-nav a[aria-current="page"],
+ .zwlt-topnav a[aria-current="page"],
+ .zr-nav a[aria-current="page"],.zl-nav a[aria-current="page"],
+ .section-nav button.selected,.nav-action.selected,
+ .zorvi-mobile-dock [aria-current="page"],
+ .mobile-categories [aria-current="page"]
+){
+ color:#ffe9b1!important;
+ background:linear-gradient(110deg,#a97e4e85,#31456370)!important;
+ border-color:#efc88691!important;
+ box-shadow:inset 0 1px #fff6d754,0 0 20px #e2aa5b43!important;
+}
+/* Cinematic glass styling on menu content, settings and section cards. */
+html.zui-founder-theme :is(
+ .profile-hero,.profile-panel,.profile-section,.zui-studio,
+ .zf-theme-option,.zf-member-box,
+ .zwlt-auth-wall,.zwlt-panel,.zwlt-menu,
+ .zr-filters,.zr-sports,.zr-hero,
+ .zl-hero,.zl-panel,.zl-collection,.zl-editor,
+ .zhelp-card,.zhelp-main,.help-card,
+ .season-feature,.feature-panel,.glass-panel,
+ .friend-card,.friends-panel,.party-panel,.party-topbar
+){
+ border-color:#d9b77b73!important;
+ box-shadow:inset 0 1px #fff0b62d,0 17px 48px #0007,0 0 24px #d5a05e1c!important;
+}
+html.zui-founder-theme :is(.zui-studio,.zwlt-panel,.zl-panel,.zr-filters,.zhelp-card,.friends-panel,.party-panel){
+ background:linear-gradient(126deg,#17233be6,#11162beb 62%,#29253eeb)!important;
+}
+html.zui-founder-theme :is(
+ .zui-studio,.profile-hero,.zwlt-panel,.zr-hero,.zl-hero,.zhelp-card,
+ .glass-panel,.feature-panel
+) h1,
+html.zui-founder-theme :is(
+ .zui-studio,.profile-hero,.zwlt-panel,.zr-hero,.zl-hero,.zhelp-card,
+ .glass-panel,.feature-panel
+) h2{
+ color:#fff1d5!important;text-shadow:0 0 20px #f0c78030;
+}
+html.zui-founder-theme :is(.modal,.dialog,.popover-content,[role="dialog"]):not(:has(video,iframe)){
+ border-color:#d8b67c91!important;
+ box-shadow:0 22px 60px #000c,0 0 30px #c49a5844!important;
+}
+html.zui-founder-theme :is(.zui-studio,.profile-nav,.nav-more-menu,.zr-filters,.zwlt-topnav,.zl-nav,.section-nav) :is(button,a,input,select):focus-visible{
+ outline:2px solid #ffe0a3!important;outline-offset:3px!important;
+}
+html.zui-founder-theme :is(.zhelp-card,.zl-collection,.zwlt-panel,.friend-card,.zr-filters,.profile-panel):hover{
+ border-color:#f0d0969c!important;
+ box-shadow:0 18px 50px #000a,0 0 28px #f2bf7033!important;
+}
+html.zui-founder-theme :is(.sidebar,.zui-studio,.zwlt-header,.zl-header,.zr-header,.site-nav,.topnav){
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+html.zui-founder-theme :is(.nav-badge,.request-nav-count,.zwlt-gate-eyebrow,.zltv-eyebrow,.kicker){
+ color:#f4cc8e!important;
+}
+html.zui-founder-theme .zr-refresh,
+html.zui-founder-theme .zwlt-user,
+html.zui-founder-theme .zhelp-back,
+html.zui-founder-theme .zl-create,
+html.zui-founder-theme .nav-section{
+ border-color:#d4b57880!important;color:#f7deac!important;
+ background:linear-gradient(120deg,#3c2d3180,#253d5780)!important;
+}
+/* Retain the genuine commemorative badge + gold name exclusively for OGs.
+   Registered non-OGs can choose the theme without acquiring their gold identity. */
+html.zui-founder-theme body:not(.zf-founder-profile) #profileName,
+html.zui-founder-theme body:not(.zf-founder-profile) .profile-hero #profileName{
+ color:#f8f3ff!important;background:none!important;
+ -webkit-text-fill-color:#f8f3ff!important;text-shadow:none!important;
+}
+@keyframes zf-menus-nebula{
+ from{transform:translate3d(-11%,-7%,0) rotate(-13deg) scale(.88);opacity:.53}
+ to{transform:translate3d(12%,11%,0) rotate(18deg) scale(1.17);opacity:.9}
+}
+@media(max-width:760px){
+ html.zui-founder-theme .zf-global-space::before{filter:blur(20px);opacity:.58}
+ html.zui-founder-theme .zf-global-space .zf-aurora{filter:blur(36px)}
+ html.zui-founder-theme .zf-global-space .zf-cosmos-canvas{opacity:.8!important}
+ html.zui-founder-theme .topnav,
+ html.zui-founder-theme .zwlt-topnav{max-width:100%;overflow-x:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ html.zui-founder-theme .zf-global-space::before{animation:none!important}
+ html.zui-founder-theme :is(.nav-action,.topnav-item,.profile-nav a){transition:none!important}
+}

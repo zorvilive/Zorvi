@@ -30,7 +30,12 @@
       const home = document.createElement('div');
       home.className = 'zrequest-mobile-shortcut';
       home.setAttribute('aria-label','Requests');
-      home.append(makeTrigger('zrequest-mobile-action','✦ Request a Title'));
+      const donate = document.createElement('a');
+      donate.className = 'zrequest-mobile-donate';
+      donate.href = '/support';
+      donate.textContent = '♡ Donate';
+      donate.setAttribute('aria-label', 'Donate to support Zorvi');
+      home.append(donate, makeTrigger('zrequest-mobile-action','✦ Request a Title'));
       const main = document.querySelector('#mainContent, .main-stage');
       if (main) main.insertAdjacentElement('beforebegin',home);
     }

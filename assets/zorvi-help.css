@@ -82,3 +82,9 @@ body:has(.zpv-overlay) .zhelp-widget, .tv-playing .zhelp-widget { display: none;
 .zhelp-topics button[hidden] {display:none}
 .zhelp-more:hover {filter:brightness(1.18)}
 .zhelp-more:focus-visible {outline:2px solid #f4cbff;outline-offset:2px}
+
+/* Small Donate shortcut immediately beside the existing Help button. */
+.zhelp-widget {display:flex;align-items:center;gap:8px}
+.zhelp-donate{box-sizing:border-box;min-height:39px;display:inline-flex;align-items:center;justify-content:center;padding:5px 13px;border:1px solid #9e78d8;border-radius:23px;background:#211537;color:#efe2ff;text-decoration:none;font-weight:750;font-size:13px;box-shadow:0 5px 18px #10091b99;transition:background .18s,border-color .18s}
+.zhelp-donate:hover{background:#36204e;border-color:#d0a8ff}
+.zhelp-donate:focus-visible{outline:2px solid #d4e9ff;outline-offset:3px}

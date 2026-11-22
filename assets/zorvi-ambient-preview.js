@@ -19,7 +19,7 @@
     const names=[
       'za-cloud za-cloud-a','za-cloud za-cloud-b','za-cloud za-cloud-c',
       'za-stars za-stars-a','za-stars za-stars-b',
-      'za-comet za-comet-a','za-comet za-comet-b'
+      'za-comet za-comet-a','za-comet za-comet-b','za-comet za-comet-c'
     ];
     const fragment=document.createDocumentFragment();
     for(const className of names){
@@ -27,6 +27,26 @@
       element.className=className;
       fragment.append(element);
     }
+    // A few tiny independent stars create constant spatial motion.
+    // Stable parameters avoid timers and keep this inexpensive on mobile.
+    const starlets=[
+      [8,24,9,-5,2.3,30],[17,61,11,-2,1.7,23],[37,45,8.5,-6,2.1,28],
+      [53,16,12,-4.3,1.7,27],[62,70,9.5,-1.4,2.5,34],[75,31,13,-8,1.7,21],
+      [87,58,8.2,-4,2.2,32],[24,84,11.5,-9,1.6,19],
+      [43,73,10.3,-7,1.8,21],[71,13,8.7,-3,2.5,34],
+      [12,48,12.5,-10,1.6,27],[85,84,10.7,-5.7,2,23]
+    ];
+    starlets.forEach(([x,y,speed,delay,size,tail])=>{
+      const star=document.createElement('span');
+      star.className='za-flying-star';
+      star.style.setProperty('--za-fly-x',x+'%');
+      star.style.setProperty('--za-fly-y',y+'%');
+      star.style.setProperty('--za-fly-speed',speed+'s');
+      star.style.setProperty('--za-fly-delay',delay+'s');
+      star.style.setProperty('--za-fly-size',size+'px');
+      star.style.setProperty('--za-tail',tail+'px');
+      fragment.append(star);
+    });
     host.append(fragment);
     body.append(host);
     document.documentElement.classList.add('zambient-on');

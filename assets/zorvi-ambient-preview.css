@@ -154,3 +154,163 @@ body:has(.zorvi-tv-app) > .zambient-atmosphere{
   }
   html.zambient-on .zambient-atmosphere .za-comet{display:none!important}
 }
+
+
+/* ZORVI FLYING GALAXY V2 — visible movement, distinct from gold Founder cosmos.
+   Blue, violet and pink; accelerated parallax, streaks and flying starlets.
+   Uses CSS-only compositor motion (no timers or requestAnimationFrame). */
+html.zambient-on .zambient-atmosphere .za-cloud-a{
+  opacity:.72!important;
+  animation:za-v2-cloud-left 12s ease-in-out infinite alternate!important;
+}
+html.zambient-on .zambient-atmosphere .za-cloud-b{
+  opacity:.73!important;
+  animation:za-v2-cloud-right 16s ease-in-out infinite alternate!important;
+}
+html.zambient-on .zambient-atmosphere .za-cloud-c{
+  opacity:.49!important;
+  animation:za-v2-cloud-bottom 20s ease-in-out infinite alternate!important;
+}
+html.zambient-on .zambient-atmosphere .za-stars-a{
+  opacity:.59!important;
+  animation:za-v2-stars-front 22s linear infinite,
+            za-v2-stars-breathe 3.8s ease-in-out infinite alternate!important;
+}
+html.zambient-on .zambient-atmosphere .za-stars-b{
+  opacity:.46!important;
+  animation:za-v2-stars-back 32s linear infinite,
+            za-v2-stars-breathe 5s ease-in-out infinite alternate-reverse!important;
+}
+html.zambient-on .zambient-atmosphere .za-comet{
+  display:block!important;
+  top:var(--za-comet-y,19%);
+  left:-22%;
+  width:clamp(125px,15vw,250px);
+  height:2px;
+  opacity:0;
+  border-radius:100%;
+  background:linear-gradient(90deg,transparent 0%,rgba(146,119,255,.10) 16%,rgba(158,199,255,.40) 63%,rgba(244,222,255,.87) 91%,#fff 100%);
+  box-shadow:0 0 7px 1px rgba(153,143,255,.20);
+  transform:translate3d(-15vw,-6vh,0) rotate(-18deg);
+  animation:za-v2-comet-pass var(--za-comet-duration,8s) linear infinite!important;
+  animation-delay:var(--za-comet-delay,0s)!important;
+  will-change:transform,opacity;
+}
+html.zambient-on .zambient-atmosphere .za-comet::after{
+  content:"";position:absolute;right:-2px;top:-3px;width:7px;height:7px;
+  border-radius:50%;background:#f5eaff;
+  box-shadow:0 0 9px 3px rgba(222,181,255,.8),0 0 17px 6px rgba(117,162,255,.25);
+}
+html.zambient-on .zambient-atmosphere .za-comet-a{
+  --za-comet-y:15%;
+  --za-comet-duration:8s;
+  --za-comet-delay:-1.6s;
+}
+html.zambient-on .zambient-atmosphere .za-comet-b{
+  --za-comet-y:49%;
+  --za-comet-duration:10s;
+  --za-comet-delay:-5.2s;
+  width:clamp(110px,12vw,186px);height:1.5px;
+}
+html.zambient-on .zambient-atmosphere .za-comet-c{
+  --za-comet-y:75%;
+  --za-comet-duration:11s;
+  --za-comet-delay:-8.4s;
+  width:clamp(100px,11vw,190px);
+  background:linear-gradient(90deg,transparent,rgba(201,106,255,.28),rgba(255,205,246,.75),#fff);
+}
+html.zambient-on .zambient-atmosphere .za-flying-star{
+  display:block;
+  position:absolute;
+  left:var(--za-fly-x,10%);
+  top:var(--za-fly-y,33%);
+  width:var(--za-fly-size,2px);
+  height:var(--za-fly-size,2px);
+  border-radius:50%;
+  background:#f3e8ff;
+  pointer-events:none;
+  opacity:0;
+  box-shadow:0 0 5px 1px rgba(205,166,255,.67),0 0 12px 2px rgba(115,155,255,.28);
+  transform:translate3d(-18vw,10vh,0) scale(.45);
+  animation:za-v2-star-flight var(--za-fly-speed,10s) linear infinite;
+  animation-delay:var(--za-fly-delay,-2s);
+  will-change:transform,opacity;
+}
+html.zambient-on .zambient-atmosphere .za-flying-star::before{
+  content:"";position:absolute;right:0;top:0;
+  height:1px;width:var(--za-tail,24px);
+  transform-origin:100% 50%;
+  transform:translate3d(-5px,1px,0) rotate(-18deg);
+  background:linear-gradient(90deg,transparent,rgba(176,173,255,.2),rgba(243,221,255,.74));
+  border-radius:50%;
+}
+html.zambient-on .zambient-atmosphere .za-flying-star:nth-of-type(3n)::before{
+  background:linear-gradient(90deg,transparent,rgba(130,179,255,.18),rgba(193,228,255,.79));
+}
+@keyframes za-v2-cloud-left{
+  0%{transform:translate3d(-12%,-6%,0) rotate(-13deg) scale(.93)}
+  50%{transform:translate3d(12%,12%,0) rotate(10deg) scale(1.12)}
+  100%{transform:translate3d(25%,-6%,0) rotate(21deg) scale(1.18)}
+}
+@keyframes za-v2-cloud-right{
+  0%{transform:translate3d(16%,-10%,0) rotate(12deg) scale(.89)}
+  50%{transform:translate3d(-12%,8%,0) rotate(-10deg) scale(1.07)}
+  100%{transform:translate3d(-26%,14%,0) rotate(-19deg) scale(1.17)}
+}
+@keyframes za-v2-cloud-bottom{
+  0%{transform:translate3d(-18%,9%,0) rotate(-9deg) scale(.91)}
+  50%{transform:translate3d(9%,-16%,0) rotate(5deg) scale(1.11)}
+  100%{transform:translate3d(22%,4%,0) rotate(14deg) scale(.98)}
+}
+@keyframes za-v2-stars-front{
+  0%{background-position:13px 19px,87px 104px,161px 61px}
+  100%{background-position:311px -143px,419px -57px,489px -84px}
+}
+@keyframes za-v2-stars-back{
+  0%{background-position:40px 170px,210px 77px,350px 201px}
+  100%{background-position:-340px 354px,-237px 261px,23px 387px}
+}
+@keyframes za-v2-stars-breathe{
+  0%{filter:brightness(.69)}
+  100%{filter:brightness(1.3)}
+}
+@keyframes za-v2-comet-pass{
+  0%,7%{transform:translate3d(-17vw,-6vh,0) rotate(-18deg);opacity:0}
+  9%{opacity:.95}
+  23%{transform:translate3d(143vw,29vh,0) rotate(-18deg);opacity:.91}
+  26%,100%{transform:translate3d(155vw,32vh,0) rotate(-18deg);opacity:0}
+}
+@keyframes za-v2-star-flight{
+  0%,12%{transform:translate3d(-20vw,11vh,0) scale(.5);opacity:0}
+  17%{opacity:.64}
+  46%{opacity:.83}
+  76%{transform:translate3d(35vw,-17vh,0) scale(1);opacity:.74}
+  86%,100%{transform:translate3d(47vw,-20vh,0) scale(.5);opacity:0}
+}
+/* Homepage has a native galaxy canvas. Keep the movement visible without
+   doubling the brightness behind posters and navigation. */
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-cloud{opacity:.45!important}
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-stars-a{opacity:.48!important}
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-stars-b{opacity:.34!important}
+html.zambient-on body.zorvi-browse-page .zambient-atmosphere .za-comet{
+  display:block!important;
+}
+@media(max-width:680px){
+  html.zambient-on .zambient-atmosphere .za-cloud{opacity:.44!important;filter:blur(23px)}
+  html.zambient-on .zambient-atmosphere .za-cloud-c{display:none!important}
+  html.zambient-on .zambient-atmosphere .za-stars-a{opacity:.42!important}
+  html.zambient-on .zambient-atmosphere .za-stars-b{display:none!important}
+  html.zambient-on .zambient-atmosphere .za-comet-b,
+  html.zambient-on .zambient-atmosphere .za-comet-c{display:none!important}
+  html.zambient-on .zambient-atmosphere .za-comet-a{--za-comet-duration:12s}
+  html.zambient-on .zambient-atmosphere .za-flying-star:nth-of-type(n+12){display:none!important}
+}
+/* Accessibility and battery: keep a rich static galaxy where motion is off. */
+@media(prefers-reduced-motion:reduce){
+  html.zambient-on .zambient-atmosphere *{
+    animation:none!important;
+    will-change:auto!important;
+  }
+  html.zambient-on .zambient-atmosphere .za-comet,
+  html.zambient-on .zambient-atmosphere .za-flying-star{display:none!important}
+}

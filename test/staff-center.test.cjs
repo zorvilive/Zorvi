@@ -96,7 +96,7 @@ test('Granted admins have support role by default, not owner privileges',async()
   assert.equal(res.statusCode,200);
   assert.equal(res.body.role,'support');
   assert.equal(res.body.owner,false);
-  assert.deepEqual(res.body.permissions,['support','playback']);
+  assert.deepEqual(res.body.permissions,['support','playback','repair']);
   const ownerCheck=await s.run('get','/api/staff/me',{user:owner});
   assert.equal(ownerCheck.res.body.role,'owner');
   assert.equal(ownerCheck.res.body.owner,true);

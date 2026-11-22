@@ -144,11 +144,32 @@
       '<span class="zf-shooting-star zf-shooting-star-one"></span>' +
       '<span class="zf-shooting-star zf-shooting-star-two"></span>');
     sky.setAttribute('aria-hidden','true');
-    host.prepend(sky);
+    // Layer on TOP of the dark vignette; the UI itself stays above this backdrop.
+    host.append(sky);
+  }
+  // Local hero lighting appears above artwork but below captions, buttons and poster.
+  // This is NOT a logo or watermark over the featured film.
+  function installFounderHeroLighting() {
+    const hero = document.getElementById('heroSection');
+    if (!hero || hero.querySelector('.zf-hero-atmosphere')) return;
+    const lights = make('div', 'zf-hero-atmosphere',
+      '<span class="zf-hero-ribbon"></span>' +
+      '<span class="zf-hero-stardust"></span>' +
+      '<span class="zf-hero-orbit"></span>' +
+      '<span class="zf-hero-comet zf-hero-comet-one"></span>' +
+      '<span class="zf-hero-comet zf-hero-comet-two"></span>' +
+      '<span class="zf-hero-glimmer zf-glimmer-one"></span>' +
+      '<span class="zf-hero-glimmer zf-glimmer-two"></span>' +
+      '<span class="zf-hero-glimmer zf-glimmer-three"></span>');
+    lights.setAttribute('aria-hidden', 'true');
+    const existing = hero.querySelector('.hero-content');
+    if (existing) hero.insertBefore(lights, existing);
+    else hero.append(lights);
   }
   function installFounderIdentity() {
     if (!isOwner() && !isDemo()) return;
     installFounderBackground();
+    installFounderHeroLighting();
     syncFounderBrand();
     const profileHero = document.querySelector('.profile-hero');
     if (profileHero && !profileHero.querySelector('.zf-profile-watermark')) {

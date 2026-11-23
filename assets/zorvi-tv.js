@@ -90,8 +90,10 @@ let currentEpisode = 1;
   const appView = inZorviApp || new URLSearchParams(location.search).get('app') === 'firetv';
   const expandedTvHome = tvHostname === 'zorvi.onrender.com' ||
     (['zorvi.live', 'www.zorvi.live'].includes(tvHostname) && appView);
+  // Test selected-language catalog on Render only until the owner approves live.
+  const languageSortPreview = tvHostname === 'zorvi.onrender.com';
   const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [],
-    hindiCinema: [], anime: [], justReleased: [], curated: [] };
+    languageSeries: [], hindiCinema: [], anime: [], justReleased: [], curated: [] };
   let catalogRevision = 0;
   const preferencesKey = 'zorvi:tv:preferences-v1';
   const recentKey = 'zorvi:tv:recent-v1';
@@ -104,6 +106,10 @@ let currentEpisode = 1;
   const regions = [['US','United States'],['GB','United Kingdom'],['ES','España'],['FR','France'],['DE','Deutschland'],['IT','Italia'],['BR','Brasil'],['IN','India'],['JP','日本'],['KR','대한민국'],['SA','السعودية'],['TR','Türkiye'],['NL','Nederland'],['PL','Polska'],['CA','Canada'],['AU','Australia']];
   const primaryRegion = {en:'GB',es:'ES',fr:'FR',de:'DE',it:'IT',pt:'BR',hi:'IN',ja:'JP',ko:'KR',ar:'SA',tr:'TR',nl:'NL',pl:'PL'};
   let preferences = null;
+  const preferredContentLanguage = () => preferences?.audio || preferences?.language || 'en';
+  const selectedLanguageName = () => localeOptions.find(([code]) => code === preferredContentLanguage())?.[1] || 'English';
+  const matchesContentLanguage = item => !languageSortPreview || item.originalLanguage === preferredContentLanguage();
+  const preferContentTitles = items => languageSortPreview ? items.filter(matchesContentLanguage) : items;
   const byTitle = new Map();
   let recent = [];
   let syncUser = null;
@@ -159,6 +165,7 @@ let currentEpisode = 1;
       type, id: raw.id, name, synopsis: typeof raw.overview === 'string' ? raw.overview : '',
       poster: raw.poster_path, backdrop: raw.backdrop_path, year: (raw.release_date || raw.first_air_date || '').slice(0, 4),
       rating: typeof raw.vote_average === 'number' && raw.vote_average > 0 ? Math.min(10, raw.vote_average) : 0,
+      originalLanguage: typeof raw.original_language === 'string' ? raw.original_language.toLowerCase() : '',
       genres: Array.isArray(raw.genre_ids) ? raw.genre_ids.filter(Number.isInteger).slice(0, 3) : []
     };
   }
@@ -507,7 +514,8 @@ let currentEpisode = 1;
       ? { key: document.activeElement.dataset.titleKey,
           shelf: document.activeElement.closest('.tv-shelf')?.dataset.shelfTitle }
       : null;
-    const status = catalogLoading ? 'Loading titles…' : 'No titles are available right now.';
+    const status = catalogLoading ? 'Loading titles…' :
+      (languageSortPreview ? 'No titles found in ' + selectedLanguageName() + '.' : 'No titles are available right now.');
     for (const button of document.querySelectorAll('[data-tv-view]')) {
       if (button.dataset.tvView === view) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -528,6 +536,29 @@ let currentEpisode = 1;
       return;
     }
     if (expandedTvHome) {
+      if (languageSortPreview) {
+        const title = selectedLanguageName();
+        const curated = catalog.curated.filter(row => row.items.length);
+        const sections = [
+          shelf('Movies in ' + title, catalog.languageTitles, status),
+          shelf('Series in ' + title, catalog.languageSeries, status),
+          shelf('Popular in ' + title, catalog.trending, status),
+          ...(catalog.justReleased.length ? [shelf('Just Released', catalog.justReleased, '')] : []),
+          shelf('Popular for your region', catalog.regional, status),
+          ...curated.slice(0, 8).map(row => shelf(row.title, row.items, ''))
+        ].filter(section => section.querySelector('.tv-card'));
+        shelves.replaceChildren(...(sections.length ? sections : [shelf('Movies and series', [], status)]));
+        updateResume();
+        if (activeCard) {
+          const row = [...shelves.querySelectorAll('.tv-shelf')]
+            .find(section => section.dataset.shelfTitle === activeCard.shelf);
+          const cards = row ? [...row.querySelectorAll('.tv-card')] : [];
+          const restored = cards.find(card => card.dataset.titleKey === activeCard.key) ||
+            cards[0] || shelves.querySelector('.tv-card');
+          if (restored) { restored.focus({ preventScroll: true }); reveal(restored); }
+        }
+        return;
+      }
       const hindiChosen = preferences?.language === 'hi' || preferences?.region === 'IN';
       const curated = catalog.curated.filter(row => row.items.length &&
         (row.id !== 'hindi-cinema' || hindiChosen));
@@ -585,7 +616,8 @@ let currentEpisode = 1;
       searchStatus ||= 'Enter a title to search.';
     } else if (next === 'mylist') showTitle(myList[0] || selected);
     else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
-    else showTitle(recent[0] || catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
+    else showTitle((languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
+      catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
     renderView();
     window.scrollTo(0, 0);
     if (searching) keyboard.firstElementChild.focus();
@@ -662,6 +694,15 @@ let currentEpisode = 1;
   optionsInto(languageSelect, localeOptions);
   optionsInto(audioSelect, localeOptions);
   optionsInto(regionSelect, regions);
+  if (languageSortPreview) {
+    // Avoid promising dubbed tracks where only catalog metadata is known.
+    const note = modal.querySelector('.tv-locale-note');
+    if (note) note.textContent = 'Movies and series will be selected by their original spoken language. For dubbed audio, the chosen streaming provider must offer that track.';
+    const audioLabel = modal.querySelector('label[for="tvAudioLanguage"]');
+    if (audioLabel) audioLabel.textContent = 'Show movies and series originally in';
+    const uiLabel = modal.querySelector('label[for="tvUiLanguage"]');
+    if (uiLabel) uiLabel.textContent = 'Title and description language';
+  }
   preferences = restorePreferences();
   window.zorviTvPreferences = () => preferences;
   if (preferences) document.documentElement.lang = preferences.language;
@@ -689,8 +730,8 @@ let currentEpisode = 1;
       api('/api/anime', AbortSignal.timeout(12000))
     ]);
     if (revision !== catalogRevision) return;
-    const normalized = (rows, hint) => (Array.isArray(rows) ? rows : [])
-      .map(item => catalogTitle(item, item?.media_type || hint)).filter(Boolean);
+    const normalized = (rows, hint) => preferContentTitles((Array.isArray(rows) ? rows : [])
+      .map(item => catalogTitle(item, item?.media_type || hint)).filter(Boolean));
     if (collections.status === 'fulfilled') {
       catalog.curated = (Array.isArray(collections.value.collections)
         ? collections.value.collections : [])
@@ -743,10 +784,15 @@ let currentEpisode = 1;
     try {
       const prefs = preferences || {language:'en',region:'GB',audio:'en'};
       const params = new URLSearchParams({language:prefs.language,region:prefs.region});
+      if (languageSortPreview) {
+        params.set('languageSort', '1');
+        params.set('contentLanguage', prefs.audio || prefs.language);
+      }
       const data = await api('/api/tv/catalog?' + params);
       if (revision !== catalogRevision) return;
-      for (const [name, hint] of [['movies','movie'],['series','tv'],['trending',''],['regional','movie'],['languageTitles','movie']]) {
-        catalog[name] = (Array.isArray(data[name]) ? data[name] : []).map(row => catalogTitle(row,hint)).filter(Boolean);
+      for (const [name, hint] of [['movies','movie'],['series','tv'],['trending',''],['regional','movie'],['languageTitles','movie'],['languageSeries','tv']]) {
+        catalog[name] = preferContentTitles((Array.isArray(data[name]) ? data[name] : [])
+          .map(row => catalogTitle(row,hint)).filter(Boolean));
         for (const item of catalog[name]) byTitle.set(titleKey(item),item);
       }
     } catch {
@@ -756,7 +802,8 @@ let currentEpisode = 1;
           const data = await api('/api/' + name);
           if (revision !== catalogRevision) return;
           const hint = name === 'movies' ? 'movie' : name === 'series' ? 'tv' : '';
-          catalog[name] = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row,hint)).filter(Boolean);
+          catalog[name] = preferContentTitles((Array.isArray(data.results) ? data.results : [])
+            .map(row => catalogTitle(row,hint)).filter(Boolean));
           for (const item of catalog[name]) byTitle.set(titleKey(item),item);
         } catch {}
       }));
@@ -778,7 +825,8 @@ let currentEpisode = 1;
     if (revision !== catalogRevision) return;
     catalogLoading = false;
     if (!tvShell.contains(document.activeElement) || !shelves.contains(document.activeElement)) {
-      showTitle(view === 'home' ? recent[0] || catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]
+      showTitle(view === 'home' ? (languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
+        catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search') renderView();
@@ -818,9 +866,16 @@ let currentEpisode = 1;
     searchStatus = 'Searching…';
     renderView();
     try {
-      const data = await api('/api/search?' + new URLSearchParams({ q: query }), request.signal);
+      const searchParams = new URLSearchParams({ q: query });
+      if (languageSortPreview) {
+        searchParams.set('language', preferences?.language || 'en');
+        searchParams.set('region', preferences?.region || 'GB');
+      }
+      const data = await api('/api/search?' + searchParams, request.signal);
       if (request.signal.aborted) return;
       searchResults = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row)).filter(Boolean);
+      if (languageSortPreview) searchResults.sort((a, b) =>
+        Number(matchesContentLanguage(b)) - Number(matchesContentLanguage(a)));
       searchStatus = 'No matching movies or series.';
     } catch {
       if (request.signal.aborted) return;

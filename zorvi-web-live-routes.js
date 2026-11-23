@@ -350,8 +350,14 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   app.get(['/sports', '/sports/','/sports-ppv','/sports-ppv/'], (_req, res) => {
     res.set('Cache-Control', 'no-store').redirect(302, '/livetv');
   });
-  // Separate replay category: same account gate; live channel endpoints remain unchanged.
-  require('./zorvi-sports-replay-routes')(app);
+  // Replays are retired from Live TV across web, mobile and Fire TV.
+  // Keep old bookmarks useful, without mounting replay feeds or video-source APIs.
+  app.get(['/livetv/replays','/livetv/replays/'], (_req, res) => {
+    res.set('Cache-Control','no-store').redirect(302, '/livetv');
+  });
+  app.get(['/tv/live/replays','/tv/live/replays/'], (_req, res) => {
+    res.set('Cache-Control','no-store').redirect(302, '/tv/live');
+  });
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
   // Independent logo request avoids delaying the channel guide or player.
   app.get('/api/web-live/logos',async(req,res)=>{

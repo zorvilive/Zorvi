@@ -1,6 +1,6 @@
 /* Phone presentation for Zorvi's Render preview. All app controls retain their original handlers. */
 (() => {
-  if (location.hostname !== 'zorvi.onrender.com') return;
+  if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
   const phone = matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
   const root = document.documentElement;
   const undo = [];
@@ -114,7 +114,7 @@
       styles = document.createElement('link');
       styles.rel = 'stylesheet';
       styles.media = phone.media;
-      styles.href = '/assets/zorvi-phone-preview.css?v=3';
+      styles.href = '/assets/zorvi-phone-preview.css?v=mobile-ui-release-20261122-1';
       document.head.append(styles);
     }
     root.classList.add('zphone');

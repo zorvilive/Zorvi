@@ -26,10 +26,10 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 @media(max-width:780px){.two{grid-template-columns:1fr}.hero,.panel{padding:20px 17px}}
 </style>
 <script>
-  if (location.hostname === 'zorvi.onrender.com') {
+  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     document.addEventListener('DOMContentLoaded', () => {
       const preview = document.createElement('script');
-      preview.src = '/assets/zorvi-phone-preview.js?v=1';
+      preview.src = '/assets/zorvi-phone-preview.js?v=mobile-ui-release-20261122-1';
       document.head.append(preview);
     }, { once: true });
   }

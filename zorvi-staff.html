@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow"><title>Zorvi · Staff Center</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/zorvi-staff.css?v=staff-actions-20261122-1">
-<script src="/assets/zorvi-staff.js?v=staff-actions-20261122-1" defer></script>
+<script src="/assets/zorvi-staff.js?v=title-default-20261122-2" defer></script>
 </head>
 <body>
 <div class="zsc-app" id="zscApp">
@@ -60,7 +60,7 @@
           <div class="zsc-guide"><span>01</span><div><strong>Member reports a problem</strong><p>A signed-in member uses <a href="/report-issue">Report an Issue</a>. Their report appears automatically in Member Reports.</p></div></div>
           <div class="zsc-guide"><span>02</span><div><strong>You give admins tasks</strong><p>Select <b>+ Add a task</b>, explain what needs doing, then open it to choose who handles it.</p></div></div>
           <div class="zsc-guide"><span>03</span><div><strong>Someone requests a movie or feature</strong><p>New requests appear in Movie &amp; TV Requests. Staff can select <b>Track this request</b> to create a task.</p></div></div>
-          <div class="zsc-notice">Daily routine: <b>Open a task → Assign someone → Investigate or reply → Mark done.</b> Content managers can update requests and pause verified broken servers without needing the website's code.</div>
+          <div class="zsc-notice">Daily routine: <b>Open a task → Assign someone → Investigate or reply → Mark done.</b> Content managers can resolve playback reports by selecting a working default source for a film or episode, without needing the website's code.</div>
         </section>
       </div>
     </section>
@@ -87,21 +87,24 @@
     </section>
     <section id="viewPlayback" class="zsc-view" aria-label="Playback Diagnostics" hidden>
       <div class="zsc-panel"><div class="zsc-panel-top"><div><small>REAL SIGNALS, NOT GUESSES</small><h2>Playback problems</h2><p>See which servers may need attention. Select “Investigate” to create a task.</p></div><label>Period<select id="playbackDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
-        <div class="zsc-notice">A loaded player isn't proof that playback works. These are viewer-reported diagnostics. If a server is confirmed broken for a title, use the controls below to pause it for that movie or episode.</div>
+        <div class="zsc-notice">A loaded player isn't proof that playback works. These are viewer-reported diagnostics. If a server is confirmed broken for a title, staff can change the default for just that film, series or episode. Pausing the broken server is optional.</div>
         <div class="zsc-table-wrap"><table><thead><tr><th>Provider</th><th>Device</th><th>Selected</th><th>Confirmed plays</th><th>Errors</th><th>Viewer reports</th><th>Retries</th><th>Action</th></tr></thead><tbody id="playbackRows"></tbody></table></div>
         <div id="sourcePolicyManager" class="zsc-source-manager" hidden>
-          <div class="zsc-split-head"><h3>Fix a broken server for one title</h3><span>Existing sources only · no new URLs</span></div>
-          <p class="zsc-muted">Enter the TMDB ID from the movie or series page. Pausing removes that server from new source selections; restoring makes it selectable again.</p>
+          <div class="zsc-split-head"><h3>Choose the default playback server</h3><span>Existing sources only · no new URLs</span></div>
+          <p class="zsc-muted">Open a member playback report to fill in the affected title automatically, or enter its TMDB ID here. Select a working server, then set it as the default for only that film, whole series or episode. Users can still switch servers.</p>
           <form id="sourcePolicyForm" class="zsc-form">
             <div class="zsc-three-fields">
               <label>Type<select name="media_type" id="policyType"><option value="movie">Movie</option><option value="tv">Series</option></select></label>
               <label>TMDB ID<input name="media_id" id="policyId" inputmode="numeric" type="number" min="1" max="2147483647" required placeholder="12345"></label>
-              <label>Server<select name="provider" id="policyProvider"></select></label>
+              <label>Working server<select name="provider" id="policyProvider"></select></label>
             </div>
             <div class="zsc-two-fields"><label>Season (0 = all)<input name="season" id="policySeason" type="number" min="0" max="999" value="0"></label>
               <label>Episode (0 = all)<input name="episode" id="policyEpisode" type="number" min="0" max="999" value="0"></label></div>
-            <label>Why is it unavailable?<textarea name="reason" maxlength="350" minlength="8" rows="2" placeholder="Episode displays a player error. Reproduced on Fire TV."></textarea></label>
-            <div class="zsc-row"><button type="submit" class="zsc-primary" id="pauseProvider">Pause this server</button>
+            <label>Reason for this change<textarea name="reason" maxlength="350" minlength="8" rows="2" placeholder="Reported by a member. Confirmed VidLink works for this episode on web and mobile."></textarea></label>
+            <div class="zsc-row"><button type="button" class="zsc-primary" id="setDefaultProvider">Set as default for this title</button>
+              <button type="button" class="zsc-outline" id="resetDefaultProvider">Restore normal default</button></div>
+            <div class="zsc-notice">These buttons change the first server members receive for this title, not the entire website. Other working sources remain selectable. For a series, season 0 and episode 0 applies to every episode.</div>
+            <div class="zsc-row"><button type="submit" class="zsc-outline" id="pauseProvider">Pause broken server</button>
               <button type="button" class="zsc-outline" id="restoreProvider">Restore this server</button>
               <button type="button" class="zsc-outline" id="checkPolicy">View current restrictions</button></div>
           </form><div id="policyList" class="zsc-card-list" aria-live="polite"></div>

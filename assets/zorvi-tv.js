@@ -95,7 +95,13 @@ let currentEpisode = 1;
   const expandedTvHome = tvHostname === 'zorvi.onrender.com' ||
     (['zorvi.live', 'www.zorvi.live'].includes(tvHostname) && appView);
   // Test selected-language catalog on Render only until the owner approves live.
-  const languageSortPreview = tvHostname === 'zorvi.onrender.com';
+  // Existing live members keep their previous catalog until they opt into a
+  // website language. Preview retains its existing discovery behavior.
+  let languageSortPreview = tvHostname === 'zorvi.onrender.com' ||
+    (['zorvi.live','www.zorvi.live'].includes(tvHostname) && (() => {
+      try { return localStorage.getItem('zorvi:site-language-chosen-v2') === 'yes'; }
+      catch { return false; }
+    })());
   const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [],
     languageSeries: [], hindiCinema: [], anime: [], justReleased: [], curated: [] };
   let catalogRevision = 0;
@@ -748,6 +754,10 @@ let currentEpisode = 1;
     try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch {}
     document.documentElement.lang = preferences.language;
     window.ZorviTVLocale?.apply(preferences.language);
+    if (window.ZorviSiteLanguage) {
+      window.ZorviSiteLanguage.set(preferences.language,{refresh:false});
+      languageSortPreview = true;
+    }
     searchStatus = '';
     modal.hidden = true;
     $('tvLanguageSettings').focus({preventScroll:true});
@@ -1838,14 +1848,9 @@ let currentEpisode = 1;
   renderView();
   function beginTvExperience() {
     void refreshAccountRecent();
-    let needsSiteLanguageChoice = false;
-    if (languageSortPreview) {
-      try { needsSiteLanguageChoice = localStorage.getItem('zorvi:site-language-chosen-v2') !== 'yes'; }
-      catch { needsSiteLanguageChoice = true; }
-    }
-    // Existing TV preferences must not skip the new, explicit website language
-    // choice. This is the native-remote-friendly first-run selector.
-    if (needsSiteLanguageChoice || !preferences) openLanguageSettings(true);
+    // The original TV setup still runs on a first launch, but an existing
+    // account is never forced into the new website language welcome.
+    if (!preferences) openLanguageSettings(true);
     else {
       void loadCatalog();
       document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });

@@ -135,12 +135,40 @@
       ignoreObserver=false;
       const select=document.getElementById('zSiteLangSelect');
       if(select) select.value=code;
+      const profileSelect=document.getElementById('zProfileLanguageSelect');
+      if(profileSelect)profileSelect.value=code;
       const label=document.getElementById('zSiteLangButton');
       if(label) label.querySelector('.zlang-code').textContent=byCode[code][2];
       document.dispatchEvent(new CustomEvent('zorvi:language-change',{detail:{language:code}}));
     }
     if(save&&!fromAccount)void persistAccount(code);
     if(refresh && changed)location.reload();
+  }
+  function mountProfileLanguage() {
+    const pane=document.getElementById('zuiAccountPane');
+    if(!pane || pane.querySelector('#zProfileLanguage') || !pane.querySelector('.settings-form'))return;
+    const card=document.createElement('section');
+    card.id='zProfileLanguage';
+    card.className='settings-form glass';
+    card.style.marginTop='18px';
+    const title=document.createElement('h3');
+    title.textContent=translation('Site language');
+    title.style.margin='0';
+    const label=document.createElement('label');
+    label.textContent=translation('Choose your language');
+    label.htmlFor='zProfileLanguageSelect';
+    const select=document.createElement('select');
+    select.id='zProfileLanguageSelect';
+    select.style.cssText='width:100%;max-width:320px;min-height:46px;padding:12px;border:1px solid rgba(214,171,255,.5);border-radius:12px;background:#1f1732;color:#fff;font:inherit';
+    for(const [code,name]of options)select.append(new Option(name,code));
+    select.value=current;
+    select.addEventListener('change',()=>apply(select.value,{save:true,refresh:true}));
+    const desc=document.createElement('p');desc.className='muted';
+    desc.textContent=current==='fr'
+      ? 'Change la langue des menus et du contenu disponible. Vos préférences sont enregistrées pour votre compte.'
+      : 'Changes Zorvi menus and available translated content. Your choice is saved to your account.';
+    card.append(title,label,select,desc);
+    pane.insertBefore(card,pane.firstChild);
   }
   function mountSelector() {
     if(document.getElementById('zSiteLangButton')||document.documentElement.classList.contains('zorvi-tv'))return;
@@ -209,6 +237,7 @@
     ready=true;
     walk(document.body);
     mountSelector();
+    mountProfileLanguage();
     const observer=new MutationObserver(records=>{
       if(ignoreObserver || queued)return;
       queued=true;
@@ -220,6 +249,7 @@
           else if(record.type==='childList')for(const node of record.addedNodes)walk(node);
         }
         ignoreObserver=false;
+        mountProfileLanguage();
       });
     });
     observer.observe(document.body,{childList:true,subtree:true,characterData:true});

@@ -15,7 +15,8 @@
   const byCode = Object.fromEntries(options.map(x=>[x[0],x]));
   const siteKey = 'zorvi:site-language-v1';
   const tvKey = 'zorvi:tv:preferences-v1';
-  const skip = 'script,style,svg,math,pre,code,textarea,[contenteditable],.poster-name,.tv-card-info strong,[data-i18n-skip],.zpv-screen,.zpv-status';
+  // Never translate movie/user titles, episodes, user messages, or rich player markup.
+  const skip = 'script,style,svg,math,pre,code,textarea,[contenteditable],.poster-name,.poster-caption .poster-name,.tv-card-info strong,#detailTitle,#heroTitle,.tv-title,.tv-card-info,.media-card h3,.zwlt-channel-name,.zpv-screen,.zpv-status,.tv-description,.tv-description-text,[data-i18n-skip]';
   const originalText = new WeakMap();
   const originalAttr = new WeakMap();
   let current='en', ready=false, queued=false, ignoreObserver=false, userChanged=false, userId=null;
@@ -196,7 +197,9 @@
       userId=id;
       const data=await originalFetch('/api/profile/language',{credentials:'same-origin',cache:'no-store'})
         .then(r=>r.ok?r.json():null);
-      if(!userChanged && byCode[data?.language] && data.language!==current) {
+      if(userChanged) {
+        void persistAccount(current);
+      } else if(byCode[data?.language] && data.language!==current) {
         apply(data.language,{save:true,refresh:true,fromAccount:true});
       }
     }catch{}

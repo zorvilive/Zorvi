@@ -155,6 +155,9 @@ if (!process.env.DATABASE_URL) {
     // Appearance Studio is additive. Existing profile names, autoplay and motion settings stay intact.
     await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS appearance JSONB NOT NULL DEFAULT '{}'::jsonb`);
     await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS founder_theme_enabled BOOLEAN NOT NULL DEFAULT FALSE`);
+    // Preserve an explicit theme choice separately from the old false-by-default value.
+    // Existing and newly registered eligible members default to Founder mode on preview.
+    await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS founder_theme_customized BOOLEAN NOT NULL DEFAULT FALSE`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_watch_progress (
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
@@ -479,16 +482,21 @@ if (!process.env.DATABASE_URL) {
       active, eligible: false, theme_available: false, enabled: false, ends_at: founderEndsAt
     });
     const result = await query(
-      'SELECT u.created_at, COALESCE(s.founder_theme_enabled,false) AS enabled FROM users u ' +
+      'SELECT u.created_at, COALESCE(s.founder_theme_enabled,false) AS enabled, ' +
+      'COALESCE(s.founder_theme_customized,false) AS customized FROM users u ' +
       'LEFT JOIN zorvi_profile_settings s ON s.user_id=u.id WHERE u.id=$1',
       [user.id]
     );
     const row = result.rows[0];
     const registered = Number(row?.created_at);
     const eligible = Number.isFinite(registered) && registered > 0 && registered < founderEndsAt;
+    // Stage the automatic Founder UI on onrender only. On live, existing behavior
+    // is unchanged until the user approves the promotion.
+    const renderPreview = String(req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
+    const autoEnabled = renderPreview && eligible && row?.customized !== true;
     res.json({
       active, eligible, theme_available: true,
-      enabled: row?.enabled === true, ends_at: founderEndsAt
+      enabled: autoEnabled || row?.enabled === true, ends_at: founderEndsAt
     });
   }));
   app.put('/api/founder/theme', requireUser, limit('founder-theme-write', 12, 60000), asyncHandler(async (req, res) => {
@@ -499,8 +507,8 @@ if (!process.env.DATABASE_URL) {
     // Any authenticated Zorvi member may choose the animated Founder theme.
     // This updates only the cosmetic preference, not commemorative badge eligibility.
     await query(
-      'INSERT INTO zorvi_profile_settings(user_id,founder_theme_enabled) VALUES($1,$2) ' +
-      'ON CONFLICT(user_id) DO UPDATE SET founder_theme_enabled=EXCLUDED.founder_theme_enabled',
+      'INSERT INTO zorvi_profile_settings(user_id,founder_theme_enabled,founder_theme_customized) VALUES($1,$2,TRUE) ' +
+      'ON CONFLICT(user_id) DO UPDATE SET founder_theme_enabled=EXCLUDED.founder_theme_enabled, founder_theme_customized=TRUE',
       [req.user.id, req.body.enabled]
     );
     res.json({ theme_available: true, enabled: req.body.enabled });

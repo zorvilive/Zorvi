@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0a0b1b">
-<title>Zorvi · Help & Report Center (Preview)</title>
+<title>Zorvi · Report a Playback Problem</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#080a19;--line:#ba9cec45;--text:#f6f1ff;--muted:#b4abce}
@@ -28,9 +28,9 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 </head><body>
 <main>
 <div class="header"><a class="brand" href="/">✦ ZORVI<i>.</i></a><a href="/help">← Back to Help</a></div>
-<section class="hero"><small class="eyebrow">ZORVI MEMBER SUPPORT</small>
+<section class="hero"><small class="eyebrow">ZORVI VIEWER SUPPORT</small>
 <h1>We're here to help<span style="color:#c5abff">.</span></h1>
-<p>Found a broken movie, playback issue, account problem or community concern? Send it to the team and follow your report here. This is Zorvi's secure support center.</p></section>
+<p>Found a broken movie, episode or streaming server? Everyone can report playback issues, even without an account. Signed-in viewers can also track replies from the Zorvi team.</p></section>
 <div id="reportStatus" class="status" role="status" aria-live="polite" hidden></div>
 <div class="two">
 <section class="panel"><h2>Report an issue</h2><p>Include enough detail for our staff to investigate. No need to share passwords or payment information.</p>
@@ -58,9 +58,9 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 <label>Describe the issue<textarea name="description" required minlength="8" maxlength="2500" placeholder="Which film, episode, device, or screen? What did you expect to happen?"></textarea></label>
 <button type="submit">Send report to Zorvi staff</button>
 </form>
-<div class="note">For your privacy, don't enter passwords or sensitive personal information. Sign in to your Zorvi account to send and track a report.</div>
+<div class="note">For your privacy, don't enter passwords or sensitive personal information. Guests can report films, episodes and playback issues without signing in. Sign in to track a report, receive staff replies, or request account support.</div>
 </section>
-<section class="panel"><h2>Your reports</h2><p>Updates from the team appear here. You can reply while a ticket is still open.</p>
+<section class="panel"><h2>Your reports</h2><p>Signed-in viewers can follow support tickets and reply to the team. Guest playback reports go directly to staff.</p>
 <div id="reportList">Loading your reports…</div>
 <div id="reportDetail" hidden>
 <hr style="border:0;border-top:1px solid #d9b9ff29;margin:17px 0">
@@ -139,13 +139,20 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
     const r=await fetch(path,{method,credentials:'same-origin',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},
       body:body?JSON.stringify(body):undefined});
     const data=await r.json().catch(()=>({}));
-    if(r.status===401){say('Sign in to send and view reports. Opening your sign-in page…',true);
-      location.href='/login?return='+encodeURIComponent(location.pathname+location.search);throw Error('Sign-in needed')}
+    if(r.status===401){const error=new Error(data.error||'Sign in to track reports or request account support');error.status=401;throw error;}
     if(!r.ok)throw Error(data.error||'Unable to complete this request');
     return data;
   }
   async function load(){
-    const r=await api('/api/staff/my-reports');const list=$('reportList');list.replaceChildren();
+    let r;
+    try { r=await api('/api/staff/my-reports'); }
+    catch(error) {
+      if(error.status!==401)throw error;
+      $('reportList').replaceChildren(el('p','Watching as a guest? Your playback reports reach Zorvi staff without an account. Sign in to view ticket conversations or receive replies.'));
+      $('reportDetail').hidden=true;
+      return false;
+    }
+    const list=$('reportList');list.replaceChildren();
     if(!r.reports?.length){list.append(el('p','No reports yet. New tickets you submit will appear here.'));return}
     for(const item of r.reports){
       const card=el('article');card.className='ticket';
@@ -175,7 +182,9 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
     if(hasTv&&((a===0)!==(b===0))){say('For a specific episode, enter both season and episode, or leave both as 0 for the entire series.',true);return;}
     const btn=form.querySelector('button');btn.disabled=true;
     try{const r=await api('/api/staff/report','POST',Object.fromEntries(new FormData(form)));
-      say('Report #'+r.reference+' sent. Staff can now review and reply.');form.reset();await load();await openReport(r.reference)}
+      say(r.guest?'Report #'+r.reference+' sent to Zorvi staff. Thanks for helping us fix playback! Sign in to track future reports.':'Report #'+r.reference+' sent. Staff can now review and reply.');
+      form.reset();
+      if(!r.guest){await load();await openReport(r.reference)}}
     catch(e){say(e.message,true)}finally{btn.disabled=false}
   });
   $('memberReplyForm').addEventListener('submit',async event=>{

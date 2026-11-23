@@ -1033,7 +1033,10 @@ let currentEpisode = 1;
       if (!['play','pause','togglePlay','seek','getStatus'].includes(command)) return;
       const payload = { action: command };
       if (command === 'seek') payload.time = Math.max(0, Number(args[0]) || 0);
-      activeMedia.contentWindow?.postMessage(payload, previewProviderOrigins.vidspark);
+      // VidSpark's published parent-player examples use "*" because its
+      // embedded video may navigate internally. This message contains only a
+      // playback action (no secrets). Strict origin checks remain on replies.
+      activeMedia.contentWindow?.postMessage(payload, '*');
     }
   }
 
@@ -1140,38 +1143,35 @@ let currentEpisode = 1;
       return true;
     }
     if (previewTvPlayers && embed?.provider === 'vidspark' && action === 'toggle') {
-      // VidSpark explicitly supports togglePlay, even when the player has not
-      // answered getStatus. Never silently swallow the first remote OK press.
-      embed.pending = null;
-      sendEmbed('togglePlay');
-      sendEmbed('getStatus');
-      if (transport?.status)
-        transport.status.textContent = 'Sent Play/Pause to VidSpark. Waiting for its response…';
-      const current = embed;
-      setTimeout(() => {
-        if (embed === current && !current.seenEvent) {
-          sendEmbed('getStatus');
-          if (transport?.status) transport.status.textContent =
-            'VidSpark is not answering Zorvi controls. Choose Use Player for its own controls.';
-        }
-      }, 3000);
-      return true;
+      // An unconfirmed remote player is not known to be playing. Use an
+      // explicit play command, not togglePlay (which can stop a playing video).
+      action = embed.seenEvent && embed.playing ? 'pause' : 'play';
     }
     if (action === 'toggle') action = isPlaying() ? 'pause' : 'play';
     if (embed) {
       if (previewTvPlayers && embed.provider === 'vidspark') {
-        // Send the documented command immediately, without waiting on a
-        // readiness event. A delayed getStatus reply must not block Play/Pause.
+        // Send Play/Pause directly from the viewer's click, even when
+        // getStatus has not replied. Never equate a sent message with playback.
         embed.pending = null;
         sendEmbed(action);
         sendEmbed('getStatus');
         if (transport?.status) transport.status.textContent =
-          'Sent ' + action + ' to VidSpark. Waiting for its response…';
+          'Requested VidSpark ' + action + '. Checking player response…';
+        const current = embed;
+        setTimeout(() => {
+          if (embed !== current || current.seenEvent || !overlay?.isConnected) return;
+          // The player can render video without implementing its advertised
+          // bridge. In that case let the viewer use its actual Play button.
+          overlay.classList.add('tv-provider-active');
+          activeMedia.tabIndex = 0;
+          if (transport?.status) transport.status.textContent =
+            'VidSpark did not respond. Click Play inside the video, or choose Servers for CineSrc.';
+        }, 3500);
       } else {
         embed.pending = embed.ready ? null : action;
         if (embed.ready) sendEmbed(action);
       }
-      if (action === 'play') {
+      if (action === 'play' && !(previewTvPlayers && embed.provider === 'vidspark')) {
         transport.status.textContent = 'Starting playback…';
         clearTimeout(embed.timeout);
         const current = embed;
@@ -1215,22 +1215,27 @@ let currentEpisode = 1;
   }
 
   function syncPlayState() {
-    // Don't show a fictitious Play/Pause state for a provider that hasn't
-    // confirmed its real state to Zorvi.
+    // Keep the button simple. An unconfirmed VidSpark player starts as Play;
+    // switch to Pause only after its own playback status confirms playing.
     const external = embed && !embed.commandable;
-    const pendingSpark = previewTvPlayers && embed?.provider === 'vidspark' && !embed.seenEvent;
     const label = external ? 'Open Source Controls'
-      : pendingSpark ? 'Play/Pause (VidSpark)'
       : isPlaying() ? 'Pause' : 'Play';
     transport.primary.setAttribute('aria-label', label);
-    transport.primary.textContent = pendingSpark ? '▶/Ⅱ Play/Pause'
-      : label === 'Pause' ? 'Ⅱ Pause' : external ? 'Source Controls' : '▶ Play';
+    transport.primary.textContent = label === 'Pause' ? 'Pause'
+      : external ? 'Source Controls' : '▶ Play';
   }
 
   window.addEventListener('message', event => {
     if (!embed || !activeMedia?.isConnected || event.source !== activeMedia.contentWindow ||
         !event.data || typeof event.data !== 'object') return;
-    if (event.origin !== embed.origin) return;
+    if (embed.provider === 'vidspark' && previewTvPlayers) {
+      // Allow only HTTPS messages from vidspark.to or its subdomains. VidSpark
+      // may place the player on a subdomain after its original iframe loads.
+      let origin;
+      try { origin = new URL(event.origin); } catch { return; }
+      if (origin.protocol !== 'https:' ||
+          !(origin.hostname === 'vidspark.to' || origin.hostname.endsWith('.vidspark.to'))) return;
+    } else if (event.origin !== embed.origin) return;
     // Normalize only documented events from the current iframe. The parent
     // cannot read or click inside third-party players.
     let data = null;

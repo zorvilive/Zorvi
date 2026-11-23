@@ -23,6 +23,7 @@ const staffHost = req => ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].in
   String(req.get('host')||'').split(':')[0].toLowerCase());
 // Separate preview restrictions from live ones, even though both use one database.
 const sourceTable=req=>stageHost(req)?'zorvi_staff_source_blocks_preview':'zorvi_staff_source_blocks';
+const defaultTable=req=>stageHost(req)?'zorvi_staff_source_defaults_preview':'zorvi_staff_source_defaults';
 module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin}) {
   if (!app || !query || !requireUser || !userFromRequest || !transaction || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
@@ -57,6 +58,9 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     id:String(row.id),type:row.type,title:row.title,description:row.description,
     status:row.status,priority:row.priority,source_type:row.source_type,
     source_id:row.source_id==null?null:String(row.source_id),
+    media_type:row.media_type||null,
+    media_id:row.media_id==null?null:String(row.media_id),
+    season_number:Number(row.season_number||0),episode_number:Number(row.episode_number||0),
     assigned_to:row.assigned_to==null?null:String(row.assigned_to),
     assigned_email:row.assigned_email||null,
     reporter_email:row.reporter_email||null,
@@ -98,6 +102,21 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       updated_at BIGINT NOT NULL,
       PRIMARY KEY(media_type,media_id,season,episode,provider)
     )`);
+
+    // Staged preferences and production preferences are intentionally separate.
+    for(const table of ['zorvi_staff_source_defaults','zorvi_staff_source_defaults_preview']){
+      await query(`CREATE TABLE IF NOT EXISTS ${table} (
+        media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')),
+        media_id BIGINT NOT NULL CHECK(media_id BETWEEN 1 AND 2147483647),
+        season INTEGER NOT NULL DEFAULT 0 CHECK(season BETWEEN 0 AND 999),
+        episode INTEGER NOT NULL DEFAULT 0 CHECK(episode BETWEEN 0 AND 999),
+        provider TEXT NOT NULL,
+        reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 8 AND 350),
+        updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+        updated_at BIGINT NOT NULL,
+        PRIMARY KEY(media_type,media_id,season,episode)
+      )`);
+    }
     await query(`CREATE TABLE IF NOT EXISTS zorvi_staff_roles(
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       role TEXT NOT NULL CHECK (role IN ('support','content_manager','moderator','senior_admin')),
@@ -121,6 +140,11 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       created_at BIGINT NOT NULL,
       updated_at BIGINT NOT NULL
     )`);
+    for(const column of [
+      'media_type TEXT','media_id BIGINT','season_number INTEGER NOT NULL DEFAULT 0',
+      'episode_number INTEGER NOT NULL DEFAULT 0']){
+      await query('ALTER TABLE zorvi_staff_cases ADD COLUMN IF NOT EXISTS '+column);
+    }
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_queue ON zorvi_staff_cases(status,priority,updated_at DESC)`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_assignee ON zorvi_staff_cases(assigned_to,status,updated_at DESC)`);
     await query(`CREATE UNIQUE INDEX IF NOT EXISTS zorvi_staff_title_request_link
@@ -172,11 +196,20 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
        !Number.isInteger(episode)||episode<0||episode>999 ||
        (type==='movie'&&(season!==0||episode!==0)))
       return res.status(400).json({error:'Invalid title or episode'});
-    const result=await query(`SELECT DISTINCT provider FROM ${sourceTable(req)}
-      WHERE media_type=$1 AND media_id=$2 AND
-        ((season=0 AND episode=0) OR (season=$3 AND episode=$4))`,
-      [type,id,season,episode]);
-    res.json({blocked:result.rows.map(r=>r.provider).filter(p=>STREAM_PROVIDERS.has(p))});
+    const [blockedRows,defaultRows]=await Promise.all([
+      query(`SELECT DISTINCT provider FROM ${sourceTable(req)}
+        WHERE media_type=$1 AND media_id=$2 AND
+          ((season=0 AND episode=0) OR (season=$3 AND episode=$4))`,
+        [type,id,season,episode]),
+      query(`SELECT provider,season,episode FROM ${defaultTable(req)}
+        WHERE media_type=$1 AND media_id=$2 AND
+          ((season=0 AND episode=0) OR (season=$3 AND episode=$4))
+        ORDER BY CASE WHEN season=$3 AND episode=$4 AND season>0 THEN 0 ELSE 1 END LIMIT 2`,
+        [type,id,season,episode])
+    ]);
+    const blocked=blockedRows.rows.map(r=>r.provider).filter(p=>STREAM_PROVIDERS.has(p));
+    const chosen=defaultRows.rows.find(r=>STREAM_PROVIDERS.has(r.provider)&&!blocked.includes(r.provider));
+    res.json({blocked,default_provider:chosen?.provider||null});
   }));
   app.get('/api/staff/source-policy',...staff,asyncHandler(async(req,res)=>{
     if(!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback'))
@@ -184,10 +217,16 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const type=String(req.query.media_type||''),id=numId(req.query.media_id);
     if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647)
       return res.status(400).json({error:'Enter a valid movie or series ID'});
-    const result=await query(`SELECT media_type,media_id,season,episode,provider,reason,updated_at
-      FROM ${sourceTable(req)} WHERE media_type=$1 AND media_id=$2
-      ORDER BY season,episode,provider LIMIT 120`,[type,id]);
-    res.json({blocks:result.rows.map(x=>({...x,media_id:String(x.media_id),updated_at:Number(x.updated_at)})),
+    const [result,defaults]=await Promise.all([
+      query(`SELECT media_type,media_id,season,episode,provider,reason,updated_at
+        FROM ${sourceTable(req)} WHERE media_type=$1 AND media_id=$2
+        ORDER BY season,episode,provider LIMIT 120`,[type,id]),
+      query(`SELECT media_type,media_id,season,episode,provider,reason,updated_at
+        FROM ${defaultTable(req)} WHERE media_type=$1 AND media_id=$2
+        ORDER BY season,episode LIMIT 120`,[type,id])
+    ]);
+    const serialise=x=>({...x,media_id:String(x.media_id),updated_at:Number(x.updated_at)});
+    res.json({blocks:result.rows.map(serialise),defaults:defaults.rows.map(serialise),
       allowed_providers:[...STREAM_PROVIDERS]});
   }));
   app.put('/api/staff/source-policy',...staff,asyncHandler(async(req,res)=>{
@@ -220,6 +259,43 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     await audit(req,disabled?'provider_paused':'provider_restored',type+'-'+id,
       provider+(season?' S'+season+'E'+episode:' (all)'));
     res.json({ok:true,provider,disabled,applies_to:'new player selections'});
+  }));
+  // Content staff choose the first source for a particular movie, whole series or episode.
+  // This is editorial routing, never a provider URL or arbitrary embed injection.
+  app.put('/api/staff/source-default',...staff,asyncHandler(async(req,res)=>{
+    if(!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback'))
+      return res.status(403).json({error:'Content repair access required'});
+    const body=req.body||{},type=String(body.media_type||''),id=numId(body.media_id),
+      season=Number(body.season??0),episode=Number(body.episode??0),
+      provider=String(body.provider||''),enabled=body.enabled,reason=text(body.reason,350);
+    if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647||
+      typeof enabled!=='boolean'||!Number.isInteger(season)||season<0||season>999||
+      !Number.isInteger(episode)||episode<0||episode>999||
+      (type==='movie'&&(season!==0||episode!==0))||
+      (type==='tv'&&((season===0)!==(episode===0)))||
+      (enabled&&(!STREAM_PROVIDERS.has(provider)||reason.length<8||reason.length>350)))
+      return res.status(400).json({error:'Choose a valid title, episode and configured source with a reason (8–350 characters)'});
+    if(enabled){
+      const blocked=await query(`SELECT 1 FROM ${sourceTable(req)}
+        WHERE media_type=$1 AND media_id=$2 AND provider=$5
+          AND ((season=0 AND episode=0) OR (season=$3 AND episode=$4)) LIMIT 1`,
+        [type,id,season,episode,provider]);
+      if(blocked.rowCount)return res.status(409).json({error:'That source is currently paused for this title or episode. Restore it first.'});
+      await query(`INSERT INTO ${defaultTable(req)}
+        (media_type,media_id,season,episode,provider,reason,updated_by,updated_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT (media_type,media_id,season,episode)
+        DO UPDATE SET provider=EXCLUDED.provider,reason=EXCLUDED.reason,
+          updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at`,
+        [type,id,season,episode,provider,reason,req.user.id,Date.now()]);
+    }else{
+      await query(`DELETE FROM ${defaultTable(req)}
+        WHERE media_type=$1 AND media_id=$2 AND season=$3 AND episode=$4`,
+        [type,id,season,episode]);
+    }
+    await audit(req,enabled?'title_default_changed':'title_default_reset',type+'-'+id,
+      (enabled?provider:'site default')+(season?' S'+season+'E'+episode:' (whole title)'));
+    res.json({ok:true,provider:enabled?provider:null,enabled,applies_to:'future title/episode playback'});
   }));
   app.get('/api/staff/me',...staff,(req,res)=>{
     res.json({role:req.staffRole,owner:req.staffRole==='owner',
@@ -535,13 +611,25 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const title=text(req.body?.title,160),description=text(req.body?.description,2500);
     if(title.length<3||title.length>160||description.length<8||description.length>2500)
       return res.status(400).json({error:'Add a short title and at least 8 characters of details'});
+    // Optional trusted-looking IDs from the player are still validated server-side.
+    // Members may send a report without a title ID; staff can identify it manually.
+    const mediaType=String(req.body?.media_type||''),mediaId=
+      req.body?.media_id==null||req.body.media_id===''?null:numId(req.body.media_id);
+    const season=Number(req.body?.season??0),episode=Number(req.body?.episode??0);
+    if((mediaType||mediaId)&&(!['movie','tv'].includes(mediaType)||!mediaId||
+       Number(mediaId)>2147483647||!Number.isInteger(season)||season<0||season>999||
+       !Number.isInteger(episode)||episode<0||episode>999||
+       (mediaType==='movie'&&(season!==0||episode!==0))||
+       (mediaType==='tv'&&((season===0)!==(episode===0)))))
+      return res.status(400).json({error:'Invalid selected title or episode. Remove the title reference and retry.'});
     const now=Date.now();
     const r=await query(`INSERT INTO zorvi_staff_cases(type,title,description,priority,
-      source_type,reporter_id,created_at,updated_at)
-      SELECT $1,$2,$3,'normal','member_report',$4,$5,$5
+      source_type,reporter_id,created_at,updated_at,media_type,media_id,season_number,episode_number)
+      SELECT $1,$2,$3,'normal','member_report',$4,$5,$5,$7,$8,$9,$10
       WHERE (SELECT COUNT(*) FROM zorvi_staff_cases
         WHERE reporter_id=$4 AND source_type='member_report' AND created_at>$6)<5
-      RETURNING id`,[type,title,description,req.user.id,now,now-86400000]);
+      RETURNING id`,[type,title,description,req.user.id,now,now-86400000,
+        mediaId?mediaType:null,mediaId,mediaId?season:0,mediaId?episode:0]);
     if(!r.rowCount)return res.status(429).json({error:'You have reached the daily report limit'});
     res.status(201).json({ok:true,reference:String(r.rows[0].id)});
   }));

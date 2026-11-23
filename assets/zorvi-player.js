@@ -39,17 +39,6 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
-  // TV-only VidSpark control trial on Render preview. Do not change the public
-  // website, production /tv, or the installed Fire TV APK's source menu.
-  const previewTvSources = document.documentElement.classList.contains('zorvi-tv') &&
-    location.hostname.toLowerCase() === 'zorvi.onrender.com';
-  if (previewTvSources) PROVIDERS.push(
-    { id:'vidspark', name:'VidSpark · Test', group:'Beta / Testing',
-      host:'vidspark.to',
-      path:(kind,id,s,e) => kind === 'movie'
-        ? `/movie/${id}?theme=8E6CFF`
-        : `/tv/${id}/${s}/${e}?theme=8E6CFF` }
-  );
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
@@ -178,8 +167,6 @@
   // and native <video> playing events are reported separately from viewer input.
   function telemetry(event, source, startupMs = null) {
     if (!source || source.demo || !activeAttempt || activeAttempt.provider !== source.provider) return;
-    // Preview-only players aren't accepted by the production playback event schema.
-    if (previewTvSources && ['vidscene','vidspark'].includes(source.provider)) return;
     const match = /^(movie|tv)-([1-9]\d*)$/.exec(mediaId || '');
     if (!match) return;
     const payload = { provider: source.provider, event, attempt_id: activeAttempt.id,
@@ -1009,8 +996,7 @@
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
-      ? (previewTvSources && preferredProvider === 'vidspark' ? preferredProvider
-        : (tvPreference || 'cinesrc'))
+      ? (tvPreference || 'cinesrc')
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
     // Manual choices win unless their own provider explicitly failed recently.
     // Otherwise reuse sources confirmed for THIS title before the website default.
@@ -1408,15 +1394,8 @@
     }
     const stellarEvent = currentSource.provider === 'stellar' && data.type === 'PLAYER_EVENT'
       ? data.data?.event : '';
-    // On the test TV only, accept real origin-checked playback events from the
-    // experimental two-way providers. Do not infer play from iframe load.
-    const previewEvent = previewTvSources && currentSource.provider === 'vidscene' &&
-      data.type === 'VIDSCENE_PLAYER_EVENT' && data.data && typeof data.data.event === 'string'
-      ? data.data.event
-      : previewTvSources && currentSource.provider === 'vidspark' &&
-        data.source === 'vidspark-player' && typeof data.event === 'string' ? data.event : '';
-    const playbackEvent = previewEvent || (['cinesrc', 'vidcore'].includes(currentSource.provider) ? data.type
-      : currentSource.provider === 'vixsrc' && data.type === 'PLAYER_EVENT' ? data.data?.event : stellarEvent);
+    const playbackEvent = ['cinesrc', 'vidcore'].includes(currentSource.provider) ? data.type
+      : currentSource.provider === 'vixsrc' && data.type === 'PLAYER_EVENT' ? data.data?.event : stellarEvent;
     if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
@@ -1429,8 +1408,7 @@
     }
     // Forward only origin-checked provider timestamps to account progress.
     // Iframe load and guessed player positions are never interpreted as playback.
-    const timeline = currentSource.provider === 'stellar' ||
-      (previewEvent && currentSource.provider === 'vidscene') ? data.data : data;
+    const timeline = currentSource.provider === 'stellar' ? data.data : data;
     const eventType = currentSource.provider === 'stellar' ? stellarEvent : playbackEvent;
     if (['timeupdate','time_update','progress','cinesrc:timeupdate',
       'vidcore:timeupdate','ended','cinesrc:ended','vidcore:ended'].includes(eventType)) {
@@ -1448,11 +1426,6 @@
       if (stellarEvent === 'ended') onEpisodeCompleted(currentSource);
       // Only act on an explicit error, not a loading timeout or iframe load.
       if (stellarEvent === 'error') autoRecoverFailedSource('Stellar reported an error.');
-    }
-    if (previewEvent && ['vidscene','vidspark'].includes(currentSource.provider)) {
-      if (playbackEvent === 'play') status(currentSource.name + ' reports playback started.');
-      if (playbackEvent === 'error') autoRecoverFailedSource(currentSource.name + ' reported an error.');
-      if (playbackEvent === 'ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');

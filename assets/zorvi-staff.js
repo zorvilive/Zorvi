@@ -257,8 +257,27 @@
     const data=await api('/api/staff/source-policy?'+new URLSearchParams({
       media_type:input.media_type,media_id:input.media_id}));
     const host=$('policyList');host.replaceChildren();
-    if(!data.blocks?.length)return showEmpty(host,'No blocked servers for this title. All configured providers remain available.');
-    for(const block of data.blocks){
+    if(!data.blocks?.length&&!data.defaults?.length)
+      return showEmpty(host,'No title-specific settings. Zorvi uses its normal default and all configured providers remain selectable.');
+    for(const setting of data.defaults||[]){
+      const row=make('article','zsc-item');row.append(make('span','zsc-item-symbol','✦'));
+      const body=make('div','zsc-item-main');
+      body.append(make('h3','zsc-item-title','Default: '+(providerNames[setting.provider]||setting.provider)+' · '+
+        (setting.season?'Season '+setting.season+', episode '+setting.episode:
+          input.media_type==='movie'?'This movie':'Whole series')));
+      body.append(make('p','zsc-item-description',setting.reason));
+      body.append(make('div','zsc-item-sub','Updated '+fmt(setting.updated_at)));
+      row.append(body);
+      row.append(button('Reset default →',async()=>{
+        if(!confirm('Remove this custom default? Zorvi will choose its normal source for this title.'))return;
+        try{
+          await api('/api/staff/source-default','PUT',{...setting,enabled:false});
+          notice('Title-specific default removed.');await readPolicy();
+        }catch(e){notice(e.message,true)}
+      }));
+      host.append(row);
+    }
+    for(const block of data.blocks||[]){
       const row=make('article','zsc-item');row.append(make('span','zsc-item-symbol','⊘'));
       const body=make('div','zsc-item-main');
       body.append(make('h3','zsc-item-title',(providerNames[block.provider]||block.provider)+' · '+
@@ -282,6 +301,18 @@
     if(!disabled&&!confirm('Restore this server for this movie or episode?'))return;
     await api('/api/staff/source-policy','PUT',{...item,disabled});
     notice(disabled?'The broken server has been paused for this title.':'Server restored.');
+    await readPolicy();
+  }
+  async function saveDefault(enabled){
+    const item=policyInput();
+    if(enabled&&item.reason.trim().length<8)
+      throw Error('Add a short reason (at least 8 characters) describing the playback issue or test.');
+    const destination=item.media_type==='movie'?'this film':
+      item.season?'season '+item.season+' episode '+item.episode:'this whole series';
+    if(enabled&&!confirm('Set '+(providerNames[item.provider]||item.provider)+' as the first server for '+destination+'? Other sources remain available.'))return;
+    if(!enabled&&!confirm('Remove the custom default for '+destination+'?'))return;
+    await api('/api/staff/source-default','PUT',{...item,enabled});
+    notice(enabled?'Default playback server saved for '+destination+'.':'Default reset to the normal Zorvi selection.');
     await readPolicy();
   }
   async function loadAudit(){
@@ -339,6 +370,24 @@
       $('caseDetails').lastChild.append(tag(name(c.type)),tag(progressName[c.status]||c.status,c.status),tag(c.priority,c.priority));
       $('caseDetails').append(make('p','',c.description||'No details added.'));
       $('caseDetails').append(make('div','zsc-item-sub','Created '+fmt(c.created_at)+' · '+(c.reporter_email?'Reported by '+c.reporter_email:'Staff-created task')));
+      if(['repair','playback'].includes(c.type)&&(permitted('repair')||permitted('playback'))){
+        const hasMedia=Boolean(c.media_type&&c.media_id);
+        const detail=hasMedia?'Attached '+(c.media_type==='movie'?'movie':'series')+' · TMDB '+c.media_id+
+          (c.season_number?' · S'+c.season_number+'E'+c.episode_number:''):'No title ID attached — staff can enter the TMDB ID';
+        $('caseDetails').append(make('div','zsc-item-sub',detail));
+        $('caseDetails').append(button('Change default playback server →',()=>{
+          closeDialog();navigate('playback');
+          if(hasMedia){
+            $('policyType').value=c.media_type;
+            $('policyType').dispatchEvent(new Event('change'));
+            $('policyId').value=c.media_id;
+            $('policySeason').value=String(c.season_number||0);
+            $('policyEpisode').value=String(c.episode_number||0);
+            void readPolicy().catch(e=>notice(e.message,true));
+          }else notice('Enter the TMDB ID for this report, then choose a working default source.');
+          $('policyId').focus({preventScroll:true});
+        }));
+      }
       $('editStatus').value=c.status;$('editPriority').value=c.priority;$('editResolution').value=c.resolution||'';
       $('editDue').value=c.due_at?new Date(c.due_at).toISOString().slice(0,10):'';
       const sel=$('editAssignee');sel.replaceChildren(new Option('Unassigned',''));
@@ -449,6 +498,8 @@
     });
     $('restoreProvider').addEventListener('click',()=>savePolicy(false).catch(e=>notice(e.message,true)));
     $('checkPolicy').addEventListener('click',()=>readPolicy().catch(e=>notice(e.message,true)));
+    $('setDefaultProvider').addEventListener('click',()=>saveDefault(true).catch(e=>notice(e.message,true)));
+    $('resetDefaultProvider').addEventListener('click',()=>saveDefault(false).catch(e=>notice(e.message,true)));
   }
   async function boot(){
     wire();

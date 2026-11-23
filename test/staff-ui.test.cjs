@@ -162,3 +162,41 @@ test('Content manager can save an existing provider restriction without source c
     assert(calls.some(x=>x.path==='/api/staff/source-policy'&&x.method==='PUT'&&x.body?.disabled===true));
   }finally{dom.window.close()}
 });
+
+test('Content staff can set and reset a title-specific source without pausing the provider',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.live/staff',client);
+  try{
+    await wait(75);
+    w.document.querySelector('[data-view="playback"]').click();
+    await wait(45);
+    w.document.getElementById('policyId').value='12345';
+    w.document.getElementById('policyProvider').value='vidlink';
+    w.document.getElementById('sourcePolicyForm').elements.reason.value='Member report confirmed this works';
+    w.document.getElementById('setDefaultProvider').click();
+    await wait(50);
+    assert(calls.some(x=>x.path==='/api/staff/source-default'&&x.method==='PUT'&&
+      x.body?.provider==='vidlink'&&x.body?.enabled===true&&x.body?.media_id==='12345'));
+    w.document.getElementById('resetDefaultProvider').click();
+    await wait(50);
+    assert(calls.some(x=>x.path==='/api/staff/source-default'&&x.body?.enabled===false));
+  }finally{dom.window.close()}
+});
+test('Player-origin report attaches film, series and episode metadata',async()=>{
+  const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(code);
+  const {dom,w,calls}=mockPage(reportHtml,
+    'https://zorvi.live/report-issue?type=playback&media_type=tv&media_id=12345&season=2&episode=4&title=Playback%20issue',code);
+  try{
+    await wait(35);
+    const f=w.document.getElementById('reportForm');
+    assert.equal(f.elements.media_type.value,'tv');
+    assert.equal(f.elements.media_id.value,'12345');
+    assert.equal(f.elements.season.value,'2');
+    assert.equal(f.elements.episode.value,'4');
+    assert.equal(w.document.getElementById('linkedMedia').hidden,false);
+    f.elements.description.value='This episode repeatedly fails to play using the selected server';
+    f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    await wait(45);
+    assert(calls.some(x=>x.path==='/api/staff/report'&&x.body?.media_id==='12345'&&x.body?.episode==='4'));
+  }finally{dom.window.close()}
+});

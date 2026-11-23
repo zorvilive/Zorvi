@@ -33,6 +33,9 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 <form id="reportForm">
 <label>What do you need help with?<select name="type" required><option value="repair">A movie or episode is broken</option><option value="playback">Playback or a streaming server</option><option value="support">Account or general help</option><option value="community">Community or Watch Together concern</option></select></label>
 <label>Short summary<input name="title" required minlength="3" maxlength="160" placeholder="What went wrong?"></label>
+<div class="status" id="linkedMedia" hidden></div>
+<input type="hidden" name="media_type" value=""><input type="hidden" name="media_id" value="">
+<input type="hidden" name="season" value="0"><input type="hidden" name="episode" value="0">
 <label>Describe the issue<textarea name="description" required minlength="8" maxlength="2500" placeholder="Which film, episode, device, or screen? What did you expect to happen?"></textarea></label>
 <button type="submit">Send report to Zorvi staff</button>
 </form>
@@ -52,6 +55,25 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
   'use strict';
   if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
   const $=id=>document.getElementById(id);let current=null;
+  // Reports opened from the Zorvi player carry the exact catalog ID and episode.
+  // This lets staff fix the title's default source without manual lookup.
+  const params=new URLSearchParams(location.search),form=$('reportForm');
+  const rawType=params.get('media_type')||'',rawId=params.get('media_id')||'';
+  const rawSeason=params.get('season')||'0',rawEpisode=params.get('episode')||'0';
+  const nSeason=Number(rawSeason),nEpisode=Number(rawEpisode);
+  const valid= ['movie','tv'].includes(rawType)&&/^[1-9]\d{0,9}$/.test(rawId)&&Number(rawId)<=2147483647&&
+    Number.isInteger(nSeason)&&nSeason>=0&&nSeason<=999&&Number.isInteger(nEpisode)&&nEpisode>=0&&nEpisode<=999&&
+    (rawType==='movie'?(nSeason===0&&nEpisode===0):((nSeason===0)===(nEpisode===0)));
+  if(valid){
+    for(const [name,value] of Object.entries({media_type:rawType,media_id:rawId,
+      season:String(nSeason),episode:String(nEpisode)})) form.elements[name].value=value;
+    const suggested=(params.get('title')||'').trim().slice(0,160);
+    if(suggested.length>=3)form.elements.title.value=suggested;
+    form.elements.type.value='playback';
+    $('linkedMedia').textContent='Attached from player: '+(rawType==='movie'?'Movie':'TV/anime series')+
+      ' · TMDB '+rawId+(nSeason?' · Season '+nSeason+', Episode '+nEpisode:' · Entire title');
+    $('linkedMedia').hidden=false;
+  }
   const say=(msg,fail=false)=>{const el=$('reportStatus');el.textContent=msg;el.hidden=false;el.style.borderColor=fail?'#dc849f':'#9bcaba'};
   const el=(tag,content)=>{const a=document.createElement(tag);if(content!==undefined)a.textContent=String(content);return a};
   async function api(path,method='GET',body=null){
@@ -59,7 +81,7 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
       body:body?JSON.stringify(body):undefined});
     const data=await r.json().catch(()=>({}));
     if(r.status===401){say('Sign in to send and view reports. Opening your sign-in page…',true);
-      location.href='/login?return=%2Freport-issue';throw Error('Sign-in needed')}
+      location.href='/login?return='+encodeURIComponent(location.pathname+location.search);throw Error('Sign-in needed')}
     if(!r.ok)throw Error(data.error||'Unable to complete this request');
     return data;
   }

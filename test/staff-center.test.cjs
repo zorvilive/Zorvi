@@ -16,6 +16,8 @@ function setup(){
       return {rows:[{id:args[0],email:'found@example.test'}],rowCount:1};
     if(sql.includes('SELECT DISTINCT provider FROM zorvi_staff_source_blocks'))
       return {rows:[{provider:'cinesrc'},{provider:'unapproved-provider'}],rowCount:2};
+    if(sql.includes('SELECT provider,season,episode FROM zorvi_staff_source_defaults'))
+      return {rows:[{provider:'vidlink',season:0,episode:0}],rowCount:1};
     if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:'support'}],rowCount:1};
@@ -227,4 +229,46 @@ test('Content repairs never accept arbitrary provider URLs, and support staff ca
     media_type:'tv',media_id:'123',season:2,episode:4,provider:'cinesrc',disabled:false}});
   assert.equal(restore.res.statusCode,200);
   assert(s.queries.some(q=>q.sql.includes('DELETE FROM zorvi_staff_source_blocks_preview')));
+});
+
+test('Staff default choices apply per title and are isolated from preview and live',async()=>{
+  const s=setup();
+  const policy=await s.run('get','/api/player/source-policy',{
+    query:{media_type:'movie',media_id:'12345'},host:'zorvi.onrender.com'});
+  assert.equal(policy.res.body.default_provider,'vidlink');
+  assert.deepEqual(policy.res.body.blocked,['cinesrc']);
+  const data={media_type:'tv',media_id:'12345',season:2,episode:4,
+    provider:'vidlink',reason:'Verified working after member report',enabled:true};
+  const stage=await s.run('put','/api/staff/source-default',{user:staff,host:'zorvi.onrender.com',body:data});
+  assert.equal(stage.res.statusCode,200);
+  assert.ok(s.queries.some(x=>x.sql.includes('INSERT INTO zorvi_staff_source_defaults_preview')));
+  const live=await s.run('put','/api/staff/source-default',{user:staff,host:'zorvi.live',body:data});
+  assert.equal(live.res.statusCode,200);
+  assert.ok(s.queries.some(x=>x.sql.includes('INSERT INTO zorvi_staff_source_defaults\n')));
+  const reset=await s.run('put','/api/staff/source-default',{user:staff,host:'zorvi.onrender.com',
+    body:{...data,enabled:false}});
+  assert.equal(reset.res.statusCode,200);
+  assert.ok(s.queries.some(x=>x.sql.includes('DELETE FROM zorvi_staff_source_defaults_preview')));
+  const denied=await s.run('put','/api/staff/source-default',{user:member,body:data});
+  assert.equal(denied.res.statusCode,403);
+  const arbitrary=await s.run('put','/api/staff/source-default',{user:staff,body:{...data,provider:'https://bad.example'}});
+  assert.equal(arbitrary.res.statusCode,400);
+  const partial=await s.run('put','/api/staff/source-default',{user:staff,body:{...data,season:0}});
+  assert.equal(partial.res.statusCode,400);
+  const shortReason=await s.run('put','/api/staff/source-default',{user:staff,body:{...data,reason:'bad'}});
+  assert.equal(shortReason.res.statusCode,400);
+});
+test('A playback issue report can carry the exact title and episode reference',async()=>{
+  const s=setup();
+  const data={type:'playback',title:'Series 123 refuses to play',description:'Failed three times on desktop',
+    media_type:'tv',media_id:'12345',season:2,episode:4};
+  const report=await s.run('post','/api/staff/report',{user:member,body:data});
+  assert.equal(report.res.statusCode,201);
+  assert.ok(s.queries.some(q=>q.sql.includes('season_number,episode_number')&&
+    q.args.includes('tv')&&q.args.includes('12345')&&q.args.includes(4)));
+  const invalid=await s.run('post','/api/staff/report',{user:member,body:{...data,media_id:'not-an-id'}});
+  assert.equal(invalid.res.statusCode,400);
+  const legacy=await s.run('post','/api/staff/report',{user:member,
+    body:{type:'repair',title:'Playback fails',description:'Series name here but no TMDB ID'}});
+  assert.equal(legacy.res.statusCode,201);
 });

@@ -128,6 +128,7 @@
   let syncEpisodePicker = null;
   let mediaId = null;
   let blockedProviders = new Set();
+  let staffDefaultProvider = null;
   let sourcePolicyTicket = 0;
   let mediaTitle = '';
   let lastCardId = null;
@@ -327,6 +328,19 @@
     panel.append(actions); screen.append(panel);
     status('No confirmed working source found. Availability is unverified.');
   }
+  // A report started from the player carries the exact TMDB identity and episode,
+  // allowing staff to repair the affected title without guessing which item it is.
+  function reportPlaybackIssue() {
+    const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(mediaId||'');
+    const params=new URLSearchParams({type:'playback'});
+    if(match){
+      params.set('media_type',match[1]);params.set('media_id',match[2]);
+      params.set('season',String(match[1]==='tv'?season:0));
+      params.set('episode',String(match[1]==='tv'?episode:0));
+    }
+    params.set('title',('Playback issue: '+mediaTitle).slice(0,160));
+    window.open('/report-issue?'+params.toString(),'_blank','noopener,noreferrer');
+  }
   function showFinderControls(source, frame) {
     if (!overlay || !frame.isConnected || currentSource !== source || sourceFinderDismissed) return;
     const screen = overlay.querySelector('.zpv-screen');
@@ -352,6 +366,7 @@
       status('Thanks for reporting. Trying the next available source.');
       startSourceFinder();
     }));
+    if (!tvPlayback) actions.append(button('Report this title',reportPlaybackIssue));
     if (sourceFinderActive) actions.append(button('This one works', () => {
       sourceFinderActive = false;
       markSourceStarted(source, true);
@@ -595,6 +610,7 @@
     const ticket=++sourcePolicyTicket;
     const selected=mediaId,selectedSeason=season,selectedEpisode=episode;
     blockedProviders=new Set();
+    staffDefaultProvider=null;
     const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(selected||'');
     if(!match)return;
     const params=new URLSearchParams({
@@ -611,6 +627,8 @@
       if(ticket!==sourcePolicyTicket||mediaId!==selected||
          season!==selectedSeason||episode!==selectedEpisode)return;
       blockedProviders=new Set(Array.isArray(data.blocked)?data.blocked.filter(p=>typeof p==='string'):[]);
+      staffDefaultProvider=typeof data.default_provider==='string' &&
+        !blockedProviders.has(data.default_provider) ? data.default_provider : null;
     }catch(_){/* A diagnostics endpoint outage must never blank a player's source menu. */}
   }
   function configuredForCurrent() {
@@ -918,9 +936,10 @@
     const sources = configuredForCurrent();
     // Keep CineSrc at the top of the website's available source menu.
     // This changes only presentation, not user/server authentication.
-    if (CINESRC_PRIMARY && !tvPlayback) {
-      sources.sort((left, right) =>
-        Number(right.provider === 'cinesrc') - Number(left.provider === 'cinesrc'));
+    if (!tvPlayback) {
+      const shownDefault = staffDefaultProvider || (CINESRC_PRIMARY ? 'cinesrc' : null);
+      if(shownDefault) sources.sort((left,right) =>
+        Number(right.provider===shownDefault)-Number(left.provider===shownDefault));
     }
     for (const group of GROUPS) {
       const choices = sources.filter(source => PROVIDERS.find(provider => provider.id === source.provider)?.group === group);
@@ -933,7 +952,9 @@
         const option = make('button', 'zpv-source', name);
         option.type = 'button';
         option.dataset.provider = source.provider;
-        if (CINESRC_PRIMARY && !tvPlayback && source.provider === 'cinesrc' &&
+        if (staffDefaultProvider && source.provider === staffDefaultProvider && !premiumLocked(source)) {
+          option.append(make('small', '', '✦ Staff-selected default'));
+        } else if (!staffDefaultProvider && CINESRC_PRIMARY && !tvPlayback && source.provider === 'cinesrc' &&
           !userPreferredProvider() && !recentlyFailed(source) && !premiumLocked(source)) {
           option.append(make('small', '', '✦ Default'));
         }
@@ -967,6 +988,10 @@
 
   function initialSource(preferredProvider) {
     const accessible = configuredForCurrent().filter(item => !premiumLocked(item));
+    // A title/episode repair takes precedence over the site's generic preference.
+    // If unavailable on this device or recently reported failing, fall back safely.
+    const staffChoice=accessible.find(item=>item.provider===staffDefaultProvider);
+    if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
       ? (tvPreference || 'cinesrc')
@@ -1153,7 +1178,7 @@
   function close() {
     if (!overlay) return;
     sourcePolicyTicket++;
-    blockedProviders=new Set();
+    blockedProviders=new Set();staffDefaultProvider=null;
     document.dispatchEvent(new Event('zorvi:watch-page-closed'));
     stopMedia();
     overlay.remove();
@@ -1221,7 +1246,7 @@
     if (overlay) return;
     mediaId = getCurrentId();
     if (!mediaId) return;
-    blockedProviders=new Set();
+    blockedProviders=new Set();staffDefaultProvider=null;
     mediaTitle = $('detailTitle')?.textContent?.trim() || 'Selected title';
     const series = mediaId.startsWith('tv-');
     season = series && typeof currentSeason !== 'undefined' ? episodeNumber(currentSeason) : 1;

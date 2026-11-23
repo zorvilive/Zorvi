@@ -686,7 +686,13 @@ let currentEpisode = 1;
     }
   }
   function openLanguageSettings(initial = false) {
-    languageSelect.value = preferences?.language || 'en';
+    let chosen = preferences?.language || 'en';
+    if (initial && languageSortPreview) {
+      try {
+        if (localStorage.getItem('zorvi:site-language-chosen-v2') !== 'yes') chosen = 'en';
+      } catch { chosen = 'en'; }
+    }
+    languageSelect.value = chosen;
     audioSelect.value = preferences?.audio || languageSelect.value;
     regionSelect.value = preferences?.region || primaryRegion[languageSelect.value] || 'US';
     modal.hidden = false;

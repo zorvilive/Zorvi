@@ -13,18 +13,23 @@
     ['tr','Türkçe','TR','tr-TR'],['nl','Nederlands','NL','nl-NL'],
     ['pl','Polski','PL','pl-PL']];
   const byCode = Object.fromEntries(options.map(x=>[x[0],x]));
-  const siteKey = 'zorvi:site-language-v1';
+  // V2 deliberately does not import TV or legacy test language choices. They
+  // were never explicit consent for translating the whole website.
+  const siteKey = 'zorvi:site-language-v2';
+  const consentKey = 'zorvi:site-language-chosen-v2';
   const tvKey = 'zorvi:tv:preferences-v1';
   // Never translate movie/user titles, episodes, user messages, or rich player markup.
   const skip = 'script,style,svg,math,pre,code,textarea,[contenteditable],.poster-name,.poster-caption .poster-name,.tv-card-info strong,#detailTitle,#heroTitle,.tv-title,.tv-card-info,.media-card h3,.zwlt-channel-name,.zpv-screen,.zpv-status,.tv-description,.tv-description-text,[data-i18n-skip]';
   const originalText = new WeakMap();
   const originalAttr = new WeakMap();
   let current='en', ready=false, queued=false, ignoreObserver=false, userChanged=false, userId=null;
+  let explicitlyChosen=false;
   try {
+    explicitlyChosen=localStorage.getItem(consentKey)==='yes';
     const saved=localStorage.getItem(siteKey);
-    const tv=JSON.parse(localStorage.getItem(tvKey)||'null');
-    current=byCode[saved] ? saved : byCode[tv?.language] ? tv.language : 'en';
+    current=explicitlyChosen && byCode[saved] ? saved : 'en';
   } catch {}
+  // A visitor stays in English until they choose a website language.
   document.documentElement.lang=current;
   const convert = value => {
     if (typeof value !== 'string' || current==='en') return value;
@@ -126,7 +131,7 @@
     const changed=code!==current;
     current=code;
     document.documentElement.lang=code;
-    if(save){try{localStorage.setItem(siteKey,code);}catch{}}
+    if(save){try{localStorage.setItem(siteKey,code);localStorage.setItem(consentKey,'yes');explicitlyChosen=true;}catch{}}
     if(save && !fromAccount)userChanged=true;
     syncTV(code);
     if(ready) {
@@ -227,9 +232,11 @@
         .then(r=>r.ok?r.json():null);
       if(userChanged) {
         void persistAccount(current);
-      } else if(byCode[data?.language] && data.language!==current) {
+      } else if(explicitlyChosen && byCode[data?.language] && data.language!==current) {
         apply(data.language,{save:true,refresh:true,fromAccount:true});
       }
+      // On an unconfigured browser, never silently switch language based on
+      // old TV/account state. Let the person see the welcome chooser first.
     }catch{}
   }
   function initialize() {
@@ -238,6 +245,7 @@
     walk(document.body);
     mountSelector();
     mountProfileLanguage();
+    if(!explicitlyChosen) showWelcomeLanguage();
     const observer=new MutationObserver(records=>{
       if(ignoreObserver || queued)return;
       queued=true;

@@ -194,6 +194,8 @@
       .zlang-panel p{font-size:12px;line-height:1.55;color:#cebbda;margin:11px 0}
       .zlang-confirm,.zlang-welcome .zlang-primary{display:block;min-height:42px;width:100%;margin-top:13px;padding:10px 16px;border:1px solid #d7b6ff;border-radius:11px;background:#a877e4;color:#180a2d;font-weight:800;cursor:pointer}
       .zlang-control.zlang-tv{position:relative;left:auto;bottom:auto;margin-left:5px;z-index:2147483600}
+      html.zorvi-tv .tv-tools .zlang-trigger{min-height:40px;border:1px solid #c0a0df;background:#241632;color:#f4e5ff;padding:8px 11px;border-radius:999px;font:750 12px 'DM Sans',system-ui,sans-serif}
+      html.zorvi-tv .tv-tools .zlang-trigger:focus-visible{outline:3px solid white;outline-offset:2px}
       .zlang-tv .zlang-panel{left:auto;right:0;bottom:auto;top:56px}
       .zlang-welcome-backdrop{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:2147483644;background:rgba(4,3,12,.82);backdrop-filter:blur(11px)}
       .zlang-welcome-backdrop[hidden]{display:none!important}
@@ -243,7 +245,15 @@
     (dest||document.body).append(wrapper);
     const close=()=>{panel.hidden=true;trigger.setAttribute('aria-expanded','false');};
     const open=()=>{panel.hidden=false;trigger.setAttribute('aria-expanded','true');select.focus({preventScroll:true});};
-    trigger.addEventListener('click',()=>{if(panel.hidden)open();else close();});
+    trigger.addEventListener('click',()=>{
+      if(onTV){
+        // Reuse the existing Fire TV modal, which already understands
+        // D-pad arrows and Enter; the floating menu's HTML select does not.
+        document.getElementById('tvLanguageSettings')?.click();
+        return;
+      }
+      if(panel.hidden)open();else close();
+    });
     confirm.addEventListener('click',()=>{apply(select.value,{save:true,refresh:true});close();});
     document.addEventListener('pointerdown',event=>{if(!wrapper.contains(event.target))close();});
     document.addEventListener('keydown',event=>{

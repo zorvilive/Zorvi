@@ -19,7 +19,11 @@
   }
   const prefsKey = 'zorvi:tv:preferences-v1';
   let code = 'en';
-  try { code = JSON.parse(localStorage.getItem(prefsKey) || 'null')?.language || 'en'; } catch {}
+  try {
+    if (localStorage.getItem('zorvi:site-language-chosen-v2') === 'yes') {
+      code = localStorage.getItem('zorvi:site-language-v2') || 'en';
+    }
+  } catch {}
   if (!dictionary[code]) code = 'en';
   const tr = (key, params = {}) => {
     const text = (dictionary[code] && dictionary[code][key]) || dictionary.en[key] || key;

@@ -39,17 +39,12 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
-  // TV-only source comparison on Render preview. Do not change the public
+  // TV-only VidSpark control trial on Render preview. Do not change the public
   // website, production /tv, or the installed Fire TV APK's source menu.
   const previewTvSources = document.documentElement.classList.contains('zorvi-tv') &&
     location.hostname.toLowerCase() === 'zorvi.onrender.com';
   if (previewTvSources) PROVIDERS.push(
-    { id:'vidscene', name:'VidScene · Preview', group:'Beta / Testing',
-      host:'player.vidscene.app',
-      path:(kind,id,s,e) => kind === 'movie'
-        ? `/movie/${id}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false`
-        : `/tv/${id}/${s}/${e}?theme=AB80E8&autoplay=false&persistProgress=false&pauseOverlay=false` },
-    { id:'vidspark', name:'VidSpark · Preview', group:'Beta / Testing',
+    { id:'vidspark', name:'VidSpark · Test', group:'Beta / Testing',
       host:'vidspark.to',
       path:(kind,id,s,e) => kind === 'movie'
         ? `/movie/${id}?theme=8E6CFF`
@@ -1014,7 +1009,7 @@
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
-      ? (previewTvSources && ['vidscene','vidspark'].includes(preferredProvider) ? preferredProvider
+      ? (previewTvSources && preferredProvider === 'vidspark' ? preferredProvider
         : (tvPreference || 'cinesrc'))
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
     // Manual choices win unless their own provider explicitly failed recently.

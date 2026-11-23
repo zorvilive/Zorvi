@@ -84,7 +84,10 @@ let currentEpisode = 1;
   // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
   // player must not add browser-history entries there. Silk and other browsers keep them.
   const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
-  const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [], hindiCinema: [] };
+  // Expand the TV home catalogue on the test domain first; do not change live.
+  const expandedHomePreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [],
+    hindiCinema: [], anime: [], justReleased: [], curated: [] };
   let catalogRevision = 0;
   const preferencesKey = 'zorvi:tv:preferences-v1';
   const recentKey = 'zorvi:tv:recent-v1';
@@ -377,6 +380,7 @@ let currentEpisode = 1;
   }
   function shelf(title, items, status) {
     const section = element('section', 'tv-shelf');
+    section.dataset.shelfTitle = title;
     section.append(element('h2', '', title));
     if (!items.length) {
       const message = element('p', 'tv-status', status);
@@ -492,7 +496,13 @@ let currentEpisode = 1;
     if (view === 'mylist') renderView();
   });
 
-  function renderView() {
+  function renderView(preserveShelfFocus = false) {
+    // Curated rows arrive after the first paint. Restore the focused card when
+    // the catalogue expands so remote users don't lose their place.
+    const activeCard = preserveShelfFocus && shelves.contains(document.activeElement)
+      ? { key: document.activeElement.dataset.titleKey,
+          shelf: document.activeElement.closest('.tv-shelf')?.dataset.shelfTitle }
+      : null;
     const status = catalogLoading ? 'Loading titles…' : 'No titles are available right now.';
     for (const button of document.querySelectorAll('[data-tv-view]')) {
       if (button.dataset.tvView === view) button.setAttribute('aria-current', 'page');
@@ -513,17 +523,50 @@ let currentEpisode = 1;
       shelves.replaceChildren(shelf(movies ? 'Movies' : 'Series', catalog[view], status));
       return;
     }
-    shelves.replaceChildren(
-      shelf('Popular for your region', catalog.regional, status),
-      shelf('In your chosen language', catalog.languageTitles, status),
-      ...((preferences?.language==='hi' || preferences?.region==='IN')
-        ? [shelf('Hindi Cinema', catalog.hindiCinema, 'Hindi-language films · source availability varies')]
-        : []),
-      shelf('Trending', catalog.trending, status),
-      shelf('Movies', catalog.movies, status),
-      shelf('Series', catalog.series, status)
-    );
+    if (expandedHomePreview) {
+      const hindiChosen = preferences?.language === 'hi' || preferences?.region === 'IN';
+      const curated = catalog.curated.filter(row => row.items.length &&
+        (row.id !== 'hindi-cinema' || hindiChosen));
+      const seasonal = curated.filter(row => row.id === 'christmas');
+      const regular = curated.filter(row => row.id !== 'christmas').slice(0, 10);
+      const curatedSections = rows => rows.map(row => shelf(row.title, row.items, ''));
+      const sections = [
+        ...curatedSections(seasonal),
+        ...(catalog.justReleased.length ? [shelf('Just Released', catalog.justReleased, '')] : []),
+        shelf('Trending Now', catalog.trending, status),
+        ...curatedSections(regular.slice(0, 4)),
+        shelf('Popular Movies', catalog.movies, status),
+        shelf('Series Worth Starting', catalog.series, status),
+        ...(catalog.anime.length ? [shelf('Animation & Beyond', catalog.anime, '')] : []),
+        ...curatedSections(regular.slice(4)),
+        shelf('Popular for your region', catalog.regional, status),
+        shelf('In your chosen language', catalog.languageTitles, status),
+        ...(hindiChosen ? [shelf('Hindi Cinema', catalog.hindiCinema, '')] : [])
+      ].filter(section => section.querySelector('.tv-card'));
+      shelves.replaceChildren(...(sections.length ? sections :
+        [shelf('Explore Zorvi', [], status)]));
+    } else {
+      // Keep the approved production TV homepage unchanged until reviewed.
+      shelves.replaceChildren(
+        shelf('Popular for your region', catalog.regional, status),
+        shelf('In your chosen language', catalog.languageTitles, status),
+        ...((preferences?.language==='hi' || preferences?.region==='IN')
+          ? [shelf('Hindi Cinema', catalog.hindiCinema, 'Hindi-language films · source availability varies')]
+          : []),
+        shelf('Trending', catalog.trending, status),
+        shelf('Movies', catalog.movies, status),
+        shelf('Series', catalog.series, status)
+      );
+    }
     updateResume();
+    if (activeCard) {
+      const row = [...shelves.querySelectorAll('.tv-shelf')]
+        .find(section => section.dataset.shelfTitle === activeCard.shelf);
+      const cards = row ? [...row.querySelectorAll('.tv-card')] : [];
+      const restored = cards.find(card => card.dataset.titleKey === activeCard.key) ||
+        cards[0] || shelves.querySelector('.tv-card');
+      if (restored) { restored.focus({ preventScroll: true }); reveal(restored); }
+    }
   }
 
   function setView(next) {
@@ -632,8 +675,66 @@ let currentEpisode = 1;
     $('tvLanguageSettings').focus({preventScroll:true});
     void loadCatalog();
   });
+  async function loadExpandedHome(revision) {
+    if (!expandedHomePreview) return;
+    // The core TV catalogue is already visible. Optional editorial API calls
+    // run independently, so one unavailable collection never hides other rows.
+    const [collections, released, anime] = await Promise.allSettled([
+      api('/api/collections', AbortSignal.timeout(12000)),
+      api('/api/just-released', AbortSignal.timeout(12000)),
+      api('/api/anime', AbortSignal.timeout(12000))
+    ]);
+    if (revision !== catalogRevision) return;
+    const normalized = (rows, hint) => (Array.isArray(rows) ? rows : [])
+      .map(item => catalogTitle(item, item?.media_type || hint)).filter(Boolean);
+    if (collections.status === 'fulfilled') {
+      catalog.curated = (Array.isArray(collections.value.collections)
+        ? collections.value.collections : [])
+        .map(row => ({
+          id: String(row.id || '').slice(0, 32),
+          title: String(row.title || '').trim().slice(0, 70),
+          items: normalized(row.results, row.type)
+        }))
+        .filter(row => row.title && row.items.length);
+    } else catalog.curated = [];
+
+    // Keep useful genre rows even if curated collections are unavailable.
+    if (!catalog.curated.length) {
+      const pool = [...new Map([...catalog.movies, ...catalog.series, ...catalog.trending]
+        .map(item => [titleKey(item), item])).values()];
+      const categories = [
+        ['action', 'Action & Adventure', [28,10759]],
+        ['space', 'Sci-Fi & Fantasy', [878,10765,14]],
+        ['comedy', 'Comedy Night', [35]],
+        ['thrillers', 'Thrillers & Mysteries', [53,9648]],
+        ['family', 'Family Movie Night', [10751]],
+        ['animation', 'Animation & Beyond', [16]]
+      ];
+      catalog.curated = categories.map(([id,title,genres]) => ({
+        id, title, items: pool.filter(item => item.genres.some(genre => genres.includes(genre))).slice(0, 14)
+      })).filter(row => row.items.length);
+    }
+
+    const fresh = released.status === 'fulfilled' ? released.value : {};
+    catalog.justReleased = [
+      ...normalized(fresh.movies, 'movie'), ...normalized(fresh.series, 'tv')
+    ].slice(0, 20);
+    catalog.anime = anime.status === 'fulfilled' ? normalized(anime.value.results, 'tv') : [];
+    if (!catalog.anime.length) catalog.anime = [...catalog.series, ...catalog.trending]
+      .filter(item => item.type === 'tv' && item.genres.includes(16)).slice(0, 20);
+    for (const items of [catalog.justReleased, catalog.anime, ...catalog.curated.map(row => row.items)])
+      for (const item of items) byTitle.set(titleKey(item), item);
+    if (view === 'home' && !catalogLoading) renderView(true);
+  }
+
   async function loadCatalog() {
     const revision = ++catalogRevision;
+    // Do not show stale categories when the user switches language/region.
+    if (expandedHomePreview) {
+      catalog.curated = [];
+      catalog.justReleased = [];
+      catalog.anime = [];
+    }
     catalogLoading = true;
     try {
       const prefs = preferences || {language:'en',region:'GB',audio:'en'};
@@ -677,6 +778,7 @@ let currentEpisode = 1;
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search') renderView();
+    if (expandedHomePreview) void loadExpandedHome(revision);
   }
 
   function editSearch(value) {

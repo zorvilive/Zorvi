@@ -388,6 +388,32 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     })),messages:messages.rows.map(m=>({id:String(m.id),body:m.body,sender_kind:m.sender_kind,
       sender:m.sender_kind==='staff'?(m.sender_email||'Zorvi Staff'):'Member',created_at:Number(m.created_at)}))});
   }));
+  // A staff member can attach an unlinked member report to the correct catalog title.
+  // This is validated and audited; members never gain access to this endpoint.
+  app.patch('/api/staff/cases/:id/media',...staff,asyncHandler(async(req,res)=>{
+    const caseId=numId(req.params.id),body=req.body||{};
+    if(!caseId)return res.status(400).json({error:'Invalid report ID'});
+    const found=await query('SELECT type,source_type FROM zorvi_staff_cases WHERE id=$1',[caseId]);
+    if(!found.rowCount)return res.status(404).json({error:'Report not found'});
+    if(!['repair','playback'].includes(found.rows[0].type)||
+      found.rows[0].source_type!=='member_report'||!allowType(req,res,found.rows[0].type))
+      return res.status(403).json({error:'Only authorized staff may link playback reports'});
+    const type=String(body.media_type||''),id=numId(body.media_id),
+      season=Number(body.season??0),episode=Number(body.episode??0),
+      mediaTitle=text(body.media_title,180);
+    if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647||
+      !Number.isInteger(season)||season<0||season>999||
+      !Number.isInteger(episode)||episode<0||episode>999||
+      (type==='movie'&&(season!==0||episode!==0))||
+      (type==='tv'&&((season===0)!==(episode===0))))
+      return res.status(400).json({error:'Choose a valid film or episode'});
+    await query(`UPDATE zorvi_staff_cases
+      SET media_type=$2,media_id=$3,season_number=$4,episode_number=$5,
+        media_title=$6,updated_at=$7 WHERE id=$1`,
+      [caseId,type,id,season,episode,mediaTitle,Date.now()]);
+    await audit(req,'report_title_linked',caseId,type+'-'+id+(season?'-s'+season+'e'+episode:''));
+    res.json({ok:true,media_type:type,media_id:id,season,episode});
+  }));
   app.patch('/api/staff/cases/:id',...staff,asyncHandler(async(req,res)=>{
     const id=numId(req.params.id);
     if(!id)return res.status(400).json({error:'Invalid case'});

@@ -1,5 +1,7 @@
 name: Zorvi Staff Center staging security and syntax QA
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     paths:

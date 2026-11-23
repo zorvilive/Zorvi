@@ -1832,9 +1832,18 @@ let currentEpisode = 1;
   renderView();
   function beginTvExperience() {
     void refreshAccountRecent();
-    if (preferences) void loadCatalog();
-    else openLanguageSettings(true);
-    if (preferences) document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
+    let needsSiteLanguageChoice = false;
+    if (languageSortPreview) {
+      try { needsSiteLanguageChoice = localStorage.getItem('zorvi:site-language-chosen-v2') !== 'yes'; }
+      catch { needsSiteLanguageChoice = true; }
+    }
+    // Existing TV preferences must not skip the new, explicit website language
+    // choice. This is the native-remote-friendly first-run selector.
+    if (needsSiteLanguageChoice || !preferences) openLanguageSettings(true);
+    else {
+      void loadCatalog();
+      document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });
+    }
   }
   if (window.ZorviTVPairing?.isLocked()) window.ZorviTVPairing.onUnlock(beginTvExperience);
   else beginTvExperience();

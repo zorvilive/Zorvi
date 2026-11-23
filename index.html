@@ -52,7 +52,7 @@
       }
     }, true);
   </script>
-  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=desktop-one-row-20261121">
+  <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=desktop-more-onrender-20261122-1">
   <link rel="stylesheet" href="/assets/zorvi-progress.css?v=tidy-20261121">
   <style>.z-sports-tab{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:#f0e5ff;white-space:nowrap;border-radius:999px;font-weight:750;padding:10px 12px;background:linear-gradient(115deg,rgba(135,67,217,.2),rgba(20,16,38,.2));border:1px solid rgba(196,144,255,.22)}.z-sports-tab:hover,.z-sports-tab:focus-visible{color:#fff;box-shadow:0 0 25px rgba(168,97,255,.32);background:rgba(125,65,200,.3)}</style>
 <link rel="stylesheet" href="/assets/zorvi-announcement.css?v=bottom-aligned-20261122">
@@ -114,6 +114,8 @@
   <script src="/assets/zorvi-ambient-preview.js?v=web-live-rollout-20261122-1" defer></script>
 <script>
   if (location.hostname === 'zorvi.onrender.com') {
+    // Preview-only desktop menu skin; production keeps its existing header.
+    document.documentElement.classList.add('zdesktop-more-preview');
     document.addEventListener('DOMContentLoaded', () => {
       const preview = document.createElement('script');
       preview.src = '/assets/zorvi-phone-preview.js?v=1';

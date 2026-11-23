@@ -345,7 +345,7 @@
   }
   const providerNames={stellar:'Stellar',cinesrc:'CineSrc',vidlink:'VidLink',
     embedwave:'EmbedWave',vidcore:'VidCore',vidsrc:'VidSrc',vidfast:'VidFast',
-    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest'};
+    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest','my-server':'My Media Server'};
   function policyInput(){
     const media_type=$('policyType').value,media_id=$('policyId').value.trim();
     if(!/^[1-9]\d{0,9}$/.test(media_id)||Number(media_id)>2147483647)

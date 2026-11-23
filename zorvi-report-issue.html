@@ -61,7 +61,7 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
   const rawType=params.get('media_type')||'',rawId=params.get('media_id')||'';
   const rawSeason=params.get('season')||'0',rawEpisode=params.get('episode')||'0';
   const nSeason=Number(rawSeason),nEpisode=Number(rawEpisode);
-  const valid= ['movie','tv'].includes(rawType)&&/^[1-9]\\d{0,9}$/.test(rawId)&&Number(rawId)<=2147483647&&
+  const valid= ['movie','tv'].includes(rawType)&&/^[1-9]\d{0,9}$/.test(rawId)&&Number(rawId)<=2147483647&&
     Number.isInteger(nSeason)&&nSeason>=0&&nSeason<=999&&Number.isInteger(nEpisode)&&nEpisode>=0&&nEpisode<=999&&
     (rawType==='movie'?(nSeason===0&&nEpisode===0):((nSeason===0)===(nEpisode===0)));
   if(valid){

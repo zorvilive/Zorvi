@@ -337,7 +337,7 @@
       } else if(byCode[data?.language] && data.language!==current) {
         // A previously chosen account language follows that member across devices.
         apply(data.language,{save:true,refresh:true,fromAccount:true});
-      } else if(data?.shouldPrompt === true && !explicitlyChosen && !byCode[data?.language]) {
+      } else if(data?.shouldPrompt === true && !byCode[data?.language]) {
         // The backend marks only accounts registered after rollout. Existing
         // accounts and anonymous visitors are never interrupted by this modal.
         if(document.documentElement.classList.contains('zorvi-tv')) {

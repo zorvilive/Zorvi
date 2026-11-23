@@ -41,6 +41,9 @@ function mockPage(pageHtml,url,script){
         team:[{id:'42',email:'owner@example.test',role:'owner',open_cases:1},{id:'9',email:'agent@example.test',role:'support',open_cases:0}]};
     } else if(path.startsWith('/api/staff/requests?')){
       body={requests:[{id:'24',media_type:'tv',title:'Example series',status:'pending',note:'Season 2',created_at:1795380000000,requester_email:'member@example.test',case_id:null}],page:1,pages:1,total:1};
+    } else if(path.startsWith('/api/search?q=')){
+      body={results:[{id:4321,media_type:'tv',name:'Sample Anime',first_air_date:'2025-01-01'},
+        {id:12345,media_type:'movie',title:'Example Film',release_date:'2024-01-01'}]};
     } else if(path.startsWith('/api/staff/source-policy?')){
       body={blocks:[],allowed_providers:['cinesrc','stellar']};
     } else if(path.startsWith('/api/staff/playback?')){
@@ -246,5 +249,31 @@ test('A player error identifies the anime, exact episode, and failing server',as
     assert.equal(w.document.getElementById('policySeason').value,'0');
     assert.equal(w.document.getElementById('policyEpisode').value,'0');
     await wait(45); // Allow the policy fetch to settle before closing the mock page.
+  }finally{dom.window.close()}
+});
+
+test('General Help users can search for an anime instead of supplying a TMDB ID',async()=>{
+  const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(code);
+  const {dom,w,calls}=mockPage(reportHtml,'https://zorvi.live/report-issue',code);
+  try{
+    await wait(50);
+    const input=w.document.getElementById('reportMediaSearch');
+    input.value='Sample Anime';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+    await wait(370);
+    const result=w.document.querySelector('#reportMediaResults button');
+    assert.match(result.textContent,/Sample Anime/);
+    result.click();
+    const form=w.document.getElementById('reportForm');
+    assert.equal(form.elements.media_id.value,'4321');
+    assert.equal(form.elements.media_type.value,'tv');
+    assert.equal(w.document.getElementById('reportEpisodeFields').hidden,false);
+    form.elements.season.value='2';form.elements.episode.value='5';
+    form.elements.title.value='Episode fails on Fire TV';
+    form.elements.description.value='Streaming server crashes repeatedly for this episode';
+    form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    await wait(65);
+    assert(calls.some(c=>c.path==='/api/staff/report'&&c.body?.media_id==='4321'&&
+      c.body?.season==='2'&&c.body?.episode==='5'));
   }finally{dom.window.close()}
 });

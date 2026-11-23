@@ -24,7 +24,7 @@ const staffHost = req => ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].in
 // Separate preview restrictions from live ones, even though both use one database.
 const sourceTable=req=>stageHost(req)?'zorvi_staff_source_blocks_preview':'zorvi_staff_source_blocks';
 const defaultTable=req=>stageHost(req)?'zorvi_staff_source_defaults_preview':'zorvi_staff_source_defaults';
-module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin}) {
+module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin, tmdb}) {
   if (!app || !query || !requireUser || !userFromRequest || !transaction || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
   const ownerEmail=String(process.env.ZORVI_ADMIN_EMAIL||'').trim().toLowerCase();
@@ -61,6 +61,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     media_type:row.media_type||null,
     media_id:row.media_id==null?null:String(row.media_id),
     season_number:Number(row.season_number||0),episode_number:Number(row.episode_number||0),
+    media_title:row.media_title||'',reported_provider:STREAM_PROVIDERS.has(row.reported_provider)?row.reported_provider:null,
     assigned_to:row.assigned_to==null?null:String(row.assigned_to),
     assigned_email:row.assigned_email||null,
     reporter_email:row.reporter_email||null,
@@ -142,7 +143,8 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     )`);
     for(const column of [
       'media_type TEXT','media_id BIGINT','season_number INTEGER NOT NULL DEFAULT 0',
-      'episode_number INTEGER NOT NULL DEFAULT 0']){
+      'episode_number INTEGER NOT NULL DEFAULT 0','media_title TEXT NOT NULL DEFAULT \'\'',
+      'reported_provider TEXT']){
       await query('ALTER TABLE zorvi_staff_cases ADD COLUMN IF NOT EXISTS '+column);
     }
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_queue ON zorvi_staff_cases(status,priority,updated_at DESC)`);
@@ -585,18 +587,81 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     await audit(req,'staff_role_changed',id,role);
     res.json({ok:true,id,role,scope:'staff_center_permissions'});
   }));
+  // Resolve catalog identities for staff cards, not anonymous per-server statistics.
+  // A small, expiring cache prevents a burst of requests when multiple admins open the queue.
+  const titleCache = new Map();
+  async function describeMedia(mediaType, mediaId) {
+    const valid=['movie','tv'].includes(mediaType)&&numId(mediaId)&&Number(mediaId)<=2147483647;
+    if(!valid)return null;
+    const key=mediaType+':'+mediaId,now=Date.now(),hit=titleCache.get(key);
+    if(hit&&hit.until>now)return hit.data;
+    const fallback={title:(mediaType==='movie'?'Movie':'Series')+' #'+mediaId,kind:mediaType==='movie'?'Movie':'Series',verified:false};
+    if(typeof tmdb!=='function')return fallback;
+    try{
+      const data=await tmdb('/'+mediaType+'/'+mediaId);
+      const title=text(data?.title||data?.name,180)||fallback.title;
+      const anime=mediaType==='tv'&&data?.original_language==='ja'&&
+        Array.isArray(data?.genres)&&data.genres.some(g=>Number(g.id)===16);
+      const item={title,kind:anime?'Anime':mediaType==='movie'?'Movie':'Series',verified:true};
+      if(titleCache.size>160)titleCache.clear();
+      titleCache.set(key,{until:now+1800000,data:item});
+      return item;
+    }catch(_){
+      titleCache.set(key,{until:now+120000,data:fallback});
+      return fallback;
+    }
+  }
   app.get('/api/staff/playback',...staff,asyncHandler(async(req,res)=>{
     if(!allowType(req,res,'playback'))return;
-    const since=Date.now()-(req.query.days==='30'?30:7)*86400000;
-    const r=await query(`SELECT provider,device,
-      COUNT(*) FILTER(WHERE event='selected')::integer AS attempts,
-      COUNT(*) FILTER(WHERE event='confirmed_start')::integer AS confirmed_starts,
-      COUNT(*) FILTER(WHERE event='provider_error')::integer AS provider_errors,
-      COUNT(*) FILTER(WHERE event='reported_failure')::integer AS reported_failures,
-      COUNT(*) FILTER(WHERE event='retry')::integer AS retries
-      FROM zorvi_playback_events WHERE at_ms>=$1
-      GROUP BY provider,device ORDER BY reported_failures DESC,provider,device LIMIT 40`,[since]);
-    res.json({providers:r.rows,coverage:'Signed-in client events only; provider playback may not be observable.'});
+    const days=req.query.days==='30'?30:7,since=Date.now()-days*86400000;
+    const [cases,events]=await Promise.all([
+      query(`SELECT id,title,description,status,created_at,media_type,media_id,
+          season_number AS season,episode_number AS episode,media_title,reported_provider
+        FROM zorvi_staff_cases
+        WHERE type IN ('playback','repair') AND source_type='member_report'
+          AND (created_at >= $1 OR status NOT IN ('resolved','closed'))
+        ORDER BY created_at DESC LIMIT 36`,[since]),
+      query(`SELECT media_type,media_id,season,episode,provider,device,
+          COUNT(*) FILTER(WHERE event='reported_failure')::integer AS viewer_reports,
+          COUNT(*) FILTER(WHERE event='provider_error')::integer AS provider_errors,
+          MAX(at_ms) AS last_seen
+        FROM zorvi_playback_events
+        WHERE at_ms >= $1 AND event IN ('reported_failure','provider_error')
+        GROUP BY media_type,media_id,season,episode,provider,device
+        ORDER BY viewer_reports DESC, provider_errors DESC,last_seen DESC LIMIT 48`,[since])
+    ]);
+    const reports=cases.rows.map(r=>({
+      ...r,id:String(r.id),media_id:r.media_id==null?null:String(r.media_id),
+      season:Number(r.season)||0,episode:Number(r.episode)||0,
+      media_title:text(r.media_title,180),
+      reported_provider:STREAM_PROVIDERS.has(r.reported_provider)?r.reported_provider:null,
+      created_at:Number(r.created_at)
+    }));
+    const issues=events.rows.filter(r=>STREAM_PROVIDERS.has(r.provider)).map(r=>({
+      media_type:r.media_type,media_id:String(r.media_id),
+      season:Number(r.season)||0,episode:Number(r.episode)||0,
+      provider:r.provider,device:r.device,
+      viewer_reports:Number(r.viewer_reports)||0,provider_errors:Number(r.provider_errors)||0,
+      last_seen:Number(r.last_seen)||0
+    }));
+    const distinct=new Map();
+    for(const item of [...reports,...issues])
+      if(['movie','tv'].includes(item.media_type)&&numId(item.media_id))
+        distinct.set(item.media_type+':'+item.media_id,[item.media_type,item.media_id]);
+    // Bound external metadata work; no report should vanish if the catalog API is slow.
+    const resolved=new Map(),entries=[...distinct.entries()].slice(0,40);
+    for(let at=0;at<entries.length;at+=6){
+      const batch=entries.slice(at,at+6);
+      const names=await Promise.all(batch.map(([,v])=>describeMedia(...v)));
+      batch.forEach(([key],i)=>resolved.set(key,names[i]));
+    }
+    const decorate=item=>{
+      const info=resolved.get(item.media_type+':'+item.media_id);
+      return {...item,media_title:info?.verified?info.title:(item.media_title||info?.title||'Title not linked'),
+        media_kind:info?.kind||(item.media_type==='movie'?'Movie':item.media_type==='tv'?'Series':'Unlinked')};
+    };
+    res.json({reports:reports.map(decorate),issues:issues.map(decorate),days,
+      coverage:'Player events are viewer-reported signals, not independently verified stream failures. Anonymous or older events may be missing.'});
   }));
   app.get('/api/staff/audit',...staff,asyncHandler(async(req,res)=>{
     if(!allowType(req,res,'audit'))return;
@@ -622,14 +687,20 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
        (mediaType==='movie'&&(season!==0||episode!==0))||
        (mediaType==='tv'&&((season===0)!==(episode===0)))))
       return res.status(400).json({error:'Invalid selected title or episode. Remove the title reference and retry.'});
+    const provider=String(req.body?.reported_provider||'');
+    const mediaTitle=mediaId?text(req.body?.media_title,180):'';
+    if(provider&&!STREAM_PROVIDERS.has(provider))
+      return res.status(400).json({error:'Unknown streaming server'});
     const now=Date.now();
     const r=await query(`INSERT INTO zorvi_staff_cases(type,title,description,priority,
-      source_type,reporter_id,created_at,updated_at,media_type,media_id,season_number,episode_number)
-      SELECT $1,$2,$3,'normal','member_report',$4,$5,$5,$7,$8,$9,$10
+      source_type,reporter_id,created_at,updated_at,media_type,media_id,
+      season_number,episode_number,media_title,reported_provider)
+      SELECT $1,$2,$3,'normal','member_report',$4,$5,$5,$7,$8,$9,$10,$11,$12
       WHERE (SELECT COUNT(*) FROM zorvi_staff_cases
         WHERE reporter_id=$4 AND source_type='member_report' AND created_at>$6)<5
       RETURNING id`,[type,title,description,req.user.id,now,now-86400000,
-        mediaId?mediaType:null,mediaId,mediaId?season:0,mediaId?episode:0]);
+        mediaId?mediaType:null,mediaId,mediaId?season:0,mediaId?episode:0,
+        mediaTitle,provider||null]);
     if(!r.rowCount)return res.status(429).json({error:'You have reached the daily report limit'});
     res.status(201).json({ok:true,reference:String(r.rows[0].id)});
   }));

@@ -25,6 +25,15 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 [hidden]{display:none!important}:focus-visible{outline:2px solid #8be7dd;outline-offset:3px}
 @media(max-width:780px){.two{grid-template-columns:1fr}.hero,.panel{padding:20px 17px}}
 </style>
+<script>
+  if (location.hostname === 'zorvi.onrender.com') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const preview = document.createElement('script');
+      preview.src = '/assets/zorvi-phone-preview.js?v=1';
+      document.head.append(preview);
+    }, { once: true });
+  }
+</script>
 </head><body>
 <main>
 <div class="header"><a class="brand" href="/">✦ ZORVI<i>.</i></a><a href="/help">← Back to Help</a></div>

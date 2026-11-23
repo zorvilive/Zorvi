@@ -103,6 +103,15 @@
   <link rel="stylesheet" href="/assets/zorvi-updates-preview.css?v=icons-v2-onrender-20261122">
   <script src="/assets/zorvi-planet-preview.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-updates-preview.js?v=icons-v2-live-20261122-1" defer></script>
+<script>
+  if (location.hostname === 'zorvi.onrender.com') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const preview = document.createElement('script');
+      preview.src = '/assets/zorvi-phone-preview.js?v=1';
+      document.head.append(preview);
+    }, { once: true });
+  }
+</script>
 </head><body class="zresp zresp-admin">
 <div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button><button type="button" class="nav-action" data-tab="playback"><span>▶</span> Playback</button><button type="button" class="nav-action" data-tab="homepage"><span>✦</span> Homepage</button><button type="button" class="nav-action" data-tab="requests"><span>✧</span> Requests <b id="requestNavCount" class="request-nav-count" hidden>0</b></button><a id="zscStaffLink" class="nav-action" href="/staff" hidden><span>◈</span> Staff Center</a></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
 <div class="main"><div class="topbar"><div class="path">ZORVI <span>/</span> ADMIN STUDIO <span>/</span> <span id="breadcrumb">OVERVIEW</span></div><div class="top-actions"><span class="private-label"><span class="status-dot"></span> PRIVATE ACCESS</span><button class="refresh" id="refreshBtn" type="button">↻ Refresh</button></div></div>

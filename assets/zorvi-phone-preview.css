@@ -1,0 +1,208 @@
+/* Loaded by the Render phone preview. Shared colors follow Appearance preferences. */
+html.zphone {
+  --phone-bg: var(--zui-deep, #100e17);
+  --phone-card: var(--zui-panel, #1c1924);
+  --phone-rule: var(--zui-border, #ffffff24);
+  --phone-accent: var(--zui-pale, #e6d8ff);
+  --phone-muted: #c3bdca;
+  --phone-pad: clamp(14px, 4vw, 24px);
+}
+.zphone.zui-founder-theme { --phone-accent: #f6dba3; }
+.zphone.zchristmas-on { --phone-accent: #c4e9d5; }
+.zphone body { -webkit-text-size-adjust:100%; }
+.zphone body :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=hidden]), textarea, select) {
+  min-width:0; max-width:100%; font-size:16px;
+}
+.zphone :is(a, button, summary):focus-visible { outline:2px solid var(--phone-accent); outline-offset:2px; }
+.zphone .zorvi-mobile-dock, .zphone .zwlt-mobile-nav {
+  background:var(--phone-bg); border-top:1px solid var(--phone-rule); box-shadow:none;
+}
+.zphone .zorvi-mobile-dock :is(a,button) { color:var(--phone-muted); font-size:11px; font-weight:600; }
+.zphone .zorvi-mobile-dock :is([aria-current=page],[aria-expanded=true]) {
+  color:var(--phone-accent); background:transparent; box-shadow:inset 0 2px var(--phone-accent); border-radius:0;
+}
+.zphone .zorvi-mobile-more {
+  width:min(100%, 540px); max-width:100vw; inset:auto auto 0 50%; border:1px solid var(--phone-rule);
+  border-bottom:0; padding:20px var(--phone-pad) max(16px,env(safe-area-inset-bottom));
+  max-height:88dvh; background:var(--phone-bg); border-radius:20px 20px 0 0;
+}
+.zphone .zorvi-mobile-more-heading { margin-bottom:14px; }
+.zphone .zorvi-mobile-more-links { display:block; }
+.zphone .zorvi-mobile-more-links section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; padding:8px 0 14px; }
+.zphone .zorvi-mobile-more-links section h3 { grid-column:1/-1; margin:0 0 5px; color:var(--phone-muted); font:600 12px/1.5 'DM Sans',system-ui; }
+.zphone .zorvi-mobile-more-links :is(a,button) {
+  padding:9px 0; text-align:left; justify-content:flex-start; min-height:46px; font:600 14px/1.4 'DM Sans',system-ui;
+  border:0; border-bottom:1px solid var(--phone-rule); border-radius:0; background:none; box-shadow:none; color:#faf8fd;
+}
+.zphone-has-more .zhelp-widget:not(:has(.zhelp-panel:not([hidden]))),
+.zphone-has-more .zchristmas-controls,
+.zphone-has-more .topbar :is(.ztd-updates-launch,.z-universal-install-trigger) {display:none!important}
+.zphone .zorvi-browse-page .topbar {min-height:54px; padding-block:2px; box-shadow:none}
+.zphone .zorvi-browse-page .topbar .header-actions {border:0;box-shadow:none;background:none!important}
+.zphone .zorvi-browse-page .mobile-categories {
+  display:flex; align-items:stretch; margin:0 var(--phone-pad) 12px; gap:0; border-bottom:1px solid var(--phone-rule);
+}
+.zphone .mobile-categories button {
+  flex:1; border:0; border-radius:0; background:none; box-shadow:none; font:600 14px/1.25 'DM Sans',system-ui;
+}
+.zphone .mobile-categories [aria-current=page] {color:var(--phone-accent); box-shadow:inset 0 -2px var(--phone-accent)}
+.zphone body.zresp-home .main-stage {
+  width:auto; max-width:none; margin-inline:max(var(--phone-pad),env(safe-area-inset-left)) max(var(--phone-pad),env(safe-area-inset-right));
+}
+.zphone body.zresp-home #heroSection {
+  --art-size:clamp(164px,49vw,286px);
+  min-height:0; height:auto; padding:0; border:0; border-radius:14px; background:var(--phone-bg); box-shadow:none;
+}
+.zphone #heroSection :is(.hero-media,.hero-shade) {inset:0 0 auto;height:calc(var(--art-size) + 28px)}
+.zphone #heroSection .hero-media img {object-position:50% 32%;filter:none}
+.zphone #heroSection .hero-shade {background:linear-gradient(to bottom,transparent 42%,var(--phone-bg) 100%)}
+.zphone #heroSection :is(.hero-galaxy,.hero-tagline,.hero-counter), .zphone #heroSection::after,
+.zphone body:not(.is-detail-page) #heroPosterButton {display:none}
+.zphone #heroSection .hero-content {max-width:100%; padding:calc(var(--art-size) - 16px) 16px 14px;}
+.zphone #heroSection .hero-eyebrow {color:var(--phone-accent);font:700 10px/1.4 'DM Sans',system-ui;letter-spacing:.12em;margin:0 0 7px}
+.zphone #heroSection .hero-title {
+  margin:0 0 10px; color:#fffaf5; font:600 clamp(36px,9.8vw,59px)/.99 'Cormorant Garamond',Georgia,serif;
+  letter-spacing:-.032em; text-shadow:none; text-wrap:balance; overflow-wrap:anywhere;
+}
+.zphone #heroSection .hero-title br {display:none}
+.zphone #heroSection .hero-title em {font:inherit;letter-spacing:inherit;color:inherit;-webkit-text-fill-color:currentColor;background:none}
+.zphone #heroSection .hero-meta {font-size:12px;gap:8px;margin:0 0 8px;color:var(--phone-muted)}
+.zphone #heroSection .zphone-repeat-type > :nth-last-child(-n+2) {display:none}
+.zphone #heroSection .hero-meta .score {padding:0;border:0;background:none;color:#f0d39d}
+.zphone #heroGenres {gap:0;margin:0 0 8px}
+.zphone #heroGenres span {font-size:12px;color:var(--phone-muted);background:none;border:0;padding:0}
+.zphone #heroGenres span + span::before {content:'·';margin-inline:7px}
+.zphone #heroSection .hero-description {font:400 14px/1.5 'DM Sans',system-ui;color:#e2dfe6;margin:0 0 16px}
+.zphone #heroSection .hero-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.zphone #heroSection .hero-actions .btn {min-height:45px;padding:7px;border-radius:9px;background:var(--phone-card);border:1px solid var(--phone-rule);color:#f7f5fa;box-shadow:none;font:650 13px/1.25 'DM Sans',system-ui}
+.zphone #heroSection #detailWatch {grid-column:auto;background:var(--phone-accent);color:#19131f;border-color:transparent}
+.zphone #heroSection .hero-secondary-actions button {min-height:44px; font-size:13px}
+.zphone .zresp-home .zf-promo {gap:8px 12px;margin:14px 0;padding:12px 14px;display:grid;grid-template-columns:1fr auto;border-radius:12px}
+.zphone .zf-promo .zf-promo-content {grid-column:1/-1;min-width:0}
+.zphone .zf-promo .zf-promo-content small {font-size:9px}
+.zphone .zf-promo .zf-promo-crown {width:30px;height:30px;flex-basis:30px;font-size:18px}
+.zphone .zf-promo a {width:auto;min-height:44px;justify-self:start}
+.zphone .zf-promo .zf-event-countdown {min-width:0;width:auto;padding:0;border:0;background:none;box-shadow:none}
+.zphone .zf-promo .zf-event-countdown-top,.zphone .zf-promo .zf-event-countdown-note,.zphone .zf-promo .zf-event-countdown::before {display:none}
+.zphone .zf-promo .zf-event-countdown-units {gap:3px;margin:0}
+.zphone .zf-promo .zf-event-countdown .zf-event-tile {flex:0 1 auto;min-width:21px;padding:0;border:0;background:transparent;box-shadow:none}
+.zphone .zf-promo .zf-event-countdown .zf-event-tile strong {font-size:18px}
+.zphone .zresp-home #continue-watching {padding:16px 0;margin:0 0 18px;border-bottom:1px solid var(--phone-rule)}
+.zphone #continue-watching h2,.zphone .section-intro h2 {font:650 21px/1.2 Outfit,system-ui;letter-spacing:-.025em}
+.zphone #continue-watching .zorvi-continue-heading {margin:0 0 8px}
+.zphone #discoverView .section-intro {display:block;margin:16px 0}
+.zphone #discoverView .quick-genres {display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.zphone .quick-genres button {min-height:44px;padding:6px 12px;border-radius:8px;background:var(--phone-card);border:1px solid var(--phone-rule)}
+.zphone :is(.section-intro .kicker,.view-tools-note,.catalog-heading .kicker) {display:none}
+.zphone #seasonFeature {min-height:0;padding:16px;border-radius:12px;gap:10px}
+.zphone #seasonFeature h3 {font-size:26px;margin:5px 0}
+.zphone #seasonFeature :is(.season-feature-content > p,.season-snowflake) {display:none}
+.zphone #seasonFeature .season-posters {position:static;min-width:0;align-self:stretch;justify-content:flex-start;gap:8px;height:auto}
+.zphone #seasonFeature .season-poster {position:static;transform:none;width:clamp(55px,18vw,85px);height:auto;aspect-ratio:2/3;margin:0}
+.zphone #rails {gap:0}
+.zphone #rails .rail {margin:18px 0}
+.zphone #rails .rail-title {font:700 16px/1.3 Outfit,system-ui;letter-spacing:.025em}
+.zphone #rails .rail-description {font-size:13px;line-height:1.4}
+.zphone #rails .rail-track {gap:10px}
+.zphone .rail-track .poster-card,.zphone .catalog-grid .poster-card {border-radius:10px;box-shadow:none;border-color:var(--phone-rule)}
+.zphone .rail-track .poster-caption .poster-name {font-size:14px;line-height:1.3}
+.zphone .catalog-view .filter-bar {gap:8px;padding:12px;background:var(--phone-card);border-radius:12px}
+.zphone .catalog-grid {grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr));gap:12px}
+.zphone .catalog-heading h1 {font-size:clamp(29px,8vw,42px);letter-spacing:-.04em}
+.zphone .zorvi-welcome-dialog,.zphone .zresp-home :is(.search-dialog,.account-dialog) {
+  border-radius:18px;background:var(--phone-bg);border:1px solid var(--phone-rule);max-height:calc(100dvh - 24px);overflow-y:auto;
+}
+.zphone .zorvi-welcome-content {text-align:left;padding:27px 20px 20px}
+.zphone .zorvi-welcome-content :is(.zorvi-welcome-mark,.zorvi-welcome-eyebrow) {display:none}
+.zphone .zorvi-welcome-content h2 {font:650 32px/1.1 Outfit,system-ui;max-width:calc(100% - 44px)}
+.zphone .zorvi-welcome-benefits {gap:0;margin-bottom:16px}
+.zphone .zorvi-welcome-benefits li {border:0;border-bottom:1px solid var(--phone-rule);border-radius:0;background:none;padding:9px 0}
+.zphone .zorvi-welcome-benefits li::before {content:none}
+.zphone .zorvi-welcome-primary {background:var(--phone-accent);color:#1c1520}
+.zphone .zorvi-welcome-skip {color:#f6f4fa;border-color:var(--phone-rule)}
+.zphone .zpv-overlay .zpv-shell {width:calc(100% - 24px);padding-top:max(12px,env(safe-area-inset-top))}
+.zphone .zpv-overlay .zpv-title {font-size:clamp(26px,7vw,38px);line-height:1.12;overflow-wrap:anywhere}
+.zphone .zpv-overlay .zpv-controls {gap:8px}
+.zphone .zpv-overlay :is(.zpv-controls,.zpv-episode) .zpv-btn {min-height:44px;white-space:normal;font-size:13px}
+.zphone .zpv-overlay .zpv-source-menu {max-width:calc(100vw - 40px);max-height:50dvh;overflow-y:auto}
+/* Secondary pages use the same spacing, type and surfaces as Discover. */
+.zphone :is(.zresp-profile,.zresp-lists,.zresp-social,.zresp-party,.zresp-music,.zresp-auth,.zresp-security,.zwlt-body) :is(h1,h2,h3) {overflow-wrap:anywhere;text-wrap:balance}
+.zphone :is(.zresp-profile,.zresp-social,.zresp-music,.zresp-lists,.zresp-party) :is(.layout,.zl-container,.container,.shell) {min-width:0}
+.zphone .zresp-profile .layout {padding-inline:var(--phone-pad)}
+.zphone .zresp-profile :is(.profile-hero,.settings-form,.stat,.zui-studio),
+.zphone .zresp-social .panel,.zphone .zresp-party :is(.panel,.party-control-card),
+.zphone .zresp-music :is(.catalog,.player),.zphone .zhelp-main .zhelp-card,
+.zphone .zwlt-body :is(.zwlt-auth-wall,.zwlt-filters,.zwlt-viewer),
+.zphone .auth-card,.zphone .zresp-security .form-panel,.zphone .zl-builder-card,
+.zphone main:has(#reportForm) .panel,.zphone .zsc-panel {
+  background:var(--phone-card);border:1px solid var(--phone-rule);border-radius:13px;box-shadow:none;
+}
+.zphone .zresp-profile .profile-hero {padding:16px}
+.zphone .zresp-profile .profile-nav a {font-size:15px}
+.zphone .zresp-profile .zui-studio {padding:16px}
+.zphone .zresp-profile :is(.zui-studio-grid,.zui-layout-choices) {grid-template-columns:minmax(0,1fr)}
+.zphone .zresp-profile .zui-choice-row {flex-wrap:wrap}
+.zphone .zhelp-main,.zphone .zresp-music .shell,.zphone .zresp-social .container,.zphone .zresp-party .container,.zphone .zwlt-shell {
+  width:calc(100% - 2 * var(--phone-pad));max-width:100%;margin-inline:auto;
+}
+.zphone .zresp-lists .zl-hero,.zphone .zresp-music .hero,.zphone .zresp-social .social-hero,.zphone .zwlt-body .zwlt-hero {
+  min-height:0;padding:20px 16px;border-radius:13px;box-shadow:none;
+}
+.zphone .zl-hero :is(.zl-hero-art,.zl-hero-proof),.zphone .zwlt-hero .zwlt-hero-art,
+.zphone .zwlt-auth-copy :is(.zwlt-zero-box,.zwlt-gate-perks),
+.zphone .pv-install-hero .pv-hero-perks {display:none}
+.zphone .zresp-lists .zl-hero,.zphone .zwlt-auth-wall {grid-template-columns:minmax(0,1fr)}
+.zphone :is(.zl-hero-copy,.social-hero,.zwlt-auth-copy,.zwlt-hero,.zresp-music .hero,.pv-install-hero) h1 {
+  font:700 clamp(30px,8vw,44px)/1.08 Outfit,system-ui;letter-spacing:-.04em;margin-block:8px 10px;
+}
+.zphone .zwlt-body .zwlt-auth-wall {margin:16px 0 80px;padding:22px 18px}
+.zphone .zwlt-auth-copy .zwlt-gate-intro {font-size:15px;line-height:1.55}
+.zphone .zwlt-gate-actions :is(.zwlt-gate-register,.zwlt-gate-login) {min-height:46px;border-radius:9px}
+.zphone .zwlt-gate-actions .zwlt-gate-register {background:var(--phone-accent);color:#1b1423;box-shadow:none}
+.zphone .zwlt-body :is(.zwlt-sources,.zwlt-tabs,.zwlt-playback-row) {flex-wrap:wrap;gap:8px}
+.zphone .zwlt-body :is(.zwlt-sources select,.zwlt-ghost,.zwlt-tabs button,.zwlt-exit) {min-height:44px}
+.zphone .zwlt-country-dialog {width:100%;max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border-radius:15px}
+.zphone .zresp-sports .toolbar :is(button,select),.zphone .zresp-music :is(.player-actions,.genres,.views) button,
+.zphone :is(.party-control-buttons,.party-top-actions,.party-host-left-buttons,.zl-hero-actions) :is(a,button) {min-height:44px}
+.zphone .zresp-music .catalog-bar {align-items:stretch;flex-wrap:wrap}
+.zphone .zresp-music .catalog-bar input {flex:1 1 100%;width:100%}
+.zphone .zresp-sports .stage,.zphone .party-main,.zphone .zresp-party .party-control-card {min-width:0}
+.zphone .party-screen-top,.zphone .zsc-topbar,.zphone .zl-section-heading {flex-wrap:wrap;gap:8px}
+.zphone .party-control-buttons > button {flex:1 1 130px}
+.zphone .party-guest-join-card,.zphone .party-guide-card {max-height:calc(100dvh - 24px);overflow:auto}
+.zphone .zresp-auth .auth-card {padding:22px 18px;margin-inline:auto}
+.zphone .auth-card :is(.auth-eyebrow,.auth-emblem) {display:none}
+.zphone .auth-card :is(.auth-primary,.auth-resend),.zphone .security-form .submit {min-height:46px;border-radius:9px}
+.zphone .auth-card .auth-primary,.zphone .security-form .submit {background:var(--phone-accent);color:#19131e;box-shadow:none}
+.zphone :is(.auth-card,.zhelp-main,.form-panel,main:has(#reportForm),.zsc-form) label {line-height:1.45;font-size:14px}
+.zphone .zhelp-main {padding-block:24px}
+.zphone main:has(#reportForm) {padding:18px var(--phone-pad) 65px}
+.zphone main:has(#reportForm) .hero {padding:8px 0 18px;border:0;border-bottom:1px solid var(--phone-rule);border-radius:0;background:none}
+.zphone .zsc-layout-2,.zphone .zsc-three-fields,.zphone .zsc-two-fields {grid-template-columns:minmax(0,1fr)}
+.zphone .zsc-filters {flex-wrap:wrap}
+.zphone .zsc-dialog {max-width:calc(100vw - 18px);max-height:calc(100dvh - 18px);overflow:auto}
+.zphone .zresp-admin .stat-card {min-height:0;border-radius:12px}
+.zphone .zresp-admin :is(.table-scroll,.section-nav) {max-width:100%;overflow-x:auto}
+.zphone .pv-shell .pv-install-hero {min-height:0;padding:18px;border-radius:14px}
+.zphone .pv-shell .pv-device-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.zphone .pv-shell .pv-device {min-width:0;min-height:64px;padding:10px;border-radius:11px;white-space:normal}
+.zphone .pv-shell .pv-action-row {flex-wrap:wrap}
+.zphone .pv-shell .pv-steps {overflow-wrap:anywhere}
+.zphone body:has(.amounts) :is(.card,.detail) {border-radius:13px;box-shadow:none}
+.zphone body:has(.amounts) .amounts {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:365px) {
+  .zphone #heroSection .hero-content {padding-inline:12px}
+  .zphone .zf-promo a {padding-inline:8px}
+  .zphone .pv-shell .pv-device-grid {grid-template-columns:1fr}
+}
+.zphone-has-more .zwlt-mobile-nav,.zphone-has-more .zrequest-mobile-shortcut {display:none!important}
+.zphone-has-more .zorvi-browse-page .topbar .z-universal-install-trigger {
+  display:inline-flex!important;min-height:44px;padding:0 12px;border:1px solid var(--phone-rule);border-radius:9px;background:var(--phone-card);box-shadow:none;
+}
+.zphone .zorvi-mobile-ready .zinstall {
+  position:static;inset:auto;transform:none;box-sizing:border-box;width:calc(100% - 2 * var(--phone-pad));
+  margin:20px auto;max-height:none;border:1px solid var(--phone-rule);border-radius:13px;background:var(--phone-card);box-shadow:none;
+}
+.zphone .zorvi-mobile-ready .zinstall .zinstall-close {min-height:44px;min-width:44px}
+.zphone .zresp-auth .auth-card {margin-block-start:20px}
+.zphone .zwlt-body:has(.zwlt-country-cover:not([hidden])) .zorvi-mobile-dock {visibility:hidden}

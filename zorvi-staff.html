@@ -7,6 +7,15 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/zorvi-staff.css?v=title-report-workflow-20261122-3">
 <script src="/assets/zorvi-staff.js?v=title-report-workflow-20261122-3" defer></script>
+<script>
+  if (location.hostname === 'zorvi.onrender.com') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const preview = document.createElement('script');
+      preview.src = '/assets/zorvi-phone-preview.js?v=1';
+      document.head.append(preview);
+    }, { once: true });
+  }
+</script>
 </head>
 <body>
 <div class="zsc-app" id="zscApp">

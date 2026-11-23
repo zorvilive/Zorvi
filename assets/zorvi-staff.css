@@ -79,3 +79,30 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .zsc-request-actions button:hover,.zsc-team-actions button:hover{background:#574077}
 #sourcePolicyManager button,#teamOwnerTools button{touch-action:manipulation}
 @media(max-width:640px){.zsc-three-fields{grid-template-columns:1fr}.zsc-source-manager,.zsc-owner-tools{padding:15px 12px}.zsc-request-actions,.zsc-team-actions{grid-column:2;min-width:0;width:100%}.zsc-request-actions select,.zsc-team-actions select{max-width:100%}}
+
+/* Title-first playback repair: concise, readable task cards on web and mobile. */
+.zsc-quick-guide{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 22px}
+.zsc-quick-guide span{border:1px solid #b6a5e44d;border-radius:999px;background:#262039;color:#e1d7f6;font-size:11px;padding:6px 11px;font-weight:750}
+.zsc-playback-card{border:1px solid #b59be048;background:linear-gradient(123deg,#292440bd,#151929);border-radius:16px;padding:17px 19px}
+.zsc-playback-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.zsc-playback-content{min-width:0;flex:1}.zsc-playback-title{margin:4px 0 8px;font:760 clamp(16px,2vw,19px)/1.35 Outfit,sans-serif;color:#f8f5ff;overflow-wrap:anywhere}
+.zsc-playback-detail{font-size:12px;color:#9ce4d8;margin:5px 0;overflow-wrap:anywhere}
+.zsc-playback-description{color:#c7bddb;font-size:12px;line-height:1.5;margin:7px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.zsc-playback-hint{font-size:11px;color:#ffdbaf}
+.zsc-playback-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.zsc-playback-actions button{border:1px solid #b69bd96b;background:#34294b;color:#e9dcff;padding:10px 12px;border-radius:10px;font-size:11px;font-weight:800}
+.zsc-playback-actions button:first-child{color:#181028;background:linear-gradient(110deg,#dbc3ff,#8fe9da);border-color:#d5c2ff}
+.zsc-playback-actions button:hover{filter:brightness(1.12)}
+.zsc-chosen-title{border:1px solid #81d7c881;border-radius:14px;padding:13px 15px;background:#1b353b5c;color:#b9f6ec;font-size:13px;font-weight:750;line-height:1.55;margin:5px 0 16px}
+.zsc-policy-search-label{display:grid;gap:7px;font-weight:750;color:#d5c8e9;font-size:11px;max-width:650px;margin-bottom:10px}
+.zsc-policy-search-label input{color:#fff;background:#0e1124;border:1px solid #ab98d28c;border-radius:10px;padding:11px 13px}
+.zsc-search-results{display:grid;gap:7px;margin-bottom:16px;max-width:750px}
+.zsc-search-results button{text-align:left;background:#24203b;color:#eedcff;border:1px solid #a98fd85d;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:700}
+.zsc-search-results button:hover{background:#40305d}
+.zsc-advanced{border:1px solid #8d7eae58;border-radius:12px;padding:13px 15px;margin:16px 0 22px;background:#111728a9}
+.zsc-advanced summary{cursor:pointer;font-weight:750;color:#d9caff;font-size:12px}
+.zsc-advanced[open] summary{margin-bottom:14px}
+.zsc-advanced .zsc-muted{font-size:11px;color:#a6a0be}
+#sourcePolicyManager{scroll-margin-top:25px}
+#policySearchResults .zsc-empty{text-align:left;padding:12px}
+@media(max-width:760px){.zsc-playback-top{display:block}.zsc-playback-actions{margin-top:15px}.zsc-playback-actions button{flex:1;min-width:132px}.zsc-quick-guide span{font-size:10px}}

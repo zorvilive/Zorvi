@@ -18,6 +18,10 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 .ticket{padding:14px;border:1px solid #a291c34c;background:#241e3b7b;border-radius:12px;display:grid;gap:5px;margin-bottom:10px}
 .ticket h3{font-size:13px;margin:0}.ticket p{margin:0;color:#bbb1d0;font-size:11px}.ticket button{justify-self:start;padding:8px 13px;min-height:33px}
 .thread{display:grid;gap:9px;margin:15px 0}.message{padding:12px;border:1px solid #b3a2d33c;border-radius:10px;background:#29243a}.message.staff{background:#1f364064;border-color:#71bcb66e}.message strong{font-size:11px}.message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:4px 0}.note{margin-top:18px;padding:14px;border:1px solid #a99a6d54;background:#554b2b25;border-radius:10px;color:#d8cbb0;font-size:11px}
+.title-results{display:grid;gap:6px}.title-results button{display:block;width:100%;text-align:left;background:#292343;color:#efe5ff;border:1px solid #a691d36c;box-shadow:none}
+.title-results button:hover{background:#403360}
+.episode-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.episode-fields label{min-width:0}
+@media(max-width:450px){.episode-fields{grid-template-columns:1fr}}
 [hidden]{display:none!important}:focus-visible{outline:2px solid #8be7dd;outline-offset:3px}
 @media(max-width:780px){.two{grid-template-columns:1fr}.hero,.panel{padding:20px 17px}}
 </style>
@@ -33,9 +37,24 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 <form id="reportForm">
 <label>What do you need help with?<select name="type" required><option value="repair">A movie or episode is broken</option><option value="playback">Playback or a streaming server</option><option value="support">Account or general help</option><option value="community">Community or Watch Together concern</option></select></label>
 <label>Short summary<input name="title" required minlength="3" maxlength="160" placeholder="What went wrong?"></label>
+<label>Which film, series or anime? <span style="font-weight:500;color:#a9a0c7">(optional, but helps staff fix it faster)</span>
+  <input id="reportMediaSearch" type="search" autocomplete="off" maxlength="100" placeholder="Search for a title…"></label>
+<div id="reportMediaResults" class="title-results" role="status" aria-live="polite"></div>
 <div class="status" id="linkedMedia" hidden></div>
 <input type="hidden" name="media_type" value=""><input type="hidden" name="media_id" value="">
-<input type="hidden" name="season" value="0"><input type="hidden" name="episode" value="0">
+<div id="reportEpisodeFields" class="episode-fields" hidden>
+ <label>Season (optional)<input name="season" type="number" min="0" max="999" value="0" inputmode="numeric"></label>
+ <label>Episode (optional)<input name="episode" type="number" min="0" max="999" value="0" inputmode="numeric"></label>
+</div>
+<input type="hidden" name="media_title" value="">
+<label>Which server was having the issue? (optional)<select name="reported_provider">
+  <option value="">I’m not sure</option>
+  <option value="cinesrc">CineSrc</option><option value="stellar">Stellar</option>
+  <option value="vidlink">VidLink</option><option value="embedwave">EmbedWave</option>
+  <option value="vidcore">VidCore</option><option value="vidsrc">VidSrc</option>
+  <option value="vidfast">VidFast</option><option value="vixsrc">VixSrc</option>
+  <option value="nontongo">NontonGo</option><option value="vidnest">VidNest</option><option value="my-server">My Media Server</option>
+</select></label>
 <label>Describe the issue<textarea name="description" required minlength="8" maxlength="2500" placeholder="Which film, episode, device, or screen? What did you expect to happen?"></textarea></label>
 <button type="submit">Send report to Zorvi staff</button>
 </form>
@@ -67,13 +86,53 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
   if(valid){
     for(const [name,value] of Object.entries({media_type:rawType,media_id:rawId,
       season:String(nSeason),episode:String(nEpisode)})) form.elements[name].value=value;
+    const chosenName=(params.get('media_title')||'').trim().slice(0,180);
+    if(chosenName){form.elements.media_title.value=chosenName;$('reportMediaSearch').value=chosenName;}
+    const provider=(params.get('provider')||'').trim();
+    if([...form.elements.reported_provider.options].some(x=>x.value===provider))
+      form.elements.reported_provider.value=provider;
     const suggested=(params.get('title')||'').trim().slice(0,160);
     if(suggested.length>=3)form.elements.title.value=suggested;
     form.elements.type.value='playback';
-    $('linkedMedia').textContent='Attached from player: '+(rawType==='movie'?'Movie':'TV/anime series')+
-      ' · TMDB '+rawId+(nSeason?' · Season '+nSeason+', Episode '+nEpisode:' · Entire title');
+    $('reportEpisodeFields').hidden=rawType!=='tv';
+    $('linkedMedia').textContent='Selected title: '+(chosenName||(rawType==='movie'?'Movie':'Series'))+
+      (nSeason?' · Season '+nSeason+', Episode '+nEpisode:'')+
+      (provider?' · Server: '+form.elements.reported_provider.selectedOptions[0].textContent:'');
     $('linkedMedia').hidden=false;
   }
+  // General Help reports can be linked by searching the catalog; no TMDB IDs needed.
+  let searchTimer=null,searchSeq=0;
+  $('reportMediaSearch').addEventListener('input',()=>{
+    const term=$('reportMediaSearch').value.trim();
+    const host=$('reportMediaResults');host.replaceChildren();
+    for(const key of ['media_type','media_id','media_title'])form.elements[key].value='';
+    form.elements.season.value='0';form.elements.episode.value='0';
+    $('linkedMedia').hidden=true;$('reportEpisodeFields').hidden=true;
+    clearTimeout(searchTimer);const seq=++searchSeq;
+    if(term.length<3)return;
+    searchTimer=setTimeout(async()=>{
+      try{
+        const data=await api('/api/search?q='+encodeURIComponent(term));
+        if(seq!==searchSeq)return;
+        const list=(data.results||[]).filter(x=>['movie','tv'].includes(x.media_type)).slice(0,8);
+        host.replaceChildren();
+        if(!list.length)host.append(el('p','No matching titles found. You can still send your report.'));
+        for(const media of list){
+          const kind=media.media_type,label=String(media.title||media.name||'Untitled').slice(0,180),
+            year=String(media.release_date||media.first_air_date||'').slice(0,4);
+          const b=el('button',(kind==='movie'?'Film':'Series')+' · '+label+(year?' ('+year+')':''));
+          b.type='button';b.addEventListener('click',()=>{
+            form.elements.media_type.value=kind;form.elements.media_id.value=String(media.id);
+            form.elements.media_title.value=label;
+            $('reportEpisodeFields').hidden=kind!=='tv';
+            $('reportMediaSearch').value=label;
+            $('linkedMedia').textContent='Selected: '+label+' · '+(kind==='movie'?'Film':'Series');
+            $('linkedMedia').hidden=false;host.replaceChildren();
+          });host.append(b);
+        }
+      }catch(_){host.replaceChildren(el('p','Search is unavailable. Please include the title in your report.'))}
+    },300);
+  });
   const say=(msg,fail=false)=>{const el=$('reportStatus');el.textContent=msg;el.hidden=false;el.style.borderColor=fail?'#dc849f':'#9bcaba'};
   const el=(tag,content)=>{const a=document.createElement(tag);if(content!==undefined)a.textContent=String(content);return a};
   async function api(path,method='GET',body=null){
@@ -112,6 +171,8 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
   $('reportForm').addEventListener('submit',async event=>{
     event.preventDefault();
     const form=event.currentTarget;if(!form.reportValidity())return;
+    const hasTv=form.elements.media_type.value==='tv',a=Number(form.elements.season.value||0),b=Number(form.elements.episode.value||0);
+    if(hasTv&&((a===0)!==(b===0))){say('For a specific episode, enter both season and episode, or leave both as 0 for the entire series.',true);return;}
     const btn=form.querySelector('button');btn.disabled=true;
     try{const r=await api('/api/staff/report','POST',Object.fromEntries(new FormData(form)));
       say('Report #'+r.reference+' sent. Staff can now review and reply.');form.reset();await load();await openReport(r.reference)}

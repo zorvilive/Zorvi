@@ -339,6 +339,9 @@
       params.set('episode',String(match[1]==='tv'?episode:0));
     }
     params.set('title',('Playback issue: '+mediaTitle).slice(0,160));
+    params.set('media_title',mediaTitle.slice(0,180));
+    if(currentSource?.provider && PROVIDERS.some(p=>p.id===currentSource.provider))
+      params.set('provider',currentSource.provider);
     window.open('/report-issue?'+params.toString(),'_blank','noopener,noreferrer');
   }
   function showFinderControls(source, frame) {
@@ -1315,8 +1318,9 @@
     const findSourceButton = button('Find working source for me', startSourceFinder);
     findSourceButton.id = 'zpv-find-source';
     if (tvPlayback) findSourceButton.hidden = configuredForCurrent().length < 2;
-    actions.append(sourceAnchor,
-      findSourceButton,
+    actions.append(sourceAnchor);
+    if(!tvPlayback)actions.append(button('Report problem',reportPlaybackIssue));
+    actions.append(findSourceButton,
       button('↻ Retry', retryCurrentSource),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));

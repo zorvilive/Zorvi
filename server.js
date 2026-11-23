@@ -647,7 +647,7 @@ if (!process.env.DATABASE_URL) {
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
   const staffCenter = require('./zorvi-staff-routes')({
-    app, query, transaction, requireUser, userFromRequest, asyncHandler, admin
+    app, query, transaction, requireUser, userFromRequest, asyncHandler, admin, tmdb
   });
   const discovery = require('./zorvi-discovery-routes')({
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin

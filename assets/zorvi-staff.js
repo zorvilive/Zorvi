@@ -15,11 +15,11 @@
   const pages={dashboard:['Home','Your staff home','See new reports and tasks that need your attention.'],
     cases:['Tasks','Your task list','Open a task, assign an admin, and track the result.'],
     requests:['Movie & TV Requests','Member requests','Check suggestions from Zorvi members and track the ones your team will handle.'],
-    playback:['Playback Problems','Playback issues','Check server problems and create a task for any issue that needs investigating.'],
+    playback:['Playback Problems','Playback issues','See the affected films and episodes, then fix their default server.'],
     team:['Team & Roles','Your staff team','See who is doing what and assign the right responsibilities.'],
     activity:['Activity History','Completed actions','A record of tasks, replies, role changes, and other staff actions.']};
   const st={role:'',permissions:[],view:'dashboard',casesPage:1,casesPages:1,
-    requestPage:1,requestPages:1,team:[],currentCase:null,lastFocus:null,searchTimer:null,busy:false};
+    requestPage:1,requestPages:1,team:[],currentCase:null,lastFocus:null,searchTimer:null,policyTarget:null,linkCaseId:null,busy:false};
   const name=part=>labels[part]||part;
   const progressName={new:'New',assigned:'Assigned',investigating:'In progress',
     waiting:'Waiting for reply',resolved:'Done',closed:'Closed'};
@@ -156,22 +156,128 @@
       actions.append(statusSelect,save);card.append(actions);target.append(card);
     }
   }
+  const episodeLabel=item=>Number(item.season)>0&&Number(item.episode)>0
+    ? 'Season '+item.season+' · Episode '+item.episode:'Entire title';
+  const namedProvider=id=>providerNames[id]||id||'Server not specified';
+  function choosePlaybackTitle(item,{fromReport=false}={}){
+    const valid=['movie','tv'].includes(item.media_type)&&/^[1-9]\d{0,9}$/.test(String(item.media_id||''))&&
+      Number(item.media_id)<=2147483647;
+    const panel=$('sourcePolicyManager');
+    panel.hidden=false;
+    if(!valid){
+      st.linkCaseId=fromReport?String(item.id):null;
+      $('policySelection').textContent='Find the film or series from the report below, then choose a working server.';
+      $('policySearch').value='';
+      $('policySearch').focus({preventScroll:true});
+      panel.scrollIntoView?.({behavior:'smooth',block:'start'});
+      return;
+    }
+    st.linkCaseId=null;
+    st.policyTarget={media_type:item.media_type,media_id:String(item.media_id),
+      season:Number(item.season)||0,episode:Number(item.episode)||0,
+      title:item.media_title||item.title||'Selected title',provider:item.reported_provider||item.provider||null};
+    $('policyType').value=item.media_type;
+    $('policyType').dispatchEvent(new Event('change'));
+    $('policyId').value=String(item.media_id);
+    $('policySeason').value=String(st.policyTarget.season);
+    $('policyEpisode').value=String(st.policyTarget.episode);
+    $('policyProvider').value=''; // Never assume an untested provider works.
+    $('sourcePolicyForm').elements.reason.value='';
+    $('policyScopeBox').hidden=item.media_type!=='tv'||!st.policyTarget.season;
+    $('policyScope').value=st.policyTarget.season?'episode':'series';
+    $('policySearch').value='';
+    $('policySearchResults').replaceChildren();
+    updateSelectionLabel();
+    panel.scrollIntoView?.({behavior:'smooth',block:'start'});
+    void readPolicy().catch(e=>notice(e.message,true));
+  }
+  function updateSelectionLabel(){
+    const target=st.policyTarget;
+    if(!target){
+      $('policySelection').textContent='Choose a film or episode above, or search for a title.';
+      return;
+    }
+    const scope=target.media_type==='tv'&&Number($('policySeason').value)>0
+      ?' · Season '+$('policySeason').value+', episode '+$('policyEpisode').value
+      :target.media_type==='tv'?' · Whole series':' · Film';
+    const broken=target.provider?' · Reported problem on '+namedProvider(target.provider):'';
+    $('policySelection').textContent=target.title+scope+broken;
+  }
+  function playbackCard(item,kind){
+    const linked=Boolean(item.media_type&&item.media_id);
+    const heading=linked?item.media_title:(item.title||'Title not identified');
+    const card=make('article','zsc-playback-card');
+    const top=make('div','zsc-playback-top');
+    const content=make('div','zsc-playback-content');
+    const line=make('div','zsc-item-meta');
+    line.append(tag(item.media_kind|| (item.media_type==='movie'?'Movie':item.media_type==='tv'?'Series':'Title unknown')));
+    if(linked&&Number(item.season)>0)line.append(tag(episodeLabel(item)));
+    if(kind==='report')line.append(tag(progressName[item.status]||item.status,item.status));
+    else line.append(tag('Viewer signal'));
+    content.append(line,make('h3','zsc-playback-title',heading));
+    if(kind==='report'){
+      content.append(make('p','zsc-playback-detail',
+        'Reported server: '+namedProvider(item.reported_provider)+
+        ' · '+fmt(item.created_at)));
+      if(item.description)content.append(make('p','zsc-playback-description',item.description));
+      if(!linked)content.append(make('p','zsc-playback-hint',
+        'This report was not linked to a title. Search for the film or series to attach it.'));
+    }else{
+      content.append(make('p','zsc-playback-detail',
+        'Problem server: '+namedProvider(item.provider)+' · Device: '+String(item.device||'Unknown').replaceAll('_',' ')));
+      const failures=Number(item.viewer_reports||0)+Number(item.provider_errors||0);
+      content.append(make('p','zsc-playback-description',
+        num(failures)+' reported problem'+(failures===1?'':'s')+
+        ' ('+num(item.viewer_reports)+' viewer reports, '+num(item.provider_errors)+' player errors)'));
+    }
+    const actions=make('div','zsc-playback-actions');
+    actions.append(button(linked?'Change default server':'Find this title',()=>{
+      choosePlaybackTitle(item,{fromReport:kind==='report'});
+    }));
+    if(kind==='report')actions.append(button('Read full report',()=>openCase(item.id)));
+    top.append(content,actions);card.append(top);return card;
+  }
   async function loadPlayback(){
     const data=await api('/api/staff/playback?days='+$('playbackDays').value);
-    const host=$('playbackRows');host.replaceChildren();
-    if(!data.providers?.length){
-      const row=make('tr'),cell=make('td','','No playback diagnostic events in this period.');
-      cell.colSpan=8;row.append(cell);host.append(row);return;
-    }
-    for(const row of data.providers){
-      const tr=make('tr');
-      for(const key of ['provider','device','attempts','confirmed_starts','provider_errors','reported_failures','retries']){
-        tr.append(make('td','',key==='provider'||key==='device'?row[key]:num(row[key])));
-      }
-      const td=make('td');
-      td.append(button('Investigate',()=>openCreate('playback','Playback: '+row.provider+' ('+row.device+')',
-        'Review provider errors and reported failures. Confirm the affected titles and reproduction steps before marking resolved.')));
-      tr.append(td);host.append(tr);
+    const reports=$('playbackReports'),signals=$('playbackRows');
+    reports.replaceChildren();signals.replaceChildren();
+    const reportRows=Array.isArray(data.reports)?data.reports:[];
+    const issueRows=Array.isArray(data.issues)?data.issues:[];
+    $('playbackReportCount').textContent=reportRows.length+' report'+(reportRows.length===1?'':'s');
+    $('playbackSignalCount').textContent=issueRows.length?'('+issueRows.length+')':'';
+    if(!reportRows.length)showEmpty(reports,'No member playback reports for this period.');
+    else reportRows.forEach(item=>reports.append(playbackCard(item,'report')));
+    if(!issueRows.length)showEmpty(signals,'No reported player errors in this period.');
+    else issueRows.forEach(item=>signals.append(playbackCard(item,'signal')));
+  }
+  async function searchPlaybackTitles(){
+    const term=$('policySearch').value.trim();
+    const host=$('policySearchResults');host.replaceChildren();
+    if(term.length<3)return;
+    const id=++st.searchTimer;
+    const data=await api('/api/search?q='+encodeURIComponent(term));
+    if(id!==st.searchTimer||$('policySearch').value.trim()!==term)return;
+    const results=(Array.isArray(data.results)?data.results:[])
+      .filter(item=>['movie','tv'].includes(item.media_type)&&Number.isInteger(Number(item.id))&&Number(item.id)>0)
+      .slice(0,8);
+    if(!results.length)return showEmpty(host,'No matching films or series. Try another title.');
+    for(const item of results){
+      const type=item.media_type,title=String(item.title||item.name||'Untitled').slice(0,180);
+      const year=String(item.release_date||item.first_air_date||'').slice(0,4);
+      const choice=button((type==='movie'?'Film':'Series')+' · '+title+(year?' ('+year+')':''),async()=>{
+        const pending=st.linkCaseId;
+        choosePlaybackTitle({media_type:type,media_id:String(item.id),media_title:title,
+          season:0,episode:0});
+        if(pending){
+          try{
+            await api('/api/staff/cases/'+pending+'/media','PATCH',{media_type:type,
+              media_id:String(item.id),season:0,episode:0,media_title:title});
+            notice('Film or series linked to the member report. You can now change its default server.');
+            await loadPlayback();
+          }catch(error){notice('Title selected, but linking the report failed: '+error.message,true)}
+        }
+      });
+      host.append(choice);
     }
   }
   async function loadCandidates(){
@@ -239,7 +345,7 @@
   }
   const providerNames={stellar:'Stellar',cinesrc:'CineSrc',vidlink:'VidLink',
     embedwave:'EmbedWave',vidcore:'VidCore',vidsrc:'VidSrc',vidfast:'VidFast',
-    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest'};
+    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest','my-server':'My Media Server'};
   function policyInput(){
     const media_type=$('policyType').value,media_id=$('policyId').value.trim();
     if(!/^[1-9]\d{0,9}$/.test(media_id)||Number(media_id)>2147483647)
@@ -295,6 +401,7 @@
   }
   async function savePolicy(disabled){
     const item=policyInput();
+    if(!item.provider)throw Error('Choose the server you want to pause or restore.');
     if(disabled&&item.reason.trim().length<8)
       throw Error('Explain the confirmed playback problem in at least 8 characters.');
     if(disabled&&!confirm('Pause '+(providerNames[item.provider]||item.provider)+' for this title? Users will no longer see it as an available choice on new playback selections.'))return;
@@ -305,6 +412,7 @@
   }
   async function saveDefault(enabled){
     const item=policyInput();
+    if(enabled&&!item.provider)throw Error('Choose a server you have checked for this title.');
     if(enabled&&item.reason.trim().length<8)
       throw Error('Add a short reason (at least 8 characters) describing the playback issue or test.');
     const destination=item.media_type==='movie'?'this film':
@@ -372,20 +480,15 @@
       $('caseDetails').append(make('div','zsc-item-sub','Created '+fmt(c.created_at)+' · '+(c.reporter_email?'Reported by '+c.reporter_email:'Staff-created task')));
       if(['repair','playback'].includes(c.type)&&(permitted('repair')||permitted('playback'))){
         const hasMedia=Boolean(c.media_type&&c.media_id);
-        const detail=hasMedia?'Attached '+(c.media_type==='movie'?'movie':'series')+' · TMDB '+c.media_id+
-          (c.season_number?' · S'+c.season_number+'E'+c.episode_number:''):'No title ID attached — staff can enter the TMDB ID';
-        $('caseDetails').append(make('div','zsc-item-sub',detail));
-        $('caseDetails').append(button('Change default playback server →',()=>{
+        $('caseDetails').append(make('div','zsc-item-sub',hasMedia
+          ?'Title: '+(c.media_title||c.title)+(c.season_number?' · Season '+c.season_number+', episode '+c.episode_number:'')+
+            ' · Reported server: '+namedProvider(c.reported_provider)
+          :'Film or series not linked to this report yet.'));
+        $('caseDetails').append(button(hasMedia?'Fix this title’s default server':'Find the affected film or series',()=>{
           closeDialog();navigate('playback');
-          if(hasMedia){
-            $('policyType').value=c.media_type;
-            $('policyType').dispatchEvent(new Event('change'));
-            $('policyId').value=c.media_id;
-            $('policySeason').value=String(c.season_number||0);
-            $('policyEpisode').value=String(c.episode_number||0);
-            void readPolicy().catch(e=>notice(e.message,true));
-          }else notice('Enter the TMDB ID for this report, then choose a working default source.');
-          $('policyId').focus({preventScroll:true});
+          choosePlaybackTitle({id:c.id,media_type:c.media_type,media_id:c.media_id,
+            media_title:c.media_title||c.title,season:c.season_number,episode:c.episode_number,
+            reported_provider:c.reported_provider},{fromReport:true});
         }));
       }
       $('editStatus').value=c.status;$('editPriority').value=c.priority;$('editResolution').value=c.resolution||'';
@@ -491,8 +594,23 @@
       if(movie){$('policySeason').value='0';$('policyEpisode').value='0'}
     });
     $('policyType').dispatchEvent(new Event('change'));
+    $('policyProvider').append(new Option('Select a verified working server',''));
     for(const [value,label] of Object.entries(providerNames))
       $('policyProvider').append(new Option(label,value));
+    $('policySearch').addEventListener('input',()=>{
+      st.searchTimer++;
+      if(st.searchTimeout)clearTimeout(st.searchTimeout);
+      st.searchTimeout=setTimeout(()=>searchPlaybackTitles().catch(e=>notice(e.message,true)),260);
+    });
+    $('policyScope').addEventListener('change',()=>{
+      const target=st.policyTarget;if(!target)return;
+      const episode=$('policyScope').value==='episode'&&target.season>0;
+      $('policySeason').value=String(episode?target.season:0);
+      $('policyEpisode').value=String(episode?target.episode:0);
+      updateSelectionLabel();
+    });
+    for(const key of ['policyType','policyId','policySeason','policyEpisode'])
+      $(key).addEventListener('change',updateSelectionLabel);
     $('sourcePolicyForm').addEventListener('submit',event=>{
       event.preventDefault();savePolicy(true).catch(e=>notice(e.message,true));
     });

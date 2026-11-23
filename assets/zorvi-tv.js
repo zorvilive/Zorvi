@@ -63,6 +63,10 @@ let currentEpisode = 1;
     }
   };
   const $ = id => document.getElementById(id);
+  // The language pack exists only on the Render TV preview. The fallback
+  // preserves the production app's English labels and remote behavior.
+  const t = (key, english, params = {}) => window.ZorviTVLocale?.tr(key, params) || english;
+  const tEnglish = text => window.ZorviTVLocale?.fromEnglish(text) || text;
   const shelves = $('tvShelves');
   const watch = $('detailWatch');
   const searchForm = $('tvSearch');
@@ -136,7 +140,10 @@ let currentEpisode = 1;
   function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent =
+      (tag === 'button' || tag === 'h2' || tag === 'h3' ||
+        (tag === 'p' && /tv-status|tv-transport-status/.test(className)))
+        ? tEnglish(text) : text;
     return node;
   }
 
@@ -173,7 +180,7 @@ let currentEpisode = 1;
   function titleKey(item) { return item.type + '-' + item.id; }
   function positive(number) { return Number.isInteger(number) && number > 0; }
   function subtitle(item) {
-    return [item.type === 'movie' ? 'Movie' : 'Series', item.year].filter(Boolean).join(' · ');
+    return [item.type === 'movie' ? t('movie', 'Movie') : t('series', 'Series'), item.year].filter(Boolean).join(' · ');
   }
   function icon(id) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -243,7 +250,8 @@ let currentEpisode = 1;
     const year = item.year || known.year;
     if (year) parts.push(element('span', '', year));
     if (extra?.certification) parts.push(element('span', '', extra.certification));
-    if (item.type === 'tv' && extra?.seasons) parts.push(element('span', '', extra.seasons + (extra.seasons === 1 ? ' Season' : ' Seasons')));
+    if (item.type === 'tv' && extra?.seasons) parts.push(element('span', '',
+      extra.seasons + ' ' + (extra.seasons === 1 ? t('season', 'Season') : t('seasons', 'Seasons'))));
     if (item.type === 'movie' && extra?.runtime) parts.push(element('span', '', runtimeLabel(extra.runtime)));
     const facts = $('tvMeta');
     facts.replaceChildren();
@@ -262,7 +270,8 @@ let currentEpisode = 1;
     watch.hidden = listToggle.hidden = !selected;
     if (!selected) return;
     const entry = recentEntry(selected);
-    watch.querySelector('span').textContent = selected.resume || entry ? 'Resume Watching' : 'Play';
+    watch.querySelector('span').textContent = selected.resume || entry
+      ? t('resumeWatching', 'Resume Watching') : t('play', 'Play');
     const listed = inMyList(selected);
     listToggle.querySelector('use').setAttribute('href', listed ? '#i-check' : '#i-plus');
     listToggle.setAttribute('aria-pressed', String(listed));
@@ -285,7 +294,8 @@ let currentEpisode = 1;
     } else title.append(document.createTextNode(name));
     title.classList.toggle('tv-title-long', name.length > 24 || (name.length > 13 && words.length === 1));
     title.classList.toggle('tv-title-xlong', name.length > 36);
-    $('tvKicker').textContent = !item ? 'Zorvi TV' : item.type === 'tv' ? 'Series on Zorvi' : 'Film on Zorvi';
+    $('tvKicker').textContent = !item ? 'Zorvi TV' : item.type === 'tv'
+      ? t('seriesOnZorvi', 'Series on Zorvi') : t('filmOnZorvi', 'Film on Zorvi');
     const known = item && byTitle.get(titleKey(item));
     const synopsis = item?.synopsis || known?.synopsis || '';
     $('tvDescription').textContent = synopsis;
@@ -349,7 +359,7 @@ let currentEpisode = 1;
     button.type = 'button';
     button.dataset.titleKey = titleKey(item);
     const episode = item.type === 'tv' && item.resume && item.season ? `S${item.season} · E${item.episode}` : '';
-    button.setAttribute('aria-label', `${item.resume ? 'Resume' : 'Play'} ${item.name}${episode ? ', season ' + item.season + ' episode ' + item.episode : ''}`);
+    button.setAttribute('aria-label', `${item.resume ? t('resume', 'Resume') : t('play', 'Play')} ${item.name}${episode ? ', ' + t('season', 'Season') + ' ' + item.season + ' · ' + t('episodes', 'Episodes') + ' ' + item.episode : ''}`);
     const artwork = element('span', 'tv-card-art');
     const backdrop = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w780');
     const source = backdrop || image(item.poster, 'w342');
@@ -514,8 +524,9 @@ let currentEpisode = 1;
       ? { key: document.activeElement.dataset.titleKey,
           shelf: document.activeElement.closest('.tv-shelf')?.dataset.shelfTitle }
       : null;
-    const status = catalogLoading ? 'Loading titles…' :
-      (languageSortPreview ? 'No titles found in ' + selectedLanguageName() + '.' : 'No titles are available right now.');
+    const status = catalogLoading ? t('loading', 'Loading titles…') :
+      (languageSortPreview ? t('noLanguageTitles', 'No titles found in ' + selectedLanguageName() + '.', {language:selectedLanguageName()})
+        : t('noTitles', 'No titles are available right now.'));
     for (const button of document.querySelectorAll('[data-tv-view]')) {
       if (button.dataset.tvView === view) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -540,11 +551,11 @@ let currentEpisode = 1;
         const title = selectedLanguageName();
         const curated = catalog.curated.filter(row => row.items.length);
         const sections = [
-          shelf('Movies in ' + title, catalog.languageTitles, status),
-          shelf('Series in ' + title, catalog.languageSeries, status),
-          shelf('Popular in ' + title, catalog.trending, status),
-          ...(catalog.justReleased.length ? [shelf('Just Released', catalog.justReleased, '')] : []),
-          shelf('Popular for your region', catalog.regional, status),
+          shelf(t('moviesIn', 'Movies in ' + title, {language:title}), catalog.languageTitles, status),
+          shelf(t('seriesIn', 'Series in ' + title, {language:title}), catalog.languageSeries, status),
+          shelf(t('popularIn', 'Popular in ' + title, {language:title}), catalog.trending, status),
+          ...(catalog.justReleased.length ? [shelf(t('justReleased', 'Just Released'), catalog.justReleased, '')] : []),
+          shelf(t('regionPopular', 'Popular for your region'), catalog.regional, status),
           ...curated.slice(0, 8).map(row => shelf(row.title, row.items, ''))
         ].filter(section => section.querySelector('.tv-card'));
         shelves.replaceChildren(...(sections.length ? sections : [shelf('Movies and series', [], status)]));
@@ -613,7 +624,7 @@ let currentEpisode = 1;
     $('tvHero').hidden = searching;
     searchToggle.setAttribute('aria-expanded', String(searching));
     if (searching) {
-      searchStatus ||= 'Enter a title to search.';
+      searchStatus ||= t('searchHint', 'Enter a title to search.');
     } else if (next === 'mylist') showTitle(myList[0] || selected);
     else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
     else showTitle((languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
@@ -706,6 +717,7 @@ let currentEpisode = 1;
   preferences = restorePreferences();
   window.zorviTvPreferences = () => preferences;
   if (preferences) document.documentElement.lang = preferences.language;
+  window.ZorviTVLocale?.apply(preferences?.language || 'en');
   languageSelect.addEventListener('change', () => {
     audioSelect.value = languageSelect.value;
     regionSelect.value = primaryRegion[languageSelect.value] || 'US';
@@ -716,6 +728,8 @@ let currentEpisode = 1;
     preferences = { language: languageSelect.value, audio: audioSelect.value, region: regionSelect.value };
     try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch {}
     document.documentElement.lang = preferences.language;
+    window.ZorviTVLocale?.apply(preferences.language);
+    searchStatus = '';
     modal.hidden = true;
     $('tvLanguageSettings').focus({preventScroll:true});
     void loadCatalog();
@@ -849,7 +863,7 @@ let currentEpisode = 1;
   searchInput.addEventListener('input', () => {
     searchRequest?.abort();
     searchResults = [];
-    searchStatus = 'Enter a title to search.';
+    searchStatus = t('searchHint', 'Enter a title to search.');
     if (view === 'search') renderView();
   });
   searchForm.addEventListener('submit', async event => {
@@ -863,7 +877,7 @@ let currentEpisode = 1;
     const request = new AbortController();
     searchRequest = request;
     searchResults = [];
-    searchStatus = 'Searching…';
+    searchStatus = t('searching', 'Searching…');
     renderView();
     try {
       const searchParams = new URLSearchParams({ q: query });
@@ -876,12 +890,12 @@ let currentEpisode = 1;
       searchResults = (Array.isArray(data.results) ? data.results : []).map(row => catalogTitle(row)).filter(Boolean);
       if (languageSortPreview) searchResults.sort((a, b) =>
         Number(matchesContentLanguage(b)) - Number(matchesContentLanguage(a)));
-      searchStatus = 'No matching movies or series.';
+      searchStatus = t('noMatches', 'No matching movies or series.');
     } catch {
       if (request.signal.aborted) return;
       const words = query.toLowerCase().split(/\s+/);
       searchResults = [...byTitle.values()].filter(item => words.every(word => item.name.toLowerCase().includes(word)));
-      searchStatus = 'Search is unavailable right now. Try again.';
+      searchStatus = t('searchFailed', 'Search is unavailable right now. Try again.');
     }
     renderView();
     const first = shelves.querySelector('button');
@@ -1051,7 +1065,7 @@ let currentEpisode = 1;
       }
       if (overlay !== player || !button.isConnected || Number(seasonField.value) !== season || Number(episodeField.value) !== episode) return;
       if (!nextNumber) {
-        status.textContent = 'You’re on the latest episode.';
+        status.textContent = tEnglish('You’re on the latest episode.');
         return;
       }
       seasonField.value = String(nextSeason);
@@ -1061,7 +1075,7 @@ let currentEpisode = 1;
       requestAnimationFrame(() => window.zorviTvRestoreFocus());
       setTimeout(() => window.zorviTvRestoreFocus(), 1500);
     } catch {
-      if (button.isConnected) status.textContent = 'Couldn’t load the next episode. Try again.';
+      if (button.isConnected) status.textContent = tEnglish('Couldn’t load the next episode. Try again.');
     } finally {
       button.removeAttribute('aria-busy');
     }
@@ -1220,8 +1234,11 @@ let currentEpisode = 1;
     // CineSrc can accept queued Play before reporting ready; keep the TV's Play button.
     const external = embed && !embed.commandable;
     const label = external ? 'Open Source Controls' : isPlaying() ? 'Pause' : 'Play';
-    transport.primary.setAttribute('aria-label', label);
-    transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? 'Source Controls' : '▶ Play';
+    transport.primary.setAttribute('aria-label', external
+      ? t('sourceControls', 'Open Source Controls') : isPlaying()
+        ? t('pause', 'Pause') : t('play', 'Play'));
+    transport.primary.textContent = isPlaying() ? 'Ⅱ ' + t('pause', 'Pause') :
+      external ? t('sourceControls', 'Source Controls') : '▶ ' + t('play', 'Play');
   }
 
   window.addEventListener('message', event => {
@@ -1349,7 +1366,7 @@ let currentEpisode = 1;
     if (!media) {
       const waiting = element('div', 'tv-player-transport tv-player-waiting');
       const center = element('div', 'tv-transport-center');
-      const play = element('button', 'zpv-btn tv-player-primary', '▶ Start Video');
+      const play = element('button', 'zpv-btn tv-player-primary', '▶ ' + t('startVideo', 'Start Video'));
       play.id = 'tvPlayerControls';
       play.type = 'button';
       play.addEventListener('click', () => {
@@ -1367,7 +1384,7 @@ let currentEpisode = 1;
       back.type = 'button';
       back.addEventListener('click', closeView);
       footer.append(servers, back);
-      const status = element('p', 'tv-transport-status', 'Choosing a video source…');
+      const status = element('p', 'tv-transport-status', t('videoSource', 'Choosing a video source…'));
       waiting.append(center, footer, status);
       overlay.append(waiting);
       transport = {primary:play, status, timeline:{disabled:true},clock:{textContent:''}};
@@ -1383,7 +1400,7 @@ let currentEpisode = 1;
     timeline.type = 'range';
     timeline.min = 0;
     timeline.step = 'any';
-    timeline.setAttribute('aria-label', 'Playback position');
+    timeline.setAttribute('aria-label', t('playbackPosition', 'Playback position'));
     timeline.addEventListener('input', () => seekTo(Number(timeline.value)));
     const clock = element('span', 'tv-timeline-clock');
     const status = element('p', 'tv-transport-status');
@@ -1391,15 +1408,15 @@ let currentEpisode = 1;
     row.append(timeline, clock);
 
     function control(parent, label, action, symbol = label) {
-      const button = element('button', 'zpv-btn', symbol);
+      const button = element('button', 'zpv-btn', tEnglish(symbol));
       button.type = 'button';
-      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-label', tEnglish(label));
       button.addEventListener('click', action);
       parent.append(button);
       return button;
     }
-    const rewind = control(center, 'Rewind 10 seconds', () => mediaAction('rewind'), '−10s');
-    const primary = control(center, 'Play or open video', () => {
+    const rewind = control(center, t('rewind', 'Rewind 10 seconds'), () => mediaAction('rewind'), '−10s');
+    const primary = control(center, t('play', 'Play'), () => {
       if (embed && !embed.commandable) {
         // Non-cooperative third-party players cannot be driven by parent-page buttons.
         // Explicitly switch to provider interaction while keeping Zorvi's toolbar visible.
@@ -1410,7 +1427,7 @@ let currentEpisode = 1;
     }, '▶ Play');
     primary.id = 'tvPlayerControls';
     primary.classList.add('tv-player-primary');
-    const forward = control(center, 'Forward 10 seconds', () => mediaAction('forward'), '+10s');
+    const forward = control(center, t('forward', 'Forward 10 seconds'), () => mediaAction('forward'), '+10s');
     const servers = control(footer, 'Choose server', () => {
       overlay.classList.remove('tv-episodes-open', 'tv-provider-active');
       const menu = overlay.querySelector('#zpv-source-menu');
@@ -1493,11 +1510,11 @@ let currentEpisode = 1;
       overlay.classList.toggle('tv-external-controls', !commandable);
       rewind.hidden = forward.hidden = !commandable;
       if (!commandable) center.classList.add('tv-external-center');
-      status.textContent = 'Loading video…';
+      status.textContent = t('loadingVideo', 'Loading video…');
       const current = embed;
       embed.timeout = setTimeout(() => {
         if (embed === current && !embed.playing) {
-          status.textContent = 'Playback not confirmed. Press Play or Retry.';
+          status.textContent = t('noPlayConfirm', 'Playback not confirmed. Press Play or Retry.');
           if (embed.commandable && !embed.ready) status.textContent = 'CineSrc not ready. Press Retry or Back.';
           syncPlayState();
         }

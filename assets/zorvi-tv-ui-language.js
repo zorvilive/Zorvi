@@ -25,6 +25,16 @@
     const text = (dictionary[code] && dictionary[code][key]) || dictionary.en[key] || key;
     return text.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? '{' + name + '}'));
   };
+  const reverse = Object.fromEntries(Object.entries(dictionary.en).map(([key, value]) => [value, key]));
+  const fromEnglish = (text) => {
+    if (typeof text !== 'string') return text;
+    if (reverse[text]) return tr(reverse[text]);
+    for (const prefix of ['▶ ', '↻ ', 'Ⅱ ']) {
+      if (text.startsWith(prefix) && reverse[text.slice(prefix.length)])
+        return prefix + tr(reverse[text.slice(prefix.length)]);
+    }
+    return text;
+  };
   function setText(selector, key) {
     const node = document.querySelector(selector);
     if (node && node.textContent !== tr(key)) node.textContent = tr(key);
@@ -82,7 +92,7 @@
     document.querySelector('.tv-pair-panel')?.setAttribute('dir',code === 'ar' ? 'rtl' : 'ltr');
     document.dispatchEvent(new CustomEvent('zorvi:tv-language', {detail:{language:code}}));
   }
-  window.ZorviTVLocale = {tr,apply,getLanguage:()=>code, supported:Object.keys(dictionary)};
+  window.ZorviTVLocale = {tr,fromEnglish,apply,getLanguage:()=>code, supported:Object.keys(dictionary)};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',()=>apply(code),{once:true});
   else apply(code);
 })();

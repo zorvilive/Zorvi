@@ -635,3 +635,77 @@ html[data-zorvi-layout='gallery'] .rail-track .poster-rating{font-size:10px}
   .topbar .header-actions .ztd-launch { padding:8px 9px; font-size:11px; }
 }
 /* Keep the mobile single-row header and the existing collapsible menu. */
+
+/* Render-only desktop More menu polish — preserves single-row navigation and original handlers. */
+@media (min-width:1121px) {
+  html.zdesktop-more-preview .topbar .nav-more-links {
+    box-sizing:border-box;
+    display:grid;
+    gap:3px;
+    width:min(318px,calc(100vw - 28px));
+    min-width:260px;
+    max-width:min(318px,calc(100vw - 28px));
+    max-height:min(70dvh,620px);
+    padding:11px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    scrollbar-width:thin;
+    border:1px solid rgba(217,201,232,.23);
+    border-radius:17px;
+    background:linear-gradient(165deg,#231b30 0%,#171322 76%);
+    color:#f8f4fc;
+    box-shadow:0 20px 58px rgba(5,2,12,.63),inset 0 1px rgba(255,255,255,.045);
+  }
+  html.zdesktop-more-preview .topbar .nav-more-links::before {
+    content:'EXPLORE ZORVI';
+    display:block;
+    padding:4px 11px 10px;
+    margin:0 0 5px;
+    border-bottom:1px solid rgba(211,194,224,.14);
+    color:#c8b8db;
+    font:700 10px/1.4 'DM Sans',system-ui,sans-serif;
+    letter-spacing:.16em;
+  }
+  html.zdesktop-more-preview .topbar .nav-more-links > :is(a,button) {
+    box-sizing:border-box;
+    min-width:0;
+    min-height:44px;
+    padding:10px 12px;
+    border:1px solid transparent;
+    border-radius:10px;
+    justify-content:flex-start;
+    gap:12px;
+    text-align:left;
+    font:600 13px/1.4 'DM Sans',system-ui,sans-serif;
+    letter-spacing:0;
+    color:#eee8f7;
+    background:transparent;
+    box-shadow:none;
+    white-space:normal;
+    transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease;
+  }
+  html.zdesktop-more-preview .topbar .nav-more-links > :is(a,button) svg {
+    flex:none;
+    width:18px;
+    height:18px;
+    opacity:.83;
+    color:#cbb0ee;
+  }
+  html.zdesktop-more-preview .topbar .nav-more-links > :is(a,button):is(:hover,:focus-visible,[aria-current="page"],.is-active) {
+    color:#fff;
+    background:rgba(196,158,231,.13);
+    border-color:rgba(211,174,245,.23);
+    box-shadow:none;
+  }
+  html.zdesktop-more-preview .topbar .nav-more-links > :is(a,button):focus-visible {
+    outline:2px solid #dfbaff;
+    outline-offset:1px;
+  }
+  html.zdesktop-more-preview .topbar .nav-more > summary {
+    transition:background-color 150ms ease,border-color 150ms ease;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.zdesktop-more-preview .topbar .nav-more-links > :is(a,button),
+  html.zdesktop-more-preview .topbar .nav-more > summary { transition:none; }
+}

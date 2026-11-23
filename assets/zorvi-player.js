@@ -1014,7 +1014,8 @@
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
-      ? (tvPreference || 'cinesrc')
+      ? (previewTvSources && ['vidscene','vidspark'].includes(preferredProvider) ? preferredProvider
+        : (tvPreference || 'cinesrc'))
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
     // Manual choices win unless their own provider explicitly failed recently.
     // Otherwise reuse sources confirmed for THIS title before the website default.

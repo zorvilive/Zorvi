@@ -39,17 +39,6 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
-  // A TV-player experiment, available only on the Render preview hostname.
-  // Adding a documented embed here does not establish stream availability or rights.
-  const vidriftTvPreview = document.documentElement.classList.contains('zorvi-tv') &&
-    location.hostname.toLowerCase() === 'zorvi.onrender.com';
-  if (vidriftTvPreview) PROVIDERS.push({
-    id: 'vidrift', name: 'VidRift · Test', group: 'Beta / Testing',
-    host: 'embed.vidrift.net',
-    path: (kind,id,s,e) => kind === 'movie'
-      ? `/embed/movie/${id}?brand=Zorvi&brandColor=9B8CFF&uiScale=1.15&exit=1`
-      : `/embed/tv/${id}/${s}/${e}?brand=Zorvi&brandColor=9B8CFF&uiScale=1.15&exit=1&hide=next,episodes`
-  });
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
@@ -178,8 +167,6 @@
   // and native <video> playing events are reported separately from viewer input.
   function telemetry(event, source, startupMs = null) {
     if (!source || source.demo || !activeAttempt || activeAttempt.provider !== source.provider) return;
-    // Test-only provider is intentionally not recorded in production reporting.
-    if (vidriftTvPreview && source.provider === 'vidrift') return;
     const match = /^(movie|tv)-([1-9]\d*)$/.exec(mediaId || '');
     if (!match) return;
     const payload = { provider: source.provider, event, attempt_id: activeAttempt.id,
@@ -1009,7 +996,7 @@
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
-      ? (vidriftTvPreview && preferredProvider === 'vidrift' ? preferredProvider : (tvPreference || 'cinesrc'))
+      ? (tvPreference || 'cinesrc')
       : (preferredProvider || userPreferredProvider() || DEFAULT_WEBSITE_PROVIDER);
     // Manual choices win unless their own provider explicitly failed recently.
     // Otherwise reuse sources confirmed for THIS title before the website default.
@@ -1407,16 +1394,14 @@
     }
     const stellarEvent = currentSource.provider === 'stellar' && data.type === 'PLAYER_EVENT'
       ? data.data?.event : '';
-    const vidriftEvent = vidriftTvPreview && currentSource.provider === 'vidrift' &&
-      typeof data.type === 'string' && data.type.startsWith('vidrift:') ? data.type : '';
-    const playbackEvent = vidriftEvent || (['cinesrc', 'vidcore'].includes(currentSource.provider) ? data.type
-      : currentSource.provider === 'vixsrc' && data.type === 'PLAYER_EVENT' ? data.data?.event : stellarEvent);
-    if (['cinesrc:play', 'vidcore:play', 'play', 'playing', 'vidrift:unpaused'].includes(playbackEvent)) {
+    const playbackEvent = ['cinesrc', 'vidcore'].includes(currentSource.provider) ? data.type
+      : currentSource.provider === 'vixsrc' && data.type === 'PLAYER_EVENT' ? data.data?.event : stellarEvent;
+    if (['cinesrc:play', 'vidcore:play', 'play', 'playing'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'active';
       markSourceStarted(currentSource);
       reportPlaybackState('playing');
     }
-    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error', 'vidrift:paused', 'vidrift:ended', 'vidrift:wont-play'].includes(playbackEvent)) {
+    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
       reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :
         ['cinesrc:ended', 'vidcore:ended', 'ended'].includes(playbackEvent) ? 'ended' : 'unconfirmed');
@@ -1426,7 +1411,7 @@
     const timeline = currentSource.provider === 'stellar' ? data.data : data;
     const eventType = currentSource.provider === 'stellar' ? stellarEvent : playbackEvent;
     if (['timeupdate','time_update','progress','cinesrc:timeupdate',
-      'vidcore:timeupdate','ended','cinesrc:ended','vidcore:ended','vidrift:progress','vidrift:ended'].includes(eventType)) {
+      'vidcore:timeupdate','ended','cinesrc:ended','vidcore:ended'].includes(eventType)) {
       const seconds = Number(timeline?.currentTime ?? timeline?.current_time ?? timeline?.time);
       const duration = Number(timeline?.duration);
       if (Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0 &&
@@ -1441,13 +1426,6 @@
       if (stellarEvent === 'ended') onEpisodeCompleted(currentSource);
       // Only act on an explicit error, not a loading timeout or iframe load.
       if (stellarEvent === 'error') autoRecoverFailedSource('Stellar reported an error.');
-    }
-    if (vidriftEvent) {
-      if (vidriftEvent === 'vidrift:unpaused') status('VidRift reports playback started.');
-      if (vidriftEvent === 'vidrift:wont-play') status('VidRift could not play this title. Try CineSrc.');
-      if (vidriftEvent === 'vidrift:command-error')
-        status('VidRift could not complete the control action: ' + String(data.reason || 'unknown').slice(0,70));
-      if (vidriftEvent === 'vidrift:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');

@@ -797,3 +797,37 @@ html.zorvi-tv .tv-tools .tv-donate-link:focus-visible {
     content:"♡"; font-size:max(18px,calc(1.8 * var(--u))); line-height:1;
   }
 }
+
+/* TV preview VidSpark fallback: release the video controls to the actual iframe. */
+html.zorvi-tv .zpv-overlay.tv-spark-native .tv-player-transport,
+html.zorvi-tv .zpv-overlay.tv-spark-native .zpv-controls,
+html.zorvi-tv .zpv-overlay.tv-spark-native .zpv-heading,
+html.zorvi-tv .zpv-overlay.tv-spark-native .zpv-episode {
+  display:none !important;
+  pointer-events:none !important;
+}
+html.zorvi-tv .zpv-overlay.tv-spark-native .zpv-screen iframe {
+  pointer-events:auto !important;
+}
+html.zorvi-tv .zpv-overlay.tv-spark-native .tv-spark-return {
+  position:fixed !important;
+  top:16px !important;
+  right:16px !important;
+  z-index:100 !important;
+  display:inline-flex !important;
+  align-items:center;
+  justify-content:center;
+  min-height:46px;
+  padding:10px 16px;
+  color:#fff;
+  background:#21172dec;
+  border:2px solid #c29aef;
+  border-radius:12px;
+  font:700 14px/1.2 system-ui, sans-serif;
+  box-shadow:0 4px 20px #0009;
+  cursor:pointer;
+}
+html.zorvi-tv .zpv-overlay.tv-spark-native .tv-spark-return:focus-visible {
+  outline:3px solid #fff;
+  outline-offset:3px;
+}

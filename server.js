@@ -337,17 +337,31 @@ if (!process.env.DATABASE_URL) {
     const language = validLanguages.has(requestedLanguage) ? requestedLanguage : 'en';
     const region = validRegions.has(requestedRegion) ? requestedRegion : 'GB';
     const metadataLanguage = `${language}-${region}`;
+    // Preview-only: give TV users titles originally produced in their chosen
+    // spoken language. 'language' alone translates TMDB text; it does NOT filter
+    // the film's original spoken language and does not prove a dub is available.
+    const languageSortPreview = req.query.languageSort === '1' &&
+      /^zorvi\\.onrender\\.com(?::\\d+)?$/i.test(req.get('host') || '');
+    const requestedAudio = String(req.query.contentLanguage || language).toLowerCase();
+    const contentLanguage = validLanguages.has(requestedAudio) ? requestedAudio : language;
+    const originalLanguageFilter = languageSortPreview ? { with_original_language: contentLanguage } : {};
     const calls = {
       trending: tmdb('/trending/all/week', { language: metadataLanguage }),
       movies: tmdb('/discover/movie', { language: metadataLanguage, region,
-        include_adult: 'false', sort_by: 'popularity.desc' }),
+        ...originalLanguageFilter, include_adult: 'false', sort_by: 'popularity.desc' }),
       series: tmdb('/discover/tv', { language: metadataLanguage,
-        include_adult: 'false', sort_by: 'popularity.desc' }),
+        ...originalLanguageFilter, include_adult: 'false', sort_by: 'popularity.desc' }),
       regional: tmdb('/discover/movie', { language: metadataLanguage, region,
-        include_adult: 'false', sort_by: 'vote_count.desc' }),
+        ...originalLanguageFilter, include_adult: 'false', sort_by: 'vote_count.desc' }),
       languageTitles: tmdb('/discover/movie', { language: metadataLanguage,
-        with_original_language: language, include_adult: 'false', sort_by: 'popularity.desc' })
+        with_original_language: languageSortPreview ? contentLanguage : language,
+        include_adult: 'false', sort_by: 'popularity.desc' })
     };
+    if (languageSortPreview) {
+      calls.languageSeries = tmdb('/discover/tv', { language: metadataLanguage,
+        with_original_language: contentLanguage, include_adult: 'false',
+        sort_by: 'vote_count.desc' });
+    }
     const entries = await Promise.all(Object.entries(calls).map(async ([name, promise]) => {
       try {
         const payload = await promise;
@@ -357,7 +371,27 @@ if (!process.env.DATABASE_URL) {
         return [name, []];
       }
     }));
-    res.json({ language, region, ...Object.fromEntries(entries) });
+    const result = Object.fromEntries(entries);
+    if (languageSortPreview) {
+      // Never silently backfill a chosen-language shelf with unrelated titles.
+      for (const name of ['movies', 'series', 'regional', 'languageTitles', 'languageSeries']) {
+        result[name] = (result[name] || []).filter(item => item.original_language === contentLanguage);
+      }
+      const trending = result.trending.filter(item => item.original_language === contentLanguage);
+      const popular = [...result.movies, ...result.series]
+        .sort((a, b) => Number(b.popularity || 0) - Number(a.popularity || 0));
+      const seen = new Set();
+      result.trending = [...trending, ...popular].filter(item => {
+        const type = item.media_type || (item.first_air_date ? 'tv' : 'movie');
+        const key = type + ':' + item.id;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 20);
+      res.json({ language, region, contentLanguage, languageSorted: true, ...result });
+      return;
+    }
+    res.json({ language, region, ...result });
   }));
   app.get('/api/search', asyncHandler(async (req, res) => {
     const search = String(req.query.q || '').trim();

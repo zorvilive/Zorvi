@@ -26,7 +26,7 @@
   // One identical, self-contained version of the approved Profile planet
   // for all pages. Page styles cannot alter this SVG's internal orbit.
   const PLANET_URL='/assets/zorvi-profile-planet.svg?v=profile-identical-20261122-1';
-  const phone = location.hostname === 'zorvi.onrender.com' && matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
+  const phone = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()) && matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
   const planetSource = () => phone && phone.matches ? '/assets/zorvi-phone-planet.svg' : PLANET_URL;
   const findLogo=()=>document.querySelector(logoSelectors.join(','));
   function ensurePlanet(logo){

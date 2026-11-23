@@ -162,12 +162,11 @@
   const SOURCE_FAILURE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
   const SOURCE_SUCCESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   let automaticRecoveryTried = new Set();
-  // Only first-party session-authenticated evidence is stored by the server.
+  // Only first-party validated member/guest evidence is stored by the server.
   // A loaded external iframe is not a playback start. Player-origin messages
   // and native <video> playing events are reported separately from viewer input.
   function telemetry(event, source, startupMs = null) {
-    if (!source || source.demo || !activeAttempt || activeAttempt.provider !== source.provider ||
-        (!tvPlayback && !premiumSignedIn)) return;
+    if (!source || source.demo || !activeAttempt || activeAttempt.provider !== source.provider) return;
     const match = /^(movie|tv)-([1-9]\d*)$/.exec(mediaId || '');
     if (!match) return;
     const payload = { provider: source.provider, event, attempt_id: activeAttempt.id,

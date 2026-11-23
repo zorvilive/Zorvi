@@ -18,6 +18,15 @@ function setup(){
       return {rows:[{provider:'cinesrc'},{provider:'unapproved-provider'}],rowCount:2};
     if(sql.includes('SELECT provider,season,episode FROM zorvi_staff_source_defaults'))
       return {rows:[{provider:'vidlink',season:0,episode:0}],rowCount:1};
+    if(sql.includes("SELECT type,source_type FROM zorvi_staff_cases WHERE id=$1"))
+      return {rows:[{type:'playback',source_type:'member_report'}],rowCount:1};
+    if(sql.includes("SELECT id,title,description,status,created_at,media_type,media_id,"))
+      return {rows:[{id:'55',title:'Film is buffering',description:'Tested on phone',
+        status:'new',created_at:1795380000000,media_type:'movie',media_id:12345,
+        season:0,episode:0,media_title:'Example Film',reported_provider:'cinesrc'}],rowCount:1};
+    if(sql.includes("FROM zorvi_playback_events")&&sql.includes("GROUP BY media_type,media_id"))
+      return {rows:[{media_type:'tv',media_id:555,season:1,episode:3,provider:'vidlink',
+        device:'web',viewer_reports:2,provider_errors:1,last_seen:1795380000000}],rowCount:1};
     if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:'support'}],rowCount:1};
@@ -29,7 +38,7 @@ function setup(){
   const admin={isAdmin:async u=>u && [42,9].includes(Number(u.id))};
   const transaction=async work=>work({query});
   const installed=install({app,query,transaction,requireUser,userFromRequest:async req=>req.user,
-    asyncHandler:f=>f,admin});
+    asyncHandler:f=>f,admin,tmdb:async endpoint=>endpoint.startsWith('/movie')?{title:'Example Film'}:{name:'Example Anime',original_language:'ja',genres:[{id:16}]}});
   const find=(method,path)=>{
     const route=routes.find(x=>x.verb===method&&x.path===path);
     assert.ok(route,'Missing route '+method+' '+path);return route;
@@ -271,4 +280,35 @@ test('A playback issue report can carry the exact title and episode reference',a
   const legacy=await s.run('post','/api/staff/report',{user:member,
     body:{type:'repair',title:'Playback fails',description:'Series name here but no TMDB ID'}});
   assert.equal(legacy.res.statusCode,201);
+});
+
+test('Playback issues identify exact film, episode and reported provider rather than aggregating by server',async()=>{
+  const setupResult=setup();
+  const result=await setupResult.run('get','/api/staff/playback',{user:owner,query:{days:'7'}});
+  assert.equal(result.res.statusCode,200);
+  assert.equal(result.res.body.reports[0].media_title,'Example Film');
+  assert.equal(result.res.body.reports[0].reported_provider,'cinesrc');
+  assert.equal(result.res.body.issues[0].media_title,'Example Anime');
+  assert.equal(result.res.body.issues[0].media_kind,'Anime');
+  assert.equal(result.res.body.issues[0].season,1);
+  assert.equal(result.res.body.issues[0].episode,3);
+  assert.equal(result.res.body.issues[0].provider,'vidlink');
+  assert(!setupResult.queries.some(x=>x.sql.includes('GROUP BY provider,device')),
+    'The playback page must not hide film identifiers behind server-level grouping');
+  const denied=await setupResult.run('get','/api/staff/playback',{user:member});
+  assert.equal(denied.res.statusCode,403);
+});
+test('Staff can attach a title to an unlinked member report, with an audit entry',async()=>{
+  const ctx=setup();
+  const good=await ctx.run('patch','/api/staff/cases/:id/media',{user:staff,params:{id:'55'},body:{
+    media_type:'tv',media_id:'555',season:1,episode:3,media_title:'Example Anime'}});
+  assert.equal(good.res.statusCode,200);
+  assert(ctx.queries.some(q=>q.sql.includes('UPDATE zorvi_staff_cases')&&q.sql.includes('media_type=$2')));
+  assert(ctx.queries.some(q=>q.sql.includes('INSERT INTO zorvi_staff_audit')&&q.args.includes('report_title_linked')));
+  const bad=await ctx.run('patch','/api/staff/cases/:id/media',{user:staff,params:{id:'55'},body:{
+    media_type:'tv',media_id:'555',season:0,episode:3}});
+  assert.equal(bad.res.statusCode,400);
+  const notAllowed=await ctx.run('patch','/api/staff/cases/:id/media',{user:member,params:{id:'55'},body:{
+    media_type:'tv',media_id:'555',season:1,episode:3}});
+  assert.equal(notAllowed.res.statusCode,403);
 });

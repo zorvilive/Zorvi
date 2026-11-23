@@ -5,8 +5,8 @@
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#080917">
 <meta name="robots" content="noindex,nofollow"><title>Zorvi · Staff Center</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/zorvi-staff.css?v=staff-actions-20261122-1">
-<script src="/assets/zorvi-staff.js?v=title-default-20261122-2" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-staff.css?v=title-report-workflow-20261122-3">
+<script src="/assets/zorvi-staff.js?v=title-report-workflow-20261122-3" defer></script>
 </head>
 <body>
 <div class="zsc-app" id="zscApp">
@@ -60,7 +60,7 @@
           <div class="zsc-guide"><span>01</span><div><strong>Member reports a problem</strong><p>A signed-in member uses <a href="/report-issue">Report an Issue</a>. Their report appears automatically in Member Reports.</p></div></div>
           <div class="zsc-guide"><span>02</span><div><strong>You give admins tasks</strong><p>Select <b>+ Add a task</b>, explain what needs doing, then open it to choose who handles it.</p></div></div>
           <div class="zsc-guide"><span>03</span><div><strong>Someone requests a movie or feature</strong><p>New requests appear in Movie &amp; TV Requests. Staff can select <b>Track this request</b> to create a task.</p></div></div>
-          <div class="zsc-notice">Daily routine: <b>Open a task → Assign someone → Investigate or reply → Mark done.</b> Content managers can resolve playback reports by selecting a working default source for a film or episode, without needing the website's code.</div>
+          <div class="zsc-notice">Daily routine: <b>Open a task → Assign someone → Investigate or reply → Mark done.</b> Admins can open a specific playback report, test another source, and save a new default for just that title. No source-code access needed.</div>
         </section>
       </div>
     </section>
@@ -85,30 +85,55 @@
         <div class="zsc-card-list" id="requestList"></div><div class="zsc-pagination"><button id="requestPrev">← Previous</button><span id="requestPage">Page 1</span><button id="requestNext">Next →</button></div>
       </div>
     </section>
-    <section id="viewPlayback" class="zsc-view" aria-label="Playback Diagnostics" hidden>
-      <div class="zsc-panel"><div class="zsc-panel-top"><div><small>REAL SIGNALS, NOT GUESSES</small><h2>Playback problems</h2><p>See which servers may need attention. Select “Investigate” to create a task.</p></div><label>Period<select id="playbackDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
-        <div class="zsc-notice">A loaded player isn't proof that playback works. These are viewer-reported diagnostics. If a server is confirmed broken for a title, staff can change the default for just that film, series or episode. Pausing the broken server is optional.</div>
-        <div class="zsc-table-wrap"><table><thead><tr><th>Provider</th><th>Device</th><th>Selected</th><th>Confirmed plays</th><th>Errors</th><th>Viewer reports</th><th>Retries</th><th>Action</th></tr></thead><tbody id="playbackRows"></tbody></table></div>
-        <div id="sourcePolicyManager" class="zsc-source-manager" hidden>
-          <div class="zsc-split-head"><h3>Choose the default playback server</h3><span>Existing sources only · no new URLs</span></div>
-          <p class="zsc-muted">Open a member playback report to fill in the affected title automatically, or enter its TMDB ID here. Select a working server, then set it as the default for only that film, whole series or episode. Users can still switch servers.</p>
-          <form id="sourcePolicyForm" class="zsc-form">
+    <section id="viewPlayback" class="zsc-view" aria-label="Playback problems" hidden>
+      <div class="zsc-panel">
+        <div class="zsc-panel-top"><div><small>FILMS &amp; EPISODES FIRST</small><h2>Playback problems</h2>
+          <p>Find the affected title, check what the member experienced, then choose a working default server.</p></div>
+          <label>Show activity from<select id="playbackDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
+        <div class="zsc-quick-guide"><span>1. Read the report</span><span>2. Check another server</span><span>3. Set the new default</span></div>
+        <div class="zsc-split-head"><h3>Member playback reports</h3><span id="playbackReportCount">Loading…</span></div>
+        <p class="zsc-muted">Each report shows its film or episode and reported server when the member provided them.</p>
+        <div id="playbackReports" class="zsc-card-list" aria-live="polite"></div>
+        <details class="zsc-advanced" id="playbackSignals">
+          <summary>Additional player error signals <span id="playbackSignalCount"></span></summary>
+          <p class="zsc-muted">These are title-specific errors reported by a player or viewer. A warning does not prove a video is unavailable. Confirm before changing a default.</p>
+          <div id="playbackRows" class="zsc-card-list" aria-live="polite"></div>
+        </details>
+      </div>
+      <div class="zsc-panel" id="sourcePolicyManager" hidden>
+        <div class="zsc-panel-top"><div><small>FIX ONE TITLE</small><h2>Change default server</h2>
+          <p>This only changes where the selected movie or episode starts. Members can still choose other sources.</p></div></div>
+        <div id="policySelection" class="zsc-chosen-title" role="status" aria-live="polite">Choose a reported title above, or search for a film or series below.</div>
+        <label class="zsc-policy-search-label">Find a film, series or anime by name
+          <input id="policySearch" type="search" autocomplete="off" maxlength="100" placeholder="Start typing a title…"></label>
+        <div id="policySearchResults" class="zsc-search-results" aria-live="polite"></div>
+        <form id="sourcePolicyForm" class="zsc-form">
+          <div class="zsc-two-fields">
+            <label>Working server (check it first)<select name="provider" id="policyProvider"></select></label>
+            <label id="policyScopeBox" hidden>Apply to<select id="policyScope">
+              <option value="episode">This episode only</option><option value="series">Entire series</option></select></label>
+          </div>
+          <label>Reason / what you tested<textarea name="reason" maxlength="350" minlength="8" rows="2" placeholder="Member reported a problem on CineSrc; confirmed VidLink works."></textarea></label>
+          <div class="zsc-row">
+            <button type="button" class="zsc-primary" id="setDefaultProvider">Save this title's new default</button>
+            <button type="button" class="zsc-outline" id="resetDefaultProvider">Reset to Zorvi default</button>
+          </div>
+          <details class="zsc-advanced" id="policyAdvanced">
+            <summary>Extra options — IDs and disabling a broken server</summary>
+            <p class="zsc-muted">Normally you don't need these. Use them to enter an exact TMDB ID, edit episode numbers, or hide a confirmed broken source.</p>
             <div class="zsc-three-fields">
-              <label>Type<select name="media_type" id="policyType"><option value="movie">Movie</option><option value="tv">Series</option></select></label>
-              <label>TMDB ID<input name="media_id" id="policyId" inputmode="numeric" type="number" min="1" max="2147483647" required placeholder="12345"></label>
-              <label>Working server<select name="provider" id="policyProvider"></select></label>
+              <label>Content type<select name="media_type" id="policyType"><option value="movie">Film</option><option value="tv">Series / anime</option></select></label>
+              <label>TMDB ID<input name="media_id" id="policyId" inputmode="numeric" type="number" min="1" max="2147483647" required placeholder="Selected automatically"></label>
+              <label>Scope details<input disabled value="Film or specific episode"></label>
             </div>
-            <div class="zsc-two-fields"><label>Season (0 = all)<input name="season" id="policySeason" type="number" min="0" max="999" value="0"></label>
-              <label>Episode (0 = all)<input name="episode" id="policyEpisode" type="number" min="0" max="999" value="0"></label></div>
-            <label>Reason for this change<textarea name="reason" maxlength="350" minlength="8" rows="2" placeholder="Reported by a member. Confirmed VidLink works for this episode on web and mobile."></textarea></label>
-            <div class="zsc-row"><button type="button" class="zsc-primary" id="setDefaultProvider">Set as default for this title</button>
-              <button type="button" class="zsc-outline" id="resetDefaultProvider">Restore normal default</button></div>
-            <div class="zsc-notice">These buttons change the first server members receive for this title, not the entire website. Other working sources remain selectable. For a series, season 0 and episode 0 applies to every episode.</div>
-            <div class="zsc-row"><button type="submit" class="zsc-outline" id="pauseProvider">Pause broken server</button>
-              <button type="button" class="zsc-outline" id="restoreProvider">Restore this server</button>
-              <button type="button" class="zsc-outline" id="checkPolicy">View current restrictions</button></div>
-          </form><div id="policyList" class="zsc-card-list" aria-live="polite"></div>
-        </div>
+            <div class="zsc-two-fields"><label>Season (0 = whole series)<input name="season" id="policySeason" type="number" min="0" max="999" value="0"></label>
+              <label>Episode (0 = whole series)<input name="episode" id="policyEpisode" type="number" min="0" max="999" value="0"></label></div>
+            <div class="zsc-row"><button type="submit" class="zsc-outline" id="pauseProvider">Hide confirmed broken server</button>
+              <button type="button" class="zsc-outline" id="restoreProvider">Restore server</button></div>
+          </details>
+          <button type="button" class="zsc-outline" id="checkPolicy">View current settings for this title</button>
+        </form>
+        <div id="policyList" class="zsc-card-list" aria-live="polite"></div>
       </div>
     </section>
     <section id="viewTeam" class="zsc-view" aria-label="Team and Roles" hidden>

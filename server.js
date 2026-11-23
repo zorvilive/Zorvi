@@ -490,10 +490,10 @@ if (!process.env.DATABASE_URL) {
     const row = result.rows[0];
     const registered = Number(row?.created_at);
     const eligible = Number.isFinite(registered) && registered > 0 && registered < founderEndsAt;
-    // Stage the automatic Founder UI on onrender only. On live, existing behavior
-    // is unchanged until the user approves the promotion.
-    const renderPreview = String(req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
-    const autoEnabled = renderPreview && eligible && row?.customized !== true;
+    // Existing members and signups before the Founder deadline get their
+    // Founder UI automatically on both approved Zorvi website domains.
+    // An explicit appearance choice still takes precedence.
+    const autoEnabled = eligible && row?.customized !== true;
     res.json({
       active, eligible, theme_available: true,
       enabled: autoEnabled || row?.enabled === true, ends_at: founderEndsAt

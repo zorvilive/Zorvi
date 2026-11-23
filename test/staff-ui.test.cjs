@@ -245,5 +245,6 @@ test('A player error identifies the anime, exact episode, and failing server',as
     w.document.getElementById('policyScope').dispatchEvent(new w.Event('change'));
     assert.equal(w.document.getElementById('policySeason').value,'0');
     assert.equal(w.document.getElementById('policyEpisode').value,'0');
+    await wait(45); // Allow the policy fetch to settle before closing the mock page.
   }finally{dom.window.close()}
 });

@@ -100,7 +100,7 @@
     window.ZorviTVLocale?.apply(localCode);
   }
   const originalFetch=window.fetch.bind(window);
-  const metadataApi=/^\/api\/(?:trending|movies|series|anime|search|media\/|browse\/|collections|just-released|coming-soon)(?:\/|$|\?)/;
+  const metadataApi=/^\/api\/(?:(?:trending|movies|series|anime|search|collections|just-released|coming-soon)(?:\/|$)|(?:media|browse)\/)/;
   window.fetch=(input,init)=> {
     if(current==='en' || !(typeof input==='string'||input instanceof URL) ||
        init?.method&&String(init.method).toUpperCase()!=='GET')return originalFetch(input,init);
@@ -175,7 +175,7 @@
     const style=document.createElement('style');
     style.textContent=`
       .zlang-control{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:1550;font-family:'DM Sans',system-ui,sans-serif;color:#f7edff}
-      .zlang-trigger{display:flex;align-items:center;gap:8px;min-width:66px;min-height:38px;padding:8px 12px;border-radius:999px;background:rgba(26,18,43,.95);border:1px solid rgba(217,183,255,.45);color:#f4e5ff;box-shadow:0 8px 32px rgba(0,0,0,.42);cursor:pointer;font:700 12px/1.2 inherit}
+      .zlang-trigger{display:flex;align-items:center;gap:8px;min-width:66px;min-height:38px;padding:8px 12px;border-radius:999px;background:rgba(26,18,43,.95);border:1px solid rgba(217,183,255,.45);color:#f4e5ff;box-shadow:0 8px 32px rgba(0,0,0,.42);cursor:pointer;font:700 12px/1.2 'DM Sans',system-ui,sans-serif}
       .zlang-trigger:hover,.zlang-trigger:focus-visible{border-color:#ebd1ff;outline:2px solid #ac74ea;outline-offset:2px}
       .zlang-trigger svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
       .zlang-panel{position:absolute;left:0;bottom:48px;width:min(306px,calc(100vw - 32px));padding:18px;border:1px solid rgba(215,188,255,.4);border-radius:17px;background:#171223;box-shadow:0 24px 65px rgba(0,0,0,.68)}

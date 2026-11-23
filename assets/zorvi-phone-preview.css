@@ -21,18 +21,112 @@ html.zphone {
 .zphone .zorvi-mobile-dock :is([aria-current=page],[aria-expanded=true]) {
   color:var(--phone-accent); background:transparent; box-shadow:inset 0 2px var(--phone-accent); border-radius:0;
 }
-.zphone .zorvi-mobile-more {
-  width:min(100%, 540px); max-width:100vw; inset:auto auto 0 50%; border:1px solid var(--phone-rule);
-  border-bottom:0; padding:20px var(--phone-pad) max(16px,env(safe-area-inset-bottom));
-  max-height:88dvh; background:var(--phone-bg); border-radius:20px 20px 0 0;
+.zphone .zorvi-mobile-ready .zorvi-mobile-more {
+  --menu-line:color-mix(in srgb,var(--phone-muted) 18%,transparent);
+  box-sizing:border-box; width:min(100%,510px); max-width:100vw; inset:auto auto 0 50%;
+  max-height:90vh; max-height:min(90dvh,calc(100dvh - env(safe-area-inset-top) - 8px));
+  overflow:hidden; padding:0; border:1px solid var(--menu-line); border-bottom:0;
+  border-radius:22px 22px 0 0; background:var(--phone-bg); color:#f5f1ef; box-shadow:0 -8px 28px #0605093b;
 }
-.zphone .zorvi-mobile-more-heading { margin-bottom:14px; }
-.zphone .zorvi-mobile-more-links { display:block; }
-.zphone .zorvi-mobile-more-links section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; padding:8px 0 14px; }
-.zphone .zorvi-mobile-more-links section h3 { grid-column:1/-1; margin:0 0 5px; color:var(--phone-muted); font:600 12px/1.5 'DM Sans',system-ui; }
-.zphone .zorvi-mobile-more-links :is(a,button) {
-  padding:9px 0; text-align:left; justify-content:flex-start; min-height:46px; font:600 14px/1.4 'DM Sans',system-ui;
-  border:0; border-bottom:1px solid var(--phone-rule); border-radius:0; background:none; box-shadow:none; color:#faf8fd;
+.zphone .zorvi-mobile-more[open] { display:flex; flex-direction:column; }
+.zphone .zorvi-mobile-more::backdrop { background:rgb(7 6 11 / 65%); }
+.zphone .zorvi-mobile-more-heading {
+  flex:none; margin:0; padding:16px var(--phone-pad) 12px; border-bottom:1px solid var(--menu-line);
+}
+.zphone .zorvi-mobile-more-heading h2 {
+  color:inherit; margin:0; font:600 34px/1 'Cormorant Garamond',Georgia,serif; letter-spacing:-.04em;
+}
+.zphone .zorvi-mobile-more-heading button {
+  width:44px; height:44px; min-height:44px; background:var(--phone-card); color:inherit;
+  border:1px solid var(--menu-line); border-radius:50%; box-shadow:none;
+}
+.zphone .zorvi-mobile-more-heading button svg {width:17px;height:17px;}
+.zphone .zorvi-mobile-more-links {
+  display:block; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:16px var(--phone-pad) max(20px,env(safe-area-inset-bottom));
+}
+.zphone .zorvi-mobile-more-links section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.zphone .zorvi-mobile-more-links section + section { margin-top:18px; }
+.zphone .zorvi-mobile-more-links section h3 {
+  grid-column:1/-1; margin:0 0 9px; color:var(--phone-muted);
+  font:650 11px/1.4 'DM Sans',system-ui,sans-serif; letter-spacing:.105em; text-transform:uppercase;
+}
+.zphone .zorvi-mobile-more-links section :is(a,button) {
+  display:flex; align-items:center; justify-content:flex-start; gap:10px; min-width:0; min-height:46px; padding:8px 3px;
+  text-align:start; white-space:normal; color:#f5f1f6; background:none; box-shadow:none; border:0; border-radius:6px;
+  font:550 14px/1.3 'DM Sans',system-ui,sans-serif; text-decoration:none;
+}
+.zphone .zorvi-mobile-more-links a > svg {
+  width:18px; height:18px; flex:none; stroke:var(--phone-accent); stroke-width:1.65; fill:none;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.zphone .zorvi-mobile-more-links .zmenu-browse { column-gap:9px; }
+.zphone .zmenu-browse a:is([href="/movies"],[href="/series"]) {
+  align-items:flex-end; position:relative; isolation:isolate; overflow:hidden; min-height:88px; padding:10px 12px;
+  margin-bottom:5px; border:1px solid #ffffff27; border-radius:11px; background:#452a2f; color:#fff6eb;
+  font:600 26px/1 'Cormorant Garamond',Georgia,serif; letter-spacing:-.02em;
+}
+.zphone .zmenu-browse a[href="/series"] {background:#23393c;}
+.zphone .zmenu-browse a:is([href="/movies"],[href="/series"])::after {
+  content:''; position:absolute; bottom:15px; right:13px; width:6px; height:6px;
+  border:solid #f3e8de; border-width:1.5px 1.5px 0 0; transform:rotate(45deg);
+}
+.zphone .zmenu-browse a:is([href="/movies"],[href="/series"])::before {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(0deg,#100c1396,transparent 70%);
+}
+.zphone .zmenu-film,.zphone .zmenu-tv { position:absolute; z-index:-2; pointer-events:none; box-sizing:border-box; }
+.zphone .zmenu-film {
+  width:117px; height:48px; top:-2px; right:-16px; transform:rotate(-17deg); padding:7px 0;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 5px,#d2a595 5px 9px,transparent 9px 12px) 0 2px/100% 3px no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 5px,#d2a595 5px 9px,transparent 9px 12px) 0 calc(100% - 2px)/100% 3px no-repeat,#39272a;
+  border-block:1px solid #c09c8c;
+}
+.zphone .zmenu-film i {
+  display:block; height:100%; background:
+    repeating-linear-gradient(90deg,transparent 0 45px,#39272a 45px 48px),
+    url('/assets/first-contact.webp') 0 64%/48px 75px repeat-x,#805c60;
+}
+.zphone .zmenu-tv {
+  width:72px; height:48px; right:13px; top:6px; transform:rotate(9deg); border:2px solid #b6cebe;
+  background:#78978f; border-radius:8px; box-shadow:3px 3px 0 #162e2b;
+}
+.zphone .zmenu-tv i {
+  position:absolute; inset:4px 13px 4px 4px; border:2px solid #334942; border-radius:26% / 17%;
+  background:#628f80 url('/assets/arcadia.webp') center 65%/cover;
+}
+.zphone .zmenu-tv::before {
+  content:''; position:absolute; top:9px; right:3px; width:5px; height:5px; border-radius:50%; background:#28423c; box-shadow:0 9px #28423c;
+}
+.zphone .zmenu-library {
+  background:var(--phone-card); border:1px solid var(--menu-line); border-radius:12px; padding:12px;
+}
+.zphone .zorvi-mobile-more-links .zmenu-library h3 { margin-bottom:4px; }
+.zphone .zorvi-mobile-more-links .zmenu-library a {padding-block:7px;}
+.zphone .zmenu-library a:nth-of-type(n+3) {border-top:1px solid var(--menu-line);border-radius:0;}
+.zphone .zorvi-mobile-more-links .zmenu-tools a > svg {stroke:var(--phone-muted);}
+.zphone .zorvi-mobile-more-links .zmenu-tools :is(a,button) {font-size:13px;}
+.zphone .zmenu-tools .zchristmas-toggle {gap:8px; justify-content:flex-start;}
+.zphone .zmenu-tools .zchristmas-toggle span {display:none;}
+.zphone .zmenu-tools .zchristmas-toggle::before {
+  content:''; flex:none; width:24px; height:14px; border:1px solid #98919c; border-radius:20px;
+  background:radial-gradient(circle at 6px 50%,#c3bdca 4px,transparent 4.7px);
+}
+.zphone .zmenu-tools .zchristmas-toggle[aria-pressed="true"]::before {
+  background:radial-gradient(circle at calc(100% - 6px) 50%,#231c27 4px,transparent 4.7px),var(--phone-accent);
+  border-color:var(--phone-accent);
+}
+.zphone .zorvi-mobile-more-links :is(a,button):focus-visible { outline:2px solid var(--phone-accent); outline-offset:-2px; }
+.zphone .zorvi-mobile-more-links :is(a,button):active { box-shadow:inset 0 0 0 2px var(--phone-accent); }
+@media(max-width:360px) {
+  .zphone .zorvi-mobile-more-links section {column-gap:7px;}
+  .zphone .zorvi-mobile-more-links section :is(a,button) {gap:6px;}
+  .zphone .zmenu-library {padding-inline:9px;}
+}
+@media(max-height:520px) {
+  .zphone .zorvi-mobile-more-heading {padding-block:5px;}
+  .zphone .zorvi-mobile-more-heading h2 {font-size:29px;}
 }
 .zphone-has-more .zhelp-widget:not(:has(.zhelp-panel:not([hidden]))),
 .zphone-has-more .zchristmas-controls,

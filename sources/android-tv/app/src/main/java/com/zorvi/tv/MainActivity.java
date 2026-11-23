@@ -1,10 +1,12 @@
 package com.zorvi.tv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.TypedValue;
@@ -22,6 +24,7 @@ import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.GeckoView;
+import org.mozilla.geckoview.WebExtension;
 
 /**
  * Zorvi Fire TV: keep the proven GeckoView playback engine and user agent.
@@ -29,7 +32,7 @@ import org.mozilla.geckoview.GeckoView;
  * preventing the blank white intermediate frame shown on slower Fire TVs.
  */
 public final class MainActivity extends Activity {
-    private static final String SITE = "https://zorvi.live/tv";
+    private static final String SITE = "https://zorvi.onrender.com/tv";
     private static final int BACKGROUND = Color.rgb(9, 7, 22);
     private static GeckoRuntime runtime;
 
@@ -37,6 +40,7 @@ public final class MainActivity extends Activity {
     private FrameLayout splash;
     private GeckoView view;
     private GeckoSession session;
+    private AlertDialog exitDialog;
     private boolean firstPaint = false;
     private boolean pageComplete = false;
     private boolean splashDismissed = false;
@@ -190,7 +194,47 @@ public final class MainActivity extends Activity {
         });
         session.open(runtime);
         view.setSession(session);
-        session.loadUri(SITE);
+        final GeckoSession page = session;
+        runtime.getWebExtensionController().ensureBuiltIn(
+                "resource://android/assets/tv-exit/", "tv-exit@zorvi.live").accept(extension -> {
+            if (session != page || isFinishing()) return;
+            page.getWebExtensionController().setMessageDelegate(extension, new WebExtension.MessageDelegate() {
+                @Override public GeckoResult<Object> onMessage(String app, Object message,
+                        WebExtension.MessageSender sender) {
+                    Uri url = Uri.parse(sender.url);
+                    if (sender.session == session && sender.isTopLevel() &&
+                            "requestExit".equals(message) &&
+                            Uri.parse(SITE).getEncodedAuthority().equals(url.getEncodedAuthority()) &&
+                            "https".equals(url.getScheme()) &&
+                            ("/tv".equals(url.getEncodedPath()) || "/tv/".equals(url.getEncodedPath()))) {
+                        showExitDialog();
+                    }
+                    return null;
+                }
+            }, "zorvi_tv");
+            page.loadUri(SITE);
+        }, error -> {
+            // The remote Menu button can still close the app if the page integration fails.
+            if (session == page && !isFinishing()) page.loadUri(SITE);
+        });
+    }
+
+    private void showExitDialog() {
+        if (isFinishing() || isDestroyed() || exitDialog != null) return;
+        exitDialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Exit Zorvi?")
+                .setNegativeButton("Stay", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("Exit app", (dialog, which) -> {
+                    closeSession();
+                    finishAndRemoveTask();
+                })
+                .create();
+        exitDialog.setOnDismissListener(dialog -> {
+            exitDialog = null;
+            if (view != null && !isFinishing()) view.requestFocus();
+        });
+        exitDialog.show();
+        exitDialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
@@ -207,6 +251,10 @@ public final class MainActivity extends Activity {
     // Restore engine focus before forwarding D-pad/Select through the normal Android path.
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         final int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_MENU) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) showExitDialog();
+            return true;
+        }
         if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT ||
             key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN ||
             key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
@@ -217,16 +265,21 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (view == null) { super.onBackPressed(); return; }
+        if (view == null || splash != null) { showExitDialog(); return; }
         long now = SystemClock.uptimeMillis();
         view.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE, 0));
         view.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE, 0));
     }
 
-    @Override protected void onDestroy() {
-        if (splash != null) { splash.animate().cancel(); splash = null; }
+    private void closeSession() {
         if (view != null) { view.releaseSession(); view = null; }
         if (session != null) { session.close(); session = null; }
+    }
+
+    @Override protected void onDestroy() {
+        if (exitDialog != null) exitDialog.dismiss();
+        if (splash != null) { splash.animate().cancel(); splash = null; }
+        closeSession();
         root = null;
         super.onDestroy();
     }

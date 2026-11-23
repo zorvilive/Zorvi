@@ -4,11 +4,11 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.zorvi.tv.official'
+        applicationId 'com.zorvi.tv.exitpreview'
         minSdk 26
         targetSdk 28
-        versionCode 7
-        versionName '1.7.4-zorvi-tv'
+        versionCode 8
+        versionName '1.7.5-exit-preview'
         ndk {
             // Current supported 32-bit Fire TV build; prevents 64-bit/desktop GeckoView libraries.
             abiFilters 'armeabi-v7a'

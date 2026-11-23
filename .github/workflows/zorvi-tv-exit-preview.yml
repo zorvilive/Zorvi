@@ -1,0 +1,102 @@
+name: Zorvi TV exit preview
+on:
+  push:
+    branches: [test/fire-tv-exit-preview-20261123]
+    paths:
+      - 'sources/android-tv/**'
+      - '.github/workflows/zorvi-tv-exit-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: sources/android-tv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check private signing credentials are configured
+        env:
+          KEYSTORE_B64: ${{ secrets.ZORVI_TV_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ZORVI_TV_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "::error::ZORVI_TV_KEYSTORE_B64 missing from private repository secrets"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "::error::ZORVI_TV_STORE_PASSWORD missing from private repository secrets"; exit 1; }
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 4 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Preserve proven GeckoView Fire TV playback settings
+        run: |
+          grep -Fq 'android:label="Zorvi TV Preview"' app/src/main/AndroidManifest.xml
+          grep -Fq 'ZorviFullscreenTheme' app/src/main/AndroidManifest.xml
+          grep -Fq 'geckoview:153.0.20260810162159' app/build.gradle
+          grep -Fq 'https://zorvi.onrender.com/tv' app/src/main/java/com/zorvi/tv/MainActivity.java
+          grep -Fq "applicationId 'com.zorvi.tv.exitpreview'" app/build.gradle
+          grep -Fq 'versionCode 8' app/build.gradle
+          grep -Fq "abiFilters 'armeabi-v7a'" app/build.gradle
+          ! grep -Eq 'android.webkit.WebView|VideoView|Silk' app/src/main/java/com/zorvi/tv/MainActivity.java
+      - name: Build unsigned ARM32-only Android release
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+      - name: Align and sign APK with owner's permanent PKCS12 key
+        env:
+          KEYSTORE_B64: ${{ secrets.ZORVI_TV_KEYSTORE_B64 }}
+          ZORVI_TV_STORE_PASSWORD: ${{ secrets.ZORVI_TV_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile="$RUNNER_TEMP/Zorvi-TV-Release.p12"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$keyfile"
+          unset KEYSTORE_B64
+          buildtools="$ANDROID_HOME/build-tools/35.0.0"
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$unsigned"
+          mkdir -p release
+          "$buildtools/zipalign" -f 4 "$unsigned" "$RUNNER_TEMP/Zorvi-TV-aligned.apk"
+          "$buildtools/apksigner" sign \
+            --ks "$keyfile" \
+            --ks-type PKCS12 \
+            --ks-key-alias zorvi-tv \
+            --ks-pass env:ZORVI_TV_STORE_PASSWORD \
+            --key-pass env:ZORVI_TV_STORE_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out release/Zorvi-TV.apk \
+            "$RUNNER_TEMP/Zorvi-TV-aligned.apk"
+          rm -f "$keyfile"
+          unset ZORVI_TV_STORE_PASSWORD
+          "$buildtools/apksigner" verify --min-sdk-version 26 --verbose --print-certs release/Zorvi-TV.apk
+          "$buildtools/aapt" dump badging release/Zorvi-TV.apk | grep "application-label:'Zorvi TV Preview'"
+          "$buildtools/aapt" dump badging release/Zorvi-TV.apk | grep "package: name='com.zorvi.tv.exitpreview' versionCode='8'"
+          unzip -t release/Zorvi-TV.apk | tail -1
+          unzip -Z -1 release/Zorvi-TV.apk | grep -F 'lib/armeabi-v7a/libxul.so'
+          unzip -Z -1 release/Zorvi-TV.apk | grep -F 'lib/armeabi-v7a/libgkcodecs.so'
+          if unzip -Z -1 release/Zorvi-TV.apk | grep -Eq '^lib/(arm64-v8a|x86|x86_64)/'; then
+            echo "::error::Unsupported ABI libraries were bundled into the ARM32 Fire TV APK"
+            exit 1
+          fi
+          bytes=$(stat -c %s release/Zorvi-TV.apk)
+          echo "APK size in bytes: $bytes"
+          test "$bytes" -lt 115343360 || { echo "::error::APK larger than ARM32-only size budget of 110 MiB"; exit 1; }
+          sha256sum release/Zorvi-TV.apk
+          ls -lh release/Zorvi-TV.apk
+      - name: Upload private signed APK for QA (not public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-TV-Exit-Preview-v1.7.5-ARM32
+          path: sources/android-tv/release/Zorvi-TV.apk
+          retention-days: 14
+          if-no-files-found: error

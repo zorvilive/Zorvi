@@ -1,0 +1,12 @@
+{
+  "manifest_version": 2,
+  "name": "Zorvi TV exit",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "tv-exit@zorvi.live" } },
+  "permissions": ["geckoViewAddons", "nativeMessaging", "nativeMessagingFromContent"],
+  "content_scripts": [{
+    "matches": ["https://zorvi.live/tv*", "https://zorvi.onrender.com/tv*"],
+    "js": ["exit.js"],
+    "run_at": "document_idle"
+  }]
+}

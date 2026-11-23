@@ -8,6 +8,7 @@ const PRIORITIES = ['low','normal','high','urgent'];
 const ROLES = ['support','content_manager','moderator','senior_admin'];
 // Approved first-party player adapters only. Never let staff inject a new embed URL.
 const STREAM_PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
+const REPORT_PROVIDERS = new Set([...STREAM_PROVIDERS,'my-server']);
 const ROLE_PERMISSIONS = {
   support: ['support','playback','repair'],
   content_manager: ['repair','playback','homepage','playlist','request'],
@@ -61,7 +62,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     media_type:row.media_type||null,
     media_id:row.media_id==null?null:String(row.media_id),
     season_number:Number(row.season_number||0),episode_number:Number(row.episode_number||0),
-    media_title:row.media_title||'',reported_provider:STREAM_PROVIDERS.has(row.reported_provider)?row.reported_provider:null,
+    media_title:row.media_title||'',reported_provider:REPORT_PROVIDERS.has(row.reported_provider)?row.reported_provider:null,
     assigned_to:row.assigned_to==null?null:String(row.assigned_to),
     assigned_email:row.assigned_email||null,
     reporter_email:row.reporter_email||null,
@@ -660,7 +661,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       ...r,id:String(r.id),media_id:r.media_id==null?null:String(r.media_id),
       season:Number(r.season)||0,episode:Number(r.episode)||0,
       media_title:text(r.media_title,180),
-      reported_provider:STREAM_PROVIDERS.has(r.reported_provider)?r.reported_provider:null,
+      reported_provider:REPORT_PROVIDERS.has(r.reported_provider)?r.reported_provider:null,
       created_at:Number(r.created_at)
     }));
     const issues=events.rows.filter(r=>STREAM_PROVIDERS.has(r.provider)).map(r=>({
@@ -675,12 +676,11 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       if(['movie','tv'].includes(item.media_type)&&numId(item.media_id))
         distinct.set(item.media_type+':'+item.media_id,[item.media_type,item.media_id]);
     // Bound external metadata work; no report should vanish if the catalog API is slow.
-    const resolved=new Map(),entries=[...distinct.entries()].slice(0,40);
-    for(let at=0;at<entries.length;at+=6){
-      const batch=entries.slice(at,at+6);
-      const names=await Promise.all(batch.map(([,v])=>describeMedia(...v)));
-      batch.forEach(([key],i)=>resolved.set(key,names[i]));
-    }
+    // The queue remains responsive even with a large number of titles.
+    // Prioritize the most recent reports and signals, with a single bounded batch.
+    const resolved=new Map(),entries=[...distinct.entries()].slice(0,24);
+    const names=await Promise.all(entries.map(([,value])=>describeMedia(...value)));
+    entries.forEach(([key],i)=>resolved.set(key,names[i]));
     const decorate=item=>{
       const info=resolved.get(item.media_type+':'+item.media_id);
       return {...item,media_title:info?.verified?info.title:(item.media_title||info?.title||'Title not linked'),
@@ -715,7 +715,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       return res.status(400).json({error:'Invalid selected title or episode. Remove the title reference and retry.'});
     const provider=String(req.body?.reported_provider||'');
     const mediaTitle=mediaId?text(req.body?.media_title,180):'';
-    if(provider&&!STREAM_PROVIDERS.has(provider))
+    if(provider&&!REPORT_PROVIDERS.has(provider))
       return res.status(400).json({error:'Unknown streaming server'});
     const now=Date.now();
     const r=await query(`INSERT INTO zorvi_staff_cases(type,title,description,priority,

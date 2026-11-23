@@ -38,6 +38,7 @@ function setup(){
   const admin={isAdmin:async u=>u && [42,9].includes(Number(u.id))};
   const transaction=async work=>work({query});
   const installed=install({app,query,transaction,requireUser,userFromRequest:async req=>req.user,
+    ensureGuest:async()=> 'guest-test-123',guestReportLimiter:(req,res,next)=>next(),
     asyncHandler:f=>f,admin,tmdb:async endpoint=>endpoint.startsWith('/movie')?{title:'Example Film'}:{name:'Example Anime',original_language:'ja',genres:[{id:16}]}});
   const find=(method,path)=>{
     const route=routes.find(x=>x.verb===method&&x.path===path);
@@ -96,12 +97,25 @@ test('Staff Center is available to authenticated staff on both Zorvi domains',as
   const external=await s.run('get','/api/staff/me',{host:'untrusted.invalid',user:owner});
   assert.equal(external.res.statusCode,404);
 });
-test('Guests cannot access the staff action dashboard and cannot create reports',async()=>{
+test('Guests cannot access staff actions but can report playback failures',async()=>{
   const s=setup();
-  for(const [method,path] of [['get','/api/staff/me'],['get','/api/staff/dashboard'],['post','/api/staff/report']]){
-    const {res}=await s.run(method,path);
+  for(const path of ['/api/staff/me','/api/staff/dashboard']){
+    const {res}=await s.run('get',path);
     assert.equal(res.statusCode,401,path);
   }
+  const bad=await s.run('post','/api/staff/report',{body:{
+    type:'support',title:'Account problem',description:'Cannot open the account'}});
+  assert.equal(bad.res.statusCode,401);
+  const reported=await s.run('post','/api/staff/report',{body:{
+    type:'playback',title:'Series playback issue',description:'This episode never starts',
+    media_type:'tv',media_id:'12345',season:2,episode:4,reported_provider:'cinesrc'}});
+  assert.equal(reported.res.statusCode,201);
+  assert.equal(reported.res.body.guest,true);
+  assert.equal(reported.res.body.reference,'52');
+  assert(s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_staff_cases')&&
+    q.args[4]==='guest-test-123'&&q.args[7]==='tv'&&q.args[10]===4&&q.args[12]==='cinesrc'));
+  const inbox=await s.run('get','/api/staff/my-reports');
+  assert.equal(inbox.res.statusCode,401,'Guests must not access member inboxes');
 });
 test('Authenticated ordinary members are denied staff access',async()=>{
   const s=setup();
@@ -145,7 +159,7 @@ test('Member report submission requires session and is stored as private staging
     type:'repair',title:'Episode seven fails',description:'Episode 7 on the Fire TV keeps showing an error'}});
   assert.equal(res.statusCode,201);
   assert.equal(res.body.reference,'52');
-  assert.ok(s.queries.some(q=>q.sql.includes("source_type,reporter_id,created_at,updated_at") && q.args.includes(18)));
+  assert.ok(s.queries.some(q=>q.sql.includes("source_type,reporter_id,reporter_guest_id,created_at,updated_at") && q.args.includes(18)));
 });
 test('Owner can open Staff Center and member is forbidden',async()=>{
   const s=setup();

@@ -108,7 +108,66 @@
     document.querySelector('.tv-pair-panel')?.setAttribute('dir',code === 'ar' ? 'rtl' : 'ltr');
     document.dispatchEvent(new CustomEvent('zorvi:tv-language', {detail:{language:code}}));
   }
+  // Keep TV account pairing display text localized even when the existing
+  // sign-in screen updates labels or its countdown. No auth handlers change.
+  function translatePairing() {
+    const root = document.getElementById('tvPairDialog');
+    if (!root) return;
+    const label = (selector, key) => {
+      const el = root.querySelector(selector);
+      if (el && el.textContent !== tr(key)) el.textContent = tr(key);
+    };
+    label('#tvPairSignIn','signInTV');
+    label('#tvPairSignUp','createAccountTV');
+    label('#tvPairIntro','pairIntro');
+    label('.tv-pair-help','remoteHelp');
+    label('#tvPairByPhone','usePhone');
+    label('#tvPairTitle','welcome');
+    const steps = root.querySelectorAll('.tv-pair-step');
+    if (steps[0] && steps[0].textContent !== tr('pairStep1')) steps[0].textContent = tr('pairStep1');
+    if (steps[1] && steps[1].textContent !== tr('pairStep2')) steps[1].textContent = tr('pairStep2');
+    const expiry = root.querySelector('.tv-pair-expiry');
+    if (expiry?.firstChild?.nodeType === 3 && expiry.firstChild.nodeValue !== tr('codeRefresh') + ' ')
+      expiry.firstChild.nodeValue = tr('codeRefresh') + ' ';
+    for (const [id,key] of [['tvPairEmail','email'],['tvPairPassword','password']]) {
+      const field = root.querySelector('label[for="'+id+'"]');
+      if (field?.firstChild?.nodeType === 3 && field.firstChild.nodeValue !== tr(key) + ' ')
+        field.firstChild.nodeValue = tr(key) + ' ';
+    }
+    const submit = root.querySelector('#tvPairSubmit');
+    if (submit) {
+      const create = submit.textContent === dictionary.en.createAccount ||
+        submit.textContent === tr('createAccount') ||
+        root.querySelector('#tvPairSignUp')?.getAttribute('aria-pressed') === 'true';
+      const next = tr(create ? 'createAccount' : 'signIn');
+      if (submit.textContent !== next) submit.textContent = next;
+    }
+    label('#tvPairDirectForm > p','pairSecure');
+    const caption = root.querySelector('#tvPairQRCaption');
+    if (caption?.textContent === dictionary.en.scanPhone && caption.textContent !== tr('scanPhone'))
+      caption.textContent = tr('scanPhone');
+    const help = root.querySelector('#tvPairPhoneInstructions');
+    const previewUrl = 'zorvi.onrender.com/tv/activate';
+    if (help && help.textContent.includes('Sign in or register on your phone')) {
+      help.textContent = tr('qrInstruction',{url:previewUrl});
+    }
+    const countdown = root.querySelector('#tvPairCountdown');
+    const match = countdown?.textContent.match(/^Next code in (\d+:\d{2})$/);
+    if (match) countdown.textContent = tr('nextCode',{time:match[1]});
+    const status = root.querySelector('#tvPairMessage');
+    if (status) {
+      const value = fromEnglish(status.textContent);
+      if (value !== status.textContent) status.textContent = value;
+    }
+  }
+  function watchPairing() {
+    const dialog = document.getElementById('tvPairDialog');
+    if (!dialog || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(translatePairing);
+    observer.observe(dialog,{childList:true,subtree:true,characterData:true});
+    translatePairing();
+  }
   window.ZorviTVLocale = {tr,fromEnglish,apply,getLanguage:()=>code, supported:Object.keys(dictionary)};
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',()=>apply(code),{once:true});
-  else apply(code);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',()=>{apply(code);watchPairing();},{once:true});
+  else {apply(code);watchPairing();}
 })();

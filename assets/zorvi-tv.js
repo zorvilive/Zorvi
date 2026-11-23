@@ -7,14 +7,11 @@ let currentEpisode = 1;
 
 (() => {
   const embedOrigin = 'https://cinesrc.st';
-  // CineSrc remains the only production command adapter. Onrender /tv may
-  // compare two opt-in providers with published, origin-bound postMessage APIs.
+  // CineSrc remains the only production command adapter.
+  // VidSpark is an opt-in test on zorvi.onrender.com/tv only.
   const commandableOrigin = 'https://cinesrc.st';
   const previewTvPlayers = location.hostname.toLowerCase() === 'zorvi.onrender.com';
-  const previewProviderOrigins = {
-    vidscene: 'https://player.vidscene.app',
-    vidspark: 'https://vidspark.to'
-  };
+  const previewProviderOrigins = { vidspark: 'https://vidspark.to' };
   function iframeProvider(origin) {
     if (origin === commandableOrigin) return 'cinesrc';
     if (!previewTvPlayers) return '';
@@ -57,10 +54,9 @@ let currentEpisode = 1;
       } catch { return false; }
     },
     rank(source) {
-      // CineSrc stays first; preview-only alternates follow in test order.
+      // CineSrc stays first; VidSpark is an opt-in test, never the default.
       return source.provider === 'cinesrc' ? 0 :
-        previewTvPlayers && source.provider === 'vidscene' ? 1 :
-        previewTvPlayers && source.provider === 'vidspark' ? 2 : 3;
+        previewTvPlayers && source.provider === 'vidspark' ? 1 : 2;
     },
     recordSource,
     preferredProvider,
@@ -1033,17 +1029,8 @@ let currentEpisode = 1;
     // Always use the exact expected origin and provider message format.
     if (embed.provider === 'cinesrc') {
       activeMedia.contentWindow?.postMessage({ type: 'cinesrc:command', command, args }, embedOrigin);
-    } else if (previewTvPlayers && embed.provider === 'vidscene') {
-      if (!['play','pause','seek','getStatus'].includes(command)) return;
-      const mapped = command === 'seek' ? 'seekTo' : command;
-      const payload = { command: mapped };
-      if (command === 'seek') payload.time = Math.max(0, Number(args[0]) || 0);
-      activeMedia.contentWindow?.postMessage({
-        type: 'VIDSCENE_PLAYER_COMMAND', command: mapped, data: payload,
-        ...(command === 'seek' ? { time: payload.time } : {})
-      }, previewProviderOrigins.vidscene);
     } else if (previewTvPlayers && embed.provider === 'vidspark') {
-      if (!['play','pause','seek','getStatus'].includes(command)) return;
+      if (!['play','pause','togglePlay','seek','getStatus'].includes(command)) return;
       const payload = { action: command };
       if (command === 'seek') payload.time = Math.max(0, Number(args[0]) || 0);
       activeMedia.contentWindow?.postMessage(payload, previewProviderOrigins.vidspark);
@@ -1053,9 +1040,17 @@ let currentEpisode = 1;
   function seekTo(time) {
     if (!Number.isFinite(time) || !activeMedia?.isConnected) return;
     if (embed) {
-      if (!embed.commandable || !embed.ready || !embed.duration) return;
+      if (!embed.commandable || !embed.ready || !embed.duration) {
+        if (previewTvPlayers && embed.provider === 'vidspark') {
+          sendEmbed('getStatus');
+          if (transport?.status)
+            transport.status.textContent = 'Waiting for VidSpark to report its playback time. Try Play/Pause or Use Player.';
+        }
+        return;
+      }
       embed.time = Math.max(0, Math.min(embed.duration, time));
       sendEmbed('seek', [embed.time]);
+      if (previewTvPlayers && embed.provider === 'vidspark') sendEmbed('getStatus');
     } else if (activeMedia.seekable.length) {
       const ranges = activeMedia.seekable;
       activeMedia.currentTime = Math.max(ranges.start(0), Math.min(ranges.end(ranges.length - 1), time));
@@ -1144,10 +1139,38 @@ let currentEpisode = 1;
       seekTo((embed?.time ?? activeMedia.currentTime) + (action === 'rewind' ? -10 : 10));
       return true;
     }
+    if (previewTvPlayers && embed?.provider === 'vidspark' && action === 'toggle') {
+      // VidSpark explicitly supports togglePlay, even when the player has not
+      // answered getStatus. Never silently swallow the first remote OK press.
+      embed.pending = null;
+      sendEmbed('togglePlay');
+      sendEmbed('getStatus');
+      if (transport?.status)
+        transport.status.textContent = 'Sent Play/Pause to VidSpark. Waiting for its response…';
+      const current = embed;
+      setTimeout(() => {
+        if (embed === current && !current.seenEvent) {
+          sendEmbed('getStatus');
+          if (transport?.status) transport.status.textContent =
+            'VidSpark is not answering Zorvi controls. Choose Use Player for its own controls.';
+        }
+      }, 3000);
+      return true;
+    }
     if (action === 'toggle') action = isPlaying() ? 'pause' : 'play';
     if (embed) {
-      embed.pending = embed.ready ? null : action;
-      if (embed.ready) sendEmbed(action);
+      if (previewTvPlayers && embed.provider === 'vidspark') {
+        // Send the documented command immediately, without waiting on a
+        // readiness event. A delayed getStatus reply must not block Play/Pause.
+        embed.pending = null;
+        sendEmbed(action);
+        sendEmbed('getStatus');
+        if (transport?.status) transport.status.textContent =
+          'Sent ' + action + ' to VidSpark. Waiting for its response…';
+      } else {
+        embed.pending = embed.ready ? null : action;
+        if (embed.ready) sendEmbed(action);
+      }
       if (action === 'play') {
         transport.status.textContent = 'Starting playback…';
         clearTimeout(embed.timeout);
@@ -1192,11 +1215,16 @@ let currentEpisode = 1;
   }
 
   function syncPlayState() {
-    // CineSrc can accept queued Play before reporting ready; keep the TV's Play button.
+    // Don't show a fictitious Play/Pause state for a provider that hasn't
+    // confirmed its real state to Zorvi.
     const external = embed && !embed.commandable;
-    const label = external ? 'Open Source Controls' : isPlaying() ? 'Pause' : 'Play';
+    const pendingSpark = previewTvPlayers && embed?.provider === 'vidspark' && !embed.seenEvent;
+    const label = external ? 'Open Source Controls'
+      : pendingSpark ? 'Play/Pause (VidSpark)'
+      : isPlaying() ? 'Pause' : 'Play';
     transport.primary.setAttribute('aria-label', label);
-    transport.primary.textContent = label === 'Pause' ? 'Ⅱ Pause' : external ? 'Source Controls' : '▶ Play';
+    transport.primary.textContent = pendingSpark ? '▶/Ⅱ Play/Pause'
+      : label === 'Pause' ? 'Ⅱ Pause' : external ? 'Source Controls' : '▶ Play';
   }
 
   window.addEventListener('message', event => {
@@ -1208,13 +1236,6 @@ let currentEpisode = 1;
     let data = null;
     if (embed.provider === 'cinesrc') {
       data = event.data;
-    } else if (previewTvPlayers && embed.provider === 'vidscene' &&
-      event.data.type === 'VIDSCENE_PLAYER_EVENT' && event.data.data &&
-      typeof event.data.data.event === 'string') {
-      const info = event.data.data;
-      const eventType = info.event === 'status' ? 'ready' : info.event;
-      if (['ready','loadedmetadata','timeupdate','seeked','play','pause','ended','error'].includes(eventType))
-        data = { ...info, type: 'cinesrc:' + eventType };
     } else if (previewTvPlayers && embed.provider === 'vidspark' &&
       event.data.source === 'vidspark-player' && typeof event.data.event === 'string') {
       const eventType = event.data.event === 'playerstatus' ? 'ready' : event.data.event;
@@ -1222,6 +1243,7 @@ let currentEpisode = 1;
         data = { ...event.data, type: 'cinesrc:' + eventType };
     }
     if (!data || typeof data !== 'object') return;
+    if (previewTvPlayers && embed.provider === 'vidspark') embed.seenEvent = true;
     const { currentTime, duration } = data;
     const type = data.type;
     if (embed.provider !== 'cinesrc' &&
@@ -1252,8 +1274,7 @@ let currentEpisode = 1;
     } else if (type === 'cinesrc:error') {
       embed.playing = false;
       clearTimeout(embed.timeout);
-      transport.status.textContent = (embed.provider === 'cinesrc' ? 'CineSrc' :
-        embed.provider === 'vidscene' ? 'VidScene' : 'VidSpark') +
+      transport.status.textContent = (embed.provider === 'cinesrc' ? 'CineSrc' : 'VidSpark') +
         ' reported a playback error. Choose Retry or another server.';
       syncPlayState();
     } else if (!['cinesrc:timeupdate', 'cinesrc:loadedmetadata', 'cinesrc:seeked'].includes(type)) return;
@@ -1481,17 +1502,19 @@ let currentEpisode = 1;
       const origin = new URL(media.src).origin;
       const provider = iframeProvider(origin);
       const commandable = Boolean(provider);
-      embed = { origin, provider, commandable, time: 0, duration: 0, playing: false, ready: false,
+      embed = { origin, provider, commandable, time: 0, duration: 0,
+        playing: false, ready: false, seenEvent: false,
         pending: provider === 'cinesrc' ? 'play' : null, autoAttempted: false };
-      // CineSrc keeps its current auto-start behavior. Preview alternates wait for
-      // the user to press Play; poll documented getStatus to verify readiness.
-      if (previewTvPlayers && commandable && provider !== 'cinesrc') {
+      // CineSrc retains its auto-start behavior. VidSpark's control handshake
+      // is best-effort: commands are still sent when the viewer presses a button.
+      if (previewTvPlayers && provider === 'vidspark') {
         const current = embed;
         const requestStatus = () => {
-          if (embed === current && !current.ready && activeMedia?.isConnected) sendEmbed('getStatus');
+          if (embed === current && !current.seenEvent && activeMedia?.isConnected)
+            sendEmbed('getStatus');
         };
         media.addEventListener('load', requestStatus, { once:true });
-        for (const delay of [800,2200,4500]) setTimeout(requestStatus, delay);
+        for (const delay of [800,2200,4500,8000,12000]) setTimeout(requestStatus, delay);
       }
       if (provider === 'cinesrc') {
         const current = embed;
@@ -1513,12 +1536,22 @@ let currentEpisode = 1;
         if (embed === current && !embed.playing) {
           status.textContent = 'Playback not confirmed. Press Play or Retry.';
           if (embed.commandable && !embed.ready)
-            status.textContent = (embed.provider === 'cinesrc' ? 'CineSrc' :
-              embed.provider === 'vidscene' ? 'VidScene' : 'VidSpark') +
-              ' not ready. Press Retry or choose Servers.';
+            status.textContent = embed.provider === 'cinesrc'
+              ? 'CineSrc not ready. Press Retry or Back.'
+              : 'VidSpark is not responding to Zorvi controls. Select Use Player or Servers.';
           syncPlayState();
         }
       }, 15000);
+      if (previewTvPlayers && provider === 'vidspark') {
+        const usePlayer = control(footer, 'Use VidSpark native player controls', () => {
+          overlay.classList.add('tv-provider-active');
+          activeMedia.tabIndex = 0;
+          activeMedia.focus({ preventScroll:true });
+          transport.status.textContent =
+            'Using VidSpark player controls. Press Back to return to Zorvi controls.';
+        }, 'Use Player');
+        usePlayer.id = 'tvVidSparkNativeControls';
+      }
       if (commandable && overlay.querySelector('[data-episode=episode]')) {
         control(footer, 'Skip Intro (approximately 85 seconds)', () => seekTo(embed.time + 85), 'Skip Intro (~85s)');
       } else if (provider === 'cinesrc' && currentDetail?.startsWith('movie-')) {

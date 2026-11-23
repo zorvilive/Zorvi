@@ -1140,6 +1140,16 @@ let currentEpisode = 1;
     // cannot manufacture that gesture. Let the viewer use its own controls.
     if (!vidriftPreview || embed?.provider !== 'vidrift' ||
         !overlay?.isConnected || !activeMedia?.isConnected) return;
+    if (appView) {
+      // A remote-only Fire TV user cannot reliably generate the provider's
+      // mandatory pointer click inside a cross-origin frame. Do not advertise
+      // the mouse fallback as a working Fire TV playback solution.
+      if (transport?.status) transport.status.textContent =
+        'VidRift requires a click inside its video. This source is not remote-ready. Switch to CineSrc.';
+      showControls();
+      overlay.querySelector('#tvServerButton')?.focus({ preventScroll:true });
+      return;
+    }
     overlay.classList.add('tv-provider-active', 'tv-vidrift-interactive');
     overlay.classList.remove('tv-controls-hidden');
     overlay.querySelector('.zpv-finder-strip')?.remove();
@@ -1783,7 +1793,12 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     if (window.ZorviTVPairing?.isLocked()) return;
-    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    // Amazon Fire TV also uses 179/227/228 for media transport. Exercise these
+    // mappings on the VidRift preview only until physical TV tests confirm them.
+    const tvPreviewMediaKey = vidriftPreview
+      ? ({179:'MediaPlayPause',227:'MediaRewind',228:'MediaFastForward'}[event.keyCode])
+      : null;
+    const key = tvPreviewMediaKey || ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }

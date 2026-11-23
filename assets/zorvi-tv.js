@@ -866,9 +866,13 @@ let currentEpisode = 1;
       // Native Fire TV Back returns from a provider's iframe to Zorvi's own controls.
       if (overlay.classList.contains('tv-provider-active') ||
           (embed && !embed.commandable && document.activeElement === activeMedia)) {
-        overlay.classList.remove('tv-provider-active');
-        showControls();
-        transport?.primary?.focus({ preventScroll: true });
+        if (overlay.classList.contains('tv-spark-native')) {
+          leaveVidSparkPlayer();
+        } else {
+          overlay.classList.remove('tv-provider-active');
+          showControls();
+          transport?.primary?.focus({ preventScroll: true });
+        }
         return true;
       }
       const menu = overlay.querySelector('#zpv-source-menu');
@@ -1134,6 +1138,28 @@ let currentEpisode = 1;
     if (resume.time < position.duration - 60) seekTo(resume.time);
   }
 
+  function leaveVidSparkPlayer() {
+    overlay?.classList.remove('tv-provider-active', 'tv-spark-native');
+    overlay?.querySelector('#tvVidSparkReturn')?.remove();
+    showControls();
+    transport?.primary?.focus({ preventScroll:true });
+  }
+  function enterVidSparkPlayer() {
+    if (!previewTvPlayers || embed?.provider !== 'vidspark' ||
+        !overlay?.isConnected || !activeMedia?.isConnected) return;
+    overlay.classList.add('tv-provider-active', 'tv-spark-native');
+    activeMedia.tabIndex = 0;
+    if (!overlay.querySelector('#tvVidSparkReturn')) {
+      const back = element('button', 'tv-spark-return', '← Zorvi Controls');
+      back.type = 'button';
+      back.id = 'tvVidSparkReturn';
+      back.setAttribute('aria-label', 'Return to Zorvi playback controls');
+      back.addEventListener('click', leaveVidSparkPlayer);
+      overlay.append(back);
+    }
+    // Let the actual iframe receive mouse or remote input. No cross-origin
+    // clicks or media extraction are attempted.
+  }
   function mediaAction(action) {
     if (!activeMedia?.isConnected || !['play', 'pause', 'toggle', 'rewind', 'forward'].includes(action)) return false;
     showControls();
@@ -1162,10 +1188,9 @@ let currentEpisode = 1;
           if (embed !== current || current.seenEvent || !overlay?.isConnected) return;
           // The player can render video without implementing its advertised
           // bridge. In that case let the viewer use its actual Play button.
-          overlay.classList.add('tv-provider-active');
-          activeMedia.tabIndex = 0;
+          enterVidSparkPlayer();
           if (transport?.status) transport.status.textContent =
-            'VidSpark did not respond. Click Play inside the video, or choose Servers for CineSrc.';
+            'VidSpark did not respond. Use its own Play button or return to Zorvi controls.';
         }, 3500);
       } else {
         embed.pending = embed.ready ? null : action;
@@ -1370,7 +1395,9 @@ let currentEpisode = 1;
     transport = null;
     overlay.querySelector('.tv-player-transport')?.remove();
     overlay.querySelector('.tv-quality-option')?.remove();
-    overlay.classList.remove('tv-provider-active', 'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
+    overlay.querySelector('#tvVidSparkReturn')?.remove();
+    overlay.classList.remove('tv-provider-active', 'tv-spark-native',
+      'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
     // The original source menu lives inside the otherwise-hidden browser toolbar.
     // Move it into the overlay so it remains visible to Fire TV remote users.
     const sourceMenu = overlay.querySelector('#zpv-source-menu');
@@ -1549,11 +1576,10 @@ let currentEpisode = 1;
       }, 15000);
       if (previewTvPlayers && provider === 'vidspark') {
         const usePlayer = control(footer, 'Use VidSpark native player controls', () => {
-          overlay.classList.add('tv-provider-active');
-          activeMedia.tabIndex = 0;
+          enterVidSparkPlayer();
           activeMedia.focus({ preventScroll:true });
           transport.status.textContent =
-            'Using VidSpark player controls. Press Back to return to Zorvi controls.';
+            'Using VidSpark player controls. Press Back or Zorvi Controls to return.';
         }, 'Use Player');
         usePlayer.id = 'tvVidSparkNativeControls';
       }

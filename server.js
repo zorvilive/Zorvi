@@ -341,7 +341,7 @@ if (!process.env.DATABASE_URL) {
     // spoken language. 'language' alone translates TMDB text; it does NOT filter
     // the film's original spoken language and does not prove a dub is available.
     const languageSortPreview = req.query.languageSort === '1' &&
-      /^zorvi\\.onrender\\.com(?::\\d+)?$/i.test(req.get('host') || '');
+      String(req.get('host') || '').toLowerCase().split(':')[0] === 'zorvi.onrender.com';
     const requestedAudio = String(req.query.contentLanguage || language).toLowerCase();
     const contentLanguage = validLanguages.has(requestedAudio) ? requestedAudio : language;
     const originalLanguageFilter = languageSortPreview ? { with_original_language: contentLanguage } : {};

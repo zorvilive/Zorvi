@@ -33,13 +33,16 @@ jobs:
         run: |
           node --check server.js
           node --check zorvi-staff-routes.js
+          node --check zorvi-guest-routes.js
+          node --check zorvi-playback-routes.js
+          node --check test/guest-playback.test.cjs
           node --check assets/zorvi-staff.js
           node --check assets/zorvi-player.js
           node --check assets/zorvi-announcement.js
           node --check test/staff-center.test.cjs
           npm run check
       - name: Test staff permissions, staging boundary, reports and schema
-        run: node --test test/staff-center.test.cjs
+        run: node --test test/staff-center.test.cjs test/guest-playback.test.cjs
       - name: Run existing admin security regression suite
         run: node --test test/security.test.cjs
       - name: Simulate Staff Center browser workflows and member inbox

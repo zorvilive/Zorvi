@@ -56,10 +56,10 @@ footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
   <link rel="stylesheet" href="/assets/zorvi-ambient-preview.css?v=web-live-rollout-20261122-1">
   <script src="/assets/zorvi-ambient-preview.js?v=web-live-rollout-20261122-1" defer></script>
 <script>
-  if (location.hostname === 'zorvi.onrender.com') {
+  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     document.addEventListener('DOMContentLoaded', () => {
       const preview = document.createElement('script');
-      preview.src = '/assets/zorvi-phone-preview.js?v=1';
+      preview.src = '/assets/zorvi-phone-preview.js?v=mobile-ui-release-20261122-1';
       document.head.append(preview);
     }, { once: true });
   }

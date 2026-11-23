@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
-  const phone = location.hostname === 'zorvi.onrender.com' && matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
+  const phone = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()) && matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
   function mount(){
     if (phone && phone.matches) {
       document.querySelector('body > .zambient-atmosphere')?.remove();

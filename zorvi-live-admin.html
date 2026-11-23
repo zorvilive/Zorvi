@@ -16,10 +16,10 @@
   <script src="/assets/zorvi-planet-preview.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-updates-preview.js?v=icons-v2-live-20261122-1" defer></script>
 <script>
-  if (location.hostname === 'zorvi.onrender.com') {
+  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     document.addEventListener('DOMContentLoaded', () => {
       const preview = document.createElement('script');
-      preview.src = '/assets/zorvi-phone-preview.js?v=1';
+      preview.src = '/assets/zorvi-phone-preview.js?v=mobile-ui-release-20261122-1';
       document.head.append(preview);
     }, { once: true });
   }

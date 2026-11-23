@@ -84,8 +84,12 @@ let currentEpisode = 1;
   // The Zorvi Fire TV app (1.4+) owns the remote's Back button and calls zorviTvBack(), so the
   // player must not add browser-history entries there. Silk and other browsers keep them.
   const inZorviApp = /\bZorviTV\//.test(navigator.userAgent);
-  // Expand the TV home catalogue on the test domain first; do not change live.
-  const expandedHomePreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  // The installed Fire TV APK loads /tv?app=firetv or identifies as ZorviTV.
+  // Enable multi-category browsing in the app; leave browser pages unchanged.
+  const tvHostname = location.hostname.toLowerCase();
+  const appView = inZorviApp || new URLSearchParams(location.search).get('app') === 'firetv';
+  const expandedTvHome = tvHostname === 'zorvi.onrender.com' ||
+    (['zorvi.live', 'www.zorvi.live'].includes(tvHostname) && appView);
   const catalog ={ trending: [], movies: [], series: [], regional: [], languageTitles: [],
     hindiCinema: [], anime: [], justReleased: [], curated: [] };
   let catalogRevision = 0;
@@ -523,7 +527,7 @@ let currentEpisode = 1;
       shelves.replaceChildren(shelf(movies ? 'Movies' : 'Series', catalog[view], status));
       return;
     }
-    if (expandedHomePreview) {
+    if (expandedTvHome) {
       const hindiChosen = preferences?.language === 'hi' || preferences?.region === 'IN';
       const curated = catalog.curated.filter(row => row.items.length &&
         (row.id !== 'hindi-cinema' || hindiChosen));
@@ -546,7 +550,7 @@ let currentEpisode = 1;
       shelves.replaceChildren(...(sections.length ? sections :
         [shelf('Explore Zorvi', [], status)]));
     } else {
-      // Keep the approved production TV homepage unchanged until reviewed.
+      // Preserve the existing browser TV homepage outside the installed app.
       shelves.replaceChildren(
         shelf('Popular for your region', catalog.regional, status),
         shelf('In your chosen language', catalog.languageTitles, status),
@@ -676,7 +680,7 @@ let currentEpisode = 1;
     void loadCatalog();
   });
   async function loadExpandedHome(revision) {
-    if (!expandedHomePreview) return;
+    if (!expandedTvHome) return;
     // The core TV catalogue is already visible. Optional editorial API calls
     // run independently, so one unavailable collection never hides other rows.
     const [collections, released, anime] = await Promise.allSettled([
@@ -730,7 +734,7 @@ let currentEpisode = 1;
   async function loadCatalog() {
     const revision = ++catalogRevision;
     // Do not show stale categories when the user switches language/region.
-    if (expandedHomePreview) {
+    if (expandedTvHome) {
       catalog.curated = [];
       catalog.justReleased = [];
       catalog.anime = [];
@@ -778,7 +782,7 @@ let currentEpisode = 1;
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search') renderView();
-    if (expandedHomePreview) void loadExpandedHome(revision);
+    if (expandedTvHome) void loadExpandedHome(revision);
   }
 
   function editSearch(value) {

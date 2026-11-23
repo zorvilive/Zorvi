@@ -44,7 +44,10 @@ function mockPage(pageHtml,url,script){
     } else if(path.startsWith('/api/staff/source-policy?')){
       body={blocks:[],allowed_providers:['cinesrc','stellar']};
     } else if(path.startsWith('/api/staff/playback?')){
-      body={providers:[{provider:'cinesrc',device:'fire_tv',attempts:5,confirmed_starts:3,provider_errors:1,reported_failures:1,retries:1}]};
+      body={reports:[{id:'66',media_type:'movie',media_id:'12345',media_kind:'Movie',media_title:'The Example Film',
+        reported_provider:'cinesrc',status:'new',description:'Blank screen on Fire TV',created_at:1795380000000}],
+        issues:[{media_type:'tv',media_id:'999',media_kind:'Anime',media_title:'Example Anime',
+          season:2,episode:4,provider:'vidlink',device:'fire_tv',viewer_reports:2,provider_errors:1,last_seen:1795380000000}]};
     } else if(path==='/api/staff/team/77/access'&&method==='PUT'){
       body={ok:true,id:'77',access:'admin',role:'support'};
     } else if(path==='/api/staff/audit'){
@@ -86,7 +89,10 @@ test('Staff UI boots, paints action metrics and navigates specialist queues',asy
     assert.match(w.document.getElementById('requestList').textContent,/Example series/);
     const playback=w.document.querySelector('[data-view="playback"]');playback.click();
     await wait(30);
-    assert.match(w.document.getElementById('playbackRows').textContent,/cinesrc/);
+    assert.match(w.document.getElementById('playbackReports').textContent,/The Example Film/);
+    assert.match(w.document.getElementById('playbackReports').textContent,/CineSrc/);
+    assert.match(w.document.getElementById('playbackRows').textContent,/Example Anime/);
+    assert.match(w.document.getElementById('playbackRows').textContent,/VidLink/);
     const team=w.document.querySelector('[data-view="team"]');team.click();
     await wait(30);
     assert.match(w.document.getElementById('teamList').textContent,/agent@example.test/);
@@ -155,6 +161,7 @@ test('Content manager can save an existing provider restriction without source c
     await wait(40);
     assert.equal(w.document.getElementById('sourcePolicyManager').hidden,false);
     w.document.getElementById('policyId').value='12345';
+    w.document.getElementById('policyProvider').value='cinesrc';
     w.document.getElementById('sourcePolicyForm').elements.reason.value='Verified the selected stream fails repeatedly';
     w.document.getElementById('sourcePolicyForm').dispatchEvent(
       new w.Event('submit',{bubbles:true,cancelable:true}));
@@ -198,5 +205,45 @@ test('Player-origin report attaches film, series and episode metadata',async()=>
     f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
     await wait(45);
     assert(calls.some(x=>x.path==='/api/staff/report'&&x.body?.media_id==='12345'&&x.body?.episode==='4'));
+  }finally{dom.window.close()}
+});
+
+test('Admins open a specific movie report and receive a preselected title, but no unverified new server',async()=>{
+  const {dom,w}=mockPage(html,'https://zorvi.live/staff',client);
+  try{
+    await wait(65);
+    w.document.querySelector('[data-view="playback"]').click();
+    await wait(45);
+    const buttons=w.document.querySelectorAll('#playbackReports .zsc-playback-actions button');
+    assert.equal(buttons.length,2);
+    buttons[0].click();
+    assert.equal(w.document.getElementById('policyId').value,'12345');
+    assert.equal(w.document.getElementById('policyType').value,'movie');
+    assert.equal(w.document.getElementById('policyProvider').value,'');
+    assert.match(w.document.getElementById('policySelection').textContent,/The Example Film/);
+    assert.match(w.document.getElementById('policySelection').textContent,/CineSrc/);
+    w.document.getElementById('setDefaultProvider').click();
+    await wait(20);
+    assert.match(w.document.getElementById('zscAlert').textContent,/Choose a server/);
+  }finally{dom.window.close()}
+});
+test('A player error identifies the anime, exact episode, and failing server',async()=>{
+  const {dom,w}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+  try{
+    await wait(65);
+    w.document.querySelector('[data-view="playback"]').click();
+    await wait(45);
+    const card=w.document.querySelector('#playbackRows .zsc-playback-card');
+    assert.match(card.textContent,/Example Anime/);
+    assert.match(card.textContent,/Season 2/);
+    assert.match(card.textContent,/VidLink/);
+    card.querySelector('button').click();
+    assert.equal(w.document.getElementById('policyId').value,'999');
+    assert.equal(w.document.getElementById('policySeason').value,'2');
+    assert.equal(w.document.getElementById('policyEpisode').value,'4');
+    w.document.getElementById('policyScope').value='series';
+    w.document.getElementById('policyScope').dispatchEvent(new w.Event('change'));
+    assert.equal(w.document.getElementById('policySeason').value,'0');
+    assert.equal(w.document.getElementById('policyEpisode').value,'0');
   }finally{dom.window.close()}
 });

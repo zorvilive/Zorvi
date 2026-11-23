@@ -331,7 +331,7 @@
   // A report started from the player carries the exact TMDB identity and episode,
   // allowing staff to repair the affected title without guessing which item it is.
   function reportPlaybackIssue() {
-    const match=/^(movie|tv)-([1-9]\\d{0,9})$/.exec(mediaId||'');
+    const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(mediaId||'');
     const params=new URLSearchParams({type:'playback'});
     if(match){
       params.set('media_type',match[1]);params.set('media_id',match[2]);

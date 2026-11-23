@@ -715,6 +715,18 @@ let currentEpisode = 1;
     if (uiLabel) uiLabel.textContent = 'Title and description language';
   }
   preferences = restorePreferences();
+  if (languageSortPreview) {
+    // The selected language now belongs to the whole Zorvi website. Retain
+    // the separately selected audio and region settings when switching UI.
+    try {
+      const selectedLanguage = localStorage.getItem('zorvi:site-language-v1');
+      if (localeOptions.some(([code]) => code === selectedLanguage)) {
+        preferences = { ...(preferences || {
+          audio:selectedLanguage, region:primaryRegion[selectedLanguage] || 'US'
+        }), language:selectedLanguage };
+      }
+    } catch {}
+  }
   window.zorviTvPreferences = () => preferences;
   if (preferences) document.documentElement.lang = preferences.language;
   window.ZorviTVLocale?.apply(preferences?.language || 'en');

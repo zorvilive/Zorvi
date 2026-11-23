@@ -1134,7 +1134,7 @@ let currentEpisode = 1;
     showControls();
     transport?.primary?.focus({ preventScroll: true });
   }
-  function useVidRiftPlayer() {
+  function useVidRiftPlayer(clickRequired = false) {
     // On some visits VidRift accepts only pause/get-state until a REAL
     // user gesture inside its cross-origin iframe. Parent postMessage
     // cannot manufacture that gesture. Let the viewer use its own controls.
@@ -1144,8 +1144,9 @@ let currentEpisode = 1;
       // A remote-only Fire TV user cannot reliably generate the provider's
       // mandatory pointer click inside a cross-origin frame. Do not advertise
       // the mouse fallback as a working Fire TV playback solution.
-      if (transport?.status) transport.status.textContent =
-        'VidRift requires a click inside its video. This source is not remote-ready. Switch to CineSrc.';
+      if (transport?.status) transport.status.textContent = clickRequired
+        ? 'VidRift requires a click inside its video. This source is not remote-ready. Switch to CineSrc.'
+        : 'VidRift has not confirmed playback. Wait or switch to CineSrc; no mouse is required for Zorvi.';
       showControls();
       overlay.querySelector('#tvServerButton')?.focus({ preventScroll:true });
       return;
@@ -1287,7 +1288,7 @@ let currentEpisode = 1;
       } else if (eventType === 'vidrift:command-error') {
         const reason = String(msg.reason || 'unknown').slice(0,80);
         if (reason === 'click-required') {
-          useVidRiftPlayer();
+          useVidRiftPlayer(true);
         } else {
           transport.status.textContent =
             'VidRift rejected the command (' + reason + '). Try its player controls or CineSrc.';

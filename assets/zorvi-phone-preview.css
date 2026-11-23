@@ -206,3 +206,30 @@ html.zphone {
 .zphone .zorvi-mobile-ready .zinstall .zinstall-close {min-height:44px;min-width:44px}
 .zphone .zresp-auth .auth-card {margin-block-start:20px}
 .zphone .zwlt-body:has(.zwlt-country-cover:not([hidden])) .zorvi-mobile-dock {visibility:hidden}
+/* Phone screens use a static atmosphere. The catalogue artwork carries the color. */
+html.zphone body:not(.zresp-tv) {background:var(--phone-bg)!important;background-attachment:scroll!important}
+html.zphone :is(.zambient-atmosphere,.zf-global-space,.zf-animated-sky,.zf-hero-atmosphere,
+  .galaxy-atmosphere,.galaxy-vignette,.zpv-top-edge,.zchristmas-snow,.pv-sky,.zpv-ambient) {display:none!important}
+html.zphone :is(.nebula,.zf-promo,.zf-event-countdown,.zpv-logo-brand,.zpv-wordmark,.zpv-brand-sparkle,
+  .season-feature,.zwlt-orbit,.zwlt-dot,.zl-hero-art,.zvu-panel,.zf-founder-brand,.zf-member-box,.zf-theme-option),
+html.zphone :is(.nebula,.zf-promo,.zpv-logo-brand,.season-feature,.zf-founder-brand,.zf-member-box,.zf-theme-option) *,
+html.zphone :is(.nebula,.zf-promo,.zpv-logo-brand,.season-feature,.zwlt-dot,.zf-founder-brand,.zpv-overlay)::before,
+html.zphone :is(.nebula,.zf-promo,.zpv-logo-brand,.season-feature,.zwlt-dot,.zf-founder-brand,.zpv-overlay)::after {
+  animation:none!important;will-change:auto!important;
+}
+html.zphone :is(.glass,.glass-panel,.topbar,.poster-badge,.zorvi-mobile-dock,.zvu-modal,.zpv-overlay,.zwlt-country-cover,.zpv-controls,.zpv-finder-strip),
+html.zphone dialog::backdrop {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.zphone body #rails > .rail {content-visibility:auto;contain-intrinsic-size:auto 250px}
+html.zphone .zorvi-browse-page #heroSection .hero-content {background:none}
+html.zphone .zorvi-browse-page .hero-shade {z-index:-1}
+.zphone #zpvTopEdge {display:none!important}
+.zphone .zresp-lists .zl-hero :is(.zl-kicker,.zl-eyebrow),.zphone .zl-section-heading .zl-kicker {display:none}
+.zphone .zl-hero {background:var(--phone-card);border:1px solid var(--phone-rule)}
+.zphone .zwlt-gate-eyebrow {letter-spacing:.075em}
+@media (prefers-reduced-motion:reduce) {
+  html.zphone *,html.zphone *::before,html.zphone *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+html.zphone.reduce-motion *,html.zphone.reduce-motion *::before,html.zphone.reduce-motion *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.zphone .zl-hero .zl-metric-note,.zphone .zl-section-heading .zl-eyebrow,.zphone .pv-install-hero .pv-eyebrow,
+.zphone #rails .poster-badge,.zphone .catalog-heading #catalogDesc {display:none}
+.zphone #heroSection .hero-eyebrow {text-transform:uppercase}

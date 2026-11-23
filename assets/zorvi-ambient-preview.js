@@ -4,7 +4,13 @@
 (() => {
   'use strict';
   if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
+  const phone = location.hostname === 'zorvi.onrender.com' && matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
   function mount(){
+    if (phone && phone.matches) {
+      document.querySelector('body > .zambient-atmosphere')?.remove();
+      document.documentElement.classList.remove('zambient-on');
+      return;
+    }
     const body=document.body;
     if(!body || body.classList.contains('zresp-tv') ||
       body.classList.contains('tv-playing') ||
@@ -51,6 +57,7 @@
     body.append(host);
     document.documentElement.classList.add('zambient-on');
   }
+  if (phone) phone.addEventListener('change', mount);
   if(document.readyState==='loading')
     document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();

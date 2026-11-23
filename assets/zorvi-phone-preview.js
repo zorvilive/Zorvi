@@ -65,7 +65,7 @@
       styles = document.createElement('link');
       styles.rel = 'stylesheet';
       styles.media = phone.media;
-      styles.href = '/assets/zorvi-phone-preview.css?v=1';
+      styles.href = '/assets/zorvi-phone-preview.css?v=2';
       document.head.append(styles);
     }
     root.classList.add('zphone');
@@ -117,6 +117,10 @@
     setCopy('#zorviWelcomeTitle', 'Welcome to Zorvi');
     setCopy('.zorvi-welcome-desc', 'Sign in to save titles and unlock premium servers, or keep browsing as a guest.');
     setCopy('.zl-hero-copy h1', 'Shared watchlists');
+    setCopy('.zl-hero-copy > p', 'Collect films and shows in a list you can share with friends.');
+    setCopy('#zlInspirationTitle', 'Browse playlists');
+    setCopy('.pv-install-hero h1', 'Get the Zorvi app');
+    setCopy('.pv-install-hero > p', 'Choose your device for installation steps.');
     setCopy('.social-hero h1', 'Friends & watch parties');
     setCopy('#zwltAuthTitle', 'Sign in to Live TV');
     setCopy('.zwlt-hero h1', 'Live TV');

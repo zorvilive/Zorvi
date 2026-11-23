@@ -26,6 +26,8 @@
   // One identical, self-contained version of the approved Profile planet
   // for all pages. Page styles cannot alter this SVG's internal orbit.
   const PLANET_URL='/assets/zorvi-profile-planet.svg?v=profile-identical-20261122-1';
+  const phone = location.hostname === 'zorvi.onrender.com' && matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
+  const planetSource = () => phone && phone.matches ? '/assets/zorvi-phone-planet.svg' : PLANET_URL;
   const findLogo=()=>document.querySelector(logoSelectors.join(','));
   function ensurePlanet(logo){
     if(!logo || logo.classList.contains('zf-founder-brand') ||
@@ -35,13 +37,15 @@
       logo.querySelector(':scope > .zpv-wordmark > .zpv-brand-sparkle') &&
       logo.children.length===2;
     if(ready){
+      const image = logo.querySelector('img.zpv-planet');
+      if (image.getAttribute('src') !== planetSource()) image.src = planetSource();
       if(!logo.classList.contains('zpv-logo-brand'))
         logo.classList.add('zpv-logo-brand');
       return;
     }
     const planet=document.createElement('img');
     planet.className='zpv-planet';
-    planet.setAttribute('src',PLANET_URL);
+    planet.setAttribute('src',planetSource());
     planet.setAttribute('alt','');
     planet.setAttribute('aria-hidden','true');
     planet.setAttribute('draggable','false');
@@ -99,6 +103,7 @@
     edge.style.backgroundRepeat=computed.backgroundRepeat;
   }
   function boot(){
+    if (phone) phone.addEventListener('change', sync);
     if (!document.querySelector('link[href*="family=Outfit"]')) {
       const fontLink=document.createElement('link');
       fontLink.rel='stylesheet';

@@ -42,8 +42,8 @@ if (!process.env.DATABASE_URL) {
   const stripeTips = require('./zorvi-stripe-routes');
   stripeTips.mountWebhook(app, express, query);
   app.use(express.json({ limit: '12kb' }));
-  // Metadata localization on the staging hostname only. Requests carry an
-  // explicit UI locale, so unrelated/public/API clients remain unchanged.
+  // Localize catalog metadata only when a supported Zorvi hostname requests
+  // a valid UI locale; unrelated clients and API calls remain unchanged.
   const uiLanguages = Object.freeze({
     en:'en-US', es:'es-ES', fr:'fr-FR', de:'de-DE', it:'it-IT',
     pt:'pt-BR', hi:'hi-IN', ja:'ja-JP', ko:'ko-KR', ar:'ar-SA',
@@ -51,10 +51,11 @@ if (!process.env.DATABASE_URL) {
   });
   const uiLanguageContext = new AsyncLocalStorage();
   app.use((req, res, next) => {
-    const preview = String(req.get('host') || '').toLowerCase().split(':')[0] === 'zorvi.onrender.com';
+    const domain = String(req.get('host') || '').toLowerCase().split(':')[0];
+    const allowed = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(domain);
     const chosen = String(req.query?.ui_language || '');
     const region = Object.values(uiLanguages).includes(chosen) ? chosen : null;
-    if (preview && req.method === 'GET' && region && req.path.startsWith('/api/')) {
+    if (allowed && req.method === 'GET' && region && req.path.startsWith('/api/')) {
       return uiLanguageContext.run(region, next);
     }
     next();
@@ -174,6 +175,9 @@ if (!process.env.DATABASE_URL) {
     await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS appearance JSONB NOT NULL DEFAULT '{}'::jsonb`);
     // NULL means the member has never chosen a site language; guests use their local preference.
     await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS ui_language TEXT DEFAULT NULL`);
+    // Default false means every existing account is exempt from the new
+    // language welcome dialog, even if they sign in from another device.
+    await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS ui_language_onboarding BOOLEAN NOT NULL DEFAULT FALSE`);
     await query(`ALTER TABLE zorvi_profile_settings ADD COLUMN IF NOT EXISTS founder_theme_enabled BOOLEAN NOT NULL DEFAULT FALSE`);
     // Preserve an explicit theme choice separately from the old false-by-default value.
     // Existing and newly registered eligible members default to Founder mode on preview.
@@ -290,6 +294,15 @@ if (!process.env.DATABASE_URL) {
     if (!await createSession(req, res, row.id, hash)) {
       return res.status(401).json({ error: 'Please sign in again.' });
     }
+    // Only accounts created after this rollout receive the one-time language
+    // welcome flow. Existing accounts never have this flag retroactively set.
+    try {
+      await query(`INSERT INTO zorvi_profile_settings(user_id,ui_language_onboarding)
+        VALUES($1,TRUE) ON CONFLICT (user_id) DO UPDATE
+        SET ui_language_onboarding=TRUE`, [row.id]);
+    } catch (error) {
+      console.error('Language welcome flag could not be saved:', error.message);
+    }
     try { await guestPresence.mergeGuest(req, res, row.id); }
     catch (error) { console.error('Guest conversion retryable:', error.message); }
     res.status(201).json({ user: { id: Number(row.id), email: normalized } });
@@ -360,8 +373,9 @@ if (!process.env.DATABASE_URL) {
     // Preview-only: give TV users titles originally produced in their chosen
     // spoken language. 'language' alone translates TMDB text; it does NOT filter
     // the film's original spoken language and does not prove a dub is available.
+    const domain = String(req.get('host') || '').toLowerCase().split(':')[0];
     const languageSortPreview = req.query.languageSort === '1' &&
-      String(req.get('host') || '').toLowerCase().split(':')[0] === 'zorvi.onrender.com';
+      ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(domain);
     const requestedAudio = String(req.query.contentLanguage || language).toLowerCase();
     const contentLanguage = validLanguages.has(requestedAudio) ? requestedAudio : language;
     const originalLanguageFilter = languageSortPreview ? { with_original_language: contentLanguage } : {};
@@ -486,22 +500,27 @@ if (!process.env.DATABASE_URL) {
   // Shared website, mobile and TV language preference. This is separate from
   // the original audio language and does not change media playback settings.
   app.get('/api/profile/language', requireUser, asyncHandler(async (req, res) => {
-    const result = await query('SELECT ui_language FROM zorvi_profile_settings WHERE user_id=$1', [req.user.id]);
+    const result = await query('SELECT ui_language,ui_language_onboarding FROM zorvi_profile_settings WHERE user_id=$1', [req.user.id]);
     const value = result.rows[0]?.ui_language;
+    const language = Object.hasOwn(uiLanguages, value) ? value : null;
     res.set('Cache-Control', 'private, no-store').json({
-      language: Object.hasOwn(uiLanguages, value) ? value : null
+      language,
+      shouldPrompt: Boolean(result.rows[0]?.ui_language_onboarding) && !language
     });
   }));
   app.put('/api/profile/language', requireUser, limit('site-language-write', 25, 60000), asyncHandler(async (req, res) => {
-    const preview = String(req.get('host') || '').toLowerCase().split(':')[0] === 'zorvi.onrender.com';
-    if (!preview) return res.status(404).json({ error: 'Not found' });
+    const domain = String(req.get('host') || '').toLowerCase().split(':')[0];
+    if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(domain)) {
+      return res.status(404).json({ error: 'Not found' });
+    }
     const body = req.body;
     if (!body || Object.keys(body).length !== 1 ||
         typeof body.language !== 'string' || !Object.hasOwn(uiLanguages, body.language)) {
       return res.status(400).json({ error: 'Unsupported site language' });
     }
-    await query(`INSERT INTO zorvi_profile_settings(user_id,ui_language) VALUES($1,$2)
-      ON CONFLICT(user_id) DO UPDATE SET ui_language=EXCLUDED.ui_language`, [req.user.id, body.language]);
+    await query(`INSERT INTO zorvi_profile_settings(user_id,ui_language,ui_language_onboarding)
+      VALUES($1,$2,FALSE) ON CONFLICT(user_id) DO UPDATE
+      SET ui_language=EXCLUDED.ui_language,ui_language_onboarding=FALSE`, [req.user.id, body.language]);
     res.set('Cache-Control', 'private, no-store').json({ language: body.language });
   }));
   // Read/write a bounded, signed-in appearance preset. The browser never stores an API key.

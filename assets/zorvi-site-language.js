@@ -175,52 +175,137 @@
     card.append(title,label,select,desc);
     pane.insertBefore(card,pane.firstChild);
   }
+
   function mountSelector() {
-    if(document.getElementById('zSiteLangButton')||document.documentElement.classList.contains('zorvi-tv'))return;
+    if(document.getElementById('zSiteLangButton'))return;
+    const onTV=document.documentElement.classList.contains('zorvi-tv');
     const style=document.createElement('style');
     style.textContent=`
-      .zlang-control{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:1550;font-family:'DM Sans',system-ui,sans-serif;color:#f7edff}
-      .zlang-trigger{display:flex;align-items:center;gap:8px;min-width:66px;min-height:38px;padding:8px 12px;border-radius:999px;background:rgba(26,18,43,.95);border:1px solid rgba(217,183,255,.45);color:#f4e5ff;box-shadow:0 8px 32px rgba(0,0,0,.42);cursor:pointer;font:700 12px/1.2 'DM Sans',system-ui,sans-serif}
-      .zlang-trigger:hover,.zlang-trigger:focus-visible{border-color:#ebd1ff;outline:2px solid #ac74ea;outline-offset:2px}
-      .zlang-trigger svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
-      .zlang-panel{position:absolute;left:0;bottom:48px;width:min(306px,calc(100vw - 32px));padding:18px;border:1px solid rgba(215,188,255,.4);border-radius:17px;background:#171223;box-shadow:0 24px 65px rgba(0,0,0,.68)}
+      .zlang-control{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:2147483600;font-family:'DM Sans',system-ui,sans-serif;color:#f7edff}
+      .zlang-trigger{display:flex;align-items:center;gap:9px;min-height:44px;padding:9px 14px;border-radius:999px;background:#241632;border:1px solid #c0a0df;color:#f4e5ff;box-shadow:0 9px 30px rgba(0,0,0,.6);cursor:pointer;font:700 13px/1.2 'DM Sans',system-ui,sans-serif}
+      .zlang-trigger:hover,.zlang-trigger:focus-visible{border-color:#fff;outline:2px solid #c9a2ff;outline-offset:2px}
+      .zlang-trigger svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
+      .zlang-code{padding:3px 5px;border-radius:5px;background:rgba(195,151,250,.22);font-weight:800}
+      .zlang-panel{position:absolute;left:0;bottom:54px;width:min(332px,calc(100vw - 26px));padding:18px;border:1px solid rgba(215,188,255,.5);border-radius:18px;background:linear-gradient(160deg,#251b35,#141021);box-shadow:0 24px 65px rgba(0,0,0,.76)}
       .zlang-panel[hidden]{display:none!important}
       .zlang-panel label{display:block;font-size:14px;font-weight:700;margin-bottom:10px;color:#f6edff}
-      .zlang-panel select{width:100%;min-height:45px;border:1px solid #b08bd1;background:#30213f;border-radius:10px;color:#fff;padding:9px 13px;font-size:14px}
-      .zlang-panel select:focus-visible{outline:2px solid #edc9ff;outline-offset:2px}
-      .zlang-panel p{font-size:12px;line-height:1.55;color:#cebbda;margin:10px 0 0}
-      @media(max-width:750px){.zlang-control{bottom:calc(80px + env(safe-area-inset-bottom))}.zlang-trigger{min-height:37px}}
-      @media(prefers-reduced-motion:reduce){.zlang-control *{transition:none!important}}
+      .zlang-panel select,.zlang-welcome select{width:100%;min-height:48px;border:1px solid #bb94dc;background:#30213f;border-radius:10px;color:#fff;padding:9px 13px;font:600 15px 'DM Sans',system-ui,sans-serif}
+      .zlang-panel :is(select,button):focus-visible,.zlang-welcome :is(select,button):focus-visible{outline:2px solid #edc9ff;outline-offset:3px}
+      .zlang-panel p{font-size:12px;line-height:1.55;color:#cebbda;margin:11px 0}
+      .zlang-confirm,.zlang-welcome .zlang-primary{display:block;min-height:42px;width:100%;margin-top:13px;padding:10px 16px;border:1px solid #d7b6ff;border-radius:11px;background:#a877e4;color:#180a2d;font-weight:800;cursor:pointer}
+      .zlang-control.zlang-tv{position:relative;left:auto;bottom:auto;margin-left:5px;z-index:2147483600}
+      .zlang-tv .zlang-panel{left:auto;right:0;bottom:auto;top:56px}
+      .zlang-welcome-backdrop{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:2147483644;background:rgba(4,3,12,.82);backdrop-filter:blur(11px)}
+      .zlang-welcome-backdrop[hidden]{display:none!important}
+      .zlang-welcome{box-sizing:border-box;width:min(490px,100%);border:1px solid rgba(222,187,255,.55);border-radius:25px;padding:30px;background:radial-gradient(circle at 100% 0%,rgba(129,64,196,.3),transparent 52%),linear-gradient(155deg,#231932,#120e1e);color:#fff;box-shadow:0 30px 90px rgba(0,0,0,.75);font-family:'DM Sans',system-ui,sans-serif}
+      .zlang-welcome .zlang-eyebrow{color:#ddb9ff;font-weight:800;letter-spacing:.18em;font-size:11px;margin:0 0 18px}
+      .zlang-welcome h2{font:800 clamp(24px,5vw,32px)/1.16 'Outfit',system-ui,sans-serif;margin:0 0 10px}
+      .zlang-welcome p{color:#d4c4e6;font-size:14px;line-height:1.55;margin:0 0 20px}
+      .zlang-welcome label{display:block;font-weight:700;font-size:13px;margin-bottom:9px}
+      .zlang-welcome .zlang-secondary{display:block;width:100%;min-height:40px;padding:9px 12px;margin-top:8px;border:0;background:transparent;color:#d9c6ed;font:650 13px 'DM Sans',system-ui,sans-serif;cursor:pointer}
+      @media(max-width:750px){.zlang-control{bottom:calc(83px + env(safe-area-inset-bottom))}.zlang-welcome{padding:24px}.zlang-trigger{min-height:43px}}
+      @media(prefers-reduced-motion:reduce){.zlang-control *,.zlang-welcome *{transition:none!important}}
     `;
     document.head.append(style);
-    const wrapper=document.createElement('div');wrapper.className='zlang-control';wrapper.setAttribute('data-i18n-skip','');
-    const trigger=document.createElement('button');trigger.className='zlang-trigger';trigger.id='zSiteLangButton';
-    trigger.type='button';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');
-    trigger.setAttribute('aria-label','Site language');
-    trigger.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 4 3 14 0 18M12 3c-3 4-3 14 0 18"/></svg><span class="zlang-code"></span>';
+    const wrapper=document.createElement('div');
+    wrapper.className='zlang-control'+(onTV?' zlang-tv':'');
+    wrapper.setAttribute('data-i18n-skip','');
+    const trigger=document.createElement('button');
+    trigger.className='zlang-trigger';
+    trigger.id='zSiteLangButton';
+    trigger.type='button';
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.setAttribute('aria-expanded','false');
+    trigger.setAttribute('aria-label','Change site language');
+    trigger.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 4 3 14 0 18M12 3c-3 4-3 14 0 18"/></svg><span class="zlang-label">Language</span><span class="zlang-code"></span>';
     trigger.querySelector('.zlang-code').textContent=byCode[current][2];
-    const panel=document.createElement('div');panel.className='zlang-panel';panel.hidden=true;panel.setAttribute('role','dialog');
-    panel.setAttribute('aria-label','Site language');
-    const title=document.createElement('label');title.htmlFor='zSiteLangSelect';title.textContent='Site language';
-    const select=document.createElement('select');select.id='zSiteLangSelect';
+    const panel=document.createElement('div');
+    panel.className='zlang-panel';
+    panel.hidden=true;
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-label','Change site language');
+    const title=document.createElement('label');
+    title.htmlFor='zSiteLangSelect';
+    title.textContent='Choose your language';
+    const select=document.createElement('select');
+    select.id='zSiteLangSelect';
     for(const [code,native] of options)select.append(new Option(native,code));
     select.value=current;
-    const caption=document.createElement('p');caption.textContent='Your choice changes Zorvi on this device and is saved to your account when signed in.';
-    panel.append(title,select,caption);
-    wrapper.append(trigger,panel);document.body.append(wrapper);
+    const caption=document.createElement('p');
+    caption.textContent='Your choice is saved to this device and your account when signed in. You can change it again anytime.';
+    const confirm=document.createElement('button');
+    confirm.type='button';
+    confirm.className='zlang-confirm';
+    confirm.textContent='Apply language';
+    panel.append(title,select,caption,confirm);
+    wrapper.append(trigger,panel);
+    const dest=onTV?document.querySelector('.tv-tools'):null;
+    (dest||document.body).append(wrapper);
     const close=()=>{panel.hidden=true;trigger.setAttribute('aria-expanded','false');};
-    trigger.addEventListener('click',()=>{panel.hidden=!panel.hidden;trigger.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)select.focus();});
-    select.addEventListener('change',()=>{
-      const code=select.value;
-      apply(code,{save:true,refresh:true});
-      close();
-    });
+    const open=()=>{panel.hidden=false;trigger.setAttribute('aria-expanded','true');select.focus({preventScroll:true});};
+    trigger.addEventListener('click',()=>{if(panel.hidden)open();else close();});
+    confirm.addEventListener('click',()=>{apply(select.value,{save:true,refresh:true});close();});
     document.addEventListener('pointerdown',event=>{if(!wrapper.contains(event.target))close();});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){event.preventDefault();close();trigger.focus();}});
-    wrapper.querySelector('label').textContent=translation('Site language');
-    caption.textContent=current==='fr'
-      ? 'Votre choix est conservé sur cet appareil et synchronisé avec votre compte si vous êtes connecté.'
-      : 'Your choice is saved on this device and on your account when signed in.';
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!panel.hidden){event.preventDefault();close();trigger.focus({preventScroll:true});}
+    });
+    // The TV has an existing dedicated language settings modal. Keep it
+    // available in addition to this clearly labelled control.
+  }
+  function showWelcomeLanguage() {
+    // TV onboarding already has its own remote-friendly language dialog.
+    if(document.documentElement.classList.contains('zorvi-tv'))return;
+    if(document.getElementById('zLangWelcome'))return;
+    const backdrop=document.createElement('div');
+    backdrop.className='zlang-welcome-backdrop';
+    backdrop.id='zLangWelcome';
+    backdrop.setAttribute('data-i18n-skip','');
+    const dialog=document.createElement('section');
+    dialog.className='zlang-welcome';
+    dialog.setAttribute('role','dialog');
+    dialog.setAttribute('aria-modal','true');
+    dialog.setAttribute('aria-labelledby','zLangWelcomeTitle');
+    const eyebrow=document.createElement('p');
+    eyebrow.className='zlang-eyebrow';
+    eyebrow.textContent='ZORVI · PERSONALIZE';
+    const heading=document.createElement('h2');
+    heading.id='zLangWelcomeTitle';
+    heading.textContent='Choose your language';
+    const caption=document.createElement('p');
+    caption.textContent='Select the language you want Zorvi to use. English is selected by default, and you can change this anytime.';
+    const label=document.createElement('label');
+    label.htmlFor='zLangWelcomeSelect';
+    label.textContent='Website language';
+    const select=document.createElement('select');
+    select.id='zLangWelcomeSelect';
+    for(const [code,native] of options)select.append(new Option(native,code));
+    select.value='en';
+    const confirm=document.createElement('button');
+    confirm.type='button';
+    confirm.className='zlang-primary';
+    confirm.textContent='Use selected language';
+    const english=document.createElement('button');
+    english.type='button';
+    english.className='zlang-secondary';
+    english.textContent='Continue in English';
+    const choose=code=>{
+      backdrop.remove();
+      apply(code,{save:true,refresh:code!=='en'});
+    };
+    confirm.addEventListener('click',()=>choose(select.value));
+    english.addEventListener('click',()=>choose('en'));
+    dialog.append(eyebrow,heading,caption,label,select,confirm,english);
+    backdrop.append(dialog);
+    document.body.append(backdrop);
+    requestAnimationFrame(()=>select.focus({preventScroll:true}));
+    // Prevent typing/navigation from leaking into the underlying site.
+    backdrop.addEventListener('keydown',event=>{
+      if(event.key!=='Tab')return;
+      const focusables=[select,confirm,english];
+      const i=focusables.indexOf(document.activeElement);
+      if(event.shiftKey && i===0){event.preventDefault();english.focus();}
+      else if(!event.shiftKey && i===2){event.preventDefault();select.focus();}
+    });
   }
   async function hydrateAccount() {
     try {

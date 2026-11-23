@@ -20,6 +20,8 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 .thread{display:grid;gap:9px;margin:15px 0}.message{padding:12px;border:1px solid #b3a2d33c;border-radius:10px;background:#29243a}.message.staff{background:#1f364064;border-color:#71bcb66e}.message strong{font-size:11px}.message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:4px 0}.note{margin-top:18px;padding:14px;border:1px solid #a99a6d54;background:#554b2b25;border-radius:10px;color:#d8cbb0;font-size:11px}
 .title-results{display:grid;gap:6px}.title-results button{display:block;width:100%;text-align:left;background:#292343;color:#efe5ff;border:1px solid #a691d36c;box-shadow:none}
 .title-results button:hover{background:#403360}
+.episode-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.episode-fields label{min-width:0}
+@media(max-width:450px){.episode-fields{grid-template-columns:1fr}}
 [hidden]{display:none!important}:focus-visible{outline:2px solid #8be7dd;outline-offset:3px}
 @media(max-width:780px){.two{grid-template-columns:1fr}.hero,.panel{padding:20px 17px}}
 </style>
@@ -40,7 +42,10 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
 <div id="reportMediaResults" class="title-results" role="status" aria-live="polite"></div>
 <div class="status" id="linkedMedia" hidden></div>
 <input type="hidden" name="media_type" value=""><input type="hidden" name="media_id" value="">
-<input type="hidden" name="season" value="0"><input type="hidden" name="episode" value="0">
+<div id="reportEpisodeFields" class="episode-fields" hidden>
+ <label>Season (optional)<input name="season" type="number" min="0" max="999" value="0" inputmode="numeric"></label>
+ <label>Episode (optional)<input name="episode" type="number" min="0" max="999" value="0" inputmode="numeric"></label>
+</div>
 <input type="hidden" name="media_title" value="">
 <label>Which server was having the issue? (optional)<select name="reported_provider">
   <option value="">I’m not sure</option>
@@ -89,6 +94,7 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
     const suggested=(params.get('title')||'').trim().slice(0,160);
     if(suggested.length>=3)form.elements.title.value=suggested;
     form.elements.type.value='playback';
+    $('reportEpisodeFields').hidden=rawType!=='tv';
     $('linkedMedia').textContent='Selected title: '+(chosenName||(rawType==='movie'?'Movie':'Series'))+
       (nSeason?' · Season '+nSeason+', Episode '+nEpisode:'')+
       (provider?' · Server: '+form.elements.reported_provider.selectedOptions[0].textContent:'');
@@ -101,7 +107,7 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
     const host=$('reportMediaResults');host.replaceChildren();
     for(const key of ['media_type','media_id','media_title'])form.elements[key].value='';
     form.elements.season.value='0';form.elements.episode.value='0';
-    $('linkedMedia').hidden=true;
+    $('linkedMedia').hidden=true;$('reportEpisodeFields').hidden=true;
     clearTimeout(searchTimer);const seq=++searchSeq;
     if(term.length<3)return;
     searchTimer=setTimeout(async()=>{
@@ -118,6 +124,7 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
           b.type='button';b.addEventListener('click',()=>{
             form.elements.media_type.value=kind;form.elements.media_id.value=String(media.id);
             form.elements.media_title.value=label;
+            $('reportEpisodeFields').hidden=kind!=='tv';
             $('reportMediaSearch').value=label;
             $('linkedMedia').textContent='Selected: '+label+' · '+(kind==='movie'?'Film':'Series');
             $('linkedMedia').hidden=false;host.replaceChildren();
@@ -164,6 +171,8 @@ button{font:800 12px 'DM Sans',sans-serif;cursor:pointer;background:linear-gradi
   $('reportForm').addEventListener('submit',async event=>{
     event.preventDefault();
     const form=event.currentTarget;if(!form.reportValidity())return;
+    const hasTv=form.elements.media_type.value==='tv',a=Number(form.elements.season.value||0),b=Number(form.elements.episode.value||0);
+    if(hasTv&&((a===0)!==(b===0))){say('For a specific episode, enter both season and episode, or leave both as 0 for the entire series.',true);return;}
     const btn=form.querySelector('button');btn.disabled=true;
     try{const r=await api('/api/staff/report','POST',Object.fromEntries(new FormData(form)));
       say('Report #'+r.reference+' sent. Staff can now review and reply.');form.reset();await load();await openReport(r.reference)}

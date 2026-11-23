@@ -863,9 +863,12 @@ let currentEpisode = 1;
       // Native Fire TV Back returns from a provider's iframe to Zorvi's own controls.
       if (overlay.classList.contains('tv-provider-active') ||
           (embed && !embed.commandable && document.activeElement === activeMedia)) {
-        overlay.classList.remove('tv-provider-active');
-        showControls();
-        transport?.primary?.focus({ preventScroll: true });
+        if (overlay.classList.contains('tv-vidrift-interactive')) leaveVidRiftPlayer();
+        else {
+          overlay.classList.remove('tv-provider-active');
+          showControls();
+          transport?.primary?.focus({ preventScroll: true });
+        }
         return true;
       }
       const menu = overlay.querySelector('#zpv-source-menu');
@@ -1125,6 +1128,33 @@ let currentEpisode = 1;
     if (resume.time < position.duration - 60) seekTo(resume.time);
   }
 
+  function leaveVidRiftPlayer() {
+    overlay?.classList.remove('tv-provider-active', 'tv-vidrift-interactive');
+    overlay?.querySelector('#tvVidRiftReturn')?.remove();
+    showControls();
+    transport?.primary?.focus({ preventScroll: true });
+  }
+  function useVidRiftPlayer() {
+    // On some visits VidRift accepts only pause/get-state until a REAL
+    // user gesture inside its cross-origin iframe. Parent postMessage
+    // cannot manufacture that gesture. Let the viewer use its own controls.
+    if (!vidriftPreview || embed?.provider !== 'vidrift' ||
+        !overlay?.isConnected || !activeMedia?.isConnected) return;
+    overlay.classList.add('tv-provider-active', 'tv-vidrift-interactive');
+    overlay.classList.remove('tv-controls-hidden');
+    overlay.querySelector('.zpv-finder-strip')?.remove();
+    activeMedia.tabIndex = 0;
+    if (!overlay.querySelector('#tvVidRiftReturn')) {
+      const returnButton = element('button', 'tv-vidrift-return', '← Zorvi Controls');
+      returnButton.type = 'button';
+      returnButton.id = 'tvVidRiftReturn';
+      returnButton.addEventListener('click', leaveVidRiftPlayer);
+      overlay.append(returnButton);
+    }
+    if (transport?.status) transport.status.textContent =
+      'Press Play inside the VidRift video. Zorvi cannot make the required first click for you.';
+    activeMedia.focus({ preventScroll: true });
+  }
   function mediaAction(action) {
     if (!activeMedia?.isConnected || !['play', 'pause', 'toggle', 'rewind', 'forward'].includes(action)) return false;
     showControls();
@@ -1140,8 +1170,14 @@ let currentEpisode = 1;
       }
       sendEmbed('getState');
       if (transport?.status && !embed.playing)
-        transport.status.textContent =
-          'VidRift command sent. Waiting for player confirmation; choose Use Player if a click is required.';
+        transport.status.textContent = 'VidRift Play requested. Waiting for a response from the video…';
+      if (action !== 'rewind' && action !== 'forward' && !embed.playing) {
+        const current = embed;
+        setTimeout(() => {
+          if (embed === current && !current.playing && activeMedia?.isConnected)
+            useVidRiftPlayer();
+        }, 1300);
+      }
       return true;
     }
     if (action === 'rewind' || action === 'forward') {
@@ -1240,9 +1276,12 @@ let currentEpisode = 1;
         syncPlayState();
       } else if (eventType === 'vidrift:command-error') {
         const reason = String(msg.reason || 'unknown').slice(0,80);
-        transport.status.textContent = reason === 'click-required'
-          ? 'VidRift requires a click inside its player. Select Use Player.'
-          : 'VidRift rejected the command (' + reason + '). Try Use Player or CineSrc.';
+        if (reason === 'click-required') {
+          useVidRiftPlayer();
+        } else {
+          transport.status.textContent =
+            'VidRift rejected the command (' + reason + '). Try its player controls or CineSrc.';
+        }
       } else if (eventType === 'vidrift:exit') {
         overlay.querySelector('.zpv-utilities button')?.click();
         return;
@@ -1365,7 +1404,9 @@ let currentEpisode = 1;
     transport = null;
     overlay.querySelector('.tv-player-transport')?.remove();
     overlay.querySelector('.tv-quality-option')?.remove();
-    overlay.classList.remove('tv-provider-active', 'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
+    overlay.querySelector('#tvVidRiftReturn')?.remove();
+    overlay.classList.remove('tv-provider-active', 'tv-vidrift-interactive',
+      'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
     // The original source menu lives inside the otherwise-hidden browser toolbar.
     // Move it into the overlay so it remains visible to Fire TV remote users.
     const sourceMenu = overlay.querySelector('#zpv-source-menu');
@@ -1540,12 +1581,8 @@ let currentEpisode = 1;
         }
       }, 15000);
       if (provider === 'vidrift' && vidriftPreview) {
-        const useProvider = control(footer, 'Interact with VidRift player directly', () => {
-          overlay.classList.add('tv-provider-active');
-          activeMedia.tabIndex = 0;
-          activeMedia.focus({preventScroll:true});
-          transport.status.textContent = 'Using VidRift controls. Press Back to return to Zorvi controls.';
-        }, 'Use Player');
+        const useProvider = control(footer, 'Interact with VidRift player directly',
+          useVidRiftPlayer, 'Use Player');
         useProvider.id='tvVidRiftPlayer';
       }
       if (commandable && overlay.querySelector('[data-episode=episode]')) {

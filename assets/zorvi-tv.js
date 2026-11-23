@@ -7,13 +7,10 @@ let currentEpisode = 1;
 
 (() => {
   const embedOrigin = 'https://cinesrc.st';
-  // CineSrc is the only production TV command adapter. The VidRift adapter
-  // is opt-in exclusively on zorvi.onrender.com/tv.
+  // The Fire TV remote controls (Play/Pause/Seek) currently have a verified
+  // command adapter only for CineSrc. Other iframe players may expose events
+  // or their own controls, but cannot be driven from the Zorvi remote bar.
   const commandableOrigin = 'https://cinesrc.st';
-  const vidriftOrigin = 'https://embed.vidrift.net';
-  const vidriftPreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
-  const providerAtOrigin = origin => origin === embedOrigin ? 'cinesrc'
-    : vidriftPreview && origin === vidriftOrigin ? 'vidrift' : '';
   const defaultOrder = ['cinesrc'];
   const preferredKey = 'zorvi:tv:preferred-provider-v1';
   function preferredProvider() {
@@ -44,16 +41,14 @@ let currentEpisode = 1;
       if (!source || typeof source !== 'object') return false;
       // Native HTML5 players expose Zorvi's playback controls directly.
       if (source.kind === 'mp4' || source.kind === 'webm') return true;
-      if (source.kind !== 'iframe') return false;
-      try {
-        const provider = providerAtOrigin(new URL(source.url).origin);
-        return Boolean(provider && provider === source.provider);
-      } catch { return false; }
+      if (source.kind !== 'iframe' || source.provider !== 'cinesrc') return false;
+      try { return new URL(source.url).origin === commandableOrigin; }
+      catch { return false; }
     },
     rank(source) {
-      // CineSrc must remain first. VidRift is a user-selected preview trial.
-      return source.provider === 'cinesrc' ? 0
-        : vidriftPreview && source.provider === 'vidrift' ? 1 : 2;
+      // The selected CineSrc player must remain first when a TV has stored
+      // historical success records for unsupported external providers.
+      return source.provider === 'cinesrc' ? 0 : 1;
     },
     recordSource,
     preferredProvider,
@@ -863,12 +858,9 @@ let currentEpisode = 1;
       // Native Fire TV Back returns from a provider's iframe to Zorvi's own controls.
       if (overlay.classList.contains('tv-provider-active') ||
           (embed && !embed.commandable && document.activeElement === activeMedia)) {
-        if (overlay.classList.contains('tv-vidrift-interactive')) leaveVidRiftPlayer();
-        else {
-          overlay.classList.remove('tv-provider-active');
-          showControls();
-          transport?.primary?.focus({ preventScroll: true });
-        }
+        overlay.classList.remove('tv-provider-active');
+        showControls();
+        transport?.primary?.focus({ preventScroll: true });
         return true;
       }
       const menu = overlay.querySelector('#zpv-source-menu');
@@ -1025,21 +1017,7 @@ let currentEpisode = 1;
   }
 
   function sendEmbed(command, args = []) {
-    if (!embed?.commandable || !activeMedia?.isConnected) return;
-    if (embed.provider === 'vidrift' && vidriftPreview) {
-      // VidRift's documented bridge uses namespaced messages and EXACT origin.
-      const body = command === 'play' || command === 'pause'
-        ? { type: 'vidrift:' + command }
-        : command === 'seek' && Number.isFinite(Number(args[0]))
-          ? { type:'vidrift:resume', currentTime:Math.max(0, Number(args[0])) }
-          : command === 'skip' && Number.isFinite(Number(args[0]))
-            ? { type:'vidrift:skip', seconds:Number(args[0]) }
-            : command === 'getState' ? {type:'vidrift:get-state'} : null;
-      if (body) activeMedia.contentWindow?.postMessage(body, vidriftOrigin);
-      return;
-    }
-    if (embed.provider === 'cinesrc')
-      activeMedia.contentWindow?.postMessage({ type: 'cinesrc:command', command, args }, embedOrigin);
+    activeMedia.contentWindow?.postMessage({ type: 'cinesrc:command', command, args }, embedOrigin);
   }
 
   function seekTo(time) {
@@ -1128,69 +1106,10 @@ let currentEpisode = 1;
     if (resume.time < position.duration - 60) seekTo(resume.time);
   }
 
-  function leaveVidRiftPlayer() {
-    overlay?.classList.remove('tv-provider-active', 'tv-vidrift-interactive');
-    overlay?.querySelector('#tvVidRiftReturn')?.remove();
-    showControls();
-    transport?.primary?.focus({ preventScroll: true });
-  }
-  function useVidRiftPlayer(clickRequired = false) {
-    // On some visits VidRift accepts only pause/get-state until a REAL
-    // user gesture inside its cross-origin iframe. Parent postMessage
-    // cannot manufacture that gesture. Let the viewer use its own controls.
-    if (!vidriftPreview || embed?.provider !== 'vidrift' ||
-        !overlay?.isConnected || !activeMedia?.isConnected) return;
-    if (appView) {
-      // A remote-only Fire TV user cannot reliably generate the provider's
-      // mandatory pointer click inside a cross-origin frame. Do not advertise
-      // the mouse fallback as a working Fire TV playback solution.
-      if (transport?.status) transport.status.textContent = clickRequired
-        ? 'VidRift requires a click inside its video. This source is not remote-ready. Switch to CineSrc.'
-        : 'VidRift has not confirmed playback. Wait or switch to CineSrc; no mouse is required for Zorvi.';
-      showControls();
-      overlay.querySelector('#tvServerButton')?.focus({ preventScroll:true });
-      return;
-    }
-    overlay.classList.add('tv-provider-active', 'tv-vidrift-interactive');
-    overlay.classList.remove('tv-controls-hidden');
-    overlay.querySelector('.zpv-finder-strip')?.remove();
-    activeMedia.tabIndex = 0;
-    if (!overlay.querySelector('#tvVidRiftReturn')) {
-      const returnButton = element('button', 'tv-vidrift-return', '← Zorvi Controls');
-      returnButton.type = 'button';
-      returnButton.id = 'tvVidRiftReturn';
-      returnButton.addEventListener('click', leaveVidRiftPlayer);
-      overlay.append(returnButton);
-    }
-    if (transport?.status) transport.status.textContent =
-      'Press Play inside the VidRift video. Zorvi cannot make the required first click for you.';
-    activeMedia.focus({ preventScroll: true });
-  }
   function mediaAction(action) {
     if (!activeMedia?.isConnected || !['play', 'pause', 'toggle', 'rewind', 'forward'].includes(action)) return false;
     showControls();
     if (embed && !embed.commandable) return false;
-    if (embed?.provider === 'vidrift' && vidriftPreview) {
-      if (action === 'rewind' || action === 'forward') {
-        sendEmbed('skip',[action === 'rewind' ? -10 : 10]);
-      } else {
-        const selectedAction = action === 'toggle' ? (isPlaying() ? 'pause' : 'play') : action;
-        // VidRift accepts play/pause before media is ready. Do not wait on
-        // status before sending, as happened in the earlier provider trial.
-        sendEmbed(selectedAction);
-      }
-      sendEmbed('getState');
-      if (transport?.status && !embed.playing)
-        transport.status.textContent = 'VidRift Play requested. Waiting for a response from the video…';
-      if (action !== 'rewind' && action !== 'forward' && !embed.playing) {
-        const current = embed;
-        setTimeout(() => {
-          if (embed === current && !current.playing && activeMedia?.isConnected)
-            useVidRiftPlayer();
-        }, 1300);
-      }
-      return true;
-    }
     if (action === 'rewind' || action === 'forward') {
       seekTo((embed?.time ?? activeMedia.currentTime) + (action === 'rewind' ? -10 : 10));
       return true;
@@ -1254,54 +1173,6 @@ let currentEpisode = 1;
     if (!embed || !activeMedia?.isConnected || event.source !== activeMedia.contentWindow ||
         !event.data || typeof event.data !== 'object') return;
     if (event.origin !== embed.origin) return;
-    if (embed.provider === 'vidrift' && vidriftPreview) {
-      // Observe only messages from this exact iframe and exact documented origin.
-      const msg = event.data, eventType = String(msg.type || '');
-      if (!eventType.startsWith('vidrift:')) return;
-      const time = Number(msg.currentTime), duration = Number(msg.duration);
-      if (Number.isFinite(time) && time >= 0) embed.time = time;
-      if (Number.isFinite(duration) && duration > 0) embed.duration = duration;
-      if (eventType === 'vidrift:state') {
-        embed.ready = true;
-        if (typeof msg.paused === 'boolean') embed.playing = !msg.paused;
-        transport.status.textContent = embed.playing
-          ? '' : embed.duration ? 'VidRift is ready. Press Play.' : 'VidRift loading media…';
-        syncPlayState();
-      } else if (eventType === 'vidrift:progress') {
-        embed.ready = true;
-        if (Number.isFinite(time) && time > 0) {
-          embed.playing = true;
-          clearTimeout(embed.timeout);
-          transport.status.textContent = '';
-        }
-        syncPlayState();
-      } else if (eventType === 'vidrift:unpaused' || eventType === 'vidrift:paused' || eventType === 'vidrift:ended') {
-        embed.ready = true;
-        embed.playing = eventType === 'vidrift:unpaused';
-        clearTimeout(embed.timeout);
-        transport.status.textContent = eventType === 'vidrift:ended' ? 'Video ended.' : '';
-        syncPlayState();
-      } else if (eventType === 'vidrift:wont-play') {
-        embed.playing = false;
-        transport.status.textContent = 'VidRift could not play this title. Switch back to CineSrc.';
-        syncPlayState();
-      } else if (eventType === 'vidrift:command-error') {
-        const reason = String(msg.reason || 'unknown').slice(0,80);
-        if (reason === 'click-required') {
-          useVidRiftPlayer(true);
-        } else {
-          transport.status.textContent =
-            'VidRift rejected the command (' + reason + '). Try its player controls or CineSrc.';
-        }
-      } else if (eventType === 'vidrift:exit') {
-        overlay.querySelector('.zpv-utilities button')?.click();
-        return;
-      }
-      renderTimeline();
-      applyResume();
-      trackProgress();
-      return;
-    }
     const data = embed.commandable ? event.data
       : event.data.type === 'PLAYER_EVENT' ? event.data.data : null;
     if (!data || typeof data !== 'object') return;
@@ -1415,9 +1286,7 @@ let currentEpisode = 1;
     transport = null;
     overlay.querySelector('.tv-player-transport')?.remove();
     overlay.querySelector('.tv-quality-option')?.remove();
-    overlay.querySelector('#tvVidRiftReturn')?.remove();
-    overlay.classList.remove('tv-provider-active', 'tv-vidrift-interactive',
-      'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
+    overlay.classList.remove('tv-provider-active', 'tv-iframe-focused', 'tv-episodes-open', 'tv-options-open', 'tv-timeline-available');
     // The original source menu lives inside the otherwise-hidden browser toolbar.
     // Move it into the overlay so it remains visible to Fire TV remote users.
     const sourceMenu = overlay.querySelector('#zpv-source-menu');
@@ -1552,20 +1421,10 @@ let currentEpisode = 1;
     } else {
       media.tabIndex = -1;
       const origin = new URL(media.src).origin;
-      const provider = providerAtOrigin(origin);
-      const commandable = Boolean(provider);
-      embed = { origin, provider, commandable, time: 0, duration: 0, playing: false, ready: false,
-        pending: provider === 'cinesrc' ? 'play' : null, autoAttempted: false };
-      if (provider === 'vidrift' && vidriftPreview) {
-        const current = embed;
-        const requestState = () => {
-          if (embed === current && activeMedia?.isConnected) sendEmbed('getState');
-        };
-        media.addEventListener('load',requestState,{once:true});
-        setTimeout(requestState,1400);
-        setTimeout(requestState,4500);
-      }
-      if (provider === 'cinesrc') {
+      const commandable = origin === embedOrigin;
+      embed = { origin, commandable, time: 0, duration: 0, playing: false, ready: false,
+        pending: commandable ? 'play' : null, autoAttempted: false }; // queue auto-start on CineSrc ready
+      if (commandable) {
         const current = embed;
         const requestStart = () => {
           if (embed !== current || current.autoAttempted || !activeMedia?.isConnected) return;
@@ -1584,21 +1443,13 @@ let currentEpisode = 1;
       embed.timeout = setTimeout(() => {
         if (embed === current && !embed.playing) {
           status.textContent = 'Playback not confirmed. Press Play or Retry.';
-          if (embed.commandable && !embed.ready)
-            status.textContent = embed.provider === 'vidrift'
-              ? 'VidRift has not confirmed playback. Use Player or switch to CineSrc.'
-              : 'CineSrc not ready. Press Retry or Back.';
+          if (embed.commandable && !embed.ready) status.textContent = 'CineSrc not ready. Press Retry or Back.';
           syncPlayState();
         }
       }, 15000);
-      if (provider === 'vidrift' && vidriftPreview) {
-        const useProvider = control(footer, 'Interact with VidRift player directly',
-          useVidRiftPlayer, 'Use Player');
-        useProvider.id='tvVidRiftPlayer';
-      }
       if (commandable && overlay.querySelector('[data-episode=episode]')) {
         control(footer, 'Skip Intro (approximately 85 seconds)', () => seekTo(embed.time + 85), 'Skip Intro (~85s)');
-      } else if (provider === 'cinesrc' && currentDetail?.startsWith('movie-')) {
+      } else if (commandable && currentDetail?.startsWith('movie-')) {
         const actions = overlay.querySelector('.zpv-actions');
         const retry = actions.querySelector(':scope > button');
         const quality = movieQuality === '720' ? '480' : '720';
@@ -1794,12 +1645,7 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     if (window.ZorviTVPairing?.isLocked()) return;
-    // Amazon Fire TV also uses 179/227/228 for media transport. Exercise these
-    // mappings on the VidRift preview only until physical TV tests confirm them.
-    const tvPreviewMediaKey = vidriftPreview
-      ? ({179:'MediaPlayPause',227:'MediaRewind',228:'MediaFastForward'}[event.keyCode])
-      : null;
-    const key = tvPreviewMediaKey || ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }

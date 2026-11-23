@@ -719,7 +719,8 @@ let currentEpisode = 1;
     // The selected language now belongs to the whole Zorvi website. Retain
     // the separately selected audio and region settings when switching UI.
     try {
-      const selectedLanguage = localStorage.getItem('zorvi:site-language-v1');
+      const selectedLanguage = localStorage.getItem('zorvi:site-language-chosen-v2') === 'yes' ?
+        localStorage.getItem('zorvi:site-language-v2') : null;
       if (localeOptions.some(([code]) => code === selectedLanguage)) {
         preferences = { ...(preferences || {
           audio:selectedLanguage, region:primaryRegion[selectedLanguage] || 'US'

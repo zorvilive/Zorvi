@@ -797,38 +797,3 @@ html.zorvi-tv .tv-tools .tv-donate-link:focus-visible {
     content:"♡"; font-size:max(18px,calc(1.8 * var(--u))); line-height:1;
   }
 }
-
-/* TV preview: VidRift first-click player access.
-   The embedded provider may require a genuine user click inside its iframe. */
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .tv-player-transport,
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .zpv-controls,
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .zpv-heading,
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .zpv-episode {
-  display:none !important;
-  pointer-events:none !important;
-}
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .zpv-screen iframe {
-  pointer-events:auto !important;
-}
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .tv-vidrift-return {
-  display:inline-flex !important;
-  align-items:center;
-  justify-content:center;
-  position:fixed;
-  z-index:100;
-  top:14px;
-  right:14px;
-  padding:10px 16px;
-  min-height:48px;
-  font:700 14px/1.2 system-ui,sans-serif;
-  background:rgba(20,14,34,.94);
-  border:2px solid #c3a0f5;
-  border-radius:12px;
-  color:#fff;
-  cursor:pointer;
-  box-shadow:0 5px 25px rgba(0,0,0,.65);
-}
-html.zorvi-tv .zpv-overlay.tv-vidrift-interactive .tv-vidrift-return:focus-visible {
-  outline:3px solid #fff;
-  outline-offset:3px;
-}

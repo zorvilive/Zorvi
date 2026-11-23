@@ -25,7 +25,7 @@ const staffHost = req => ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].in
 // Separate preview restrictions from live ones, even though both use one database.
 const sourceTable=req=>stageHost(req)?'zorvi_staff_source_blocks_preview':'zorvi_staff_source_blocks';
 const defaultTable=req=>stageHost(req)?'zorvi_staff_source_defaults_preview':'zorvi_staff_source_defaults';
-module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, asyncHandler, admin, tmdb}) {
+module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, ensureGuest, guestReportLimiter, asyncHandler, admin, tmdb}) {
   if (!app || !query || !requireUser || !userFromRequest || !transaction || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
   const ownerEmail=String(process.env.ZORVI_ADMIN_EMAIL||'').trim().toLowerCase();
@@ -66,6 +66,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     assigned_to:row.assigned_to==null?null:String(row.assigned_to),
     assigned_email:row.assigned_email||null,
     reporter_email:row.reporter_email||null,
+    reporter_guest:Boolean(row.reporter_guest_id),
     created_by_email:row.created_by_email||null,
     resolution:row.resolution||'',
     created_at:Number(row.created_at),updated_at:Number(row.updated_at),
@@ -145,7 +146,8 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     for(const column of [
       'media_type TEXT','media_id BIGINT','season_number INTEGER NOT NULL DEFAULT 0',
       'episode_number INTEGER NOT NULL DEFAULT 0','media_title TEXT NOT NULL DEFAULT \'\'',
-      'reported_provider TEXT']){
+      'reported_provider TEXT',
+      'reporter_guest_id TEXT REFERENCES zorvi_guests(id) ON DELETE SET NULL']){
       await query('ALTER TABLE zorvi_staff_cases ADD COLUMN IF NOT EXISTS '+column);
     }
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_queue ON zorvi_staff_cases(status,priority,updated_at DESC)`);
@@ -643,7 +645,8 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const days=req.query.days==='30'?30:7,since=Date.now()-days*86400000;
     const [cases,events]=await Promise.all([
       query(`SELECT id,title,description,status,created_at,media_type,media_id,
-          season_number AS season,episode_number AS episode,media_title,reported_provider
+          season_number AS season,episode_number AS episode,media_title,reported_provider,
+          reporter_guest_id IS NOT NULL AS reporter_guest
         FROM zorvi_staff_cases
         WHERE type IN ('playback','repair') AND source_type='member_report'
           AND (created_at >= $1 OR status NOT IN ('resolved','closed'))
@@ -687,7 +690,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
         media_kind:info?.kind||(item.media_type==='movie'?'Movie':item.media_type==='tv'?'Series':'Unlinked')};
     };
     res.json({reports:reports.map(decorate),issues:issues.map(decorate),days,
-      coverage:'Player events are viewer-reported signals, not independently verified stream failures. Anonymous or older events may be missing.'});
+      coverage:'Includes guest and signed-in viewer reports. Player error signals do not independently verify that a stream is unavailable.'});
   }));
   app.get('/api/staff/audit',...staff,asyncHandler(async(req,res)=>{
     if(!allowType(req,res,'audit'))return;
@@ -695,15 +698,21 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       FROM zorvi_staff_audit ORDER BY at_ms DESC,id DESC LIMIT 100`);
     res.json({events:r.rows.map(x=>({...x,id:String(x.id),at_ms:Number(x.at_ms)}))});
   }));
-  app.post('/api/staff/report',stage,requireUser,asyncHandler(async(req,res)=>{
+  // Any viewer can report a broken film or playback server. Account and
+  // community support stay authenticated; staff replies remain member-only.
+  app.post('/api/staff/report',stage,
+    guestReportLimiter || ((req,res,next)=>next()),asyncHandler(async(req,res)=>{
+    req.user=await userFromRequest(req);
     const type=String(req.body?.type||'');
     if(!['repair','support','playback','community'].includes(type))
       return res.status(400).json({error:'Select a report category'});
+    if(!req.user&&!['repair','playback'].includes(type))
+      return res.status(401).json({error:'Sign in to submit account or community support requests. Anyone can report a playback issue.'});
     const title=text(req.body?.title,160),description=text(req.body?.description,2500);
     if(title.length<3||title.length>160||description.length<8||description.length>2500)
       return res.status(400).json({error:'Add a short title and at least 8 characters of details'});
-    // Optional trusted-looking IDs from the player are still validated server-side.
-    // Members may send a report without a title ID; staff can identify it manually.
+    // IDs and supported provider names are never trusted just because they
+    // came from the player. No arbitrary streaming URLs are accepted.
     const mediaType=String(req.body?.media_type||''),mediaId=
       req.body?.media_id==null||req.body.media_id===''?null:numId(req.body.media_id);
     const season=Number(req.body?.season??0),episode=Number(req.body?.episode??0);
@@ -717,18 +726,25 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const mediaTitle=mediaId?text(req.body?.media_title,180):'';
     if(provider&&!REPORT_PROVIDERS.has(provider))
       return res.status(400).json({error:'Unknown streaming server'});
+    const reporterId=req.user?.id||null;
+    if(!reporterId&&typeof ensureGuest!=='function')
+      return res.status(503).json({error:'Guest reporting is temporarily unavailable'});
+    const guestId=reporterId?null:await ensureGuest(req,res);
     const now=Date.now();
+    // Cap both account and anonymous browser reports at five per day.
+    // The existing server-level IP limit also throttles fresh-cookie abuse.
     const r=await query(`INSERT INTO zorvi_staff_cases(type,title,description,priority,
-      source_type,reporter_id,created_at,updated_at,media_type,media_id,
+      source_type,reporter_id,reporter_guest_id,created_at,updated_at,media_type,media_id,
       season_number,episode_number,media_title,reported_provider)
-      SELECT $1,$2,$3,'normal','member_report',$4,$5,$5,$7,$8,$9,$10,$11,$12
+      SELECT $1,$2,$3,'normal','member_report',$4,$5,$6,$6,$8,$9,$10,$11,$12,$13
       WHERE (SELECT COUNT(*) FROM zorvi_staff_cases
-        WHERE reporter_id=$4 AND source_type='member_report' AND created_at>$6)<5
-      RETURNING id`,[type,title,description,req.user.id,now,now-86400000,
+        WHERE (reporter_id=$4 OR reporter_guest_id=$5)
+          AND source_type='member_report' AND created_at>$7)<5
+      RETURNING id`,[type,title,description,reporterId,guestId,now,now-86400000,
         mediaId?mediaType:null,mediaId,mediaId?season:0,mediaId?episode:0,
         mediaTitle,provider||null]);
     if(!r.rowCount)return res.status(429).json({error:'You have reached the daily report limit'});
-    res.status(201).json({ok:true,reference:String(r.rows[0].id)});
+    res.status(201).json({ok:true,reference:String(r.rows[0].id),guest:!reporterId});
   }));
   app.get('/api/staff/my-reports',stage,requireUser,asyncHandler(async(req,res)=>{
     const rows=await query(`SELECT c.id,c.type,c.title,c.status,c.priority,c.created_at,c.updated_at,

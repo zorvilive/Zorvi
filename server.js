@@ -647,13 +647,17 @@ if (!process.env.DATABASE_URL) {
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
   const staffCenter = require('./zorvi-staff-routes')({
-    app, query, transaction, requireUser, userFromRequest, asyncHandler, admin, tmdb
+    app, query, transaction, requireUser, userFromRequest,
+    ensureGuest:guestPresence.ensureGuest, guestReportLimiter:limit('staff-reports',12,3600000),
+    asyncHandler, admin, tmdb
   });
   const discovery = require('./zorvi-discovery-routes')({
     app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
   });
   const playbackDiagnostics = require('./zorvi-playback-routes')({
-    app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
+    app, query, requireUser, userFromRequest,
+    ensureGuest:guestPresence.ensureGuest, guestEventLimiter:limit('playback-events',140,60000),
+    asyncHandler, isAdmin: admin.isAdmin
   });
 
   const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb, publicOrigin });

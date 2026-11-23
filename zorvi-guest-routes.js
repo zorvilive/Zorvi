@@ -220,6 +220,27 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
     return changed;
   }
 
+  // Resolve or issue the existing privacy-preserving guest tag for a real user
+  // report. Reports work even if this browser has not sent a presence heartbeat.
+  // The raw cookie remains HttpOnly; neither IP nor browser fingerprint is stored.
+  async function ensureGuest(req, res) {
+    const existingToken = tokenFromRequest(req);
+    if (existingToken) {
+      const found = await query(`SELECT id FROM zorvi_guests
+        WHERE token_hash=$1 AND converted_user_id IS NULL LIMIT 1`, [hash(existingToken)]);
+      if (found.rowCount) return found.rows[0].id;
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    const id = crypto.randomBytes(16).toString('hex');
+    const now = Date.now();
+    await query(`INSERT INTO zorvi_guests
+      (id,token_hash,tag,created_at,last_seen_at,last_page,last_device_label)
+      VALUES($1,$2,$3,$4,$4,'help',$5)`,
+      [id,hash(token),'Guest-'+id.slice(0,8).toUpperCase(),now,deviceLabel(req.get('user-agent'))]);
+    res.cookie(COOKIE, token, { ...cookieOptions, maxAge: COOKIE_AGE });
+    return id;
+  }
+
   // If conversion temporarily failed during login (e.g. a transient DB
   // problem), retry it during the next authenticated presence heartbeat.
   // This avoids leaving both the account and guest counted indefinitely.
@@ -234,5 +255,5 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
     next();
   });
 
-  return { initialize, mergeGuest };
+  return { initialize, mergeGuest, ensureGuest };
 };

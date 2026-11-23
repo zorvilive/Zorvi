@@ -55,7 +55,7 @@
     const content=make('div','zsc-item-main');
     content.append(make('h3','zsc-item-title',caseItem.title));
     const tags=make('div','zsc-item-meta');
-    const source={member_report:'Member report',manual:'Team task',title_request:'Member request'}[caseItem.source_type]||'Task';
+    const source={member_report:'Viewer report',manual:'Team task',title_request:'Member request'}[caseItem.source_type]||'Task';
     tags.append(tag(source),tag(name(caseItem.type)),tag(progressName[caseItem.status]||caseItem.status,caseItem.status),tag(caseItem.priority,caseItem.priority));
     content.append(tags);
     if(caseItem.description)content.append(make('p','zsc-item-description',caseItem.description.slice(0,200)+(caseItem.description.length>200?'…':'')));
@@ -212,7 +212,10 @@
     const line=make('div','zsc-item-meta');
     line.append(tag(item.media_kind|| (item.media_type==='movie'?'Movie':item.media_type==='tv'?'Series':'Title unknown')));
     if(linked&&Number(item.season)>0)line.append(tag(episodeLabel(item)));
-    if(kind==='report')line.append(tag(progressName[item.status]||item.status,item.status));
+    if(kind==='report'){
+      line.append(tag(progressName[item.status]||item.status,item.status));
+      if(item.reporter_guest)line.append(tag('Guest viewer'));
+    }
     else line.append(tag('Viewer signal'));
     content.append(line,make('h3','zsc-playback-title',heading));
     if(kind==='report'){
@@ -245,7 +248,7 @@
     const issueRows=Array.isArray(data.issues)?data.issues:[];
     $('playbackReportCount').textContent=reportRows.length+' report'+(reportRows.length===1?'':'s');
     $('playbackSignalCount').textContent=issueRows.length?'('+issueRows.length+')':'';
-    if(!reportRows.length)showEmpty(reports,'No member playback reports for this period.');
+    if(!reportRows.length)showEmpty(reports,'No viewer playback reports for this period.');
     else reportRows.forEach(item=>reports.append(playbackCard(item,'report')));
     if(!issueRows.length)showEmpty(signals,'No reported player errors in this period.');
     else issueRows.forEach(item=>signals.append(playbackCard(item,'signal')));
@@ -477,7 +480,7 @@
       $('caseDetails').append(make('div','zsc-item-meta'));
       $('caseDetails').lastChild.append(tag(name(c.type)),tag(progressName[c.status]||c.status,c.status),tag(c.priority,c.priority));
       $('caseDetails').append(make('p','',c.description||'No details added.'));
-      $('caseDetails').append(make('div','zsc-item-sub','Created '+fmt(c.created_at)+' · '+(c.reporter_email?'Reported by '+c.reporter_email:'Staff-created task')));
+      $('caseDetails').append(make('div','zsc-item-sub','Created '+fmt(c.created_at)+' · '+(c.reporter_email?'Reported by '+c.reporter_email:c.reporter_guest?'Reported by guest viewer':'Staff-created task')));
       if(['repair','playback'].includes(c.type)&&(permitted('repair')||permitted('playback'))){
         const hasMedia=Boolean(c.media_type&&c.media_id);
         $('caseDetails').append(make('div','zsc-item-sub',hasMedia

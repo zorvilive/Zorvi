@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
   <script src="/assets/zorvi-site-language.js?v=language-live-20261123-v1" defer></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if(new URLSearchParams(location.search).get('view')==='tv')document.documentElement.classList.add('zorvi-tv-support');</script>
 <meta name="theme-color" content="#0c0a1a">
 <meta name="description" content="Optional one-time tips to support Zorvi. Checkout is securely processed by Stripe.">
 <title>Support Zorvi — Optional Tips</title>
@@ -42,6 +43,29 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#dcb7ff,#87deed);backgr
 footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
 @media(max-width:750px){main{grid-template-columns:1fr;gap:26px;margin:25px auto 40px}h1{font-size:clamp(36px,10vw,54px)}header{padding-top:16px}.card{padding:23px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Dedicated ten-foot support experience, only when opened from the TV heart. */
+.tv-support-phone[hidden]{display:none!important}
+.zorvi-tv-support body{font-size:clamp(16px,1.4vw,24px);min-height:100vh}
+.zorvi-tv-support header{width:92%;max-width:1500px;padding:2.5vh 0}
+.zorvi-tv-support .back{font-size:clamp(15px,1.4vw,23px);min-height:48px;display:flex;align-items:center}
+.zorvi-tv-support main{width:92%;max-width:1500px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4vw;margin:2vh auto 2vh;align-items:start}
+.zorvi-tv-support h1{font-size:clamp(32px,4vw,70px);margin:8px 0 12px}
+.zorvi-tv-support .lead{font-size:clamp(15px,1.4vw,23px);line-height:1.45}
+.zorvi-tv-support .tags{display:none}
+.zorvi-tv-support .card{padding:clamp(18px,2.4vw,38px);border-radius:20px}
+.zorvi-tv-support .card h2{font-size:clamp(22px,2vw,34px)}
+.zorvi-tv-support .helper,.zorvi-tv-support .message,.zorvi-tv-support .detail{font-size:clamp(13px,1.05vw,18px);margin-bottom:12px}
+.zorvi-tv-support .amount{min-height:clamp(48px,8vh,85px);font-size:clamp(22px,2.3vw,40px);padding:8px}
+.zorvi-tv-support .pay{font-size:clamp(15px,1.4vw,23px);min-height:55px}
+.zorvi-tv-support :is(button,a):focus-visible,.zorvi-tv-support :is(button,a):focus{outline:3px solid #fff;outline-offset:4px;box-shadow:0 0 0 7px #b785ff70}
+.zorvi-tv-support .tv-support-phone{display:flex;align-items:center;gap:18px;padding:16px;border:1px solid #66527f;border-radius:16px;background:#181426}
+.zorvi-tv-support .tv-support-phone svg{width:clamp(100px,15vh,175px);height:auto;flex-shrink:0;background:white;border-radius:6px}
+.zorvi-tv-support .tv-support-phone strong{display:block;font-size:clamp(16px,1.6vw,26px)}
+.zorvi-tv-support .tv-support-phone p{margin:5px 0;font-size:clamp(12px,1vw,17px);color:#e2cfea}
+.zorvi-tv-support footer{padding:8px 20px;font-size:clamp(10px,1vw,16px)}
+.zorvi-tv-support .zhelp-widget,.zorvi-tv-support .zchristmas-controls,.zorvi-tv-support .zorvi-mobile-bottom-nav,.zorvi-tv-support #zorvi-announcement{display:none!important}
+@media(max-width:600px){.zorvi-tv-support main{grid-template-columns:1fr}}
+@media(max-height:600px){.zorvi-tv-support .card{padding:16px}.zorvi-tv-support .tv-support-phone{padding:10px}.zorvi-tv-support .helper,.zorvi-tv-support .message{margin:5px 0 10px}}
 </style>  <link rel="stylesheet" href="/assets/zorvi-announcement.css?v=bottom-aligned-20261122">
   <script src="/assets/zorvi-announcement.js?v=bottom-aligned-20261122" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-founder.css?v=founder-live-v1-20261122">
@@ -57,7 +81,7 @@ footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
   <link rel="stylesheet" href="/assets/zorvi-ambient-preview.css?v=web-live-rollout-20261122-1">
   <script src="/assets/zorvi-ambient-preview.js?v=web-live-rollout-20261122-1" defer></script>
 <script>
-  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
+  if (!document.documentElement.classList.contains('zorvi-tv-support') && ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     document.addEventListener('DOMContentLoaded', () => {
       const preview = document.createElement('script');
       preview.src = '/assets/zorvi-phone-preview.js?v=mobile-ui-release-20261122-1';
@@ -69,7 +93,7 @@ footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
 <body>
 <header><a class="brand" href="/"><span class="mark">✦</span>ZORVI</a><a class="back" href="/">← Back to Zorvi</a></header>
 <main>
-<section><p class="eyebrow">SUPPORT THE ZORVI UNIVERSE</p><h1>Stories are better <em>together.</em></h1><p class="lead">Enjoy using Zorvi? You can leave an optional, one-time tip to support the work behind the site.</p><div class="tags"><span class="tag">One-time support</span><span class="tag">No subscription</span><span class="tag">Secure Stripe checkout</span></div></section>
+<section><p class="eyebrow">SUPPORT THE ZORVI UNIVERSE</p><h1>Stories are better <em>together.</em></h1><p class="lead">Enjoy using Zorvi? You can leave an optional, one-time tip to support the work behind the site.</p><div class="tags"><span class="tag">One-time support</span><span class="tag">No subscription</span><span class="tag">Secure Stripe checkout</span></div><div class="tv-support-phone" id="tvSupportPhone" hidden><svg id="tvSupportQr" viewBox="0 0 33 33" role="img" aria-label="Scan to open zorvi.live/support on your phone" shape-rendering="crispEdges"><rect width="33" height="33" fill="#fff"/></svg><div><strong>Donate using your phone</strong><p>Scan the QR code to choose an amount and complete secure checkout on your phone.</p><p>zorvi.live/support</p></div></div></section>
 <section class="card" aria-labelledby="card-title"><h2 id="card-title">Leave a tip <span aria-hidden="true">✦</span></h2><p class="helper">Choose an amount. Tips do not provide access to media or extra account features.</p>
 <div class="amounts" role="group" aria-label="Choose tip amount"><button class="amount" type="button" data-cents="300" aria-pressed="false">$3</button><button class="amount" type="button" data-cents="500" aria-pressed="true">$5</button><button class="amount" type="button" data-cents="1000" aria-pressed="false">$10</button><button class="amount" type="button" data-cents="2000" aria-pressed="false">$20</button></div>
 <button class="pay" id="pay" disabled type="button">Checking secure checkout…</button>
@@ -82,6 +106,41 @@ footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
 (() => {
   const msg=document.getElementById('msg'), pay=document.getElementById('pay');
   let amount=500, enabled=false;
+  const tvMode=document.documentElement.classList.contains('zorvi-tv-support');
+  if(tvMode){
+    const back=document.querySelector('.back');back.href='/tv';back.textContent='← Return to TV Home';
+    document.querySelector('.brand').href='/tv';
+    document.getElementById('tvSupportPhone').hidden=false;
+    // Local, static QR for the public support page. No checkout data is shared.
+    const rows='0,0,0,0,1fc9c7f0,10514410,175155d0,175ac5d0,174995d0,1041d410,1fd557f0,1e4000,1053cce0,b9523e0,1c5da9b0,1a9a5990,ac91410,15257a20,17d167b0,122822d0,15e8df40,165100,1fc3d510,10471100,1744ff40,17463c30,174c38d0,104e1f10,1fdd1890,0,0,0,0'.split(',');
+    const qr=document.getElementById('tvSupportQr'), ns='http://www.w3.org/2000/svg';
+    rows.forEach((value,y)=>{const bits=parseInt(value,16).toString(2).padStart(33,'0');[...bits].forEach((bit,x)=>{if(bit==='1'){const square=document.createElementNS(ns,'rect');square.setAttribute('x',x);square.setAttribute('y',y);square.setAttribute('width','1');square.setAttribute('height','1');square.setAttribute('fill','#000');qr.append(square);}});});
+    const controls=()=>[back,...document.querySelectorAll('.amount'),pay].filter(b=>!b.disabled);
+    const focus=b=>{b?.focus({preventScroll:true});b?.scrollIntoView({block:'nearest',inline:'nearest'});};
+    const onKey=key=>{
+      if(['Escape','GoBack','BrowserBack','Backspace'].includes(key)){location.assign('/tv');return true;}
+      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','NumpadEnter'].includes(key))return false;
+      const items=controls(),active=document.activeElement;
+      if(!items.includes(active)){focus(document.querySelector('.amount[aria-pressed=true]'));return true;}
+      if(key==='Enter'||key==='NumpadEnter'){active.click();return true;}
+      const a=active.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;
+      const horizontal=key==='ArrowLeft'||key==='ArrowRight',sign=key==='ArrowRight'||key==='ArrowDown'?1:-1;
+      let best=null,distance=Infinity;
+      for(const b of items){if(b===active)continue;const r=b.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
+        const primary=(horizontal?dx:dy)*sign;if(primary<5)continue;
+        const score=primary+Math.abs(horizontal?dy:dx)*2.5;if(score<distance){distance=score;best=b;}
+      }
+      if(best)focus(best);return true;
+    };
+    document.addEventListener('keydown',event=>{
+      const key=({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'})[event.keyCode]||event.key;
+      if(event.repeat&&(key==='Enter'||key==='NumpadEnter')){event.preventDefault();return;}
+      if(onKey(key)){event.preventDefault();event.stopImmediatePropagation();}
+    },true);
+    window.zorviTvRemoteKey=onKey;window.zorviTvBack=()=>{location.assign('/tv');return true;};
+    window.zorviTvRestoreFocus=()=>{if(!controls().includes(document.activeElement))focus(document.querySelector('.amount[aria-pressed=true]'));return true;};
+    requestAnimationFrame(window.zorviTvRestoreFocus);
+  }
   function note(text,error=false){msg.textContent=text;msg.classList.toggle('error',error)}
   document.querySelectorAll('.amount').forEach(btn=>btn.addEventListener('click',()=>{
     amount=Number(btn.dataset.cents);
@@ -109,7 +168,7 @@ footer{padding:24px 20px;text-align:center;color:#9d92ad;font-size:11px}
     if(!enabled||pay.disabled)return;
     pay.disabled=true;pay.textContent='Opening Stripe…';note('Creating secure payment session…');
     try {
-      const r=await fetch('/api/stripe/tips/checkout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({amountCents:amount})});
+      const r=await fetch('/api/stripe/tips/checkout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({amountCents:amount,...(tvMode?{view:'tv'}:{})})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok)throw Error(j.error||'Unable to start checkout');
       const url=new URL(j.url);

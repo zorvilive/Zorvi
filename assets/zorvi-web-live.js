@@ -528,8 +528,13 @@
     };
     populate(modes,modeItems,football.mode,v=>{football.mode=v;drawFootball();});
     const sportTabs=$('zwltSportTypes');
-    if(sportTabs){sportTabs.hidden=!all; if(all)populate(sportTabs,sportItems,football.sport,v=>{football.sport=v;football.league='';drawFootball();});}
-    populate(tabs,leagueItems,football.league,v=>{football.league=v;drawFootball();});
+    if(sportTabs){sportTabs.hidden=!all; if(all)populate(sportTabs,sportItems,football.sport,v=>{football.sport=v;football.league='';if(location.hostname.toLowerCase()==='zorvi.onrender.com')tabs.scrollLeft=0;drawFootball();});}
+    const hideCompetitions=location.hostname.toLowerCase()==='zorvi.onrender.com'&&all&&!football.sport;
+    tabs.hidden=hideCompetitions;
+    const competitionRow=tabs.closest('.zwlt-sports-arrow-row');
+    if(competitionRow)competitionRow.hidden=hideCompetitions;
+    if(hideCompetitions)football.league='';
+    else populate(tabs,leagueItems,football.league,v=>{football.league=v;drawFootball();});
     const filtered=sportRows.filter(x=>!football.league||x.league===football.league);
     const grid=$('zwltFootballGrid');
     const signature=JSON.stringify(filtered);

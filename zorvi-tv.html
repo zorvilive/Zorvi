@@ -31,7 +31,7 @@
   <!-- Website-only download / Recent Updates shortcut is intentionally not loaded on TV. -->
 <link rel="stylesheet" href="/assets/zorvi-announcement.css?v=bottom-aligned-20261122">
 <link rel="stylesheet" href="/assets/zorvi-help.css?v=dock-center-20261122">
-<script src="/assets/zorvi-help.js" defer></script>
+<!-- TV uses the top-bar support control; no floating Help/Donate widget. -->
 <style>.tv-sync-link{display:inline-flex;align-items:center;padding:8px 12px;color:#efd5ff}.tv-sync-link[hidden]{display:none}.tv-sync-link:focus-visible{outline:2px solid #e7c1ff;border-radius:8px}</style>
 
 <link rel="stylesheet" href="/assets/zorvi-invites.css?v=1">
@@ -80,7 +80,7 @@
         <button type="button" data-tv-view="mylist"><svg aria-hidden="true"><use href="#i-list"/></svg><span>My List</span></button>
       </nav>
       <div class="tv-tools">
-        <a href="/support" class="tv-donate-link" aria-label="Donate to support Zorvi">♡ Donate</a>
+        <a href="/support?view=tv" class="tv-donate-link" aria-label="Donate to support Zorvi">♡ Donate</a>
         <button type="button" class="tv-search-button" id="tvSearchToggle" data-tv-view="search" aria-label="Search" aria-controls="tvSearch" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
         <button type="button" class="tv-account" id="tvLanguageSettings" aria-label="Profile: Language &amp; Region"><span aria-hidden="true">Z</span></button>
       </div>

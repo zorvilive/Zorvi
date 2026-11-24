@@ -21,7 +21,7 @@
   let fullscreenRestoreFocus = null;
   let fullscreenControlsFocus = null;
   let stableSportsSize = null;
-  // Preview only: give the embed a TV-sized layout viewport from its first paint.
+  // Give the sports embed a TV-sized layout viewport from its first paint.
   // Scale the whole frame to fit, without cropping or changing its document size.
   let sportsTvFrameSize=null;
   function fitSportsTvFrame(){
@@ -36,7 +36,7 @@
     for(const p of ['--zfl-tv-frame-width','--zfl-tv-frame-height','--zfl-tv-frame-scale'])app.style.removeProperty(p);
   }
   function prepareSportsTvFrame(){
-    if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+    if(!sportsTvHost(location.hostname))return;
     const width=Math.max(1280,Math.ceil(window.innerWidth||1280),Math.ceil((window.innerHeight||720)*16/9));
     sportsTvFrameSize={width,height:Math.round(width*9/16)};
     app.style.setProperty('--zfl-tv-frame-width',width+'px');

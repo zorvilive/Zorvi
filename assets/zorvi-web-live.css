@@ -150,3 +150,7 @@
 .zwlt-sports-arrow:disabled{opacity:.3;cursor:default}
 .zwlt-sports-arrow-row:not(.has-overflow) .zwlt-sports-arrow{visibility:hidden}
 @media(max-width:600px){.zwlt-sports-arrow-row{grid-template-columns:30px minmax(0,1fr) 30px;gap:5px}.zwlt-sports-arrow{width:30px;height:36px;border-radius:11px;font-size:23px}}
+
+/* Programmatic focus on the section heading announces the new view to assistive technology.
+   Suppress the browser's default outline on this non-interactive heading only. */
+html #zwltSportsTitle[tabindex="-1"]:focus,html #zwltSportsTitle[tabindex="-1"]:focus-visible{outline:none!important;box-shadow:none!important}

@@ -14,7 +14,8 @@
     playing: false, busy: false, favorites: [], lastRowId: '', lastFocus: null
   };
   const app = $('zflApp');
-  const sportsPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const sportsTvHost=host=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(host||'').toLowerCase());
+  const sportsPreview=sportsTvHost(location.hostname);
   const sports={enabled:false,filter:'',league:'',mode:'all',query:'',events:[],busy:false,job:0,timer:0,signature:'',member:false};
   let fullscreenTimer = 0;
   let fullscreenRestoreFocus = null;
@@ -477,7 +478,7 @@
     return [...(auto&&channels.length?[{type:'iframe',url:auto,provider:'Matchora',label:'Automatic channel'}]:[]),...channels];
   }
   function allowSportsFrame(src,row,hostname){
-    return hostname==='zorvi.onrender.com'&&row?.sportsEvent===true&&src?.provider==='Matchora'&&src?.type==='iframe'&&sportsSources(row.event).some(x=>x.url===src.url);
+    return sportsTvHost(hostname)&&row?.sportsEvent===true&&src?.provider==='Matchora'&&src?.type==='iframe'&&sportsSources(row.event).some(x=>x.url===src.url);
   }
   function sportsEvent(raw){
     if(!raw||!raw.title||!raw.sport||!/^matchora:\d{1,20}$/.test(String(raw.id))||!['live','scheduled'].includes(raw.status)||!Number.isFinite(Date.parse(raw.start)))return null;
@@ -558,7 +559,7 @@
     else{$('zflCategoryName').textContent=state.category||'All categories';$('zflListHeading').textContent=state.category?state.category+' channels':'Live channels';$('zflFavorites').textContent='☆ Favourites';$('zflCount').textContent='';if(state.country){await loadChannels(false);focus($('zflList').querySelector('.zfl-channel')||$('zflSportsToggle'));}else openModal('country',$('zflCountry'));}
   }
   if(sportsPreview){
-    const toggle=document.createElement('button');toggle.type='button';toggle.id='zflSportsToggle';toggle.dataset.zone='top';toggle.textContent='⚑ Sports';toggle.setAttribute('aria-pressed','false');toggle.addEventListener('click',()=>void switchSports(!sports.enabled));$('zflBack').after(toggle);
+    const toggle=document.createElement('button');toggle.type='button';toggle.id='zflSportsToggle';toggle.dataset.zone='top';toggle.textContent='⚑ Sports';toggle.disabled=true;toggle.setAttribute('aria-pressed','false');toggle.addEventListener('click',()=>void switchSports(!sports.enabled));$('zflBack').after(toggle);
     const mode=document.createElement('button');mode.type='button';mode.id='zflSportsStatus';mode.dataset.zone='top';mode.textContent='All events';mode.hidden=true;mode.addEventListener('click',()=>openModal('sportsStatus',mode));$('zflCategory').after(mode);
     window.addEventListener('pagehide',()=>clearInterval(sports.timer));
   }
@@ -570,6 +571,7 @@
       state.countries=Array.isArray(data.countries)?data.countries:[];
       if(!state.countries.length)throw Error('Country directory is temporarily unavailable.');
       sports.member=true;
+      if($('zflSportsToggle'))$('zflSportsToggle').disabled=false;
       if(sportsPreview&&new URLSearchParams(location.search).get('view')==='sports'){let saved='';try{saved=localStorage.getItem(countryKey)||''}catch{}if(state.countries.some(x=>x.code===saved)){state.country=saved;state.countryName=countryLabel(saved);$('zflCountryName').textContent=state.countryName;}await switchSports(true);return;}
       let saved='';try{saved=localStorage.getItem(countryKey)||''}catch{}
       if(saved&&state.countries.some(x=>x.code===saved)){

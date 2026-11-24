@@ -791,6 +791,8 @@ if (!process.env.DATABASE_URL) {
     if (!enhancedWebsite(req)) return next();
     return res.redirect(302, '/get-app');
   });
+  // Staging-only first-party playback demo and licensed-stream lookup; live routes are unchanged.
+  require('./zorvi-native-player-preview-routes')(app);
   app.get('/', (req, res) => res.sendFile(page('index.html')));
   app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));

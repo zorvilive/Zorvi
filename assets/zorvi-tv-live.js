@@ -22,7 +22,7 @@
   let fullscreenControlsFocus = null;
   let stableSportsSize = null;
   let fullscreenKeyUntil = 0;
-  const stableSportsPreview=()=>location.hostname.toLowerCase()==='zorvi.onrender.com'&&state.selected?.sportsEvent===true&&!$('zflEmbedHost').hidden;
+  const stableSportsPreview=()=>sportsTvHost(location.hostname)&&state.selected?.sportsEvent===true&&!$('zflEmbedHost').hidden;
   function fitStableSportsFrame(){
     if(!stableSportsSize)return;
     const stage=$('zflStage');

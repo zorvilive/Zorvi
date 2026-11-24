@@ -282,7 +282,7 @@
         const frame=el('iframe');frame.src=url;frame.title=state.channel.name+' player';frame.loading='eager';
         frame.allowFullscreen=true;frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
         // The documented Matchora preview player rejects sandboxed frames.
-        // Never relax this policy for normal Live TV, production or other hosts.
+        // Never relax this policy for normal Live TV or unapproved player hosts.
         const matchoraPreview=allowUnsandboxedMatchora(src,url,state.channel,location.hostname);
         if(!matchoraPreview)frame.sandbox='allow-forms allow-scripts allow-same-origin allow-presentation';
         frame.referrerPolicy='strict-origin-when-cross-origin';
@@ -434,8 +434,9 @@
   function validPartnerEmbed(value,kind,id){
     try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&/^\d{1,20}$/.test(id)?u.href:'';}catch{return '';}
   }
+  const footballEnabledHost=hostname=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(hostname||'').toLowerCase());
   function allowUnsandboxedMatchora(src,url,channel,hostname){
-    if(hostname!=='zorvi.onrender.com'||src?.type!=='iframe'||src?.provider!=='Matchora'||!channel?.football||!channel.match?.partnerPreview||channel.match.curated)return false;
+    if(!footballEnabledHost(hostname)||src?.type!=='iframe'||src?.provider!=='Matchora'||!channel?.football||!channel.match?.partnerPreview||channel.match.curated)return false;
     const matchId=String(channel.match.id||'').replace(/^matchora:/,'');
     if(validPartnerEmbed(url,'match',matchId)&&url===validPartnerEmbed(channel.match.embed,'match',matchId))return true;
     return (Array.isArray(channel.match.channels)?channel.match.channels:[]).some(c=>url===validPartnerEmbed(c.embed,'channel',String(c.id)));
@@ -444,7 +445,7 @@
     if(!x||!footballSport(x.sport)||!x.title||!x.id||(curated&&x.kind!=='event'))return null;
     const start=curated?x.startsAt:x.start;
     if(!Number.isFinite(Date.parse(start))||!['live','scheduled'].includes(x.status))return null;
-    const partnerPreview=!curated&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&x.source==='Matchora'&&/^matchora:\d{1,20}$/.test(String(x.id))&&Number(x.channelCount)>0;
+    const partnerPreview=!curated&&footballEnabledHost(location.hostname)&&x.source==='Matchora'&&/^matchora:\d{1,20}$/.test(String(x.id))&&Number(x.channelCount)>0;
     return {...x,start,league:x.league||'Other competitions',curated,partnerPreview,playable:curated&&Number(x.sourceCount)>0||partnerPreview};
   };
   function matchKey(x){
@@ -557,7 +558,7 @@
     $('zwltViewer').scrollIntoView({behavior:'auto',block:'start'});
     const job=state.streamJob;
     try{
-      if(match.partnerPreview&&!match.curated&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&/^matchora:\d{1,20}$/.test(String(match.id))){
+      if(match.partnerPreview&&!match.curated&&footballEnabledHost(location.hostname)&&/^matchora:\d{1,20}$/.test(String(match.id))){
         const id=String(match.id).slice('matchora:'.length);
         const auto=validPartnerEmbed(match.embed,'match',id);
         const channels=(Array.isArray(match.channels)?match.channels:[]).map(c=>({type:'iframe',url:validPartnerEmbed(c.embed,'channel',String(c.id)),label:[c.name,c.lang,c.quality].filter(Boolean).join(' · '),provider:'Matchora'})).filter(c=>c.url);
@@ -611,7 +612,7 @@
     window.addEventListener('pagehide',()=>clearInterval(football.timer));
   }
 
-  if(location.hostname.toLowerCase()==='zorvi.onrender.com')setupFootball();
+  if(footballEnabledHost(location.hostname))setupFootball();
   async function startMemberGuide() {
     // The anonymous guest tracking cookie is not proof of a registered account.
     let member;

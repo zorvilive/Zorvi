@@ -24,3 +24,21 @@
 
 /* Standalone Sports Replays category link lives in the Live TV top bar. */
 #zflReplays{border-color:#af82eb;background:linear-gradient(110deg,#61379e,#4b2c7a);color:#fff;font-weight:800;white-space:nowrap}#zflReplays:focus-visible{outline:3px solid #ffe6a9;outline-offset:3px}
+
+/* Fire TV sports: keep all navigation inside the established D-pad focus zones. */
+#zflSportsToggle{border-color:#a477d5;background:linear-gradient(125deg,#5a3288,#36234f);font-weight:800}
+#zflSportsToggle[aria-pressed=true]{background:#7549a8;border-color:#e1b8ff}
+.zfl-sports-mode .zfl-header-actions{flex:1;min-width:0}
+.zfl-sports-mode #zflCategory{max-width:clamp(140px,24vw,350px);overflow:hidden;text-overflow:ellipsis}
+.zfl-sports-mode #zflCategoryName{overflow:hidden;text-overflow:ellipsis}
+.zfl-sports-mode .zfl-main{grid-template-columns:minmax(320px,43%) minmax(0,1fr)}
+.zfl-sports-event{min-height:84px;gap:10px}
+.zfl-event-teams{display:flex;align-items:center;flex:0 0 auto;gap:4px}
+.zfl-event-logo{display:grid;place-items:center;width:39px;height:43px;background:#2a1e3a;border:1px solid #5a4275;border-radius:8px;font-size:12px;font-weight:800;overflow:hidden}
+.zfl-event-logo img{width:100%;height:100%;object-fit:contain;padding:4px}
+.zfl-event-badge{flex:0 0 auto;color:#c3addb;font-size:10px;font-weight:900;letter-spacing:.06em;border-radius:6px;padding:5px 7px;border:1px solid #564169;background:#21182f}
+.zfl-event-badge.is-live{color:#99e9c7;border-color:#396e5f;background:#18342b}
+.zfl-sports-event .zfl-channel-text strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.18}
+.zfl-sports-event .zfl-channel-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1150px){.zfl-sports-event{min-height:68px;gap:7px}.zfl-event-logo{width:29px;height:34px}.zfl-event-badge{font-size:8px;padding:4px}.zfl-sports-mode .zfl-main{grid-template-columns:minmax(290px,43%) minmax(0,1fr)}.zfl-header-actions{gap:6px}.zfl-header button{padding:0 8px}}
+@media(max-width:760px){.zfl-sports-mode .zfl-main{grid-template-columns:1fr}.zfl-header-actions:has(#zflSportsToggle){flex-wrap:wrap}}

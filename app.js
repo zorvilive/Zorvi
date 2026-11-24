@@ -63,7 +63,7 @@ function displayImage(url, size) {
 }
 function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(displayImage(landscape ? (item.backdrop || item.image) : item.image, devicePixelRatio > 1.5 ? 'w780' : 'w300'))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(item.badge||'DISCOVER')}</span><span class="poster-play">${icon(item.upcomingDate?'info':'play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.upcomingDate||item.year)} · ${escapeHTML(item.type)}</span></span>${item.upcomingDate?'':`<span class="poster-rating">${escapeHTML(item.rating)} ★</span>`}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
 
-const historyHomepageEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender.com';
+const historyHomepageEnabled=()=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
 /* Separate buttons preserve native keyboard/TV focus instead of nesting buttons. */
 function discoveryPoster(item,landscape){
   if(!currentUser||historyHomepageEnabled())return poster(item,landscape);

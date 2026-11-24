@@ -10,7 +10,9 @@
   const smallerScreen = Math.min(Number(screen.width) || innerWidth, Number(screen.height) || innerHeight);
   const touch = (navigator.maxTouchPoints || 0) > 0 &&
     (typeof matchMedia !== 'function' || matchMedia('(pointer: coarse)').matches);
-  const phoneOrTabletApp = isApp && /Android/i.test(ua) && !tv && touch && smallerScreen <= 1050;
+  // Some Android web engines under-report touch points; a compact phone UA is also sufficient.
+  const phoneOrTabletApp = isApp && /Android/i.test(ua) && !tv &&
+    ((touch && smallerScreen <= 1050) || (/Mobile|Phone/i.test(ua) && smallerScreen <= 700));
   if (/^\/(?:tv|firetv|cinema|zorvi-tv\.html)\/?$/i.test(location.pathname)) {
     if (phoneOrTabletApp || forcedPreview) location.replace('/?zorviMobileApp=1');
     return;

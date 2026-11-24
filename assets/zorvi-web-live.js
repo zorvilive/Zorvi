@@ -496,8 +496,9 @@
       card.append(el('p','zwlt-football-time',matchDate(match)));
       const detail=match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:'No approved stream available yet';
       card.append(el('p','zwlt-football-detail',detail));
-      const watch=el('button','zwlt-ghost',match.playable?'Watch match':'Playback unavailable');watch.type='button';watch.disabled=!match.playable;watch.dataset.match=String(match.id);
-      if(match.playable)watch.addEventListener('click',()=>void selectFootball(match));card.append(watch);grid.append(card);
+      const canWatch=match.playable&&match.status==='live';
+      const watch=el('button','zwlt-ghost',canWatch?'Watch match':match.playable?'Not started':'Playback unavailable');watch.type='button';watch.disabled=!canWatch;watch.dataset.match=String(match.id);
+      if(canWatch)watch.addEventListener('click',()=>void selectFootball(match));card.append(watch);grid.append(card);
     }
     if(!filtered.length)grid.append(el('p','zwlt-football-empty','No matches in this view. New fixtures will appear automatically when the feed updates.'));
     if(focusId)[...grid.querySelectorAll('button')].find(b=>b.dataset.match===focusId)?.focus({preventScroll:true});
@@ -521,7 +522,7 @@
     }
   }
   async function selectFootball(match){
-    if(!state.member||!football.active||!match.playable)return;
+    if(!state.member||!football.active||!match.playable||match.status!=='live')return;
     closePlayer();state.channel={id:match.id,name:match.title,football:true};
     $('zwltViewer').hidden=false;
     $('zwltViewer').querySelector('.zwlt-on-air').textContent=match.status==='live'?'LIVE MATCH':'FOOTBALL MATCH';
@@ -549,14 +550,13 @@
   }
   function switchFootball(active){
     if(!state.member)return;
-    if(football.active!==active)closePlayer();
+    if(football.active!==active){closePlayer();$('zwltViewer').querySelector('.zwlt-on-air').textContent='LIVE CHANNEL';}
     football.active=active;
     $('zwltFootballToggle').setAttribute('aria-pressed',String(active));
     $('zwltChannelsToggle').setAttribute('aria-pressed',String(!active));
     $('zwltFootballPanel').hidden=!active;
     $('zwltGuide').querySelector('.zwlt-filters').hidden=active;
     $('zwltGuide').querySelector('.zwlt-guide-area').hidden=active;
-    $('zwltViewer').querySelector('.zwlt-on-air').textContent='LIVE CHANNEL';
     if(active){drawFootball();void refreshFootball();}
   }
   function setupFootball(){

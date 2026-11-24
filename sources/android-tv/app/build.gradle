@@ -7,8 +7,8 @@ android {
         applicationId 'com.zorvi.tv.official'
         minSdk 26
         targetSdk 28
-        versionCode 7
-        versionName '1.7.4-zorvi-tv'
+        versionCode 9
+        versionName '1.7.6-zorvi-tv'
         ndk {
             // Current supported 32-bit Fire TV build; prevents 64-bit/desktop GeckoView libraries.
             abiFilters 'armeabi-v7a'
@@ -25,7 +25,8 @@ android {
     lint { disable 'ExpiredTargetSdkVersion' }
 
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        // Store aligned libraries directly in the APK; avoid extracting a second copy on install.
+        jniLibs { useLegacyPackaging = false }
     }
 }
 dependencies {

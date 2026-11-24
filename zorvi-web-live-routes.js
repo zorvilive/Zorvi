@@ -329,7 +329,7 @@ function normalizeMatchora(row){
   return {id:'matchora:'+id,title:home+' vs '+away,sport:'Football',league:clean(row.league,100)||'Other competitions',
     start:new Date(start).toISOString(),status:live?'live':'scheduled',home:{name:home,logo:matchoraBadge(row.home_badge)},
     away:{name:away,logo:matchoraBadge(row.away_badge)},score:clean(row.score,30),minute:clean(row.minute,20),
-    source:'Matchora',video:false};
+    source:'Matchora',channelCount:Math.max(0,Math.min(1000,Number(row.channel_count)||0)),video:false};
 }
 async function getMatchoraFootball(){
   if(footballFeed.until>Date.now()&&footballFeed.data)return footballFeed.data;
@@ -403,7 +403,8 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   app.get(['/tv/live/replays','/tv/live/replays/'], (_req, res) => {
     res.set('Cache-Control','no-store').redirect(302, '/tv/live');
   });
-  app.get('/api/web-live/football/matchora',async(_req,res)=>{
+  app.get('/api/web-live/football/matchora',async(req,res)=>{
+    if(String(req.headers.host||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Not found.'});
     try{return res.json(await getMatchoraFootball());}
     catch{return res.status(503).json({error:'Football fixture feed temporarily unavailable.'});}
   });

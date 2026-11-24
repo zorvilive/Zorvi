@@ -309,6 +309,51 @@ function publicRow(c,programmes) {
     geoRestricted:c.geoRestricted,sourceCount:c.sources.length,hasExternal:!!c.providerUrl,
     guide:guideFor(c,programmes)};
 }
+
+/* Matchora's public fixture API: metadata only. Playback remains subject to
+ * the existing rights-cleared broadcast catalogue. */
+let footballFeed={until:0,pending:null,data:null};
+function matchoraBadge(value){
+  const url=safeHttps(value);
+  if(!url)return '';
+  const u=new URL(url);
+  return ['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/img'?url:'';
+}
+function normalizeMatchora(row){
+  if(!row||!['soccer','football','association football'].includes(String(row.sport||'').toLowerCase())||row.finished===true)return null;
+  const id=clean(row.id,25),home=clean(row.home,100),away=clean(row.away,100);
+  const start=Number(row.kickoff)*1000;
+  if(!/^\d{1,20}$/.test(id)||!home||!away||!Number.isFinite(start)||start<0||start>8640000000000000)return null;
+  const live=row.live===true;
+  if(!live&&start<Date.now())return null;
+  return {id:'matchora:'+id,title:home+' vs '+away,sport:'Football',league:clean(row.league,100)||'Other competitions',
+    start:new Date(start).toISOString(),status:live?'live':'scheduled',home:{name:home,logo:matchoraBadge(row.home_badge)},
+    away:{name:away,logo:matchoraBadge(row.away_badge)},score:clean(row.score,30),minute:clean(row.minute,20),
+    source:'Matchora',video:false};
+}
+async function getMatchoraFootball(){
+  if(footballFeed.until>Date.now()&&footballFeed.data)return footballFeed.data;
+  if(footballFeed.pending)return footballFeed.pending;
+  footballFeed.pending=(async()=>{
+    const responses=await Promise.allSettled(['/api/v1/schedule','/api/v1/live'].map(async endpoint=>{
+      const response=await fetch('https://matchora.to'+endpoint,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw Error('Provider unavailable');
+      const limit=12*1024*1024,reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,body='';
+      try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit)throw Error('Feed too large');body+=decoder.decode(value,{stream:true});}body+=decoder.decode();}
+      finally{await reader.cancel().catch(()=>{});}
+      const data=JSON.parse(body);
+      if(!Array.isArray(data.events))throw Error('Invalid fixture feed');
+      return data.events.map(normalizeMatchora).filter(Boolean);
+    }));
+    if(responses.every(x=>x.status==='rejected'))throw Error('Matchora fixture feed unavailable');
+    const map=new Map();
+    for(const result of responses)if(result.status==='fulfilled')for(const event of result.value)map.set(event.id,event);
+    const result={events:[...map.values()].sort((a,b)=>a.start.localeCompare(b.start)),partial:responses.some(x=>x.status==='rejected'),updatedAt:new Date().toISOString()};
+    footballFeed.data=result;footballFeed.until=Date.now()+(result.partial?30000:60000);return result;
+  })().finally(()=>{footballFeed.pending=null;});
+  return footballFeed.pending;
+}
+
 module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   // This gate applies only to /api/web-live. Do not change /api/live, /tv,
   // native APK routes or the site's public login and account APIs.
@@ -357,6 +402,10 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   });
   app.get(['/tv/live/replays','/tv/live/replays/'], (_req, res) => {
     res.set('Cache-Control','no-store').redirect(302, '/tv/live');
+  });
+  app.get('/api/web-live/football/matchora',async(_req,res)=>{
+    try{return res.json(await getMatchoraFootball());}
+    catch{return res.status(503).json({error:'Football fixture feed temporarily unavailable.'});}
   });
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
   // Independent logo request avoids delaying the channel guide or player.

@@ -17,6 +17,9 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import java.net.URI;
+import java.util.Locale;
+import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
@@ -40,6 +43,27 @@ public final class MainActivity extends Activity {
     private boolean firstPaint = false;
     private boolean pageComplete = false;
     private boolean splashDismissed = false;
+
+    // Security-only navigation filter: the reported expired host is never a
+    // configured Zorvi source. Do not modify other requests or media resources.
+    static boolean isReportedBadNavigation(String value) {
+        if (value == null) return false;
+        try {
+            String host = URI.create(value).getHost();
+            if (host == null) return false;
+            host = host.toLowerCase(Locale.ROOT);
+            while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+            return host.equals("turnhub.net") || host.endsWith(".turnhub.net");
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private static GeckoResult<AllowOrDeny> navigationDecision(String value) {
+        if (!isReportedBadNavigation(value)) return null;
+        android.util.Log.w("ZorviTV", "Blocked reported expired-domain navigation");
+        return GeckoResult.fromValue(AllowOrDeny.DENY);
+    }
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
@@ -153,6 +177,18 @@ public final class MainActivity extends Activity {
                 .userAgentOverride("Mozilla/5.0 (Android 11; TV; rv:160.0) Gecko/20100101 Firefox/160.0 ZorviTV/1.5 FireOS")
                 .build();
         session = new GeckoSession(config);
+        // Intercept only document navigation, including nested frames. All
+        // other navigation continues with GeckoView's default behavior.
+        session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
+            @Override public GeckoResult<AllowOrDeny> onLoadRequest(
+                    GeckoSession page, LoadRequest request) {
+                return navigationDecision(request.uri);
+            }
+            @Override public GeckoResult<AllowOrDeny> onSubframeLoadRequest(
+                    GeckoSession page, LoadRequest request) {
+                return navigationDecision(request.uri);
+            }
+        });
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
             @Override public void onFirstContentfulPaint(GeckoSession page) {
                 runOnUiThread(() -> { firstPaint = true; finishSplashWhenReady(); });

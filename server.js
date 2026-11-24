@@ -50,15 +50,21 @@ if (!process.env.DATABASE_URL) {
     tr:'tr-TR', nl:'nl-NL', pl:'pl-PL'
   });
   const uiLanguageContext = new AsyncLocalStorage();
+  const metadataPreviewContext = new AsyncLocalStorage();
+  const {createMetadataCache,metadataPolicy,metadataKey}=require('./zorvi-metadata-cache');
+  const metadataCache=createMetadataCache();
+  const metadataPreviewEnabled=()=>metadataPreviewContext.getStore()===true;
   app.use((req, res, next) => {
     const domain = String(req.get('host') || '').toLowerCase().split(':')[0];
     const allowed = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(domain);
     const chosen = String(req.query?.ui_language || '');
     const region = Object.values(uiLanguages).includes(chosen) ? chosen : null;
-    if (allowed && req.method === 'GET' && region && req.path.startsWith('/api/')) {
-      return uiLanguageContext.run(region, next);
+    const continueRequest=()=>allowed && req.method === 'GET' && region && req.path.startsWith('/api/')
+      ? uiLanguageContext.run(region,next) : next();
+    if(domain==='zorvi.onrender.com' && req.method==='GET' && req.path.startsWith('/api/')){
+      return metadataPreviewContext.run(true,continueRequest);
     }
-    next();
+    return continueRequest();
   });
   // Allow native TV apps to exchange short-lived pairing codes without browser cookies.
   // Approval itself remains same-origin and requires an active website sign-in.
@@ -344,9 +350,13 @@ if (!process.env.DATABASE_URL) {
     url.searchParams.set('api_key', apiKey);
     url.searchParams.set('language', uiLanguageContext.getStore() || 'en-US');
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
-    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-    if (!response.ok) throw new Error(`TMDB status ${response.status}`);
-    return response.json();
+    const load=async()=>{
+      const response=await fetch(url,{signal:AbortSignal.timeout(12000)});
+      if(!response.ok){const error=new Error(`TMDB status ${response.status}`);error.status=response.status;throw error;}
+      return response.json();
+    };
+    if(!metadataPreviewEnabled())return load();
+    return metadataCache.get(metadataKey(endpoint,url.searchParams),load,metadataPolicy(endpoint));
   }
   app.get('/api/health', asyncHandler(async (req, res) => {
     await query('SELECT 1');
@@ -433,7 +443,7 @@ if (!process.env.DATABASE_URL) {
     res.json(await tmdb('/search/multi', { query: search, include_adult: 'false' }));
   }));
   // Existing movie/series/episode metadata routes are API-compatible with PostgreSQL mode.
-  require('./zorvi-media-routes')(app, tmdb, query);
+  require('./zorvi-media-routes')(app,tmdb,query,{metadataPreviewEnabled,metadataLocale:()=>uiLanguageContext.getStore()||'en-US'});
 
   function mediaRecord(type, id, data) {
     const title = data.title || data.name || 'Untitled';

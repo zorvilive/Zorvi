@@ -487,11 +487,11 @@
     for(const match of filtered){
       const card=el('article','zwlt-football-card');
       const top=el('div','zwlt-football-card-top');
-      top.append(el('span','',match.league),el('span',match.status==='live'?'zwlt-football-live':'',match.status==='live'?'● LIVE':'UPCOMING'));
+      top.append(el('span','',match.league),el('span',match.status==='live'?'zwlt-football-live':'',match.status==='live'?'● LIVE'+(match.minute?' · '+match.minute+'′':''):'UPCOMING'));
       card.append(top);
       if(match.home?.name&&match.away?.name){
         const teams=el('div','zwlt-football-teams');
-        teams.append(footballTeam(match.home),el('span','zwlt-football-versus','VS'),footballTeam(match.away));card.append(teams);
+        teams.append(footballTeam(match.home),el('span','zwlt-football-versus',match.status==='live'&&match.score?match.score:'VS'),footballTeam(match.away));card.append(teams);
       }else card.append(el('h3','',match.title));
       card.append(el('p','zwlt-football-time',matchDate(match)));
       const detail=match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:'No approved stream available yet';
@@ -509,12 +509,18 @@
     $('zwltFootballRefresh').disabled=true;
     $('zwltFootballStatus').textContent='Checking the match directory…';
     try{
-      const paths=['/api/sports/events','/api/live/catalog'];
+      const paths=['/api/sports/events','/api/live/catalog','/api/web-live/football/matchora'];
       const results=await Promise.allSettled(paths.map(path=>get(path,{signal:AbortSignal.timeout(14000)})));
       football.fixtures=results[0].status==='fulfilled'&&Array.isArray(results[0].value.events)?results[0].value.events.map(x=>normalizeFootball(x)).filter(Boolean):[];
+      if(results[2].status==='fulfilled'&&Array.isArray(results[2].value.events)){
+        const incoming=results[2].value.events.map(x=>normalizeFootball(x)).filter(Boolean);
+        const map=new Map(football.fixtures.map(x=>[matchKey(x),x]));
+        for(const x of incoming)map.set(matchKey(x),x);
+        football.fixtures=[...map.values()];
+      }
       football.curated=results[1].status==='fulfilled'&&Array.isArray(results[1].value.entries)?results[1].value.entries.map(x=>normalizeFootball(x,true)).filter(Boolean):[];
       if(!state.member||!football.active)return;
-      const unavailable=results.some(x=>x.status==='rejected');
+      const unavailable=results.some(x=>x.status==='rejected'||x.value?.partial===true);
       $('zwltFootballStatus').textContent=unavailable?'Some match feeds are temporarily unavailable. Showing available listings.':'Updated '+timeStr(Date.now())+' · Automatically refreshes every minute';
       drawFootball();
     }finally{

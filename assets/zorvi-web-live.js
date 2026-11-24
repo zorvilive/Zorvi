@@ -456,7 +456,7 @@
 
   // Football is a separate view of the existing live directory, not a replacement for TV.
   const football={active:false,scope:'Football',sport:'',mode:'all',league:'',fixtures:[],curated:[],busy:false,timer:null};
-  const allSportsEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const allSportsEnabled=()=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   function eventSport(value){const name=String(value||'').trim().slice(0,70);if(/^(football|soccer|association football)$/i.test(name))return 'Football';if(/^(hockey|ice hockey)$/i.test(name))return 'Ice Hockey';if(/^(nfl|gridiron|american football)$/i.test(name))return 'American Football';return name;}
   const footballSport=x=>eventSport(x)==='Football';
   const activeMatch=x=>x.status==='live'||(x.status==='scheduled'&&Date.parse(x.start)>=Date.now());

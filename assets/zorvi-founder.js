@@ -117,22 +117,8 @@
     mountFounderCountdown(banner);
   }
   function showHomeBanner() {
-    const main = $('mainContent');
-    if (!main || $('zf-promo')) return;
-    const eventActive = Date.now() >= startsAt && Date.now() < endsAt;
-    if (!eventActive && !isOwner() && !isDemo()) return;
-    const ownerText = isOwner();
-    const desc = ownerText
-      ? 'Your permanent badge, golden profile and exclusive theme are ready.'
-      : 'Sign up today for a permanent OG badge, gold profile effects and a private theme.';
-    const banner = make('section','zf-promo',
-      '<div class="zf-promo-content"><div class="zf-promo-crown" aria-hidden="true">♛</div><div>' +
-      '<small>'+(ownerText?'FOUNDERS EDITION · UNLOCKED':(isDemo()?'FOUNDER EDITION · PREVIEW':'24-HOUR FOUNDER EVENT · NOV 22'))+'</small>' +
-      '<strong>'+(ownerText?'Welcome to the Founders Club':'Become a Zorvi OG Founder')+'</strong>' +
-      '<span>'+desc+'</span></div></div>' +
-      '<a href="'+(ownerText?'/profile':'/register')+'">'+(ownerText?'View my rewards':'Claim Founder rewards')+'</a>');
-    main.insertBefore(banner,main.firstChild);
-    mountFounderCountdown(banner);
+    // The Founder promotion has ended; keep earned rewards and profile features.
+    document.querySelectorAll('.zf-promo').forEach(banner=>banner.remove());
   }
   function showProfileBadge() {
     if (!location.pathname.startsWith('/profile') || (!isOwner() && !isDemo())) return;

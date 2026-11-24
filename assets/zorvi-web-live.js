@@ -408,7 +408,7 @@
   $('zwltMore').addEventListener('click',()=>{if(state.hasMore){state.page++;void loadChannels(true);}});
   $('zwltClosePlayer').addEventListener('click',closePlayer);
   $('zwltSource').addEventListener('change',()=>{const value=Number($('zwltSource').value);if(Number.isInteger(value))void playSource(value);});
-  $('zwltRetry').addEventListener('click',()=>{if(state.channel?.football&&state.channel.match?.partnerPreview&&!state.channel.match.curated)void selectFootball(state.channel.match);else if(state.sources.length)void playSource(state.sourceIndex);});
+  $('zwltRetry').addEventListener('click',()=>{if(state.sources.length)void playSource(state.sourceIndex);});
   const video=$('zwltVideo');video.addEventListener('error',()=>{
     if(!state.channel || !state.sources.length)return;
     const next=state.sourceIndex+1;
@@ -428,6 +428,9 @@
   const footballSport=x=>/^(football|soccer|association football)$/i.test(String(x||'').trim());
   const activeMatch=x=>x.status==='live'||(x.status==='scheduled'&&Date.parse(x.start)>=Date.now());
   const matchDate=x=>new Date(x.start).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  function validPartnerEmbed(value,kind,id){
+    try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&/^\d{1,20}$/.test(id)?u.href:'';}catch{return '';}
+  }
   const normalizeFootball=(x,curated=false)=>{
     if(!x||!footballSport(x.sport)||!x.title||!x.id||(curated&&x.kind!=='event'))return null;
     const start=curated?x.startsAt:x.start;
@@ -523,7 +526,8 @@
       football.curated=results[1].status==='fulfilled'&&Array.isArray(results[1].value.entries)?results[1].value.entries.map(x=>normalizeFootball(x,true)).filter(Boolean):[];
       if(!state.member||!football.active)return;
       const unavailable=results.some(x=>x.status==='rejected'||x.value?.partial===true);
-      $('zwltFootballStatus').textContent=unavailable?'Some match feeds are temporarily unavailable. Showing available listings.':'Updated '+timeStr(Date.now())+' · Automatically refreshes every minute';
+      const providerStatus=results[2].status==='fulfilled'&&Array.isArray(results[2].value.events)?'Matchora: '+results[2].value.events.filter(x=>x.channelCount>0).length+' matches with provider channels':'Matchora feed unavailable';
+      $('zwltFootballStatus').textContent=providerStatus+(unavailable?' · Some feeds unavailable':' · Updated '+timeStr(Date.now()))+' · Refreshes every minute';
       drawFootball();
     }finally{
       football.busy=false;$('zwltFootballRefresh').disabled=false;
@@ -546,13 +550,12 @@
     try{
       if(match.partnerPreview&&!match.curated&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&/^matchora:\d{1,20}$/.test(String(match.id))){
         const id=String(match.id).slice('matchora:'.length);
-        const frame=el('iframe');frame.src='https://matchora.to/embed/match/'+id;
-        frame.title=match.title+' · Matchora player';frame.allowFullscreen=true;
-        frame.allow='autoplay; fullscreen';frame.referrerPolicy='strict-origin-when-cross-origin';
-        frame.sandbox='allow-forms allow-scripts allow-same-origin allow-presentation';
-        $('zwltIframeHost').hidden=false;$('zwltIframeHost').append(frame);$('zwltPlaceholder').hidden=true;
-        choose.replaceChildren(opt('','Matchora · provider player'));choose.disabled=true;
-        status('Third-party Matchora player. Provider ads and regional restrictions apply. Broadcast rights and playback availability have not been independently verified.');
+        const auto=validPartnerEmbed(match.embed,'match',id);
+        const channels=(Array.isArray(match.channels)?match.channels:[]).map(c=>({type:'iframe',url:validPartnerEmbed(c.embed,'channel',String(c.id)),label:[c.name,c.lang,c.quality].filter(Boolean).join(' · '),provider:'Matchora'})).filter(c=>c.url);
+        state.sources=[...(auto?[{type:'iframe',url:auto,label:'Matchora · Automatic channel',provider:'Matchora'}]:[]),...channels];
+        choose.replaceChildren(...state.sources.map((source,i)=>opt(String(i),source.label)));choose.disabled=!state.sources.length;
+        if(!state.sources.length){status('No valid provider player is available.');return;}
+        await playSource(0);
         return;
       }
       const result=await get('/api/live/'+encodeURIComponent(match.id)+'/sources',{signal:AbortSignal.timeout(14000)});

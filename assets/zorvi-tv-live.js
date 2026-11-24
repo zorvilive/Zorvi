@@ -473,12 +473,9 @@
   }
   function sportsSources(event){
     if(!event||!/^matchora:\d{1,20}$/.test(String(event.id)))return [];
-    const id=String(event.id).slice('matchora:'.length),auto=sportsFrame(event.embed,'match',id);
     const channels=(Array.isArray(event.channels)?event.channels:[]).filter(c=>!c.dead).map(c=>({type:'iframe',url:sportsFrame(c.embed,'channel',String(c.id)),provider:'Matchora',label:[c.name,c.lang,c.quality].filter(Boolean).join(' · ')||'Channel'})).filter(c=>c.url);
-    const automatic=auto&&channels.length?[{type:'iframe',url:auto,provider:'Matchora',label:'Automatic channel'}]:[];
-    // Stage named-channel-first selection; the provider's own player remains unmodified.
-    // Individual provider URLs can still fail; cross-origin errors cannot be read here.
-    return location.hostname.toLowerCase()==='zorvi.onrender.com'?[...channels,...automatic]:[...automatic,...channels];
+    // TV devices use individual broadcast channels only, never the match-level auto player.
+    return channels;
   }
   function allowSportsFrame(src,row,hostname){
     return sportsTvHost(hostname)&&row?.sportsEvent===true&&src?.provider==='Matchora'&&src?.type==='iframe'&&sportsSources(row.event).some(x=>x.url===src.url);

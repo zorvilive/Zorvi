@@ -20,6 +20,20 @@
   let fullscreenTimer = 0;
   let fullscreenRestoreFocus = null;
   let fullscreenControlsFocus = null;
+  let stableSportsSize = null;
+  let fullscreenKeyUntil = 0;
+  const stableSportsPreview=()=>location.hostname.toLowerCase()==='zorvi.onrender.com'&&state.selected?.sportsEvent===true&&!$('zflEmbedHost').hidden;
+  function fitStableSportsFrame(){
+    if(!stableSportsSize)return;
+    const stage=$('zflStage');
+    const scale=Math.min(stage.clientWidth/stableSportsSize.width,stage.clientHeight/stableSportsSize.height);
+    if(Number.isFinite(scale)&&scale>0)app.style.setProperty('--zfl-sports-scale',String(scale));
+  }
+  function releaseStableSportsFrame(){
+    stableSportsSize=null;app.classList.remove('zfl-stable-sports');
+    for(const prop of ['--zfl-sports-width','--zfl-sports-height','--zfl-sports-scale'])app.style.removeProperty(prop);
+  }
+  window.addEventListener('resize',fitStableSportsFrame);
   const fullscreenVisible = () => app.classList.contains('zfl-fullscreen');
   function clearFullscreenTimer() { clearTimeout(fullscreenTimer); fullscreenTimer = 0; }
   function showFullscreenControls({focusControl=false}={}) {
@@ -45,7 +59,17 @@
     if (fullscreenVisible() || !state.selected || ($('zflVideo').hidden && $('zflEmbedHost').hidden)) return;
     fullscreenRestoreFocus = document.activeElement;
     fullscreenControlsFocus = $('zflExitFullscreen');
+    if(stableSportsPreview()){
+      const host=$('zflEmbedHost');const width=host.clientWidth,height=host.clientHeight;
+      if(width>0&&height>0){
+        stableSportsSize={width,height};
+        app.style.setProperty('--zfl-sports-width',width+'px');app.style.setProperty('--zfl-sports-height',height+'px');
+        app.classList.add('zfl-stable-sports');
+      }
+      fullscreenKeyUntil=Date.now()+350;
+    }
     app.classList.add('zfl-fullscreen');
+    fitStableSportsFrame();
     $('zflFullscreen').hidden=true;
     $('zflExitFullscreen').hidden=false;
     $('zflFullscreen').setAttribute('aria-pressed','true');
@@ -55,6 +79,7 @@
     if (!fullscreenVisible()) return false;
     clearFullscreenTimer();
     app.classList.remove('zfl-fullscreen','zfl-controls-idle');
+    releaseStableSportsFrame();fullscreenKeyUntil=0;
     $('zflExitFullscreen').hidden=true;
     $('zflFullscreen').hidden=false;
     $('zflFullscreen').setAttribute('aria-pressed','false');
@@ -397,7 +422,9 @@
   }
   let lastBridgeKey='',lastBridgeTime=0;
   function handleKey(key,event,bridge=false) {
-    const now=Date.now();if(bridge){lastBridgeKey=key;lastBridgeTime=now}
+    const now=Date.now();
+    if(now<fullscreenKeyUntil&&['Enter','NumpadEnter'].includes(key)){event?.preventDefault?.();event?.stopPropagation?.();return true;}
+    if(bridge){lastBridgeKey=key;lastBridgeTime=now}
     else if(lastBridgeKey===key && now-lastBridgeTime<75){event?.preventDefault?.();return true}
     if(fullscreenVisible() && !state.modal && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','NumpadEnter'].includes(key) && app.classList.contains('zfl-controls-idle')) {
       showFullscreenControls({focusControl:true});event?.preventDefault?.();return true;
@@ -455,7 +482,8 @@
   $('zflPlay').addEventListener('click',togglePlayback);
   $('zflSources').addEventListener('click',()=>openModal('sources',$('zflSources')));
   $('zflStop').addEventListener('click',stopPlayback);
-  $('zflFullscreen').addEventListener('click',enterFullscreen);
+  $('zflFullscreen').addEventListener('click',event=>{if(stableSportsPreview()){event.preventDefault();event.stopPropagation();}enterFullscreen();});
+  document.addEventListener('keyup',event=>{if(Date.now()<fullscreenKeyUntil&&['Enter','NumpadEnter'].includes(translate(event))){event.preventDefault();event.stopImmediatePropagation();}},true);
   $('zflExitFullscreen').addEventListener('click',()=>exitFullscreen());
   $('zflFavorite').addEventListener('click',toggleFavorite);
   $('zflFocusList').addEventListener('click',()=>{exitFullscreen({restoreFocus:false});focus(document.querySelector('#zflList .zfl-channel')||(sports.enabled?$('zflSportsToggle'):$('zflCountry')));});

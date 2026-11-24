@@ -324,11 +324,21 @@ function matchoraEmbed(value,kind,id){
   const u=new URL(url);
   return ['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&!u.search&&!u.hash?url:'';
 }
+function matchoraSport(value){
+  const name=clean(value,70);
+  if(/^(soccer|football|association football)$/i.test(name))return 'Football';
+  if(/^(ice hockey|hockey)$/i.test(name))return 'Ice Hockey';
+  if(/^(american football|gridiron|nfl)$/i.test(name))return 'American Football';
+  return name;
+}
 function normalizeMatchora(row){
-  if(!row||!['soccer','football','association football'].includes(String(row.sport||'').toLowerCase())||row.finished===true)return null;
+  if(!row||row.finished===true)return null;
+  const sport=matchoraSport(row.sport);
+  if(!sport)return null;
   const id=clean(row.id,25),home=clean(row.home,100),away=clean(row.away,100);
+  const title=home&&away?home+' vs '+away:clean(row.title||row.name||home||away||row.league,180);
   const start=Number(row.kickoff)*1000;
-  if(!/^\d{1,20}$/.test(id)||!home||!away||!Number.isFinite(start)||start<0||start>8640000000000000)return null;
+  if(!/^\d{1,20}$/.test(id)||!title||!Number.isFinite(start)||start<=0||start>8640000000000000)return null;
   const live=row.live===true;
   if(!live&&start<Date.now())return null;
   const channels=[];
@@ -340,12 +350,12 @@ function normalizeMatchora(row){
     channels.push({id:channelId,name:clean(c.name,100)||'Channel',country:clean(c.country,30),quality:clean(c.quality,30),lang:clean(c.lang,40),playing:c.playing===true,embed});
   }
   channels.sort((a,b)=>Number(b.playing)-Number(a.playing));
-  return {id:'matchora:'+id,title:home+' vs '+away,sport:'Football',league:clean(row.league,100)||'Other competitions',
+  return {id:'matchora:'+id,title,sport,league:clean(row.league,100)||'Other competitions',
     start:new Date(start).toISOString(),status:live?'live':'scheduled',home:{name:home,logo:matchoraBadge(row.home_badge)},
     away:{name:away,logo:matchoraBadge(row.away_badge)},score:clean(row.score,30),minute:clean(row.minute,20),
     source:'Matchora',channelCount:channels.length,channels,embed:matchoraEmbed(row.embed_url,'match',id),video:false};
 }
-async function getMatchoraFootball(){
+async function getMatchoraSports(){
   if(footballFeed.until>Date.now()&&footballFeed.data)return footballFeed.data;
   if(footballFeed.pending)return footballFeed.pending;
   footballFeed.pending=(async()=>{
@@ -366,7 +376,7 @@ async function getMatchoraFootball(){
       if(!Array.isArray(data.events))throw Error('Invalid fixture feed');
       return data.events.map(normalizeMatchora).filter(Boolean);
     }));
-    if(responses.every(x=>x.status==='rejected')){console.warn('Football fixture feed failed:',responses.map(x=>x.reason?.message||'Unavailable').join('; '));throw Error('Matchora fixture feed unavailable');}
+    if(responses.every(x=>x.status==='rejected')){console.warn('Sports fixture feed failed:',responses.map(x=>x.reason?.message||'Unavailable').join('; '));throw Error('Matchora fixture feed unavailable');}
     const map=new Map();
     for(const result of responses)if(result.status==='fulfilled')for(const event of result.value)map.set(event.id,event);
     const result={events:[...map.values()].sort((a,b)=>a.start.localeCompare(b.start)),partial:responses.some(x=>x.status==='rejected'),updatedAt:new Date().toISOString()};
@@ -426,8 +436,14 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   });
   app.get('/api/web-live/football/matchora',async(req,res)=>{
     if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.headers.host||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found.'});
-    try{return res.json(await getMatchoraFootball());}
+    try{const feed=await getMatchoraSports();return res.json({...feed,events:feed.events.filter(e=>e.sport==='Football')});}
     catch{return res.status(503).json({error:'Football fixture feed temporarily unavailable.'});}
+  });
+  // Other sports are available only on the approved test hostname.
+  app.get('/api/web-live/sports/matchora',async(req,res)=>{
+    if(String(req.headers.host||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Not found.'});
+    try{return res.json(await getMatchoraSports());}
+    catch{return res.status(503).json({error:'Sports fixture feed temporarily unavailable.'});}
   });
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));
   // Independent logo request avoids delaying the channel guide or player.

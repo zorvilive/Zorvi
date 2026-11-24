@@ -42,3 +42,12 @@
 .zfl-sports-event .zfl-channel-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1150px){.zfl-sports-event{min-height:68px;gap:7px}.zfl-event-logo{width:29px;height:34px}.zfl-event-badge{font-size:8px;padding:4px}.zfl-sports-mode .zfl-main{grid-template-columns:minmax(290px,43%) minmax(0,1fr)}.zfl-header-actions:has(#zflSportsToggle){gap:6px}.zfl-header-actions:has(#zflSportsToggle) button{padding:0 8px}}
 @media(max-width:760px){.zfl-sports-mode .zfl-main{grid-template-columns:1fr}.zfl-header-actions:has(#zflSportsToggle){flex-wrap:wrap}}
+
+/* Sports fullscreen preview: scale the existing frame without changing its layout viewport.
+   Keep the same frame and controls; avoid reparenting, reloading or requesting native fullscreen. */
+.zfl-app.zfl-fullscreen.zfl-stable-sports #zflEmbedHost {
+  position:absolute;inset:auto;left:50%;top:50%;
+  width:var(--zfl-sports-width);height:var(--zfl-sports-height);
+  transform:translate(-50%,-50%) scale(var(--zfl-sports-scale,1));
+  transform-origin:center center;
+}

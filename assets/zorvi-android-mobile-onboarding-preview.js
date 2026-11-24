@@ -1,11 +1,12 @@
-/* Preview-only: touch Android Zorvi APK gets mobile sign-in / guest, TVs keep pairing. */
+/* Shared Zorvi Android app: phones/tablets use mobile account or guest onboarding; TVs keep pairing. */
 (() => {
   'use strict';
-  if (location.hostname !== 'zorvi.onrender.com') return;
+  const hostname = location.hostname.toLowerCase();
+  if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(hostname)) return;
   const params = new URLSearchParams(location.search);
   const ua = navigator.userAgent || '';
   const isApp = /\bZorviTV\//i.test(ua);
-  const forcedPreview = params.get('zorviMobilePreview') === '1';
+  const forcedPreview = hostname === 'zorvi.onrender.com' && params.get('zorviMobilePreview') === '1';
   const tv = /(?:\bAFT[A-Z0-9]{3,}\b|Fire[ -]?TV|Android[ -]?TV|GoogleTV|SHIELD Android TV|BRAVIA|SMART[ -]?TV|HbbTV|Tizen|webOS|Roku|Vega[ -]?OS)/i.test(ua);
   const smallerScreen = Math.min(Number(screen.width) || innerWidth, Number(screen.height) || innerHeight);
   const touch = (navigator.maxTouchPoints || 0) > 0 &&
@@ -18,6 +19,8 @@
     return;
   }
   if (!['/', '/index.html'].includes(location.pathname) || params.get('zorviMobileApp') !== '1') return;
+  // Manual preview is available on onrender, but live onboarding requires an actual Android app session.
+  if (hostname !== 'zorvi.onrender.com' && !phoneOrTabletApp) return;
   window.__zorviAndroidMobileIntro = true;
   const flag = 'zorvi:android-mobile-intro:v1';
   const read = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };

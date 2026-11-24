@@ -11,6 +11,34 @@
   const continueStatus = document.getElementById('zorvi-continue-status');
   const viewAll = document.getElementById('zorvi-continue-view-all');
   let refreshVersion = 0;
+  function continueArrowState(left,scrollWidth,clientWidth){
+    const max=Math.max(0,scrollWidth-clientWidth);
+    return {previous:left>2,next:left<max-2,overflow:max>2};
+  }
+  function setupContinueArrows(){
+    const row=document.getElementById('zcontinueArrowRow');
+    const previous=document.getElementById('zcontinuePrev');
+    const next=document.getElementById('zcontinueNext');
+    if(!continueItems||!row||!previous||!next)return;
+    const update=()=>{
+      const visible=continueItems.children.length>0;
+      row.hidden=!visible;
+      const state=continueArrowState(continueItems.scrollLeft,continueItems.scrollWidth,continueItems.clientWidth);
+      previous.disabled=!visible||!state.previous;
+      next.disabled=!visible||!state.next;
+      row.classList.toggle('has-overflow',visible&&state.overflow);
+    };
+    const move=direction=>continueItems.scrollBy({left:direction*Math.max(120,continueItems.clientWidth*.8),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    previous.addEventListener('click',()=>move(-1));
+    next.addEventListener('click',()=>move(1));
+    continueItems.addEventListener('scroll',update,{passive:true});
+    new MutationObserver(update).observe(continueItems,{childList:true});
+    if(typeof ResizeObserver==='function')new ResizeObserver(update).observe(continueItems);
+    window.addEventListener('resize',update);
+    update();
+  }
+  setupContinueArrows();
+
 
   function continueCard(row) {
     const kind = row.media_type;

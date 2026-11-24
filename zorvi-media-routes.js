@@ -2,13 +2,15 @@
 /* Extra TMDB read-only routes for Zorvi movie/series/episode detail pages.
  * Mounted into the EXISTING Express backend, preserving accounts and SQLite.
  */
-module.exports = function installZorviMediaRoutes(app, tmdb, query) {
+module.exports = function installZorviMediaRoutes(app, tmdb, query, {metadataPreviewEnabled=()=>false,metadataLocale=()=> 'en-US'}={}) {
   if (typeof tmdb !== 'function') throw new Error('Missing existing TMDB helper');
   const validId = v => /^[1-9]\d{0,9}$/.test(String(v||''));
 
 // Read-only editorial collections. Server-side whitelist prevents arbitrary TMDB proxying.
 // Results are cached and shared across visitors to keep API traffic manageable.
 const catalogCache = { data: null, expires: 0, pending: null };
+const {createMetadataCache}=require('./zorvi-metadata-cache');
+const previewCollections=createMetadataCache({maxEntries:26,maxBytes:4*1024*1024,maxEntryBytes:1024*1024,maxPending:26});
 const releaseMax = () => new Date().toISOString().slice(0, 10);
 const featuredMovie = (genre, extra = {}) => ({ with_genres: genre, sort_by: 'popularity.desc',
   'primary_release_date.lte': releaseMax(), 'vote_count.gte': 180,
@@ -81,12 +83,17 @@ async function requestedAnimationCollection() {
     description:'Requested animated series · catalogue entries do not guarantee playback',
     type:'tv',results};
 }
-async function buildCollections() {
+function currentCollectionParams(id,params){
+  const current={...params};
+  if(id!=='classics')for(const key of ['primary_release_date.lte','first_air_date.lte'])if(key in current)current[key]=releaseMax();
+  return current;
+}
+async function buildCollections(refreshDates=false) {
   const results = await Promise.allSettled([
     christmasCollection(),
     requestedAnimationCollection(),
     ...collectionSpecs.map(async ([id,title,description,type,endpoint,params]) => ({
-      id,title,description,type,results:verifiedItems(await tmdb(endpoint,params),type)
+      id,title,description,type,results:verifiedItems(await tmdb(endpoint,refreshDates?currentCollectionParams(id,params):params),type)
     }))
   ]);
   return { collections: results.flatMap((r,i) => r.status==='fulfilled' && r.value.results.length
@@ -95,6 +102,10 @@ async function buildCollections() {
 }
 const customItemCache=new Map();
 async function customItem(mediaId){
+  if(metadataPreviewEnabled()){
+    const [type,id]=mediaId.split('-');
+    return verifiedItems({results:[await tmdb(`/${type}/${id}`)]},type)[0]||null;
+  }
   const now=Date.now(),cached=customItemCache.get(mediaId);
   if(cached && cached.until>now)return cached.value;
   const [type,id]=mediaId.split('-');
@@ -129,6 +140,16 @@ async function applyHomepageLayout(base){
 }
 app.get('/api/collections', async (req, res) => {
   try {
+    if(metadataPreviewEnabled()){
+      const key=JSON.stringify([metadataLocale(),releaseMax()]);
+      const data=await previewCollections.get(key,async()=>{
+        const value=await buildCollections(true);
+        if(!value.collections.length)throw new Error('Collections temporarily unavailable');
+        return value;
+      },{ttl:5*60000,stale:60*60000});
+      // Always read the current editorial layout; never cache admin settings here.
+      return res.set('Cache-Control','no-store').json(await applyHomepageLayout(data));
+    }
     if (catalogCache.data && Date.now()<catalogCache.expires) return res.json(await applyHomepageLayout(catalogCache.data));
     if (!catalogCache.pending) catalogCache.pending=buildCollections()
       .then(data => { catalogCache.data=data;catalogCache.expires=Date.now()+60*60*1000;return data; })
@@ -150,6 +171,8 @@ const browseGenres = {
   anime: new Set([16,18,35,9648,10759,10765,10768])
 };
 function cachedBrowse(key, factory) {
+  // The staging TMDB cache already handles identical requests, including language.
+  if(metadataPreviewEnabled())return Promise.resolve().then(factory);
   const now = Date.now();
   const hit = browseCache.get(key);
   if (hit && hit.until > now) return hit.promise;
@@ -221,7 +244,7 @@ app.get('/api/browse/:kind', async (req,res) => {
         .map(item => ({...item, media_type:media}));
       return {page,total_pages:available,total_results:Math.max(0,Number(result.total_results)||0),results:items};
     });
-    res.set('Cache-Control','public, max-age=60');
+    res.set('Cache-Control',metadataPreviewEnabled()?'no-store':'public, max-age=60');
     res.json(payload);
   } catch (err) { error(res,err); }
 });

@@ -633,6 +633,31 @@
     $('zwltGuide').querySelector('.zwlt-guide-area').hidden=active;
     if(active){drawFootball();void refreshFootball();}
   }
+  function scrollArrowState(scrollLeft,scrollWidth,clientWidth){
+    const max=Math.max(0,scrollWidth-clientWidth);
+    return {left:scrollLeft>2,right:scrollLeft<max-2,overflow:max>2};
+  }
+  function sportsArrowRow(track,label){
+    const row=el('div','zwlt-sports-arrow-row');
+    const left=el('button','zwlt-sports-arrow','‹'),right=el('button','zwlt-sports-arrow','›');
+    for(const [b,direction] of [[left,'left'],[right,'right']]){
+      b.type='button';b.setAttribute('aria-label','Scroll '+label+' '+direction);b.setAttribute('aria-controls',track.id);
+      b.addEventListener('click',()=>track.scrollBy({left:(direction==='left'?-1:1)*Math.max(120,track.clientWidth*.8),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+    }
+    row.append(left,track,right);
+    const update=()=>{
+      row.hidden=track.hidden;
+      const a=scrollArrowState(track.scrollLeft,track.scrollWidth,track.clientWidth);
+      left.disabled=!a.left;right.disabled=!a.right;
+      row.classList.toggle('has-overflow',a.overflow);
+    };
+    track.addEventListener('scroll',update,{passive:true});
+    if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(update);observer.observe(track);}
+    if(typeof MutationObserver==='function'){const observer=new MutationObserver(update);observer.observe(track,{childList:true,attributes:true,attributeFilter:['hidden']});}
+    window.addEventListener('resize',update);
+    requestAnimationFrame(update);
+    return row;
+  }
   function setupFootball(){
     const guide=$('zwltGuide');
     const nav=el('nav','zwlt-tabs zwlt-football-nav');nav.setAttribute('aria-label','Live TV sections');
@@ -651,7 +676,7 @@
     const info=el('p','zwlt-football-detail','Select Football to load fixtures.');info.id='zwltFootballStatus';info.setAttribute('role','status');
     const grid=el('div','zwlt-football-grid');grid.id='zwltFootballGrid';
     const types=el('div','zwlt-tabs zwlt-sports-types');types.id='zwltSportTypes';types.hidden=true;types.setAttribute('role','group');types.setAttribute('aria-label','Sport categories');
-    panel.append(header,modes,types,leagues,info,grid);guide.querySelector('.zwlt-guide-area').before(panel);
+    panel.append(header,modes,allSportsEnabled()?sportsArrowRow(types,'sports'):types,allSportsEnabled()?sportsArrowRow(leagues,'competitions'):leagues,info,grid);guide.querySelector('.zwlt-guide-area').before(panel);
     football.timer=setInterval(()=>{if(football.active&&!document.hidden)void refreshFootball();},60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&football.active)void refreshFootball();});
     window.addEventListener('pagehide',()=>clearInterval(football.timer));

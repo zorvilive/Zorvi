@@ -1,6 +1,8 @@
 /* Zorvi free account welcome: browser/mobile, nonblocking guest option. */
 (() => {
   'use strict';
+  // Android APK test has a separate account or guest introduction.
+  if (location.hostname === 'zorvi.onrender.com' && new URLSearchParams(location.search).get('zorviMobileApp') === '1') return;
   const key = 'zorvi:free-account-welcome:skipped:v1';
   const dialog = document.getElementById('zorviWelcomeDialog');
   if (!dialog || typeof dialog.showModal !== 'function') return;

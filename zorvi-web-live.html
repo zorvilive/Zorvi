@@ -8,8 +8,8 @@
 <link rel="icon" href="/zorvi-tab-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261124-all-sports-preview-v1">
-<script src="/assets/zorvi-web-live.js?v=20261124-all-sports-preview-v1" defer></script>
+<link rel="stylesheet" href="/assets/zorvi-web-live.css?v=20261124-live-sports-picker-v2">
+<script src="/assets/zorvi-web-live.js?v=20261124-live-sports-picker-v2" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-appearance.css?v=studio-coordinated-20261121-2">
 <script src="/assets/zorvi-appearance.js?v=studio-coordinated-20261121-2" defer></script>
   <link rel="stylesheet" href="/assets/zorvi-announcement.css?v=bottom-aligned-20261122">
@@ -102,6 +102,7 @@
 <div class="zwlt-country-cover" id="zwltCountryCover" hidden role="dialog" aria-modal="true" aria-labelledby="zwltCountryTitle">
   <div class="zwlt-country-dialog"><div class="zwlt-country-top"><a href="/" class="zwlt-logo">ZORVI<span>✦</span></a><a href="/" class="zwlt-exit">← Back to Zorvi</a></div>
     <div class="zwlt-map-symbol" aria-hidden="true">◎</div><p class="zwlt-overline">MAKE LIVE TV YOURS</p><h2 id="zwltCountryTitle">Where are you watching from?</h2><p class="zwlt-country-description">Choose a country to see its available channels. You can change this whenever you like.</p>
+    <button type="button" id="zwltChooseSports" class="zwlt-sports-choice" hidden><span class="zwlt-sports-choice-icon" aria-hidden="true">⚑</span><span class="zwlt-sports-choice-copy"><strong>Live Sports</strong><small>Worldwide live events · Choose your sport</small></span><span class="zwlt-sports-choice-arrow" aria-hidden="true">›</span></button>
     <div class="zwlt-countries-grid" id="zwltQuickCountries" role="group" aria-label="Popular countries"></div>
     <label for="zwltAllCountries" class="zwlt-all-country-label">Or choose another country</label><select id="zwltAllCountries"><option value="">Select a country…</option></select>
     <p id="zwltCountryError" role="status"></p>

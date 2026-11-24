@@ -319,6 +319,11 @@ function matchoraBadge(value){
   const u=new URL(url);
   return ['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/img'?url:'';
 }
+function matchoraEmbed(value,kind,id){
+  const url=safeHttps(value);if(!url||!['match','channel'].includes(kind)||!/^\d{1,20}$/.test(id))return '';
+  const u=new URL(url);
+  return ['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&!u.search&&!u.hash?url:'';
+}
 function normalizeMatchora(row){
   if(!row||!['soccer','football','association football'].includes(String(row.sport||'').toLowerCase())||row.finished===true)return null;
   const id=clean(row.id,25),home=clean(row.home,100),away=clean(row.away,100);
@@ -326,17 +331,33 @@ function normalizeMatchora(row){
   if(!/^\d{1,20}$/.test(id)||!home||!away||!Number.isFinite(start)||start<0||start>8640000000000000)return null;
   const live=row.live===true;
   if(!live&&start<Date.now())return null;
+  const channels=[];
+  const seen=new Set();
+  for(const c of (Array.isArray(row.channels)?row.channels:[])){
+    const channelId=clean(c.id,25),embed=matchoraEmbed(c.embed_url,'channel',channelId);
+    if(!embed||c.dead===true||seen.has(channelId))continue;
+    seen.add(channelId);
+    channels.push({id:channelId,name:clean(c.name,100)||'Channel',country:clean(c.country,30),quality:clean(c.quality,30),lang:clean(c.lang,40),playing:c.playing===true,embed});
+  }
+  channels.sort((a,b)=>Number(b.playing)-Number(a.playing));
   return {id:'matchora:'+id,title:home+' vs '+away,sport:'Football',league:clean(row.league,100)||'Other competitions',
     start:new Date(start).toISOString(),status:live?'live':'scheduled',home:{name:home,logo:matchoraBadge(row.home_badge)},
     away:{name:away,logo:matchoraBadge(row.away_badge)},score:clean(row.score,30),minute:clean(row.minute,20),
-    source:'Matchora',channelCount:Math.max(0,Math.min(1000,Number(row.channel_count)||0)),video:false};
+    source:'Matchora',channelCount:channels.length,channels,embed:matchoraEmbed(row.embed_url,'match',id),video:false};
 }
 async function getMatchoraFootball(){
   if(footballFeed.until>Date.now()&&footballFeed.data)return footballFeed.data;
   if(footballFeed.pending)return footballFeed.pending;
   footballFeed.pending=(async()=>{
-    const responses=await Promise.allSettled(['/api/v1/schedule','/api/v1/live'].map(async endpoint=>{
-      const response=await fetch('https://matchora.to'+endpoint,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(9000)});
+    const responses=await Promise.allSettled(['/api/v1/schedule?watchable=1','/api/v1/live'].map(async endpoint=>{
+      let url=new URL('https://matchora.to'+endpoint),response;
+      for(let i=0;i<3;i++){
+        response=await fetch(url,{headers:{Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(9000)});
+        if(![301,302,303,307,308].includes(response.status))break;
+        const next=new URL(response.headers.get('location')||'',url);
+        if(next.protocol!=='https:'||!['matchora.to','matchora.pro','es.matchora.pro'].includes(next.hostname)||next.pathname!==url.pathname||next.search!==url.search||next.username||next.password||next.port)throw Error('Unexpected provider redirect');
+        url=next;
+      }
       if(!response.ok)throw Error('Provider unavailable');
       const limit=12*1024*1024,reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,body='';
       try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit)throw Error('Feed too large');body+=decoder.decode(value,{stream:true});}body+=decoder.decode();}
@@ -345,7 +366,7 @@ async function getMatchoraFootball(){
       if(!Array.isArray(data.events))throw Error('Invalid fixture feed');
       return data.events.map(normalizeMatchora).filter(Boolean);
     }));
-    if(responses.every(x=>x.status==='rejected'))throw Error('Matchora fixture feed unavailable');
+    if(responses.every(x=>x.status==='rejected')){console.warn('Football fixture feed failed:',responses.map(x=>x.reason?.message||'Unavailable').join('; '));throw Error('Matchora fixture feed unavailable');}
     const map=new Map();
     for(const result of responses)if(result.status==='fulfilled')for(const event of result.value)map.set(event.id,event);
     const result={events:[...map.values()].sort((a,b)=>a.start.localeCompare(b.start)),partial:responses.some(x=>x.status==='rejected'),updatedAt:new Date().toISOString()};

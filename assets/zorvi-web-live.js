@@ -427,8 +427,10 @@
   readableTime();
 
   // Football is a separate view of the existing live directory, not a replacement for TV.
-  const football={active:false,mode:'all',league:'',fixtures:[],curated:[],busy:false,timer:null};
-  const footballSport=x=>/^(football|soccer|association football)$/i.test(String(x||'').trim());
+  const football={active:false,scope:'Football',sport:'',mode:'all',league:'',fixtures:[],curated:[],busy:false,timer:null};
+  const allSportsEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender.com';
+  function eventSport(value){const name=String(value||'').trim().slice(0,70);if(/^(football|soccer|association football)$/i.test(name))return 'Football';if(/^(hockey|ice hockey)$/i.test(name))return 'Ice Hockey';if(/^(nfl|gridiron|american football)$/i.test(name))return 'American Football';return name;}
+  const footballSport=x=>eventSport(x)==='Football';
   const activeMatch=x=>x.status==='live'||(x.status==='scheduled'&&Date.parse(x.start)>=Date.now());
   const matchDate=x=>new Date(x.start).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function validPartnerEmbed(value,kind,id){
@@ -442,14 +444,15 @@
     return (Array.isArray(channel.match.channels)?channel.match.channels:[]).some(c=>url===validPartnerEmbed(c.embed,'channel',String(c.id)));
   }
   const normalizeFootball=(x,curated=false)=>{
-    if(!x||!footballSport(x.sport)||!x.title||!x.id||(curated&&x.kind!=='event'))return null;
+    if(!x||!x.title||!x.id||(curated&&x.kind!=='event'))return null;
+    const sport=eventSport(x.sport);if(!sport||(!allSportsEnabled()&&!footballSport(sport)))return null;
     const start=curated?x.startsAt:x.start;
     if(!Number.isFinite(Date.parse(start))||!['live','scheduled'].includes(x.status))return null;
     const partnerPreview=!curated&&footballEnabledHost(location.hostname)&&x.source==='Matchora'&&/^matchora:\d{1,20}$/.test(String(x.id))&&Number(x.channelCount)>0;
-    return {...x,start,league:x.league||'Other competitions',curated,partnerPreview,playable:curated&&Number(x.sourceCount)>0||partnerPreview};
+    return {...x,sport,start,league:x.league||'Other competitions',curated,partnerPreview,playable:curated&&Number(x.sourceCount)>0||partnerPreview};
   };
   function matchKey(x){
-    return String(x.title).toLowerCase().replace(/\bversus\b|\bvs\.?\b/g,'v').replace(/[^a-z0-9]+/g,'').trim()+'|'+Date.parse(x.start);
+    return eventSport(x.sport).toLowerCase()+'|'+String(x.title).toLowerCase().replace(/\bversus\b|\bvs\.?\b/g,'v').replace(/[^a-z0-9]+/g,'').trim()+'|'+Date.parse(x.start);
   }
   function footballMatches(){
     const map=new Map();
@@ -471,14 +474,19 @@
     side.append(el('strong','',team?.name||''));return side;
   }
   function drawFootball(){
-    const rows=footballMatches();
-    const groups=[['all','All matches'],['live','Live now'],['scheduled','Upcoming']];
+    const rows=footballMatches().filter(x=>football.scope==='all'||x.sport==='Football');
+    const all=football.scope==='all';
+    const groups=[['all',all?'All events':'All matches'],['live','Live now'],['scheduled','Upcoming']];
     const eligible=rows.filter(x=>football.mode==='all'||x.status===football.mode);
-    const leagues=[...new Set(eligible.map(x=>x.league))].sort();
+    const sports=[...new Set(eligible.map(x=>x.sport))].sort((a,b)=>a.localeCompare(b));
+    if(football.sport&&!sports.includes(football.sport))football.sport='';
+    const sportRows=eligible.filter(x=>!football.sport||x.sport===football.sport);
+    const leagues=[...new Set(sportRows.map(x=>x.league))].sort();
     if(football.league&&!leagues.includes(football.league))football.league='';
     const modes=$('zwltFootballModes'),tabs=$('zwltFootballLeagues');
     const modeItems=groups.map(([v,label])=>[v,label+' · '+rows.filter(x=>v==='all'||x.status===v).length]);
-    const leagueItems=[['','All leagues'],...leagues.map(l=>[l,l+' · '+eligible.filter(x=>x.league===l).length])];
+    const leagueItems=[['',all?'All competitions':'All leagues'],...leagues.map(l=>[l,l+' · '+sportRows.filter(x=>x.league===l).length])];
+    const sportItems=[['','All sports · '+eligible.length],...sports.map(name=>[name,name+' · '+eligible.filter(x=>x.sport===name).length])];
     const populate=(node,items,value,choose)=>{
       const signature=JSON.stringify([items,value]);
       if(node.dataset.signature===signature)return;
@@ -491,8 +499,10 @@
       if(focused!==null)[...node.children].find(b=>b.dataset.key===focused)?.focus({preventScroll:true});
     };
     populate(modes,modeItems,football.mode,v=>{football.mode=v;drawFootball();});
+    const sportTabs=$('zwltSportTypes');
+    if(sportTabs){sportTabs.hidden=!all; if(all)populate(sportTabs,sportItems,football.sport,v=>{football.sport=v;football.league='';drawFootball();});}
     populate(tabs,leagueItems,football.league,v=>{football.league=v;drawFootball();});
-    const filtered=eligible.filter(x=>!football.league||x.league===football.league);
+    const filtered=sportRows.filter(x=>!football.league||x.league===football.league);
     const grid=$('zwltFootballGrid');
     const signature=JSON.stringify(filtered);
     if(grid.dataset.signature===signature)return;
@@ -502,7 +512,7 @@
     for(const match of filtered){
       const card=el('article','zwlt-football-card');
       const top=el('div','zwlt-football-card-top');
-      top.append(el('span','',match.league),el('span',match.status==='live'?'zwlt-football-live':'',match.status==='live'?'● LIVE'+(match.minute?' · '+match.minute+'′':''):'UPCOMING'));
+      top.append(el('span','',all?match.sport+' · '+match.league:match.league),el('span',match.status==='live'?'zwlt-football-live':'',match.status==='live'?'● LIVE'+(match.minute?' · '+match.minute+(footballSport(match.sport)?'′':''):''):'UPCOMING'));
       card.append(top);
       if(match.home?.name&&match.away?.name){
         const teams=el('div','zwlt-football-teams');
@@ -512,10 +522,10 @@
       const detail=match.partnerPreview?'Matchora player · '+match.channelCount+' listed channels · provider ads may appear':match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:'No approved stream available yet';
       card.append(el('p','zwlt-football-detail',detail));
       const canWatch=match.playable&&match.status==='live';
-      const watch=el('button','zwlt-ghost',canWatch?'Watch match':match.playable?'Not started':'Playback unavailable');watch.type='button';watch.disabled=!canWatch;watch.dataset.match=String(match.id);
+      const watch=el('button','zwlt-ghost',canWatch?(all?'Watch event':'Watch match'):match.playable?'Not started':'Playback unavailable');watch.type='button';watch.disabled=!canWatch;watch.dataset.match=String(match.id);
       if(canWatch)watch.addEventListener('click',()=>void selectFootball(match));card.append(watch);grid.append(card);
     }
-    if(!filtered.length)grid.append(el('p','zwlt-football-empty','No matches in this view. New fixtures will appear automatically when the feed updates.'));
+    if(!filtered.length)grid.append(el('p','zwlt-football-empty',all?'No events in this view. New sports events will appear automatically.':'No matches in this view. New fixtures will appear automatically when the feed updates.'));
     if(focusId)[...grid.querySelectorAll('button')].find(b=>b.dataset.match===focusId)?.focus({preventScroll:true});
   }
   async function refreshFootball(){
@@ -524,7 +534,7 @@
     $('zwltFootballRefresh').disabled=true;
     $('zwltFootballStatus').textContent='Checking the match directory…';
     try{
-      const paths=['/api/sports/events','/api/live/catalog','/api/web-live/football/matchora'];
+      const paths=['/api/sports/events','/api/live/catalog',allSportsEnabled()?'/api/web-live/sports/matchora':'/api/web-live/football/matchora'];
       const results=await Promise.allSettled(paths.map(path=>get(path,{signal:AbortSignal.timeout(14000)})));
       football.fixtures=results[0].status==='fulfilled'&&Array.isArray(results[0].value.events)?results[0].value.events.map(x=>normalizeFootball(x)).filter(Boolean):[];
       if(results[2].status==='fulfilled'&&Array.isArray(results[2].value.events)){
@@ -536,7 +546,7 @@
       football.curated=results[1].status==='fulfilled'&&Array.isArray(results[1].value.entries)?results[1].value.entries.map(x=>normalizeFootball(x,true)).filter(Boolean):[];
       if(!state.member||!football.active)return;
       const unavailable=results.some(x=>x.status==='rejected'||x.value?.partial===true);
-      const providerStatus=results[2].status==='fulfilled'&&Array.isArray(results[2].value.events)?'Matchora: '+results[2].value.events.filter(x=>x.channelCount>0).length+' matches with provider channels':'Matchora feed unavailable';
+      const providerStatus=results[2].status==='fulfilled'&&Array.isArray(results[2].value.events)?'Matchora: '+results[2].value.events.filter(x=>x.channelCount>0&&(football.scope==='all'||footballSport(x.sport))).length+' events with provider channels':'Matchora feed unavailable';
       $('zwltFootballStatus').textContent=providerStatus+(unavailable?' · Some feeds unavailable':' · Updated '+timeStr(Date.now()))+' · Refreshes every minute';
       drawFootball();
     }finally{
@@ -547,12 +557,12 @@
     if(!state.member||!football.active||!match.playable||match.status!=='live')return;
     closePlayer();state.channel={id:match.id,name:match.title,football:true,match};
     $('zwltViewer').hidden=false;
-    $('zwltViewer').querySelector('.zwlt-on-air').textContent=match.status==='live'?'LIVE MATCH':'FOOTBALL MATCH';
+    $('zwltViewer').querySelector('.zwlt-on-air').textContent=match.status==='live'?(footballSport(match.sport)?'LIVE MATCH':'LIVE EVENT'):match.sport.toUpperCase();
     $('zwltChannelTitle').textContent=match.title;
-    $('zwltChannelInfo').textContent=match.league+' · '+matchDate(match);
+    $('zwltChannelInfo').textContent=match.sport+' · '+match.league+' · '+matchDate(match);
     $('zwltChannelDescription').textContent=match.summary||'';
     $('zwltNowTitle').textContent=match.title;$('zwltNowTime').textContent=matchDate(match);
-    $('zwltNowDescription').textContent=match.summary||'Football broadcast';$('zwltProgress').parentElement.hidden=true;
+    $('zwltNowDescription').textContent=match.summary||match.sport+' broadcast';$('zwltProgress').parentElement.hidden=true;
     const choose=$('zwltSource');choose.replaceChildren(opt('','Checking sources…'));choose.disabled=true;
     $('zwltExternal').hidden=true;status('Loading approved playback sources…');
     $('zwltViewer').scrollIntoView({behavior:'auto',block:'start'});
@@ -580,11 +590,14 @@
       else status(external?'Open the authorized broadcast provider.':'No approved in-page stream is available.');
     }catch(error){if(job===state.streamJob)status(error.message||'Unable to load match playback.');}
   }
-  function switchFootball(active){
+  function switchFootball(active,scope='Football'){
     if(!state.member||!$('zwltFootballToggle'))return;
-    if(football.active!==active){closePlayer();$('zwltViewer').querySelector('.zwlt-on-air').textContent='LIVE CHANNEL';}
-    football.active=active;
-    $('zwltFootballToggle').setAttribute('aria-pressed',String(active));
+    if(scope==='all'&&!allSportsEnabled())scope='Football';
+    if(football.active!==active||(active&&football.scope!==scope)){closePlayer();$('zwltViewer').querySelector('.zwlt-on-air').textContent='LIVE CHANNEL';football.sport='';football.league='';football.mode='all';}
+    football.active=active;football.scope=scope;
+    $('zwltFootballToggle').setAttribute('aria-pressed',String(active&&scope==='Football'));
+    $('zwltSportsToggle')?.setAttribute('aria-pressed',String(active&&scope==='all'));
+    if($('zwltSportsTitle'))$('zwltSportsTitle').textContent=scope==='all'?'Sports':'Football';
     $('zwltChannelsToggle').setAttribute('aria-pressed',String(!active));
     $('zwltFootballPanel').hidden=!active;
     $('zwltGuide').querySelector('.zwlt-filters').hidden=active;
@@ -596,17 +609,20 @@
     const nav=el('nav','zwlt-tabs zwlt-football-nav');nav.setAttribute('aria-label','Live TV sections');
     const tv=footballButton('Live TV',true,()=>switchFootball(false));tv.id='zwltChannelsToggle';
     const fb=footballButton('⚽ Football',false,()=>switchFootball(true));fb.id='zwltFootballToggle';
-    nav.append(tv,fb);guide.prepend(nav);
+    nav.append(tv,fb);
+    if(allSportsEnabled()){const sports=footballButton('All Sports',false,()=>switchFootball(true,'all'));sports.id='zwltSportsToggle';nav.append(sports);}
+    guide.prepend(nav);
     const panel=el('section','zwlt-football-panel');panel.id='zwltFootballPanel';panel.hidden=true;
     const header=el('div','zwlt-filter-head'),title=el('div');
-    title.append(el('p','zwlt-overline','WORLDWIDE MATCH DIRECTORY'),el('h2','','Football'));
+    const heading=el('h2','','Football');heading.id='zwltSportsTitle';title.append(el('p','zwlt-overline','WORLDWIDE SPORTS DIRECTORY'),heading);
     const refresh=el('button','zwlt-ghost','⟳ Refresh');refresh.id='zwltFootballRefresh';refresh.type='button';refresh.addEventListener('click',()=>void refreshFootball());
     header.append(title,refresh);
     const modes=el('div','zwlt-tabs');modes.id='zwltFootballModes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Match status');
     const leagues=el('div','zwlt-tabs zwlt-football-leagues');leagues.id='zwltFootballLeagues';leagues.setAttribute('role','group');leagues.setAttribute('aria-label','Football competitions');
     const info=el('p','zwlt-football-detail','Select Football to load fixtures.');info.id='zwltFootballStatus';info.setAttribute('role','status');
     const grid=el('div','zwlt-football-grid');grid.id='zwltFootballGrid';
-    panel.append(header,modes,leagues,info,grid);guide.querySelector('.zwlt-guide-area').before(panel);
+    const types=el('div','zwlt-tabs zwlt-sports-types');types.id='zwltSportTypes';types.hidden=true;types.setAttribute('role','group');types.setAttribute('aria-label','Sport categories');
+    panel.append(header,modes,types,leagues,info,grid);guide.querySelector('.zwlt-guide-area').before(panel);
     football.timer=setInterval(()=>{if(football.active&&!document.hidden)void refreshFootball();},60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&football.active)void refreshFootball();});
     window.addEventListener('pagehide',()=>clearInterval(football.timer));

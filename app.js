@@ -63,9 +63,10 @@ function displayImage(url, size) {
 }
 function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(displayImage(landscape ? (item.backdrop || item.image) : item.image, devicePixelRatio > 1.5 ? 'w780' : 'w300'))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(item.badge||'DISCOVER')}</span><span class="poster-play">${icon(item.upcomingDate?'info':'play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.upcomingDate||item.year)} · ${escapeHTML(item.type)}</span></span>${item.upcomingDate?'':`<span class="poster-rating">${escapeHTML(item.rating)} ★</span>`}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
 
+const historyHomepageEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender.com';
 /* Separate buttons preserve native keyboard/TV focus instead of nesting buttons. */
 function discoveryPoster(item,landscape){
-  if(!currentUser)return poster(item,landscape);
+  if(!currentUser||historyHomepageEnabled())return poster(item,landscape);
   const wrap=document.createElement('div');wrap.className='zorvi-discovery-card';
   const card=poster(item,landscape);
   const hide=document.createElement('button');hide.type='button';hide.className='zorvi-discovery-hide';
@@ -125,7 +126,8 @@ function canSuggestInRail(item,row){
 }
 function personalizedRailItems(row){
   if(!recommendationState.active)return row.items.filter(item=>!recommendationState.hidden.has(item.id));
-  const existing=new Map(row.items.filter(item=>!recommendationState.hidden.has(item.id)).map((item,i)=>[item.id,{item,index:i,origin:true}]));
+  const excludeWatched=historyHomepageEnabled()&&['because-watched','hidden-gems','popular','series','anime'].includes(row.id);
+  const existing=new Map(row.items.filter(item=>!recommendationState.hidden.has(item.id)&&(!excludeWatched||!recommendationState.watched.has(item.id))).map((item,i)=>[item.id,{item,index:i,origin:true}]));
   for(const item of recommendationState.candidates){
     if(!existing.has(item.id)&&canSuggestInRail(item,row)){
       existing.set(item.id,{item,index:row.items.length+existing.size,origin:false});
@@ -141,6 +143,28 @@ function personalizedRailItems(row){
   });
   return results.map(entry=>entry.item);
 }
+// Use confirmed viewing rather than merely opening a player or saving a title.
+function viewingHistorySeeds(rows,now=Date.now()){
+  const valid=(Array.isArray(rows)?rows:[]).filter(row=>row&&['movie','tv'].includes(row.media_type)&&Number.isSafeInteger(Number(row.media_id))&&Number(row.media_id)>0);
+  const ordered=valid.filter(row=>row.completed===true||Number(row.completed)===1||Number(row.position_seconds)>=5)
+    .sort((a,b)=>(Number(b.last_watched_at)||0)-(Number(a.last_watched_at)||0));
+  const unique=new Map();
+  for(const row of ordered){
+    const id=row.media_type+'-'+Number(row.media_id);
+    if(!unique.has(id))unique.set(id,row);
+  }
+  const history=[...unique.values()];
+  const recent=history.slice(0,6);
+  const older=history.slice(6).sort((a,b)=>historySeedWeight(b,now)-historySeedWeight(a,now)).slice(0,2);
+  return {watched:new Set(unique.keys()),seeds:[...recent,...older]};
+}
+function historySeedWeight(row,now=Date.now()){
+  const age=Math.max(0,(now-(Number(row.last_watched_at)||0))/86400000);
+  const recent=.3+2.7*Math.exp(-age/21);
+  const duration=Number(row.duration_seconds),position=Math.max(0,Number(row.position_seconds)||0);
+  const completion=row.completed===true||Number(row.completed)===1?1:duration>0?Math.min(1,position/duration):Math.min(1,position/1200);
+  return recent*(.25+.75*completion);
+}
 async function loadPersonalRecommendations(force=false){
   const account=currentUser?.id;
   if(!account){clearRecommendations();return;}
@@ -153,8 +177,8 @@ async function loadPersonalRecommendations(force=false){
       api('/api/progress'),
       api('/api/discovery/feedback').catch(()=>({not_interested:[]}))
     ]);
-    recommendationState.hidden=new Set((feedback.not_interested||[]).filter(isValidId).slice(0,500));
     if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+    recommendationState.hidden=new Set((feedback.not_interested||[]).filter(isValidId).slice(0,500));
     const observed=new Set();
     const historyRows=(data.results||[]).filter(row=>{
       if(!['movie','tv'].includes(row.media_type)||!Number.isSafeInteger(Number(row.media_id))||Number(row.media_id)<1)return false;
@@ -165,12 +189,14 @@ async function loadPersonalRecommendations(force=false){
     const recent=historyRows.slice(0,10);
     const followUps=[...saved.values()].filter(item=>isValidId(item.id) && !observed.has(item.id)).slice(0,4)
       .map(item=>({media_type:item.id.split('-')[0],media_id:Number(item.id.split('-')[1]),position_seconds:0,watchlist:true}));
-    const seeds=[...recent,...followUps].slice(0,8);
+    const historyView=historyHomepageEnabled()?viewingHistorySeeds(data.results):null;
+    const seeds=historyView?historyView.seeds:[...recent,...followUps].slice(0,8);
     if(!seeds.length){
-      recommendationState.watched=observed;recommendationState.active=false;
+      recommendationState.watched=historyView?historyView.watched:observed;recommendationState.active=false;
+      recommendationState.genres=new Map();recommendationState.similar=new Map();recommendationState.candidates=[];
       recommendationState.loadedAt=Date.now();renderRails();return;
     }
-    const history=observed;
+    const history=historyView?historyView.watched:observed;
     const genreWeights=new Map(),similar=new Map(),suggestions=new Map();
     // Cap requests and run small batches so an account with long history cannot flood TMDB.
     const seed=seeds;
@@ -181,13 +207,15 @@ async function loadPersonalRecommendations(force=false){
         if(result.status!=='fulfilled')return;
         const details=result.value;
         const row=seed[offset+index];
-        const rowWeight=Math.max(1.1,3.1-(offset+index)*.21)*(row.watchlist?.68:1);
+        const rowWeight=historyView?historySeedWeight(row):Math.max(1.1,3.1-(offset+index)*.21)*(row.watchlist?.68:1);
         const depth=Number(row.position_seconds)>0?1.15:1;
         for(const g of (details.genres||[]))if(Number.isSafeInteger(g.id)){
           genreWeights.set(g.id,(genreWeights.get(g.id)||0)+rowWeight*depth);
         }
         const similarRows=Array.isArray(details.similar?.results)?details.similar.results:[];
-        similarRows.slice(0,18).forEach(raw=>{
+        const recommended=historyView&&Array.isArray(details.recommendations?.results)?details.recommendations.results:[];
+        const related=[...new Map([...recommended,...similarRows].map(raw=>[raw.id,raw])).values()];
+        related.slice(0,18).forEach(raw=>{
           const item=normalize({...raw,media_type:row.media_type},row.media_type==='movie'?'movies':'series');
           if(!item||history.has(item.id)||recommendationState.hidden.has(item.id)||!item.image)return;
           similar.set(item.id,(similar.get(item.id)||0)+rowWeight);
@@ -217,8 +245,8 @@ function renderRails(){
   const discoveryPool=[...new Map([...recommendationState.candidates,...catalog.trending,...catalog.movies,...catalog.series,...relevantCurated.flatMap(row=>row.items)].map(item=>[item.id,item])).values()]
     .filter(item=>item?.image&&!recommendationState.watched.has(item.id)&&!recommendationState.hidden.has(item.id));
   const personalRows=recommendationState.active?[{
-    id:'because-watched',title:'BECAUSE YOU WATCHED',description:'Suggestions inspired by your viewing history and saved titles',
-    items:discoveryPool.filter(item=>(recommendationState.similar.get(item.id)||0)>0).sort((a,b)=>personalScore(b)-personalScore(a)).slice(0,20)
+    id:'because-watched',title:'BECAUSE YOU WATCHED',description:historyHomepageEnabled()?'Inspired by what you watched recently and your viewing history':'Suggestions inspired by your viewing history and saved titles',
+    items:discoveryPool.filter(item=>(recommendationState.similar.get(item.id)||0)>0||(historyHomepageEnabled()&&(item.genreIds||[]).some(id=>recommendationState.genres.has(id)))).sort((a,b)=>personalScore(b)-personalScore(a)).slice(0,20)
   },{
     id:'hidden-gems',title:'HIDDEN GEMS FOR YOU',description:'Highly rated stories related to your interests',
     items:discoveryPool.filter(item=>Number(item.rating)>=7 && item.votes>=40 && item.votes<=3000 && (item.genreIds||[]).some(id=>recommendationState.genres.has(id)))
@@ -251,7 +279,7 @@ function renderRails(){
       const tip=document.createElement('span');
       tip.className='zorvi-personal-label';
       tip.textContent='✦ Picked for you';
-      tip.title='Recommendations based on your viewing history and saved titles';
+      tip.title=historyHomepageEnabled()?'Recommendations based on your recent viewing and watch history':'Recommendations based on your viewing history and saved titles';
       head.querySelector('.rail-head > div')?.append(tip);
     }
     const track=document.createElement('div');track.className='rail-track';

@@ -80,6 +80,7 @@ function mountCheckout(app, {limit,publicOrigin}) {
       return res.status(400).json({error:'Choose an available support amount.'});
     if (!ready()) return res.status(503).json({error:'Secure checkout has not been enabled.'});
     try {
+      const tvReturn = req.body?.view === 'tv' ? '&view=tv' : '';
       const body = {
         mode:'payment',
         // Optional tips are not eligible digital products for Managed Payments.
@@ -90,8 +91,8 @@ function mountCheckout(app, {limit,publicOrigin}) {
         'line_items[0][price_data][product_data][name]':'Zorvi voluntary support tip',
         'line_items[0][quantity]':'1',
         'metadata[zorvi_purpose]':'support_tip',
-        success_url:publicOrigin + '/support?status=success&session_id={CHECKOUT_SESSION_ID}',
-        cancel_url:publicOrigin + '/support?status=cancel'
+        success_url:publicOrigin + '/support?status=success&session_id={CHECKOUT_SESSION_ID}' + tvReturn,
+        cancel_url:publicOrigin + '/support?status=cancel' + tvReturn
       };
       const session = await request('/checkout/sessions',{body});
       const url = new URL(session.url || 'https://invalid.invalid');

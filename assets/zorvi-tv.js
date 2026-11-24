@@ -92,8 +92,12 @@ let currentEpisode = 1;
   // Enable multi-category browsing in the app; leave browser pages unchanged.
   const tvHostname = location.hostname.toLowerCase();
   const appView = inZorviApp || new URLSearchParams(location.search).get('app') === 'firetv';
-  const expandedTvHome = tvHostname === 'zorvi.onrender.com' ||
-    (['zorvi.live', 'www.zorvi.live'].includes(tvHostname) && appView);
+  // Opt-in low-resource rescue mode when a Fire TV cannot complete the full homepage startup.
+  // Staging-only: never alter production TV catalog behavior without owner approval.
+  const lowResourceTv = tvHostname === 'zorvi.onrender.com' &&
+    new URLSearchParams(location.search).get('tvSafe') === '1';
+  const expandedTvHome = !lowResourceTv && (tvHostname === 'zorvi.onrender.com' ||
+    (['zorvi.live', 'www.zorvi.live'].includes(tvHostname) && appView));
   // Test selected-language catalog on Render only until the owner approves live.
   // Existing live members keep their previous catalog until they opt into a
   // website language. Preview retains its existing discovery behavior.
@@ -415,7 +419,8 @@ let currentEpisode = 1;
       section.append(message);
     } else {
       const row = element('div', 'tv-row');
-      row.append(...items.slice(0, 20).map(makeCard));
+      // Rescue mode limits DOM/poster creation for low-memory Fire TV devices.
+      row.append(...items.slice(0, lowResourceTv ? 10 : 20).map(makeCard));
       row.addEventListener('scroll', () => updateArrows(row), { passive: true });
       const arrows = [['tv-prev', 'i-left', -1], ['tv-next', 'i-right', 1]].map(([name, glyph, step]) => {
         const arrow = element('span', 'tv-row-arrow ' + name);
@@ -1841,6 +1846,8 @@ let currentEpisode = 1;
     } catch (_) { return false; }
   };
 
+  // An early startup guard exposes the remote bridge until the main TV handler is ready.
+  window.ZorviTVMainReady = true;
   restoreMyList();
   restoreRecent();
   if (!window.ZorviTVPairing?.isLocked()) void refreshAccountRecent();

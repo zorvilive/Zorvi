@@ -332,7 +332,7 @@
       iframe.setAttribute('allow','autoplay; fullscreen; encrypted-media; picture-in-picture');if(!matchora)iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin allow-presentation');
       iframe.allowFullscreen=true;host.hidden=false;host.append(iframe);
       $('zflPlay').disabled=!matchora;$('zflStop').disabled=false;
-      if(matchora){$('zflPlay').textContent='↻ Restart';$('zflStreamType').textContent='SPORTS · EXTERNAL';status('Provider player opened. Use Sources to change channels, Restart to reload, or Fullscreen to watch.');}
+      if(matchora){$('zflPlay').textContent='↻ Restart';$('zflStreamType').textContent='SPORTS · EXTERNAL';status('Provider player opened. If it shows an expired domain or error, press Sources and choose another channel.');}
       else status('External player selected. Zorvi cannot control its Play/Pause or seek buttons. Sources and Back remain available.');
       return;
     }
@@ -475,7 +475,10 @@
     if(!event||!/^matchora:\d{1,20}$/.test(String(event.id)))return [];
     const id=String(event.id).slice('matchora:'.length),auto=sportsFrame(event.embed,'match',id);
     const channels=(Array.isArray(event.channels)?event.channels:[]).filter(c=>!c.dead).map(c=>({type:'iframe',url:sportsFrame(c.embed,'channel',String(c.id)),provider:'Matchora',label:[c.name,c.lang,c.quality].filter(Boolean).join(' · ')||'Channel'})).filter(c=>c.url);
-    return [...(auto&&channels.length?[{type:'iframe',url:auto,provider:'Matchora',label:'Automatic channel'}]:[]),...channels];
+    const automatic=auto&&channels.length?[{type:'iframe',url:auto,provider:'Matchora',label:'Automatic channel'}]:[];
+    // Stage named-channel-first selection; the provider's own player remains unmodified.
+    // Individual provider URLs can still fail; cross-origin errors cannot be read here.
+    return location.hostname.toLowerCase()==='zorvi.onrender.com'?[...channels,...automatic]:[...automatic,...channels];
   }
   function allowSportsFrame(src,row,hostname){
     return sportsTvHost(hostname)&&row?.sportsEvent===true&&src?.provider==='Matchora'&&src?.type==='iframe'&&sportsSources(row.event).some(x=>x.url===src.url);

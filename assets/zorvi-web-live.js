@@ -432,7 +432,8 @@
     if(!x||!footballSport(x.sport)||!x.title||!x.id||(curated&&x.kind!=='event'))return null;
     const start=curated?x.startsAt:x.start;
     if(!Number.isFinite(Date.parse(start))||!['live','scheduled'].includes(x.status))return null;
-    return {...x,start,league:x.league||'Other competitions',curated,playable:curated&&Number(x.sourceCount)>0};
+    const partnerPreview=!curated&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&x.source==='Matchora'&&/^matchora:\d{1,20}$/.test(String(x.id))&&Number(x.channelCount)>0;
+    return {...x,start,league:x.league||'Other competitions',curated,partnerPreview,playable:curated&&Number(x.sourceCount)>0||partnerPreview};
   };
   function matchKey(x){
     return String(x.title).toLowerCase().replace(/\bversus\b|\bvs\.?\b/g,'v').replace(/[^a-z0-9]+/g,'').trim()+'|'+Date.parse(x.start);
@@ -494,7 +495,7 @@
         teams.append(footballTeam(match.home),el('span','zwlt-football-versus',match.status==='live'&&match.score?match.score:'VS'),footballTeam(match.away));card.append(teams);
       }else card.append(el('h3','',match.title));
       card.append(el('p','zwlt-football-time',matchDate(match)));
-      const detail=match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:match.channelCount?'Provider lists '+match.channelCount+' channels · playback not approved':'No approved stream available yet';
+      const detail=match.partnerPreview?'Matchora player · '+match.channelCount+' listed channels · provider ads may appear':match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:'No approved stream available yet';
       card.append(el('p','zwlt-football-detail',detail));
       const canWatch=match.playable&&match.status==='live';
       const watch=el('button','zwlt-ghost',canWatch?'Watch match':match.playable?'Not started':'Playback unavailable');watch.type='button';watch.disabled=!canWatch;watch.dataset.match=String(match.id);
@@ -542,6 +543,17 @@
     $('zwltViewer').scrollIntoView({behavior:'auto',block:'start'});
     const job=state.streamJob;
     try{
+      if(match.partnerPreview&&!match.curated&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&/^matchora:\d{1,20}$/.test(String(match.id))){
+        const id=String(match.id).slice('matchora:'.length);
+        const frame=el('iframe');frame.src='https://matchora.to/embed/match/'+id;
+        frame.title=match.title+' · Matchora player';frame.allowFullscreen=true;
+        frame.allow='autoplay; fullscreen';frame.referrerPolicy='strict-origin-when-cross-origin';
+        frame.sandbox='allow-forms allow-scripts allow-same-origin allow-presentation';
+        $('zwltIframeHost').hidden=false;$('zwltIframeHost').append(frame);$('zwltPlaceholder').hidden=true;
+        choose.replaceChildren(opt('','Matchora · provider player'));choose.disabled=true;
+        status('Third-party Matchora player. Provider ads and regional restrictions apply. Broadcast rights and playback availability have not been independently verified.');
+        return;
+      }
       const result=await get('/api/live/'+encodeURIComponent(match.id)+'/sources',{signal:AbortSignal.timeout(14000)});
       if(job!==state.streamJob||!football.active||!state.member)return;
       const raw=Array.isArray(result.sources)?result.sources:[];

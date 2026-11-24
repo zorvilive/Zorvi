@@ -439,9 +439,9 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     try{const feed=await getMatchoraSports();return res.json({...feed,events:feed.events.filter(e=>e.sport==='Football')});}
     catch{return res.status(503).json({error:'Football fixture feed temporarily unavailable.'});}
   });
-  // Other sports are available only on the approved test hostname.
+  // Shared sports feed for approved hosted TV domains.
   app.get('/api/web-live/sports/matchora',async(req,res)=>{
-    if(String(req.headers.host||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Not found.'});
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.headers.host||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found.'});
     try{return res.json(await getMatchoraSports());}
     catch{return res.status(503).json({error:'Sports fixture feed temporarily unavailable.'});}
   });

@@ -281,7 +281,10 @@
         const url=safeHref(src.url);if(!url)throw Error('Source URL is invalid.');
         const frame=el('iframe');frame.src=url;frame.title=state.channel.name+' player';frame.loading='eager';
         frame.allowFullscreen=true;frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-        frame.sandbox='allow-forms allow-scripts allow-same-origin allow-presentation';
+        // The documented Matchora preview player rejects sandboxed frames.
+        // Never relax this policy for normal Live TV, production or other hosts.
+        const matchoraPreview=allowUnsandboxedMatchora(src,url,state.channel,location.hostname);
+        if(!matchoraPreview)frame.sandbox='allow-forms allow-scripts allow-same-origin allow-presentation';
         frame.referrerPolicy='strict-origin-when-cross-origin';
         iframeHost.hidden=false;iframeHost.append(frame);$('zwltPlaceholder').hidden=true;
         status('External player loaded. If it does not start, try another source.');return;
@@ -430,6 +433,12 @@
   const matchDate=x=>new Date(x.start).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function validPartnerEmbed(value,kind,id){
     try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&/^\d{1,20}$/.test(id)?u.href:'';}catch{return '';}
+  }
+  function allowUnsandboxedMatchora(src,url,channel,hostname){
+    if(hostname!=='zorvi.onrender.com'||src?.type!=='iframe'||src?.provider!=='Matchora'||!channel?.football||!channel.match?.partnerPreview||channel.match.curated)return false;
+    const matchId=String(channel.match.id||'').replace(/^matchora:/,'');
+    if(validPartnerEmbed(url,'match',matchId)&&url===validPartnerEmbed(channel.match.embed,'match',matchId))return true;
+    return (Array.isArray(channel.match.channels)?channel.match.channels:[]).some(c=>url===validPartnerEmbed(c.embed,'channel',String(c.id)));
   }
   const normalizeFootball=(x,curated=false)=>{
     if(!x||!footballSport(x.sport)||!x.title||!x.id||(curated&&x.kind!=='event'))return null;

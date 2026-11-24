@@ -531,7 +531,7 @@
     try{const data=await json('/api/web-live/sports/matchora',controller.signal);if(!sports.enabled||job!==sports.job)return;
       if(!Array.isArray(data.events))throw Error('Invalid events feed');sports.events=data.events.map(sportsEvent).filter(Boolean);
       drawSports();footer('Sports · '+sports.events.filter(e=>e.status==='live'&&e.sourceCount).length+' live events with sources · Updates every minute'+(data.partial?' · Some listings unavailable':''));
-    }catch(e){if(!sports.enabled||job!==sports.job)return;if(!signedOut(e))footer('Sports feed temporarily unavailable. Retrying automatically.');}
+    }catch(e){if(!sports.enabled||job!==sports.job)return;if(!signedOut(e)){if(!sports.events.length)emptyList('Sports feed temporarily unavailable. Please try again shortly.');footer('Sports feed temporarily unavailable. Retrying automatically.');}}
     finally{clearTimeout(timer);if(job===sports.job)sports.busy=false;}
   }
   async function selectSportsEvent(event){

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0917"><meta name="robots" content="noindex,nofollow">
+<title>Install Zorvi on NVIDIA SHIELD · Zorvi TV installation</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#f6eafd;background:#0a0916}
+*{box-sizing:border-box}body{margin:0;padding:clamp(18px,4vw,50px);background:radial-gradient(circle at 80% 0%,#33204b88,transparent 52%),#0a0916;min-height:100vh}
+main{max-width:980px;margin:0 auto}.brand{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:0 0 30px;border-bottom:1px solid #ffffff24}
+.brand span{font-size:23px;font-weight:850;letter-spacing:.13em}.brand a{color:#dbc6f2;font-size:13px}
+.kicker{font-size:11px;letter-spacing:.16em;color:#c7a0f1;font-weight:800;margin:36px 0 9px}
+h1{font-size:clamp(29px,4.5vw,54px);line-height:1.06;letter-spacing:-.035em;margin:0 0 16px}
+.intro{color:#c7bed6;line-height:1.7;font-size:16px;max-width:780px}.notice{border:1px solid #b68cde7a;border-radius:15px;background:linear-gradient(120deg,#372245aa,#20162faa);padding:18px 21px;color:#ead6f8;line-height:1.6;margin:25px 0}
+h2{font-size:21px;letter-spacing:-.02em;margin:27px 0 18px}.list{list-style:none;counter-reset:step;padding:0;display:grid;gap:10px}
+.list li{counter-increment:step;display:flex;align-items:flex-start;gap:13px;padding:17px 20px;border:1px solid #b28bd532;border-radius:13px;background:#181426d9;color:#d8cedf;line-height:1.65;font-size:14px}
+.list li:before{content:counter(step);flex:0 0 29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#523574;color:#f8e9ff;font-weight:800}
+.actions{margin:30px 0 22px;display:flex;flex-wrap:wrap;gap:10px}.actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 17px;border-radius:11px;text-decoration:none;background:#9a6ae8;color:#140d22;font-weight:800}.actions a.secondary{background:#211b30;color:#e5d5f9;border:1px solid #aa88cd66}
+.after{color:#b3a5c5;font-size:13px;line-height:1.7;margin:20px 0}.foot{font-size:12px;border-top:1px solid #ffffff22;padding-top:23px;color:#9386a5;margin-top:38px}
+a:focus-visible{outline:3px solid #f0caff;outline-offset:4px}@media(max-width:550px){.list li{padding:13px}.brand{align-items:flex-start}.brand a{text-align:right}}
+</style>
+</head>
+<body><main>
+<div class="brand"><span>✦ ZORVI</span><a href="/get-app">← Back to device setup</a></div>
+<p class="kicker">NVIDIA SHIELD TV / SHIELD TV PRO · ANDROID TV</p><h1>Install Zorvi on NVIDIA SHIELD</h1>
+<p class="intro">NVIDIA SHIELD runs Android TV, so Zorvi uses the existing TV APK, not a Roku ZIP. You need the SHIELD remote, an internet connection, a trusted APK installer or file manager, and enough free storage.</p>
+<div class="notice"><strong>Important:</strong> The official Zorvi TV APK was originally tested on Fire TV. Shield compatibility has not been verified on physical SHIELD hardware; users have reported startup issues on some TV devices. Test it yourself before recommending a mass rollout.</div>
+<h2>Installation steps</h2>
+<ol class="list"><li>On SHIELD open Settings → Device Preferences → About and confirm the system is Android TV. Check available storage and network access.</li>
+<li>From Google Play install a trusted file manager or a transfer tool such as Send Files to TV. You can also use Downloader where available.</li>
+<li>Download the latest official <strong>Zorvi-TV.apk</strong> from the link below on your phone or PC, then transfer it to SHIELD using your trusted app or supported USB storage. Some SHIELD browsers/download managers can download it directly.</li>
+<li>Open the APK using the SHIELD file manager. If blocked, allow only that app to install unknown apps in Settings → Apps → Special app access → Install unknown apps, or Device Preferences → Security & restrictions.</li>
+<li>Return to the file manager and select Install → Open. Find Zorvi under Apps, then sign in and test Up/Down, Left/Right, OK and Back on the SHIELD remote.</li>
+<li>If Zorvi closes on startup, freezes, or can't control a player, record the SHIELD model and Android TV version and report it. As an alternative try zorvi.live/tv in a compatible SHIELD browser.</li></ol>
+<div class="actions"><a href="https://github.com/zorvilive/Zorvi-TV-Downloads/releases/download/v1.7.0/Zorvi-TV.apk" target="_blank" rel="noopener noreferrer">Download official Zorvi TV APK v1.7.0</a><a class="secondary" href="/get-app#shield">View interactive guide</a></div>
+<p class="after">You do not need to root SHIELD or turn on USB/ADB debugging for ordinary APK installation. Allow-install-from-unknown-apps is granted to the specific installer. Turn that permission back off after installing if you won't need it again.</p>
+<p class="after"><a href="https://support.google.com/androidtv/answer/12188351" target="_blank" rel="noopener noreferrer">Read the official platform instructions</a></p>
+<div class="foot">ZORVI TV · DEVELOPER GUIDANCE · Preview on zorvi.onrender.com. Hardware compatibility and content playback are not verified by downloading an installation file.</div>
+</main></body></html>

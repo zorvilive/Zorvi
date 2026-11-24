@@ -1,1 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zorvi | Roku TV / Roku Stick installation</title><style>body{background:#10091e;color:#f7edff;font:18px system-ui;max-width:900px;margin:30px auto;padding:20px;line-height:1.55}a{color:#dba3ff}h1{font-size:36px}li{margin:8px 0}.notice{border:1px solid #9c6987;border-radius:10px;padding:14px;background:#2d1a2e}</style></head><body><a href="/assets/tv.html#roku">← All TVs</a><h1>Roku TV / Roku Stick</h1><p>Roku SceneGraph developer channel with catalog, on-device video player, remote keys, 5-second controls and original test clip.</p><p class="notice">NATIVE ROKU CHANNEL · SIDESLOAD TEST — do not offer as a verified consumer install until compiled/signed and tested.</p><h2>How to install</h2><ol><li>Public viewers: Roku channel must be published in Roku Streaming Store; a ZIP downloaded onto the TV will not install.</li><li>Developer: on Roku enable Developer Mode following the Roku documentation.</li><li>Open the Roku device’s local IP address in a computer browser, log in to the development installer and upload the native Roku channel ZIP.</li><li>Test the first “TV video and remote controls” item, D-pad and video playback. Real movie playback needs direct authorized HLS/MP4 streams.</li><li>Submit the verified channel through Roku developer publishing for consumer installation.</li></ol><p>Developer packages are available from the <a href="/assets/tv.html#roku">TV installation page</a>. Those files are not verified public app releases.</p><p>Remember: the current Zorvi catalog contains movie information, not native stream URLs for all movies.</p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0917"><meta name="robots" content="noindex,nofollow">
+<title>Install Zorvi on Roku · Zorvi TV installation</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#f6eafd;background:#0a0916}
+*{box-sizing:border-box}body{margin:0;padding:clamp(18px,4vw,50px);background:radial-gradient(circle at 80% 0%,#33204b88,transparent 52%),#0a0916;min-height:100vh}
+main{max-width:980px;margin:0 auto}.brand{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:0 0 30px;border-bottom:1px solid #ffffff24}
+.brand span{font-size:23px;font-weight:850;letter-spacing:.13em}.brand a{color:#dbc6f2;font-size:13px}
+.kicker{font-size:11px;letter-spacing:.16em;color:#c7a0f1;font-weight:800;margin:36px 0 9px}
+h1{font-size:clamp(29px,4.5vw,54px);line-height:1.06;letter-spacing:-.035em;margin:0 0 16px}
+.intro{color:#c7bed6;line-height:1.7;font-size:16px;max-width:780px}.notice{border:1px solid #b68cde7a;border-radius:15px;background:linear-gradient(120deg,#372245aa,#20162faa);padding:18px 21px;color:#ead6f8;line-height:1.6;margin:25px 0}
+h2{font-size:21px;letter-spacing:-.02em;margin:27px 0 18px}.list{list-style:none;counter-reset:step;padding:0;display:grid;gap:10px}
+.list li{counter-increment:step;display:flex;align-items:flex-start;gap:13px;padding:17px 20px;border:1px solid #b28bd532;border-radius:13px;background:#181426d9;color:#d8cedf;line-height:1.65;font-size:14px}
+.list li:before{content:counter(step);flex:0 0 29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#523574;color:#f8e9ff;font-weight:800}
+.actions{margin:30px 0 22px;display:flex;flex-wrap:wrap;gap:10px}.actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 17px;border-radius:11px;text-decoration:none;background:#9a6ae8;color:#140d22;font-weight:800}.actions a.secondary{background:#211b30;color:#e5d5f9;border:1px solid #aa88cd66}
+.after{color:#b3a5c5;font-size:13px;line-height:1.7;margin:20px 0}.foot{font-size:12px;border-top:1px solid #ffffff22;padding-top:23px;color:#9386a5;margin-top:38px}
+a:focus-visible{outline:3px solid #f0caff;outline-offset:4px}@media(max-width:550px){.list li{padding:13px}.brand{align-items:flex-start}.brand a{text-align:right}}
+</style>
+</head>
+<body><main>
+<div class="brand"><span>✦ ZORVI</span><a href="/get-app">← Back to device setup</a></div>
+<p class="kicker">ROKU TV / ROKU STREAMING STICK · DEVELOPER CHANNEL</p><h1>Install Zorvi on Roku</h1>
+<p class="intro">Roku uses its own SceneGraph app format, not Android APKs. Download the Zorvi ZIP to a computer and install it to your Roku through the Developer Application Installer.</p>
+<div class="notice"><strong>Important:</strong> This is a developer sideload test, not a consumer release. The ZIP cannot be opened directly on Roku. It shows Zorvi's catalog and a sample player, but movie playback requires approved Roku-compatible MP4/HLS sources. CineSrc iframe embeds do not work on Roku.</div>
+<h2>Installation steps</h2>
+<ol class="list"><li>Connect the Roku and your laptop/PC to the same local network. Download the Zorvi developer ZIP using the button below and keep the ZIP compressed.</li>
+<li>On the Roku remote, press Home ×3, Up ×2, then Right, Left, Right, Left, Right.</li>
+<li>On Developer Settings, note the IP address or URL displayed, enable Development Application Installer, accept the license and set a developer password. Allow Roku to reboot.</li>
+<li>On your computer, open the Roku IP address in a web browser (such as http://192.168.1.20). Log in as <strong>rokudev</strong> using that developer password.</li>
+<li>In Development Application Installer, choose <strong>Upload</strong>, select the downloaded ZIP, then install or replace. Do not unzip it or select an Android APK.</li>
+<li>Open Zorvi on Roku. Use the directional pad to browse titles and test the provided sample clip. To install for regular viewers, Zorvi must be published in the Roku Streaming Store.</li></ol>
+<div class="actions"><a href="/assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip" download>Download Roku ZIP · Developer test</a><a class="secondary" href="/get-app#roku">View interactive guide</a></div>
+<p class="after">Only one developer-sideloaded Roku app can be installed at a time; uploading another developer ZIP replaces it. This ZIP does not update itself like a published store app. Regular viewers cannot use a simple web link or Downloader code to install it.</p>
+<p class="after"><a href="https://developer.roku.com/dev/docs/developer-setup" target="_blank" rel="noopener noreferrer">Read the official platform instructions</a></p>
+<div class="foot">ZORVI TV · DEVELOPER GUIDANCE · Preview on zorvi.onrender.com. Hardware compatibility and content playback are not verified by downloading an installation file.</div>
+</main></body></html>

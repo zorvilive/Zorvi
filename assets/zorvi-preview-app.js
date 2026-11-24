@@ -83,6 +83,72 @@
       help: 'If your TV browser cannot load the site or use the remote well, use a compatible Fire OS or Android TV streaming device. A website download cannot install a Samsung WGT, LG IPK or Roku channel.'
     }
   };
+
+  // Roku and NVIDIA SHIELD are separately supported installation choices in staging.
+  // Live keeps its approved device guide until the new Roku channel is tested.
+  const deviceGuidePreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  if (deviceGuidePreview) {
+    steps.roku = {
+      name: 'Roku TV / Roku Stick', icon: '🟥', badge: 'ROKU OS · DEVELOPER TEST',
+      summary: 'Download the Zorvi Roku channel ZIP and sideload it for testing with a computer.',
+      notice: 'ROKU DEVELOPER TEST ONLY. This ZIP cannot be installed by clicking a download on the Roku itself. Regular viewers need a future Roku Streaming Store release. CineSrc and other website iframe players do not run in a Roku channel; full movies require Roku-compatible, authorized HLS/MP4 streams.',
+      lines: [
+        'On a computer or phone, download the Zorvi Roku Developer Preview ZIP from the button below. Keep it as a ZIP; do not unzip it.',
+        'On your Roku remote, press Home 3 times, Up 2 times, then Right, Left, Right, Left, Right to open Developer Settings.',
+        'Record the Roku device URL/IP shown on screen. Enable the Development Application Installer, accept the developer terms, set a password and allow Roku to reboot.',
+        'Connect a computer to the same home network as the Roku. In its web browser open the Roku IP/URL displayed in Developer Settings.',
+        'Sign in with username rokudev and the password you set. In Development Application Installer, choose Upload, select the ZIP, and click Install/Replace.',
+        'Launch Zorvi from the Roku home screen. Test the remote, movie listings and included sample clip. Most catalog titles will not play until Zorvi has authorized direct video streams for Roku.'
+      ],
+      action: 'Download Roku channel ZIP · Developer preview',
+      url: '/assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip',
+      help: 'Developer Mode is intended for testing. Only one developer-sideloaded app can be installed at a time, and installing another replaces it. If the ZIP installer reports an error, check the Roku IP, login, ZIP integrity and that the computer and Roku share a network. Consumer installation requires Roku Streaming Store publication.',
+      external: false
+    };
+    steps.shield = {
+      name: 'NVIDIA SHIELD TV / SHIELD Pro', icon: '🎮', badge: 'ANDROID TV · APK TEST',
+      summary: 'NVIDIA SHIELD runs Android TV, so it can install the same Zorvi TV APK.',
+      notice: 'Shield compatibility is not yet hardware-verified. This is the existing Fire TV/Android TV APK—not a separate Roku ZIP. Recent TV startup reports are under investigation, so test the remote before recommending it widely.',
+      lines: [
+        'On NVIDIA SHIELD TV, open Settings → Device Preferences → About (menu names may vary). Confirm it is running Android TV and has enough free storage.',
+        'From Google Play, install a trusted file manager or transfer app (for example, Send Files to TV). Alternatively use Downloader if available on your model.',
+        'Download the official Zorvi-TV.apk on a computer or phone using the button below, then transfer it to SHIELD with the file-transfer app, a compatible USB drive, or a trusted on-device downloader.',
+        'Open the transferred APK using SHIELD’s file manager. If Android blocks installation, go to Settings → Apps → Special app access → Install unknown apps (or Device Preferences → Security & restrictions) and allow only that installer app.',
+        'Return to the APK and select Install, then Open. Use SHIELD’s remote to navigate and sign in to your usual Zorvi account.',
+        'Test Home, Movies, Series, Back, OK/Select, and actual playback. If the app is frozen or crashes, use Zorvi’s TV website in a SHIELD browser and report the device model, OS version and exact screen shown.'
+      ],
+      action: 'Download current Zorvi TV APK · Shield test',
+      url: DOWNLOAD,
+      help: 'NVIDIA SHIELD and SHIELD Pro use Android TV APKs; no Roku ZIP, PC, or Android Developer Mode is normally required. If the APK reports a conflicting signature or incompatible version, do not force it. The installed Fire TV version is not yet certified for SHIELD, and some third-party embed players may not respond consistently to remote buttons.',
+      external: true
+    };
+    const grid = document.getElementById('pvDevices');
+    function deviceButton(key, icon, name, description) {
+      const b = document.createElement('button');
+      b.className = 'pv-device';
+      b.dataset.device = key;
+      b.type = 'button';
+      b.setAttribute('aria-pressed','false');
+      const badge = document.createElement('span');
+      badge.className='pv-device-icon';badge.setAttribute('aria-hidden','true');badge.textContent=icon;
+      const body=document.createElement('span');body.className='pv-device-copy';
+      const strong=document.createElement('strong');strong.textContent=name;
+      const sub=document.createElement('small');sub.textContent=description;
+      body.append(strong,sub);
+      const check=document.createElement('span');check.className='pv-device-check';
+      check.setAttribute('aria-hidden','true');check.textContent='✓';
+      b.append(badge,body,check);
+      return b;
+    }
+    if (grid) {
+      const android = grid.querySelector('[data-device="android-tv"]');
+      android?.insertAdjacentElement('afterend',
+        deviceButton('shield','🎮','NVIDIA SHIELD TV / Pro','Android TV APK · test'));
+      const other = grid.querySelector('[data-device="smart-tv"]');
+      other?.insertAdjacentElement('beforebegin',
+        deviceButton('roku','🟥','Roku TV / Roku Stick','Roku channel ZIP · developer test'));
+    }
+  }
   const buttons = [...document.querySelectorAll('[data-device]')];
   const $ = id => document.getElementById(id);
   const item = tag => document.createElement(tag);
@@ -90,13 +156,15 @@
   const oldGuideAliases = {
     fireos:'fire-tv',fire:'fire-tv',android:'android-tv',mobile:'android-phone',
     firetablet:'android-phone',box:'android-tv',chromebook:'computer',
-    samsung:'smart-tv',lg:'smart-tv',roku:'smart-tv',apple:'smart-tv',
+    samsung:'smart-tv',lg:'smart-tv',roku:deviceGuidePreview?'roku':'smart-tv',shield:deviceGuidePreview?'shield':'android-tv',apple:'smart-tv',
     vega:'smart-tv',other:'smart-tv'
   };
   const normalizeKey = key => steps[key] ? key : (oldGuideAliases[key] || null);
   function recommended() {
     const ua = navigator.userAgent || '';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
+    if (deviceGuidePreview && /Roku/i.test(ua)) return 'roku';
+    if (deviceGuidePreview && /SHIELD Android TV|NVIDIA SHIELD/i.test(ua)) return 'shield';
     if (/Tizen|webOS|NetCast|Roku|VIDAA/i.test(ua)) return 'smart-tv';
     if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iphone';
     if (/Android TV|GoogleTV|SHIELD Android TV/i.test(ua)) return 'android-tv';

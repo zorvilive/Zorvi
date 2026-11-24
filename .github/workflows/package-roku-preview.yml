@@ -1,0 +1,75 @@
+name: Package Zorvi Roku developer preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sources/roku/**'
+      - '.github/workflows/package-roku-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: zorvi-roku-developer-preview
+  cancel-in-progress: false
+jobs:
+  zip-roku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Zorvi
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Validate source package and create developer ZIP
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,zipfile,xml.etree.ElementTree as ET
+          root=Path('sources/roku')
+          out=Path('assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip')
+          assert (root/'manifest').is_file(),'Roku manifest missing'
+          required=['source/main.brs','components/ZorviScene.xml','components/ZorviScene.brs',
+            'components/CatalogTask.xml','components/CatalogTask.brs',
+            'components/TVPairTask.xml','components/TVPairTask.brs',
+            'images/logo_fhd.jpg','images/logo_hd.jpg','images/splash_fhd.jpg','images/splash_hd.jpg']
+          for name in required: assert (root/name).is_file(), f'Missing {name}'
+          manifest=dict(x.split('=',1) for x in (root/'manifest').read_text().splitlines() if '=' in x)
+          for tag in ('title','major_version','minor_version','build_version'):
+            assert manifest.get(tag),f'Missing manifest tag {tag}'
+          for field in ('mm_icon_focus_fhd','mm_icon_focus_hd','splash_screen_fhd','splash_screen_hd'):
+            value=manifest[field]
+            assert value.startswith('pkg:/') and (root/value[5:]).is_file(),f'Invalid {field}'
+          for xml in (root/'components').glob('*.xml'):
+            ET.parse(xml)
+          for path in (root/'components').glob('*.brs'):
+            data=path.read_text(encoding='utf-8')
+            assert 'sub ' in data.lower() or 'function ' in data.lower(),f'Unexpected script {path}'
+          items=[p for p in root.rglob('*') if p.is_file() and not p.name.startswith('.')]
+          assert len(items) >= 12
+          out.parent.mkdir(parents=True,exist_ok=True)
+          with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as package:
+            for p in sorted(items):
+              arcname=p.relative_to(root).as_posix()
+              package.write(p,arcname)
+          with zipfile.ZipFile(out,'r') as package:
+            assert package.testzip() is None,'Corrupt ZIP'
+            names=set(package.namelist())
+            assert 'manifest' in names,'manifest must be in ZIP root'
+            for name in required:assert name in names
+            assert all(not n.startswith('sources/') for n in names)
+          print('Developer channel ZIP:',out,'bytes:',out.stat().st_size,
+            'SHA256:',hashlib.sha256(out.read_bytes()).hexdigest())
+          print('IMPORTANT: this checks packaging, not physical Roku runtime or full-movie playback.')
+          PY
+      - name: Commit downloadable ZIP for staging guide
+        run: |
+          git config user.name "Zorvi Roku package bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip
+          if git diff --cached --quiet; then
+            echo "ZIP unchanged; no commit needed"
+            exit 0
+          fi
+          git commit -m "Package Roku developer preview for onrender download [skip ci]"
+          git push origin HEAD:main

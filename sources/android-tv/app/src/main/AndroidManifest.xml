@@ -10,7 +10,7 @@
         android:hardwareAccelerated="true"
         android:theme="@style/ZorviFullscreenTheme"
         android:usesCleartextTraffic="false"
-        android:extractNativeLibs="true">
+        >
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -425,7 +425,7 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     res.set('Cache-Control','no-store').redirect(302, '/tv/live');
   });
   app.get('/api/web-live/football/matchora',async(req,res)=>{
-    if(String(req.headers.host||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Not found.'});
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.headers.host||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found.'});
     try{return res.json(await getMatchoraFootball());}
     catch{return res.status(503).json({error:'Football fixture feed temporarily unavailable.'});}
   });

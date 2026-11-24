@@ -21,6 +21,31 @@
   let fullscreenRestoreFocus = null;
   let fullscreenControlsFocus = null;
   let stableSportsSize = null;
+  // Preview only: give the embed a TV-sized layout viewport from its first paint.
+  // Scale the whole frame to fit, without cropping or changing its document size.
+  let sportsTvFrameSize=null;
+  function fitSportsTvFrame(){
+    if(!sportsTvFrameSize)return;
+    const stage=$('zflStage');
+    const scale=Math.min(stage.clientWidth/sportsTvFrameSize.width,stage.clientHeight/sportsTvFrameSize.height);
+    if(Number.isFinite(scale)&&scale>0)app.style.setProperty('--zfl-tv-frame-scale',String(scale));
+  }
+  function releaseSportsTvFrame(){
+    sportsTvFrameSize=null;
+    app.classList.remove('zfl-tv-sized-embed');
+    for(const p of ['--zfl-tv-frame-width','--zfl-tv-frame-height','--zfl-tv-frame-scale'])app.style.removeProperty(p);
+  }
+  function prepareSportsTvFrame(){
+    if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+    const width=Math.max(1280,Math.ceil(window.innerWidth||1280),Math.ceil((window.innerHeight||720)*16/9));
+    sportsTvFrameSize={width,height:Math.round(width*9/16)};
+    app.style.setProperty('--zfl-tv-frame-width',width+'px');
+    app.style.setProperty('--zfl-tv-frame-height',sportsTvFrameSize.height+'px');
+    app.classList.add('zfl-tv-sized-embed');
+    fitSportsTvFrame();
+  }
+  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(fitSportsTvFrame);observer.observe($('zflStage'));}
+  window.addEventListener('resize',fitSportsTvFrame);
   let fullscreenKeyUntil = 0;
   const stableSportsPreview=()=>sportsTvHost(location.hostname)&&state.selected?.sportsEvent===true&&!$('zflEmbedHost').hidden;
   function fitStableSportsFrame(){
@@ -61,7 +86,7 @@
     fullscreenControlsFocus = $('zflExitFullscreen');
     if(stableSportsPreview()){
       const host=$('zflEmbedHost');const width=host.clientWidth,height=host.clientHeight;
-      if(width>0&&height>0){
+      if(!sportsTvFrameSize&&width>0&&height>0){
         stableSportsSize={width,height};
         app.style.setProperty('--zfl-sports-width',width+'px');app.style.setProperty('--zfl-sports-height',height+'px');
         app.classList.add('zfl-stable-sports');
@@ -69,7 +94,7 @@
       fullscreenKeyUntil=Date.now()+350;
     }
     app.classList.add('zfl-fullscreen');
-    fitStableSportsFrame();
+    fitStableSportsFrame();fitSportsTvFrame();
     $('zflFullscreen').hidden=true;
     $('zflExitFullscreen').hidden=false;
     $('zflFullscreen').setAttribute('aria-pressed','true');
@@ -79,7 +104,7 @@
     if (!fullscreenVisible()) return false;
     clearFullscreenTimer();
     app.classList.remove('zfl-fullscreen','zfl-controls-idle');
-    releaseStableSportsFrame();fullscreenKeyUntil=0;
+    releaseStableSportsFrame();fitSportsTvFrame();fullscreenKeyUntil=0;
     $('zflExitFullscreen').hidden=true;
     $('zflFullscreen').hidden=false;
     $('zflFullscreen').setAttribute('aria-pressed','false');
@@ -306,7 +331,7 @@
     state.sourceJob++;
     if(state.hls){try{state.hls.destroy()}catch{}state.hls=null}
     const video=$('zflVideo');try{video.pause()}catch{}video.removeAttribute('src');video.load();video.hidden=true;
-    $('zflEmbedHost').replaceChildren();$('zflEmbedHost').hidden=true;
+    $('zflEmbedHost').replaceChildren();$('zflEmbedHost').hidden=true;releaseSportsTvFrame();
     $('zflEmpty').hidden=false;
     state.playing=false;state.activeType='';$('zflStreamType').hidden=true;
     $('zflPlay').disabled=true;$('zflStop').disabled=true;$('zflFullscreen').disabled=true;
@@ -355,7 +380,7 @@
       const host=$('zflEmbedHost');const iframe=document.createElement('iframe');iframe.src=https(src.url);
       iframe.title='External channel player';iframe.tabIndex=-1;iframe.referrerPolicy='strict-origin-when-cross-origin';
       iframe.setAttribute('allow','autoplay; fullscreen; encrypted-media; picture-in-picture');if(!matchora)iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin allow-presentation');
-      iframe.allowFullscreen=true;host.hidden=false;host.append(iframe);
+      iframe.allowFullscreen=true;host.hidden=false;if(matchora)prepareSportsTvFrame();host.append(iframe);
       $('zflPlay').disabled=!matchora;$('zflStop').disabled=false;
       if(matchora){$('zflPlay').textContent='↻ Restart';$('zflStreamType').textContent='SPORTS · EXTERNAL';status('Provider player opened. If it shows an expired domain or error, press Sources and choose another channel.');}
       else status('External player selected. Zorvi cannot control its Play/Pause or seek buttons. Sources and Back remain available.');

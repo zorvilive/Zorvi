@@ -30,3 +30,16 @@
   .zorvi-continue-card .zcontinue-info { gap:6px; }
 }
 @media(prefers-reduced-motion:reduce){ .zorvi-continue-card { transition:none; } }
+
+/* Continue Watching: match the Live Sports scroll arrows. */
+.zcontinue-arrow-row{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;gap:8px;min-width:0}
+.zcontinue-arrow-row[hidden],.zcontinue-arrow-row:has(.zorvi-continue-items:empty){display:none!important}
+#continue-watching .zcontinue-arrow-row #zorvi-continue-items{min-width:0;width:100%;padding:4px 3px 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none!important;-ms-overflow-style:none}
+#continue-watching .zcontinue-arrow-row #zorvi-continue-items::-webkit-scrollbar{display:none}
+.zcontinue-arrow{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid #604775;border-radius:50%;background:#191326;color:#f5edff;cursor:pointer}
+.zcontinue-arrow svg{width:19px;height:19px;pointer-events:none}
+.zcontinue-arrow:not(:disabled):hover,.zcontinue-arrow:not(:disabled):focus-visible{border-color:#c398f6;background:#44265b;color:#fff}
+.zcontinue-arrow:focus-visible{outline:2px solid #d9aaff;outline-offset:2px}
+.zcontinue-arrow:disabled{opacity:.3;cursor:default}
+.zcontinue-arrow-row:not(.has-overflow) .zcontinue-arrow{visibility:hidden}
+@media(max-width:600px){.zcontinue-arrow-row{grid-template-columns:30px minmax(0,1fr) 30px;gap:5px}.zcontinue-arrow{width:30px;height:36px;border-radius:11px}.zcontinue-arrow svg{width:17px;height:17px}}

@@ -408,7 +408,7 @@
   $('zwltMore').addEventListener('click',()=>{if(state.hasMore){state.page++;void loadChannels(true);}});
   $('zwltClosePlayer').addEventListener('click',closePlayer);
   $('zwltSource').addEventListener('change',()=>{const value=Number($('zwltSource').value);if(Number.isInteger(value))void playSource(value);});
-  $('zwltRetry').addEventListener('click',()=>{if(state.sources.length)void playSource(state.sourceIndex);});
+  $('zwltRetry').addEventListener('click',()=>{if(state.channel?.football&&state.channel.match?.partnerPreview&&!state.channel.match.curated)void selectFootball(state.channel.match);else if(state.sources.length)void playSource(state.sourceIndex);});
   const video=$('zwltVideo');video.addEventListener('error',()=>{
     if(!state.channel || !state.sources.length)return;
     const next=state.sourceIndex+1;
@@ -443,6 +443,7 @@
     for(const x of football.fixtures.filter(activeMatch))map.set(matchKey(x),x);
     for(const x of football.curated.filter(activeMatch)){
       const key=matchKey(x),old=map.get(key);
+      if(old?.partnerPreview&&!x.playable)continue;
       map.set(key,{...old,...x,home:x.home||old?.home,away:x.away||old?.away,status:old?.status||x.status});
     }
     return [...map.values()].sort((a,b)=>Number(b.status==='live')-Number(a.status==='live')||Date.parse(a.start)-Date.parse(b.start));
@@ -530,7 +531,7 @@
   }
   async function selectFootball(match){
     if(!state.member||!football.active||!match.playable||match.status!=='live')return;
-    closePlayer();state.channel={id:match.id,name:match.title,football:true};
+    closePlayer();state.channel={id:match.id,name:match.title,football:true,match};
     $('zwltViewer').hidden=false;
     $('zwltViewer').querySelector('.zwlt-on-air').textContent=match.status==='live'?'LIVE MATCH':'FOOTBALL MATCH';
     $('zwltChannelTitle').textContent=match.title;

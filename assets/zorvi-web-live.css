@@ -96,3 +96,28 @@
 
 /* Sports Replays is a dedicated Live TV category, not a stream-provider choice. */
 .zwlt-replays-category{display:inline-flex;align-items:center;justify-content:center;gap:.7em;text-decoration:none;background:linear-gradient(110deg,#4e2c7a,#663b93);border:1px solid #b68bfc;color:#fff;border-radius:12px;padding:11px 18px;font-weight:800;box-shadow:0 8px 23px #6e40ae33;white-space:nowrap}.zwlt-replays-category:hover,.zwlt-replays-category:focus-visible{background:#7952af;outline:2px solid #f0d3ff;outline-offset:2px}.zwlt-category-arrow{opacity:.7}@media(max-width:700px){.zwlt-replays-category{width:100%}}
+
+/* Football: scoped to the web/mobile Live TV guide. */
+.zwlt-football-nav{margin:0 0 24px;gap:10px;border-bottom:1px solid var(--w-border);padding-bottom:12px}
+.zwlt-football-nav button{min-height:46px;padding:9px 20px;font-weight:800}
+.zwlt-football-panel{margin:0 0 36px}
+.zwlt-football-panel .zwlt-tabs{margin-top:14px}
+.zwlt-football-leagues{padding-bottom:9px}
+.zwlt-football-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,285px),1fr));gap:14px;margin-top:14px}
+.zwlt-football-card{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:16px;border:1px solid var(--w-border);background:linear-gradient(150deg,var(--w-panel2),var(--w-panel));min-width:0}
+.zwlt-football-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--w-muted);font-weight:800}
+.zwlt-football-card-top>span:last-child{white-space:nowrap;letter-spacing:.04em}
+.zwlt-football-live{color:var(--w-green)}
+.zwlt-football-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;min-height:100px}
+.zwlt-football-team{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;min-width:0}
+.zwlt-football-team img{width:52px;height:52px;object-fit:contain}
+.zwlt-football-team strong{font:700 15px/1.2 var(--w-heading);overflow-wrap:anywhere}
+.zwlt-football-versus{font:800 11px var(--w-heading);color:var(--w-muted)}
+.zwlt-football-card h3{font:800 19px/1.3 var(--w-heading);margin:8px 0;overflow-wrap:anywhere}
+.zwlt-football-time{color:var(--w-text);font-size:13px;margin:0}
+.zwlt-football-detail{font-size:12px;color:var(--w-muted);margin:0;overflow-wrap:anywhere}
+#zwltFootballStatus{margin-top:12px}
+.zwlt-football-card button{margin-top:auto;width:100%;min-height:44px}
+.zwlt-football-card button:disabled{opacity:.65;cursor:default}
+.zwlt-football-empty{grid-column:1/-1;padding:24px;border:1px dashed var(--w-border);border-radius:14px;color:var(--w-muted)}
+@media(max-width:600px){.zwlt-football-nav{margin-bottom:18px}.zwlt-football-nav button{flex:1;min-width:0}.zwlt-football-grid{grid-template-columns:1fr;gap:10px}.zwlt-football-card{padding:16px}.zwlt-football-card-top{font-size:10px}}

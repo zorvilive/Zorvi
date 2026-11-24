@@ -494,7 +494,7 @@
         teams.append(footballTeam(match.home),el('span','zwlt-football-versus',match.status==='live'&&match.score?match.score:'VS'),footballTeam(match.away));card.append(teams);
       }else card.append(el('h3','',match.title));
       card.append(el('p','zwlt-football-time',matchDate(match)));
-      const detail=match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:'No approved stream available yet';
+      const detail=match.playable?'Approved playback available':match.broadcast?'Broadcast: '+match.broadcast:match.channelCount?'Provider lists '+match.channelCount+' channels · playback not approved':'No approved stream available yet';
       card.append(el('p','zwlt-football-detail',detail));
       const canWatch=match.playable&&match.status==='live';
       const watch=el('button','zwlt-ghost',canWatch?'Watch match':match.playable?'Not started':'Playback unavailable');watch.type='button';watch.disabled=!canWatch;watch.dataset.match=String(match.id);
@@ -555,7 +555,7 @@
     }catch(error){if(job===state.streamJob)status(error.message||'Unable to load match playback.');}
   }
   function switchFootball(active){
-    if(!state.member)return;
+    if(!state.member||!$('zwltFootballToggle'))return;
     if(football.active!==active){closePlayer();$('zwltViewer').querySelector('.zwlt-on-air').textContent='LIVE CHANNEL';}
     football.active=active;
     $('zwltFootballToggle').setAttribute('aria-pressed',String(active));
@@ -586,7 +586,7 @@
     window.addEventListener('pagehide',()=>clearInterval(football.timer));
   }
 
-  setupFootball();
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com')setupFootball();
   async function startMemberGuide() {
     // The anonymous guest tracking cookie is not proof of a registered account.
     let member;

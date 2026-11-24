@@ -60,3 +60,25 @@
   transform:translate(-50%,-50%) scale(var(--zfl-tv-frame-scale,1));
   transform-origin:center center;
 }
+
+/* Sports dropdown: anchored to the top-bar button, using existing remote
+   modal focus handling. The rest of the screen stays visible behind it. */
+.zfl-modal.zfl-sport-picker {
+  display:block;background:rgba(5,3,10,.55);padding:0;
+}
+.zfl-modal.zfl-sport-picker[hidden]{display:none!important}
+.zfl-sport-picker .zfl-dialog-panel {
+  position:absolute;left:var(--zfl-picker-left,12px);top:var(--zfl-picker-top,76px);
+  width:min(460px,calc(100vw - 24px));max-height:calc(100vh - var(--zfl-picker-top,76px) - 16px);
+  padding:16px;border-radius:18px;gap:8px;box-sizing:border-box;
+}
+.zfl-sport-picker .zfl-dialog-header{padding-right:88px;flex:0 0 auto}
+.zfl-sport-picker .zfl-dialog-header h2{font-size:clamp(20px,2vw,29px)}
+.zfl-sport-picker .zfl-dialog-header p:last-child{font-size:13px}
+.zfl-sport-picker .zfl-dialog-options{grid-template-columns:minmax(0,1fr);gap:7px;padding:7px;min-height:0}
+.zfl-sport-picker .zfl-dialog-options button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 12px;font-size:clamp(14px,1.05vw,18px)}
+.zfl-sport-picker .zfl-dialog-options button small{font-size:11px;color:#d0b7e8;font-weight:600;white-space:nowrap}
+.zfl-sport-picker .zfl-dialog-options .zfl-picker-return{border-top:1px solid #986ec2;margin-top:4px;background:#21172e}
+.zfl-sport-picker .zfl-picker-note{margin:4px 8px;color:var(--muted);font-size:13px}
+.zfl-sport-picker .zfl-close{top:16px;right:16px;min-height:34px;padding:0 8px;font-size:12px}
+.zfl-sport-picker .zfl-dialog-hint{font-size:11px}

@@ -54,7 +54,7 @@
     }, true);
   </script>
   <link id="zorvi-main-styles" rel="stylesheet" href="/styles.css?v=desktop-more-live-20261122-1">
-  <link rel="stylesheet" href="/assets/zorvi-progress.css?v=tidy-20261121">
+  <link rel="stylesheet" href="/assets/zorvi-progress.css?v=continue-scroll-arrows-20261124">
   <style>.z-sports-tab{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:#f0e5ff;white-space:nowrap;border-radius:999px;font-weight:750;padding:10px 12px;background:linear-gradient(115deg,rgba(135,67,217,.2),rgba(20,16,38,.2));border:1px solid rgba(196,144,255,.22)}.z-sports-tab:hover,.z-sports-tab:focus-visible{color:#fff;box-shadow:0 0 25px rgba(168,97,255,.32);background:rgba(125,65,200,.3)}</style>
 <link rel="stylesheet" href="/assets/zorvi-announcement.css?v=bottom-aligned-20261122">
 <link rel="stylesheet" href="/assets/zorvi-help.css?v=dock-center-20261122">
@@ -256,7 +256,11 @@
       <section id="continue-watching" class="zorvi-continue" aria-labelledby="continue-watching-title">
         <div class="zorvi-continue-heading"><h2 id="continue-watching-title">Continue Watching</h2><a href="/profile/continue" id="zorvi-continue-view-all" hidden>View all</a></div>
         <p id="zorvi-continue-status">Loading your watch list…</p>
-        <div id="zorvi-continue-items" class="zorvi-continue-items"></div>
+        <div class="zcontinue-arrow-row" id="zcontinueArrowRow">
+          <button type="button" class="zcontinue-arrow" id="zcontinuePrev" aria-label="Scroll Continue Watching left" aria-controls="zorvi-continue-items" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+          <div id="zorvi-continue-items" class="zorvi-continue-items"></div>
+          <button type="button" class="zcontinue-arrow" id="zcontinueNext" aria-label="Scroll Continue Watching right" aria-controls="zorvi-continue-items" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
       </section>
       <div class="section-intro"><div><p class="kicker">EXPLORE YOUR UNIVERSE</p><h2>Something worth <em>watching.</em></h2></div><div class="quick-genres" aria-label="Quick genre filters"><button data-genre="878">Sci-Fi</button><button data-genre="28">Action</button><button data-genre="9648">Mystery</button><button data-genre="16">Animation</button></div></div>
       <div class="season-feature" id="seasonFeature" hidden>
@@ -344,7 +348,7 @@
   <script src="/assets/zorvi-retention.js?v=feature-notices-20261122" defer></script>
   <script src="/assets/zorvi-player.js?v=title-report-workflow-20261122-3" defer></script>
   <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
-  <script src="/assets/zorvi-progress.js?v=tidy-20261121" defer></script>
+  <script src="/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
   <style>.zorvi-guest-tag:not([hidden]){display:block;margin:12px 0;color:#d9c1ff;background:#4226605c;border:1px solid #b88ee84a;border-radius:12px;padding:9px 12px;font-size:12px;font-weight:650}</style>

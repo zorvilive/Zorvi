@@ -8,6 +8,32 @@
  const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
  if(tv)document.documentElement.classList.add('vp-tv');
  $('vpBrand').href=target;
+ // Warm public metadata and the actual destination's static assets. Do not
+ // initialize a hidden logged-in homepage or fetch anyone's private history.
+ function warmDestination(){
+   const helper=window.ZorviProfileWarmup;if(!helper)return;
+   const connection=navigator.connection;
+   if(connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType))return;
+   for(const src of (tv?["/assets/zorvi-tv.js?v=viewing-profiles-production-20261125","/assets/zorvi-tv.css?v=firetv-cinesrc-only-20261122-2","/assets/zorvi-tv-pairing.js?v=1","/assets/zorvi-site-language.js?v=language-live-20261123-v1"]:["/app.js?v=watch-history-homepage-live-20261124","/styles.css?v=desktop-more-live-20261122-1","/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124","/assets/zorvi-progress.css?v=continue-scroll-arrows-20261124","/assets/zorvi-site-language.js?v=language-live-20261123-v1","/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1"])){
+     const link=document.createElement('link');link.rel='prefetch';link.href=src;link.as=src.includes('.css?')?'style':'script';document.head.append(link);
+   }
+   let urls=[];try{urls=helper.requests(tv,location.hostname.toLowerCase(),localStorage)}catch{}
+   // At most three concurrent catalogue requests; warm only the current locale.
+   // The browser handoff is optional, one-use and expires after 90 seconds.
+   const queue=[...urls];
+   async function worker(){
+     while(queue.length){
+       const path=queue.shift(),canonical=helper.canonical(path,location.origin);
+       try{if(!canonical)continue;const response=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(9000)});
+         if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))continue;
+         const body=await response.text();JSON.parse(body);helper.save(sessionStorage,canonical,body);
+       }catch{}
+     }
+   }
+   void Promise.allSettled(Array.from({length:Math.min(3,queue.length)},worker));
+ }
+ let didWarm=false;
+
  let profiles=[],account=null,manage=false,editing=null,avatar='',busy=false,confirmDelete=false;
  const categories=[['movies','Movies · cast photos'],['television','TV characters'],['anime','Anime characters']];
  const galleries=new Map();let category='movies',galleryRequest=0;
@@ -43,7 +69,7 @@
   if(tv)grid.querySelector('button')?.focus({preventScroll:true});
  }
  async function load(){
-  try{const data=await api('/api/viewing-profiles');profiles=data.profiles||[];account=data.account_id;$('vpStatus').textContent='';$('vpManage').hidden=false;render()}
+  try{const data=await api('/api/viewing-profiles');profiles=data.profiles||[];account=data.account_id;$('vpStatus').textContent='';$('vpManage').hidden=false;render();if(!didWarm){didWarm=true;warmDestination()}}
   catch(e){$('vpStatus').textContent=e.status===401?'Sign in to choose a viewing profile. ':e.message+' ';const link=node('a','',e.status===401?'Sign in':'Try again');link.href=e.status===401?'/login?return='+encodeURIComponent(location.pathname+location.search):location.href;$('vpStatus').append(link)}
  }
  function openEditor(p){

@@ -15,25 +15,6 @@ function applyLayout(){let chosen;try{chosen=localStorage.getItem(layoutStorageK
 }
 const GUEST_KEY='zorvi_watchlist_v2';
 const discoveryUpgrade=location.hostname.toLowerCase()==='zorvi.onrender.com';
-function recentStorageKey(){
-  if(!authReady)return null;
-  if(!currentUser)return 'zorvi:recent-viewed:v1:guest';
-  const profile=window.ZorviViewingProfile;
-  if(!profile||String(profile.account)!==String(currentUser.id))return null;
-  return 'zorvi:recent-viewed:v1:'+profile.account+':'+profile.id;
-}
-function readRecent(){
-  const key=recentStorageKey();if(!discoveryUpgrade||!key)return [];
-  try{const rows=JSON.parse(localStorage.getItem(key)||'[]');return (Array.isArray(rows)?rows:[]).filter(x=>x&&Number.isFinite(x.at)&&Date.now()-x.at<30*86400000&&isValidId(x.item?.id)&&typeof x.item.title==='string').slice(0,20).map(x=>({at:x.at,item:{...x.item,image:safeImage(x.item.image),backdrop:safeImage(x.item.backdrop)}}));}catch{return [];}
-}
-function recordRecent(item){
-  const key=recentStorageKey();if(!discoveryUpgrade||!key||!isValidId(item?.id)||typeof item.title!=='string')return;
-  const safe={id:item.id,title:item.title.slice(0,250),type:item.type,media:item.media,year:item.year,releaseDate:item.releaseDate,rating:item.rating,image:safeImage(item.image),backdrop:safeImage(item.backdrop),description:String(item.description||'').slice(0,1500),genreIds:Array.isArray(item.genreIds)?item.genreIds.slice(0,20):[],genres:item.genres, badge:'VIEWED'};
-  try{localStorage.setItem(key,JSON.stringify([{at:Date.now(),item:safe},...readRecent().filter(x=>x.item.id!==safe.id)].slice(0,20)));}catch{}
-}
-function clearRecent(){
-  const key=recentStorageKey();if(!key)return;try{localStorage.removeItem(key)}catch{}renderRails();
-}
 function searchText(value){return String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');}
 function editDistance(a,b){
   if(a.length>80||b.length>80)return 99;
@@ -59,6 +40,7 @@ function rankSearch(query,rows,known){
   for(const item of known||[]){if(!item||!isValidId(item.id)||map.has(item.id))continue;const score=matchScore(query,item.title);if(score>=44)map.set(item.id,{item,score,remote:false,index:map.size});}
   return [...map.values()].sort((a,b)=>b.score-a.score||Number(b.remote)-Number(a.remote)||a.index-b.index).slice(0,40);
 }
+
 const genres={12:'Adventure',14:'Fantasy',16:'Animation',18:'Drama',27:'Horror',28:'Action',35:'Comedy',36:'History',53:'Thriller',80:'Crime',878:'Sci-Fi',9648:'Mystery',10749:'Romance',10751:'Family',10759:'Action & Adventure',10765:'Sci-Fi & Fantasy',10768:'War & Politics'};
 let detailMode=false;
 let page='home',featured=null,currentDetail=null,currentDetails=null,currentSeason=1,currentEpisode=1,currentTab='overview',currentUser=null,authReady=false,searchToken=0,searchTimer=null,toastTimer=null,detailToken=0,loginMode='login',savedBusy=false,accountBusy=false,returnFocus=null,episodeRequestVersion=0;
@@ -220,7 +202,6 @@ function canSuggestInRail(item,row){
   return false;
 }
 function personalizedRailItems(row){
-  if(row.id==='recently-viewed')return row.items;
   if(!recommendationState.active)return row.items.filter(item=>!recommendationState.hidden.has(item.id));
   const excludeWatched=historyHomepageEnabled()&&['because-watched','hidden-gems','popular','series','anime'].includes(row.id);
   const existing=new Map(row.items.filter(item=>!recommendationState.hidden.has(item.id)&&(!excludeWatched||!recommendationState.watched.has(item.id))).map((item,i)=>[item.id,{item,index:i,origin:true}]));
@@ -367,8 +348,7 @@ function renderRails(){
   ];
   const holiday=catalog.curated.find(row=>row.id==='christmas');
   const extra=relevantCurated.filter(row=>row.id!=='christmas');
-  const recent=readRecent().map(x=>x.item);
-  const list=[...(holiday?[holiday]:[]), ...(recent.length?[{id:'recently-viewed',title:'RECENTLY VIEWED',description:'Titles you opened on this device',items:recent}]:[]), ...personalRows.filter(row=>row.items.length), ...defaults.slice(0,2),
+  const list=[...(holiday?[holiday]:[]), ...personalRows.filter(row=>row.items.length), ...defaults.slice(0,2),
     ...extra.slice(0,4), ...defaults.slice(2), ...extra.slice(4)];
   const rails=$('rails');rails.replaceChildren();
   for(const row of list){
@@ -379,10 +359,10 @@ function renderRails(){
     const section=document.createElement('section');section.className='rail';
     section.id='rail-'+id;section.dataset.rail=id;
     if(row.seasonal)section.classList.add('rail-seasonal');
-    if(recommendationState.active&&id!=='recently-viewed')section.classList.add('rail-personalized');
+    if(recommendationState.active)section.classList.add('rail-personalized');
     const head=document.createElement('div');head.className='rail-head';
     head.innerHTML=`<div><h3 class="rail-title">${escapeHTML(title)}</h3><span class="rail-description">${escapeHTML(description)}</span></div><div class="rail-arrows"><button class="rail-arrow prev" aria-label="Scroll ${escapeHTML(title)} left">${icon('chevron')}</button><button class="rail-arrow next" aria-label="Scroll ${escapeHTML(title)} right">${icon('chevron')}</button></div>`;
-    if(recommendationState.active&&id!=='recently-viewed'){
+    if(recommendationState.active){
       const tip=document.createElement('span');
       tip.className='zorvi-personal-label';
       tip.textContent='✦ Picked for you';
@@ -392,8 +372,7 @@ function renderRails(){
     const track=document.createElement('div');track.className='rail-track';
     const landscape=layoutChoice!=='gallery';
     const max=layoutChoice==='showcase'?7:layoutChoice==='gallery'?12:14;
-    items.slice(0,max).forEach(item=>track.append(id==='recently-viewed'?poster(item,landscape):discoveryPoster(item,landscape)));
-    if(id==='recently-viewed'){const clear=document.createElement('button');clear.type='button';clear.className='btn btn-glass';clear.textContent='Clear history';clear.style.cssText='font-size:11px;padding:6px 10px;margin-right:6px';clear.addEventListener('click',clearRecent);head.querySelector('.rail-arrows').prepend(clear);}
+    items.slice(0,max).forEach(item=>track.append(discoveryPoster(item,landscape)));
     const scroll=(dir)=>{ if(layoutChoice!=='cinematic')return;
       track.scrollBy({left:dir*track.clientWidth*.78,behavior:'smooth'}); };
     head.querySelector('.prev').addEventListener('click',()=>scroll(-1));
@@ -703,7 +682,7 @@ function displayHero(item){featured=item;currentDetail=item.id;document.dispatch
 async function selectTitle(item,scroll=true,showDetails=true){
   if(!item)return;
   detailMode=showDetails;
-  if(showDetails){page='home';if(discoveryUpgrade)recordRecent(item);}
+  if(showDetails)page='home';
   syncView();
   displayHero(item);
   if(showDetails) document.dispatchEvent(new CustomEvent('zorvi:audio-detail', {detail:{id:item.id,loading:true}}));
@@ -862,19 +841,19 @@ if(currentTab==='cast'){host.innerHTML='<div class="panel-heading"><h3>CAST & CR
 if(currentTab==='similar'){const list=currentDetails.similar?.results||[];host.innerHTML='<div class="panel-heading"><h3>MORE LIKE THIS</h3></div>';const wrap=document.createElement('div');wrap.className='media-scroller';list.map(raw=>normalize(raw,media==='movie'?'movies':'series')).filter(item=>item&&!recommendationState.hidden.has(item.id)&&!recommendationState.watched.has(item.id)).slice(0,15).forEach(entry=>{const button=document.createElement('button');button.className='mini-poster';button.innerHTML=`<img src="${escapeHTML(safeImage(entry.image))}" alt=""><span>${escapeHTML(entry.title)}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>void selectTitle(entry));wrap.append(button)});host.append(wrap);if(!wrap.childNodes.length)wrap.textContent='No recommendations available.';return}
 if(currentTab==='trailers'){const list=(currentDetails.videos?.results||[]).filter(video=>video.site==='YouTube'&&/^[A-Za-z0-9_-]{11}$/.test(video.key)&&['Trailer','Teaser'].includes(video.type));host.innerHTML='<div class="panel-heading"><h3>OFFICIAL TRAILERS</h3></div>';if(!list.length){host.innerHTML+='<p class="muted">No trailer listed for this title.</p>';return}const wrap=document.createElement('div');wrap.className='media-scroller';list.slice(0,8).forEach(video=>{const btn=document.createElement('button');btn.className='btn btn-glass';btn.textContent=video.name||'Watch trailer';btn.addEventListener('click',()=>window.open(`https://www.youtube.com/watch?v=${video.key}`,'_blank','noopener,noreferrer'));wrap.append(btn)});host.append(wrap)} }
 function openPlayerForEpisode(season,episode){if(!featured)return;const s=Number(season),e=Number(episode);if(!Number.isInteger(s)||s<1||!Number.isInteger(e)||e<1)return;currentSeason=s;currentEpisode=e;currentDetail=featured.id;$('detailWatch').click();}
-function openSearch(){returnFocus=document.activeElement;$('searchOverlay').hidden=false;document.body.classList.add('modal-open');$('searchInput').value='';const recent=discoveryUpgrade?readRecent().map(x=>x.item).slice(0,10):[];renderSearch(recent.length?recent:catalog.trending.slice(0,10),recent.length?'Recently viewed':'Trending titles');$('searchInput').focus()}
+function openSearch(){returnFocus=document.activeElement;$('searchOverlay').hidden=false;document.body.classList.add('modal-open');$('searchInput').value='';renderSearch(catalog.trending.slice(0,10),'Trending titles');$('searchInput').focus()}
 function renderSearch(items,message){$('searchSummary').textContent=message;const host=$('searchResults');host.replaceChildren();if(!items.length){host.innerHTML='<div class="empty-state">No results found. Try a different title.</div>';return}items.forEach(item=>host.append(poster(item)))}
 let smartSearchAbort=null;
 function searchTitles(term){
   if(!discoveryUpgrade){clearTimeout(searchTimer);const token=++searchToken;const query=term.trim();if(!query){renderSearch(catalog.trending.slice(0,10),'Trending titles');return}$('searchSummary').textContent='Searching…';searchTimer=setTimeout(async()=>{try{const data=await api(`/api/search?q=${encodeURIComponent(query)}`);if(token!==searchToken)return;const items=[...new Map((data.results||[]).map(raw=>normalize(raw,'trending')).filter(Boolean).map(item=>[item.id,item])).values()];renderSearch(items,`${items.length} result${items.length===1?'':'s'} for “${query}”`)}catch(e){if(token!==searchToken)return;renderSearch([],`Search unavailable: ${e.message}`)}},320);return;}
   clearTimeout(searchTimer);smartSearchAbort?.abort();const token=++searchToken,query=term.trim().slice(0,100);
-  if(!query){const recent=readRecent().map(x=>x.item).slice(0,10);renderSearch(recent.length?recent:catalog.trending.slice(0,10),recent.length?'Recently viewed':'Trending titles');return;}
+  if(!query){renderSearch(catalog.trending.slice(0,10),'Trending titles');return;}
   $('searchSummary').textContent='Searching…';
   searchTimer=setTimeout(async()=>{
     const controller=new AbortController();smartSearchAbort=controller;let remote=[],unavailable=false;
     try{const data=await api('/api/search?q='+encodeURIComponent(query),{signal:controller.signal});remote=data.results||[];}catch(e){if(controller.signal.aborted||token!==searchToken)return;unavailable=true;}
     if(controller.signal.aborted||token!==searchToken)return;
-    const known=[...new Map([...catalog.trending,...catalog.movies,...catalog.series,...catalog.anime,...catalog.curated.flatMap(r=>r.items||[]),...readRecent().map(x=>x.item)].map(x=>[x.id,x])).values()].slice(0,500);
+    const known=[...new Map([...catalog.trending,...catalog.movies,...catalog.series,...catalog.anime,...catalog.curated.flatMap(r=>r.items||[])].map(x=>[x.id,x])).values()].slice(0,500);
     const ranked=rankSearch(query,remote,known),items=ranked.map(x=>x.raw?normalize(x.raw,'trending'):x.item).filter(Boolean);
     const label=unavailable?'Search temporarily unavailable — local matches':!remote.length&&items.length?'Possible matches for “'+query+'”':items.length+' result'+(items.length===1?'':'s')+' for “'+query+'”';
     renderSearch(items,label);

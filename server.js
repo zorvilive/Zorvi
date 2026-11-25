@@ -272,6 +272,8 @@ if (!process.env.DATABASE_URL) {
   }
   function asyncHandler(fn) { return (req, res, next) => Promise.resolve(fn(req, res)).catch(next); }
 
+  const viewingProfiles=require('./zorvi-viewing-profiles')({app,query,transaction,requireUser,asyncHandler});
+  const {requireViewingUser,scopedQuery}=viewingProfiles;
   app.get('/api/auth/me', asyncHandler(async (req, res) => {
     res.json({ user: await userFromRequest(req) });
   }));
@@ -459,28 +461,28 @@ if (!process.env.DATABASE_URL) {
       backdrop: /^\/[\w.-]+$/.test(data.backdrop_path || '') ? `https://image.tmdb.org/t/p/w1280${data.backdrop_path}` : ''
     };
   }
-  app.get('/api/watchlist', requireUser, asyncHandler(async (req, res) => {
-    const result = await query('SELECT data FROM watchlist WHERE user_id=$1 ORDER BY created_at DESC', [req.user.id]);
+  app.get('/api/watchlist', requireViewingUser, asyncHandler(async (req, res) => {
+    const result = await scopedQuery(req,'SELECT data FROM watchlist WHERE user_id=$1 ORDER BY created_at DESC', [req.user.id]);
     res.json({ results: result.rows.map(row => row.data) });
   }));
-  app.post('/api/watchlist', requireUser, asyncHandler(async (req, res) => {
+  app.post('/api/watchlist', requireViewingUser, asyncHandler(async (req, res) => {
     const id = req.body?.id;
     if (typeof id !== 'string' || !/^(movie|tv)-[1-9]\d{0,9}$/.test(id)) {
       return res.status(400).json({ error: 'Invalid movie or TV ID' });
     }
     const [kind, number] = id.split('-');
-    const count = await query('SELECT COUNT(*)::int AS total FROM watchlist WHERE user_id=$1', [req.user.id]);
-    const exists = await query('SELECT 1 FROM watchlist WHERE user_id=$1 AND item_id=$2', [req.user.id, id]);
+    const count = await scopedQuery(req,'SELECT COUNT(*)::int AS total FROM watchlist WHERE user_id=$1', [req.user.id]);
+    const exists = await scopedQuery(req,'SELECT 1 FROM watchlist WHERE user_id=$1 AND item_id=$2', [req.user.id, id]);
     if (count.rows[0].total >= 200 && !exists.rowCount) return res.status(400).json({ error: 'Watchlist limit reached' });
     const data = await tmdb(`/${kind}/${number}`);
     const item = mediaRecord(kind, number, data);
-    await query(`INSERT INTO watchlist(user_id,item_id,data,created_at) VALUES($1,$2,$3,$4)
+    await scopedQuery(req,`INSERT INTO watchlist(user_id,item_id,data,created_at) VALUES($1,$2,$3,$4)
       ON CONFLICT(user_id,item_id) DO UPDATE SET data=EXCLUDED.data`, [req.user.id, id, JSON.stringify(item), Date.now()]);
     res.json({ success: true, item });
   }));
-  app.delete('/api/watchlist/:id', requireUser, asyncHandler(async (req, res) => {
+  app.delete('/api/watchlist/:id', requireViewingUser, asyncHandler(async (req, res) => {
     if (!/^(movie|tv)-[1-9]\d{0,9}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    await query('DELETE FROM watchlist WHERE user_id=$1 AND item_id=$2', [req.user.id, req.params.id]);
+    await scopedQuery(req,'DELETE FROM watchlist WHERE user_id=$1 AND item_id=$2', [req.user.id, req.params.id]);
     res.json({ success: true });
   }));
 
@@ -625,8 +627,8 @@ if (!process.env.DATABASE_URL) {
       position_seconds: Number(row.position_seconds), duration_seconds: Number(row.duration_seconds)
     };
   }
-  app.get('/api/progress', requireUser, asyncHandler(async (req, res) => {
-    const result = await query(`SELECT media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
+  app.get('/api/progress', requireViewingUser, asyncHandler(async (req, res) => {
+    const result = await scopedQuery(req,`SELECT media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
       position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at
       , continue_hidden
       FROM zorvi_watch_progress WHERE user_id=$1 ORDER BY last_watched_at DESC LIMIT 500`, [req.user.id]);
@@ -634,8 +636,8 @@ if (!process.env.DATABASE_URL) {
   }));
   // Resume cards contain only verified playback positions; visiting an embed is not playback.
   // Rank episodes by most recent actual watch, then group each series to its latest unfinished episode.
-  app.get('/api/progress/continue', requireUser, asyncHandler(async (req, res) => {
-    const { rows } = await query(`SELECT * FROM (
+  app.get('/api/progress/continue', requireViewingUser, asyncHandler(async (req, res) => {
+    const { rows } = await scopedQuery(req,`SELECT * FROM (
         SELECT DISTINCT ON (media_type,media_id)
           media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
           position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at,continue_hidden
@@ -648,19 +650,19 @@ if (!process.env.DATABASE_URL) {
   }));
   const validNumber = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
   const safeText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
-  app.delete('/api/progress/continue/:type/:id', requireUser, asyncHandler(async (req, res) => {
+  app.delete('/api/progress/continue/:type/:id', requireViewingUser, asyncHandler(async (req, res) => {
     const { type, id } = req.params;
     if (!['movie', 'tv'].includes(type) || !/^[1-9]\d{0,9}$/.test(id)) {
       return res.status(400).json({ error: 'Invalid title' });
     }
-    await query(
+    await scopedQuery(req,
       'UPDATE zorvi_watch_progress SET continue_hidden=TRUE WHERE user_id=$1 AND media_type=$2 AND media_id=$3',
       [req.user.id, type, Number(id)]
     );
     res.status(204).end();
   }));
 
-  app.post('/api/progress/open', requireUser, asyncHandler(async (req, res) => {
+  app.post('/api/progress/open', requireViewingUser, asyncHandler(async (req, res) => {
     const body = req.body || {};
     const { media_type: type, media_id: id } = body;
     if (!['movie', 'tv'].includes(type) || !Number.isSafeInteger(id) || id < 1 || id > 9999999999) {
@@ -678,7 +680,7 @@ if (!process.env.DATABASE_URL) {
     const poster = typeof body.poster_path === 'string' && /^\/[a-zA-Z0-9_.-]{1,199}$/.test(body.poster_path)
       ? body.poster_path : '';
     const now = Date.now();
-    await query(`INSERT INTO zorvi_watch_progress
+    await scopedQuery(req,`INSERT INTO zorvi_watch_progress
       (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,created_at,last_watched_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
       ON CONFLICT(user_id,media_type,media_id,season_number,episode_number)
@@ -687,7 +689,7 @@ if (!process.env.DATABASE_URL) {
     res.status(204).end();
   }));
 
-  app.put('/api/progress', requireUser, asyncHandler(async (req, res) => {
+  app.put('/api/progress', requireViewingUser, asyncHandler(async (req, res) => {
     const body = req.body || {};
     if (!['movie', 'tv'].includes(body.media_type) || !Number.isSafeInteger(body.media_id) ||
         body.media_id < 1 || body.media_id > 9999999999) {
@@ -711,7 +713,7 @@ if (!process.env.DATABASE_URL) {
       safeText(body.title, 250) || 'Untitled', safeText(body.episode_title, 250), safeText(body.poster_path, 200),
       Math.round(body.position_seconds * 10) / 10, Math.round(body.duration_seconds * 10) / 10, completed,
       safeText(body.source_id, 64).replace(/[^a-zA-Z0-9._-]/g, ''), now, now];
-    await query(`INSERT INTO zorvi_watch_progress
+    await scopedQuery(req,`INSERT INTO zorvi_watch_progress
       (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
        position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
@@ -764,7 +766,7 @@ if (!process.env.DATABASE_URL) {
     asyncHandler, admin, tmdb
   });
   const discovery = require('./zorvi-discovery-routes')({
-    app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin
+    app, query, requireUser, asyncHandler, isAdmin: admin.isAdmin, requireViewingUser, scopedQuery
   });
   const playbackDiagnostics = require('./zorvi-playback-routes')({
     app, query, requireUser, userFromRequest,
@@ -803,6 +805,10 @@ if (!process.env.DATABASE_URL) {
   });
   // Staging-only first-party playback demo and licensed-stream lookup; live routes are unchanged.
   require('./zorvi-native-player-preview-routes')(app);
+  app.get('/viewing-profiles',(req,res)=>{
+    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    res.set('Cache-Control','private, no-store').sendFile(page('zorvi-viewing-profiles.html'));
+  });
   app.get('/', (req, res) => res.sendFile(page('index.html')));
   app.get(['/lists', '/lists/:id'], (req, res) => res.sendFile(page('zorvi-lists.html')));
   app.get('/help', (req, res) => res.sendFile(page('zorvi-help.html')));
@@ -858,6 +864,7 @@ if (!process.env.DATABASE_URL) {
     await initializeRetention();
     await social.init();
     await query('ALTER TABLE zorvi_watch_progress ADD COLUMN IF NOT EXISTS continue_hidden BOOLEAN NOT NULL DEFAULT FALSE');
+    await viewingProfiles.initialize();
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
     });

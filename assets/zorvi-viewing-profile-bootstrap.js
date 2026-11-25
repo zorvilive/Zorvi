@@ -66,17 +66,8 @@
     if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
       window.ZorviTVPairing.onUnlock(()=>{ready=verify(true)});
     }
-    const avatarScript=document.createElement('script');avatarScript.src='/assets/zorvi-avatar-catalog.js?v=photos-20261125';
     const update=()=>{
-      if(!selected){for(const el of document.querySelectorAll('[data-zvp-icon]')){el.textContent='Z';delete el.dataset.zvpIcon;el.style.removeProperty('background');}for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}
-      const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(selected.avatar);
-      if(choice){
-        for(const el of document.querySelectorAll('#openAccount>span,#tvLanguageSettings>span,.profile-hero>.avatar')){
-          if(el.dataset.zvpIcon===choice.value&&el.querySelector('svg,img'))continue;
-          el.dataset.zvpIcon=choice.value;el.innerHTML=catalog.svg(choice.value);el.style.background='linear-gradient(145deg,'+catalog.colors[choice.color].join(',')+')';
-          const art=el.querySelector('svg,img');if(art){art.style.width=choice.image?'100%':'82%';art.style.height=choice.image?'100%':'82%';art.style.display='block';art.style.margin='auto';if(choice.image){art.style.objectFit='cover';art.style.objectPosition='50% 28%';art.style.borderRadius='inherit';el.style.overflow='hidden';}}
-        }
-      }
+      if(!selected){for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}
       for(const link of document.querySelectorAll('[data-viewing-profile-switch]')){
         link.hidden=false;link.style.removeProperty('display');link.href=chooser();
       }
@@ -85,7 +76,6 @@
         const link=document.createElement('a');link.href=chooser();link.textContent='Switch profile';link.dataset.viewingProfileSwitch='';mobile.append(link);
       }
     };
-    avatarScript.onload=update;document.head.append(avatarScript);
     document.addEventListener('zorvi:account',update);
     void ready.then(update);
     if(shouldChoose){

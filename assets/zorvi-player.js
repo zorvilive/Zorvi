@@ -42,6 +42,7 @@
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
   const AUTO_PLAYBACK_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const NONBLOCKING_STARTUP_CURTAIN=!tvPlayback&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let healthScores={};
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
   // Auth is checked against the existing first-party session endpoint, not localStorage.
@@ -749,7 +750,7 @@
     startupCurtain?.remove();
     startupCurtain=null;
   }
-  // Preview only: never keep a silent external iframe obscured while it can play.
+  // Website only: never keep a silent external iframe obscured while it can play.
   function compactStartupCurtain(expected) {
     if(!expected || startupCurtain!==expected || expected.classList.contains('zpv-startup-compact'))return;
     if(startupCurtainTimer!==null)clearTimeout(startupCurtainTimer);
@@ -775,7 +776,7 @@
     inner.append(orbit,make('span','zpv-startup-brand','ZORVI'),
       make('h2','zpv-startup-heading',source?.demo?'Preparing demo video':series?'Zorvi is finding your episode…':'Zorvi is finding your movie…'),
       make('p','zpv-startup-title',title),track);
-    const extended=source?.kind==='iframe'&&(source.provider==='cinesrc'||AUTO_PLAYBACK_PREVIEW&&!tvPlayback);
+    const extended=source?.kind==='iframe'&&(source.provider==='cinesrc'||NONBLOCKING_STARTUP_CURTAIN);
     if(extended){
       curtain.classList.add('zpv-startup-extended');
       const reveal=make('button','zpv-startup-reveal','Show player');
@@ -787,7 +788,7 @@
     startupCurtain=curtain;
     // Embedded providers may report play after their internal loading stage.
     // This is cosmetic only, with a bounded window and immediate manual reveal.
-    startupCurtainTimer=AUTO_PLAYBACK_PREVIEW&&source?.kind==='iframe'
+    startupCurtainTimer=NONBLOCKING_STARTUP_CURTAIN&&source?.kind==='iframe'
       ? setTimeout(()=>compactStartupCurtain(curtain),1200)
       : setTimeout(()=>clearStartupCurtain(curtain),extended?15000:8000);
     return curtain;
@@ -948,7 +949,7 @@
       let curtain=null;
       frame.addEventListener('load',()=>{
         if(!curtain||!frame.isConnected||currentSource!==source||frame.src!==frameUrl)return;
-        if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback)compactStartupCurtain(curtain);
+        if(NONBLOCKING_STARTUP_CURTAIN)compactStartupCurtain(curtain);
         else if(source.provider!=='cinesrc')clearStartupCurtain(curtain);
       },{once:true});
       frame.addEventListener('error',()=>{if(curtain)clearStartupCurtain(curtain);},{once:true});
@@ -1575,7 +1576,7 @@
       if (Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0 &&
           duration <= 86400 && seconds >= 0 && seconds <= duration + 2) {
         // Valid provider progress can reveal the picture without changing verification or telemetry.
-        if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&seconds>0&&!/ended$/.test(eventType))clearStartupCurtain();
+        if(NONBLOCKING_STARTUP_CURTAIN&&seconds>0&&!/ended$/.test(eventType))clearStartupCurtain();
         overlay?.dispatchEvent(new CustomEvent('zorvi:provider-progress', { bubbles: true,
           detail: { position_seconds: Math.min(seconds,duration),duration_seconds: duration,
             source_id:currentSource.provider,completed:/ended$/.test(eventType) } }));

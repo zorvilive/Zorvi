@@ -619,6 +619,24 @@
     border:1px solid rgba(255,255,255,.32); color:#fff; box-sizing:border-box;
     backdrop-filter:none; -webkit-backdrop-filter:none;
   }
+  /* The shared responsive dialog rule must not constrain the cinema overlay.
+     Keep the outer player viewport fitted during normal mode AND fullscreen. */
+  body .zpv-overlay.zpv-mobile-fitted[role="dialog"] {
+    position:fixed!important; inset:auto!important;
+    top:var(--zpv-vp-top,0px)!important; left:var(--zpv-vp-left,0px)!important;
+    width:var(--zpv-vp-width,100vw)!important; height:100vh!important;
+    height:var(--zpv-vp-height,100dvh)!important;
+    max-width:none!important; max-height:none!important;
+    min-width:0!important; min-height:0!important; margin:0!important; padding:0!important;
+    box-sizing:border-box!important; overflow-x:hidden!important; overflow-y:auto!important;
+    overscroll-behavior:contain; background-color:#070612!important;
+  }
+  body .zpv-overlay.zpv-mobile-fitted[role="dialog"] > .zpv-shell {
+    box-sizing:border-box; min-width:0; max-width:100%;
+  }
+  body .zpv-overlay.zpv-mobile-fitted[role="dialog"].zpv-mobile-viewport {
+    overflow:hidden!important; background:#000!important;
+  }
   .zpv-overlay.zpv-mobile-viewport {
     position:fixed!important; inset:auto!important;
     top:var(--zpv-vp-top,0px)!important; left:var(--zpv-vp-left,0px)!important;
@@ -1313,7 +1331,7 @@
     const nativeElement=()=>doc.fullscreenElement||doc.webkitFullscreenElement||null;
     const nativeExit=()=>doc.exitFullscreen||doc.webkitExitFullscreen;
     const syncViewport=()=>{
-      if(mode!=='viewport')return;
+      if(disposed)return;
       root.style.setProperty('--zpv-vp-height',Math.round(viewport?.height||win.innerHeight)+'px');
       root.style.setProperty('--zpv-vp-width',Math.round(viewport?.width||win.innerWidth)+'px');
       root.style.setProperty('--zpv-vp-top',Math.round(viewport?.offsetTop||0)+'px');
@@ -1332,9 +1350,10 @@
     }
     function restore(){
       clearTimer();revision++;render('');
-      clearViewport();
-      root.scrollTop=scrollTop;
+      syncViewport();
+      root.scrollTop=scrollTop;root.scrollLeft=0;
       if(control.isConnected)control.focus({preventScroll:true});
+      root.scrollLeft=0;
     }
     function changed(){
       if(disposed)return;
@@ -1371,10 +1390,11 @@
     doc.addEventListener('fullscreenchange',changed);doc.addEventListener('webkitfullscreenchange',changed);
     viewport?.addEventListener('resize',syncViewport);viewport?.addEventListener('scroll',syncViewport);
     win.addEventListener('resize',syncViewport);
+    root.classList.add('zpv-mobile-fitted');syncViewport();
     return {toggle,leave,active:()=>Boolean(mode),dispose(){
       if(disposed)return;clearTimer();revision++;
       if(nativeElement()===frame){try{const result=nativeExit()?.call(doc);result?.catch?.(()=>{});}catch{}}
-      render('');disposed=true;clearViewport();
+      render('');disposed=true;root.classList.remove('zpv-mobile-fitted');clearViewport();
       doc.removeEventListener('fullscreenchange',changed);doc.removeEventListener('webkitfullscreenchange',changed);
       viewport?.removeEventListener('resize',syncViewport);viewport?.removeEventListener('scroll',syncViewport);
       win.removeEventListener('resize',syncViewport);

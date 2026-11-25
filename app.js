@@ -78,6 +78,8 @@ function paintAvailability(item,result){
   }
   const future=result?result.status==='coming_soon':futureRelease(item.releaseDate);
   control.disabled=future;
+  const party=$('watchTogether');
+  if(party){if(future&&!party.disabled){party.disabled=true;party.dataset.releaseGate='1';}else if(!future&&party.dataset.releaseGate==='1'){party.disabled=false;delete party.dataset.releaseGate;}}
   control.innerHTML=icon('info')+(future?' Coming soon':result?' Try playback':' Checking availability…');
   control.title=future?'This title is not yet listed for streaming':'Playback on Zorvi is not verified';
   note.replaceChildren();

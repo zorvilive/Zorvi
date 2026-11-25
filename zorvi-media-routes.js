@@ -254,7 +254,7 @@ app.get('/api/browse/:kind', async (req,res) => {
     res.status(502).json({error:'Unable to load additional media information'});
   }
   app.get('/api/media/:type/:id/availability', async (req,res)=>{
-    if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).json({error:'Preview unavailable'});
+    if(String(req.get('host')||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Preview unavailable'});
     const {type,id}=req.params,region=String(req.query.region||'US').toUpperCase();
     const season=Number(req.query.season||0),episode=Number(req.query.episode||0);
     if(!['movie','tv'].includes(type)||!validId(id)||!['US','GB','CA','AU','IN','DE','FR','ES','IT','BR','JP','KR','NL','PL','MX'].includes(region)||
@@ -269,7 +269,7 @@ app.get('/api/browse/:kind', async (req,res) => {
       }
       const gate=releaseGate(date);
       res.set('Cache-Control','no-store');
-      if(gate.status!=='eligible')return res.json({...gate,region,zorvi_playable:false});
+      if(season&&episode&&gate.status==='coming_soon')return res.json({...gate,region,zorvi_playable:false});
       const listings=await tmdb('/'+type+'/'+id+'/watch/providers');
       return res.json(listingResult(listings,region,type,id,gate,Boolean(season&&episode)));
     }catch(err){return res.status(502).json({error:'Availability could not be verified right now'});}

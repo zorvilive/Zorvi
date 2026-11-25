@@ -76,7 +76,7 @@ let currentEpisode = 1;
   const background = $('heroBackdrop');
   const tvShell = document.querySelector('.tv-shell');
   const listToggle = $('tvMyListToggle');
-  const viewingProfile=location.hostname.toLowerCase()==='zorvi.onrender.com'?window.ZorviViewingProfile:null;
+  const viewingProfile=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())?window.ZorviViewingProfile:null;
   const separateProfile=Boolean(viewingProfile);
   const profileSuffix=separateProfile?':account:'+viewingProfile.account+':profile:'+viewingProfile.id:'';
   const myListKey = 'zorvi:tv:my-list-v1'+profileSuffix;

@@ -77,8 +77,8 @@ let currentEpisode = 1;
   const tvShell = document.querySelector('.tv-shell');
   const listToggle = $('tvMyListToggle');
   const viewingProfile=location.hostname.toLowerCase()==='zorvi.onrender.com'?window.ZorviViewingProfile:null;
-  const separateProfile=Boolean(viewingProfile&&viewingProfile.id!=='main');
-  const profileSuffix=separateProfile?':profile:'+viewingProfile.id:'';
+  const separateProfile=Boolean(viewingProfile);
+  const profileSuffix=separateProfile?':account:'+viewingProfile.account+':profile:'+viewingProfile.id:'';
   const myListKey = 'zorvi:tv:my-list-v1'+profileSuffix;
   const genreNames = { 28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime',
     99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy', 36: 'History', 27: 'Horror',
@@ -525,7 +525,7 @@ let currentEpisode = 1;
       const data=await api('/api/watchlist',AbortSignal.timeout(8000));
       if(profileListBusy)return;
       const art=(url,kind)=>typeof url==='string'&&/^https:\/\/image\.tmdb\.org\/t\/p\/[\w]+\/[\w.-]+$/.test(url)?url.slice(url.lastIndexOf('/')):'';
-      myList=(data.results||[]).map(row=>{const id=/^(movie|tv)-([1-9]\d{0,9})$/.exec(row.id||'');return id?{type:id[1],id:Number(id[2]),name:row.title,poster:art(row.image),backdrop:art(row.backdrop),year:row.year,overview:row.description}:null}).filter(validEntry).slice(0,60);
+      myList=(data.results||[]).map(row=>{const id=/^(movie|tv)-([1-9]\d{0,9})$/.exec(row.id||'');return id?{type:id[1],id:Number(id[2]),name:row.title,poster:art(row.image),backdrop:art(row.backdrop),year:row.year,synopsis:row.description}:null}).filter(validEntry).slice(0,60);
       try{localStorage.setItem(myListKey,JSON.stringify(myList))}catch{}
       syncHeroActions();if(view==='mylist')renderView();
     }catch{}
@@ -596,6 +596,7 @@ let currentEpisode = 1;
           ...curated.slice(0, 8).map(row => shelf(row.title, row.items, ''))
         ].filter(section => section.querySelector('.tv-card'));
         shelves.replaceChildren(...(sections.length ? sections : [shelf('Movies and series', [], status)]));
+        addViewingSuggestionShelf();
         updateResume();
         if (activeCard) {
           const row = [...shelves.querySelectorAll('.tv-shelf')]
@@ -641,6 +642,7 @@ let currentEpisode = 1;
         shelf('Series', catalog.series, status)
       );
     }
+    addViewingSuggestionShelf();
     updateResume();
     if (activeCard) {
       const row = [...shelves.querySelectorAll('.tv-shelf')]
@@ -671,6 +673,46 @@ let currentEpisode = 1;
     if (searching) keyboard.firstElementChild.focus();
   }
 
+  let viewingSuggestions=[],suggestionSignature='',suggestionRequest=0;
+  async function refreshProfileSuggestions(rows){
+    if(!separateProfile)return;
+    const watched=new Map();
+    for(const row of (rows||[])){
+      if(!['movie','tv'].includes(row.media_type)||!Number.isSafeInteger(Number(row.media_id))||Number(row.media_id)<1||(!row.completed&&Number(row.position_seconds)<5))continue;
+      const key=row.media_type+'-'+row.media_id;
+      if(!watched.has(key))watched.set(key,row);
+    }
+    const ordered=[...watched.values()].sort((a,b)=>Number(b.last_watched_at)-Number(a.last_watched_at));
+    const signature=ordered.slice(0,6).map(x=>[x.media_type,x.media_id,Boolean(x.completed)].join(':')).join('|')+'#'+watched.size;
+    if(signature===suggestionSignature)return;
+    const request=++suggestionRequest;
+    if(!ordered.length){viewingSuggestions=[];suggestionSignature=signature;if(view==='home')renderView(true);return;}
+    const seeds=ordered.slice(0,6);
+    const results=await Promise.allSettled(seeds.map(row=>api('/api/media/'+row.media_type+'/'+row.media_id,AbortSignal.timeout(9000))));
+    if(request!==suggestionRequest)return;
+    const candidates=new Map();
+    results.forEach((result,index)=>{
+      if(result.status!=='fulfilled')return;
+      const row=seeds[index],data=result.value,weight=(6-index)*(row.completed?1.3:1);
+      for(const raw of (data.similar?.results||[]).slice(0,20)){
+        const item=catalogTitle(raw,row.media_type);
+        if(!item||!item.poster||watched.has(titleKey(item))||(languageSortPreview&&!matchesContentLanguage(item)))continue;
+        const key=titleKey(item),existing=candidates.get(key);
+        candidates.set(key,{item,score:(existing?.score||0)+weight+item.rating*.1});
+      }
+    });
+    if(results.some(x=>x.status==='fulfilled')){
+      viewingSuggestions=[...candidates.values()].sort((a,b)=>b.score-a.score).slice(0,20).map(x=>x.item);
+      suggestionSignature=signature;
+      if(view==='home')renderView(true);
+    }
+  }
+  function addViewingSuggestionShelf(){
+    if(view==='home'&&separateProfile&&viewingSuggestions.length){
+      const section=shelf('Because You Watched',viewingSuggestions,'');
+      section.id='tvViewingSuggestions';shelves.prepend(section);
+    }
+  }
   async function refreshAccountRecent() {
     const request = ++syncRequest;
     const revision = recentChanged;
@@ -679,7 +721,7 @@ let currentEpisode = 1;
       const session = await api('/api/auth/me', AbortSignal.timeout(8000));
       if (request !== syncRequest || document.querySelector('.zpv-overlay')) return;
       const user = session.user?.id || null;
-      const signIn = document.querySelector('.tv-sync-link');
+      const signIn = document.querySelector('.tv-sync-link:not([data-viewing-profile-switch])');
       if (signIn) signIn.hidden = Boolean(user);
       if (user !== syncUser) {
         syncUser = user;
@@ -688,6 +730,7 @@ let currentEpisode = 1;
       if (!user) return;
       const progress = await api('/api/progress', AbortSignal.timeout(8000));
       if (request !== syncRequest || syncUser !== user || revision !== recentChanged || document.querySelector('.zpv-overlay')) return;
+      void refreshProfileSuggestions(progress.results||[]);
       const seen = new Set();
       recent = [];
       for (const row of progress.results || []) {

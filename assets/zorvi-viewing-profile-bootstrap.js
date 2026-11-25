@@ -59,7 +59,7 @@
     const update=()=>{
       if(!selected)return;
       for(const link of document.querySelectorAll('[data-viewing-profile-switch]')){
-        link.hidden=false;link.href=chooser();
+        link.hidden=false;link.style.removeProperty('display');link.href=chooser();
       }
       const mobile=document.querySelector('.zorvi-mobile-more-links');
       if(mobile&&!mobile.querySelector('[data-viewing-profile-switch]')){

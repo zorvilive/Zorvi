@@ -797,3 +797,11 @@ html.zorvi-tv .tv-tools .tv-donate-link:focus-visible {
     content:"♡"; font-size:max(18px,calc(1.8 * var(--u))); line-height:1;
   }
 }
+
+/* TV-only notice: keep the dismiss control comfortably inside the safe area. */
+html.zorvi-tv #zorvi-announcement{bottom:calc(2.7 * var(--u));max-width:min(70vw,calc(62 * var(--u)));padding:calc(.75 * var(--u)) calc(1.15 * var(--u));font-size:calc(1.1 * var(--u))}
+html.zorvi-tv #zorvi-announcement strong{font-size:calc(.95 * var(--u))}
+html.zorvi-tv #zorvi-announcement .zann-close{width:calc(3 * var(--u));height:calc(3 * var(--u));font-size:calc(1.8 * var(--u))}
+html.zorvi-tv #zorvi-announcement .zann-close:focus{outline:3px solid #fff;outline-offset:3px;background:#7447bd;color:#fff}
+html.zorvi-tv.tv-playing #zorvi-announcement{visibility:hidden}
+html.zorvi-tv .tv-tools .zlang-control{display:none!important}

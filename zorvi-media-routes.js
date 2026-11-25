@@ -254,7 +254,7 @@ app.get('/api/browse/:kind', async (req,res) => {
     res.status(502).json({error:'Unable to load additional media information'});
   }
   app.get('/api/media/:type/:id/availability', async (req,res)=>{
-    if(String(req.get('host')||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Preview unavailable'});
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found'});
     const {type,id}=req.params,region=String(req.query.region||'US').toUpperCase();
     const season=Number(req.query.season||0),episode=Number(req.query.episode||0);
     if(!['movie','tv'].includes(type)||!validId(id)||!['US','GB','CA','AU','IN','DE','FR','ES','IT','BR','JP','KR','NL','PL','MX'].includes(region)||

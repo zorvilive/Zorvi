@@ -1,7 +1,7 @@
 'use strict';
 // First-party, consent-respecting playback diagnostics. Provider iframe loading is
 // NEVER counted as a successful play. No URLs, IP addresses or user agents stored.
-const PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest','my-server']);
+const PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest','my-server','zorvi-native']);
 const EVENTS = new Set(['selected','embed_loaded','confirmed_start','user_confirmed','provider_error','reported_failure','retry','switch','buffering']);
 const DEVICES = new Set(['web','mobile','fire_tv']);
 function validateEvent(raw) {
@@ -56,6 +56,7 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
     guestEventLimiter || ((req,res,next)=>next()), asyncHandler(async(req,res) => {
     const event=validateEvent(req.body);
     if(!event)return res.status(400).json({error:'Invalid playback event'});
+    if(event.provider==='zorvi-native'&&(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com'||!require('./zorvi-native-player-preview-routes').hasAuthorizedSource(event.media_type,event.media_id,event.season,event.episode,req.body.native_source)))return res.status(400).json({error:'Unverified native source'});
     const user=await userFromRequest(req);
     const guestId=user?null:await ensureGuest(req,res);
     const actorColumn=user?'user_id':'guest_id',actorId=user?user.id:guestId;
@@ -108,7 +109,18 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
         COUNT(*) FILTER (WHERE event='retry')::integer AS retries
         FROM zorvi_playback_events WHERE at_ms >= $1`,[since])
     ]);
-    res.json({ as_of: Date.now(),days, coverage: 'Member and guest playback events; external players without verified playback messages remain unverified',
+    let nativeIssues;
+    if(String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'){
+      const result=await query(`SELECT media_type,media_id,season,episode,
+        COUNT(DISTINCT attempt_id) FILTER(WHERE event='confirmed_start')::integer AS starts,
+        COUNT(DISTINCT attempt_id) FILTER(WHERE event='provider_error')::integer AS failures,
+        MAX(at_ms) AS last_seen FROM zorvi_playback_events
+        WHERE provider='zorvi-native' AND at_ms >= $1 AND event IN ('confirmed_start','provider_error')
+        GROUP BY media_type,media_id,season,episode
+        HAVING COUNT(*) FILTER(WHERE event='provider_error')>0 ORDER BY last_seen DESC LIMIT 25`,[since]);
+      nativeIssues=result.rows;
+    }
+    res.json({ ...(nativeIssues?{native_issues:nativeIssues}:{}),as_of: Date.now(),days, coverage: 'Member and guest playback events; external players without verified playback messages remain unverified',
       totals: totals.rows[0], devices: byDevice.rows, providers: byProvider.rows });
   }));
   return {initialize};

@@ -49,7 +49,53 @@ function errorImage(img){img.addEventListener('error',()=>{if(!img.src.endsWith(
 async function api(url,options={}){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});const json=await response.json().catch(()=>({}));if(!response.ok)throw new Error(json.error||`Request failed (${response.status})`);return json}
 function notify(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function isValidId(id){return /^(movie|tv)-[1-9]\d{0,9}$/.test(String(id))}
-function normalize(raw,source){if(!raw||!Number.isInteger(raw.id)||raw.adult===true)return null;const media=raw.media_type||(['movies'].includes(source)?'movie':'tv');if(!['movie','tv'].includes(media))return null;const title=raw.title||raw.name;if(!title)return null;const genreIds=raw.genre_ids||(Array.isArray(raw.genres)?raw.genres.map(g=>g.id):[]);const type=media==='movie'?'Movie':source==='anime'||(raw.original_language==='ja'&&genreIds.includes(16))?'Anime':'Series';const item={id:`${media}-${raw.id}`,title:String(title),type,genres:genreIds.map(g=>genres[g]).filter(Boolean).slice(0,4).join(', ')||'Entertainment',genreIds,year:String(raw.release_date||raw.first_air_date||'').slice(0,4)||'TBA',duration:media==='movie'?'Movie':'TV Series',rating:Number(raw.vote_average)>0?Number(raw.vote_average).toFixed(1):'N/A',votes:Number(raw.vote_count)||0,popularity:Number(raw.popularity)||0,description:raw.overview||'Description unavailable.',badge:source==='trending'?'TRENDING':source==='anime'?'ANIME':'POPULAR',image:imageURL(raw.poster_path),backdrop:imageURL(raw.backdrop_path,'w1280'),media};const previous=byId.get(item.id);if(previous){if(type==='Anime')previous.type=type;return previous}byId.set(item.id,item);return item}
+const availabilityPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const availabilityMemo=new Map();
+function futureRelease(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date>new Date().toISOString().slice(0,10);}
+async function checkTitleAvailability(id,season=0,episode=0){
+  if(!availabilityPreview||!isValidId(id))return null;
+  const cacheKey=id+':'+season+':'+episode,old=availabilityMemo.get(cacheKey);
+  if(old&&old.until>Date.now())return old.promise;
+  const [type,number]=id.split('-');
+  const params=new URLSearchParams({region:'US'});
+  if(type==='tv'&&season&&episode){params.set('season',season);params.set('episode',episode);}
+  const promise=api('/api/media/'+type+'/'+number+'/availability?'+params,{signal:AbortSignal.timeout(18000)})
+    .catch(()=>{availabilityMemo.delete(cacheKey);return {status:'unconfirmed',region:'US',check_failed:true,zorvi_playable:false};});
+  availabilityMemo.set(cacheKey,{promise,until:Date.now()+15*60000});
+  if(availabilityMemo.size>100)availabilityMemo.delete(availabilityMemo.keys().next().value);
+  return promise;
+}
+window.zorviCheckTitleAvailability=checkTitleAvailability;
+function paintAvailability(item,result){
+  if(!availabilityPreview||featured?.id!==item.id)return;
+  const control=$('detailWatch');
+  if(!control)return;
+  let note=$('zorviAvailabilityNote');
+  if(!note){
+    note=document.createElement('p');note.id='zorviAvailabilityNote';note.className='muted';
+    note.setAttribute('role','status');note.style.cssText='font-size:12px;line-height:1.5;margin:10px 0;color:inherit;opacity:.9';
+    control.closest('.hero-actions')?.after(note);
+  }
+  const future=result?result.status==='coming_soon':futureRelease(item.releaseDate);
+  control.disabled=future;
+  control.innerHTML=icon('info')+(future?' Coming soon':result?' Try playback':' Checking availability…');
+  control.title=future?'This title is not yet listed for streaming':'Playback on Zorvi is not verified';
+  note.replaceChildren();
+  if(!result){note.textContent=future?'Upcoming release · checking streaming listings…':'Checking streaming listings…';return;}
+  if(future){note.textContent='Coming soon'+(result.release_date?' · '+result.release_date:'')+' · Streaming not listed.';return;}
+  if(result.status==='streaming_listed'){
+    const groups=result.groups||{},names=[...new Set(Object.values(groups).flat())].slice(0,5);
+    note.textContent=(item.media==='tv'?'Series':'Title')+' listed on '+names.join(', ')+' (US). Zorvi playback is unverified. ';
+    if(result.link){const link=document.createElement('a');link.href=result.link;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Where to watch';note.append(link,document.createTextNode(' · '));}
+    note.append(document.createTextNode('Availability: JustWatch via TMDB.'));
+  }else note.textContent=result.check_failed?'Availability check unavailable. Zorvi playback is unverified.':'No US streaming listing confirmed. Zorvi playback is unverified.';
+}
+function refreshTitleAvailability(item){
+  if(!availabilityPreview)return;
+  paintAvailability(item,null);
+  void checkTitleAvailability(item.id).then(result=>{if(result)paintAvailability(item,result);});
+}
+function normalize(raw,source){if(!raw||!Number.isInteger(raw.id)||raw.adult===true)return null;const media=raw.media_type||(['movies'].includes(source)?'movie':'tv');if(!['movie','tv'].includes(media))return null;const title=raw.title||raw.name;if(!title)return null;const genreIds=raw.genre_ids||(Array.isArray(raw.genres)?raw.genres.map(g=>g.id):[]);const type=media==='movie'?'Movie':source==='anime'||(raw.original_language==='ja'&&genreIds.includes(16))?'Anime':'Series';const item={id:`${media}-${raw.id}`,title:String(title),type,genres:genreIds.map(g=>genres[g]).filter(Boolean).slice(0,4).join(', ')||'Entertainment',genreIds,releaseDate:String(raw.release_date||raw.first_air_date||'').slice(0,10),year:String(raw.release_date||raw.first_air_date||'').slice(0,4)||'TBA',duration:media==='movie'?'Movie':'TV Series',rating:Number(raw.vote_average)>0?Number(raw.vote_average).toFixed(1):'N/A',votes:Number(raw.vote_count)||0,popularity:Number(raw.popularity)||0,description:raw.overview||'Description unavailable.',badge:source==='trending'?'TRENDING':source==='anime'?'ANIME':'POPULAR',image:imageURL(raw.poster_path),backdrop:imageURL(raw.backdrop_path,'w1280'),media};const previous=byId.get(item.id);if(previous){if(type==='Anime')previous.type=type;if(item.releaseDate)previous.releaseDate=item.releaseDate;return previous}byId.set(item.id,item);return item}
 function cleanSaved(raw){if(!isValidId(raw?.id)||typeof raw.title!=='string')return null;return {...raw,title:raw.title.slice(0,250),image:safeImage(raw.image),backdrop:safeImage(raw.backdrop)}}
 function guestSaved(){try{const data=JSON.parse(localStorage.getItem(GUEST_KEY)||'[]');return Array.isArray(data)?data.map(cleanSaved).filter(Boolean):[]}catch{return []}}
 function updateSaves(){const badge=$('listBadge');badge.textContent=String(saved.size);badge.hidden=!saved.size;const button=$('heroSave');if(featured){let yes=saved.has(featured.id);button.innerHTML=icon(yes?'check':'plus')+`<span>${yes?'In My List':'Watchlist'}</span>`;button.setAttribute('aria-pressed',String(yes));button.disabled=savedBusy}if(page==='list')renderCatalog()}
@@ -61,7 +107,7 @@ function displayImage(url, size) {
   if (!phoneArtwork || !phoneArtwork.matches) return image;
   return image.replace(/\/t\/p\/(?:original|w1280|w780)\//, '/t/p/' + size + '/');
 }
-function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(displayImage(landscape ? (item.backdrop || item.image) : item.image, devicePixelRatio > 1.5 ? 'w780' : 'w300'))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(item.badge||'DISCOVER')}</span><span class="poster-play">${icon(item.upcomingDate?'info':'play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.upcomingDate||item.year)} · ${escapeHTML(item.type)}</span></span>${item.upcomingDate?'':`<span class="poster-rating">${escapeHTML(item.rating)} ★</span>`}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
+function poster(item,landscape=false){const button=document.createElement('button');button.className='poster-card'+(landscape?' is-landscape':'');button.type='button';button.dataset.id=item.id;button.setAttribute('aria-label',`Open ${item.title} details`);button.innerHTML=`<span class="poster-image"><img src="${escapeHTML(displayImage(landscape ? (item.backdrop || item.image) : item.image, devicePixelRatio > 1.5 ? 'w780' : 'w300'))}" alt="" loading="lazy"><span class="poster-badge">${escapeHTML(availabilityPreview&&futureRelease(item.releaseDate)?'COMING SOON':item.badge||'DISCOVER')}</span><span class="poster-play">${icon(availabilityPreview||item.upcomingDate?'info':'play')}</span></span><span class="poster-caption"><span style="min-width:0"><span class="poster-name">${escapeHTML(item.title)}</span><span class="poster-sub">${escapeHTML(item.upcomingDate||item.year)} · ${escapeHTML(item.type)}</span></span>${item.upcomingDate?'':`<span class="poster-rating">${escapeHTML(item.rating)} ★</span>`}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>{if(!$('searchOverlay').hidden)closeOverlay('searchOverlay');void selectTitle(item)});return button}
 
 const historyHomepageEnabled=()=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
 /* Separate buttons preserve native keyboard/TV focus instead of nesting buttons. */
@@ -591,7 +637,7 @@ function heroEyebrowText(item){if(phoneArtwork && phoneArtwork.matches)return it
 function heroTaglineText(item){if(item?.type==='Movie'&&!detailMode&&page==='home'){const lines=['A NEW SPOTLIGHT EVERY HOUR.','FRESH CINEMA. SAME ZORVI MAGIC.','ROTATING THROUGH THE STARS.','YOUR NEXT FILM CHANGES WITH THE HOUR.'];return lines[Math.floor(Date.now()/36e5)%lines.length]}return item.type==='Movie'?'EVERY STORY BEGINS SOMEWHERE.':'THE NEXT EPISODE STARTS HERE.'}
 function heroCounterText(item){if(item?.type==='Movie'&&!detailMode&&page==='home')return 'FEATURED FILM · REFRESHES HOURLY';return item.type==='Movie'?'FEATURED FILM':'FEATURED SERIES'}
 function heroTitleHTML(title){const parts=title.split(/\s+/);const half=Math.max(1,Math.ceil(parts.length/2));return escapeHTML(parts.slice(0,half).join(' '))+(parts.length>1?`<br> <em>${escapeHTML(parts.slice(half).join(' '))}</em>`:'')}
-function displayHero(item){featured=item;currentDetail=item.id;document.dispatchEvent(new Event('zorvi:title'));$('heroBackdrop').src=displayImage(item.backdrop||item.image, 'w780');$('heroBackdrop').alt=`Background for ${item.title}`;errorImage($('heroBackdrop'));$('heroPoster').src=safeImage(item.image);$('heroPoster').alt=`Poster for ${item.title}`;errorImage($('heroPoster'));$('detailTitle').innerHTML=heroTitleHTML(item.title);$('heroEyebrow').textContent=heroEyebrowText(item);$('heroTagline').textContent=heroTaglineText(item);$('heroMeta').innerHTML=`<span class="score">${icon('star')} ${escapeHTML(item.rating)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.year)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.duration)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.type)}</span>`;$('heroGenres').replaceChildren();for(const genre of item.genres.split(',').filter(Boolean).slice(0,4)){const span=document.createElement('span');span.textContent=genre.trim();$('heroGenres').append(span)}$('heroDescription').textContent=item.description;$('heroCounter').textContent=heroCounterText(item);applyHeroVariant(item);updateSaves()}
+function displayHero(item){featured=item;currentDetail=item.id;document.dispatchEvent(new Event('zorvi:title'));$('heroBackdrop').src=displayImage(item.backdrop||item.image, 'w780');$('heroBackdrop').alt=`Background for ${item.title}`;errorImage($('heroBackdrop'));$('heroPoster').src=safeImage(item.image);$('heroPoster').alt=`Poster for ${item.title}`;errorImage($('heroPoster'));$('detailTitle').innerHTML=heroTitleHTML(item.title);$('heroEyebrow').textContent=heroEyebrowText(item);$('heroTagline').textContent=heroTaglineText(item);$('heroMeta').innerHTML=`<span class="score">${icon('star')} ${escapeHTML(item.rating)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.year)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.duration)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.type)}</span>`;$('heroGenres').replaceChildren();for(const genre of item.genres.split(',').filter(Boolean).slice(0,4)){const span=document.createElement('span');span.textContent=genre.trim();$('heroGenres').append(span)}$('heroDescription').textContent=item.description;$('heroCounter').textContent=heroCounterText(item);applyHeroVariant(item);updateSaves();refreshTitleAvailability(item)}
 async function selectTitle(item,scroll=true,showDetails=true){
   if(!item)return;
   detailMode=showDetails;
@@ -704,16 +750,18 @@ if(currentTab==='episodes'){
         const number=ep.episode_number;
         const card=document.createElement('button');
         card.className='episode-card'; card.type='button';
-        card.setAttribute('aria-label',`Watch season ${season} episode ${number}: ${ep.name || 'Episode '+number}`);
+        const upcomingEpisode=availabilityPreview&&futureRelease(ep.air_date);
+        card.disabled=upcomingEpisode;
+        card.setAttribute('aria-label',`${upcomingEpisode?'Coming soon':availabilityPreview?'Check':'Watch'} season ${season} episode ${number}: ${ep.name || 'Episode '+number}`);
         const image=safeImage(imageURL(ep.still_path,'w780'));
         const synopsis=String(ep.overview||'Episode details are not yet available.');
         const shortSynopsis=synopsis.length>175?synopsis.slice(0,172)+'…':synopsis;
-        card.innerHTML=`<span class="episode-thumb"><img loading="lazy" src="${escapeHTML(image)}" alt=""><span class="episode-play">${icon('play')}</span></span>`+
+        card.innerHTML=`<span class="episode-thumb"><img loading="lazy" src="${escapeHTML(image)}" alt=""><span class="episode-play">${icon(availabilityPreview?'info':'play')}</span></span>`+
           `<span class="episode-info"><span class="episode-kicker">S${season} · E${number}</span>`+
           `<strong class="episode-label">${escapeHTML(ep.name||'Episode '+number)}</strong>`+
           `<span class="episode-synopsis">${escapeHTML(shortSynopsis)}</span>`+
           `<span class="episode-sub">${ep.runtime?Number(ep.runtime)+' min':'Runtime unavailable'}`+
-          `${ep.air_date?'  ·  '+escapeHTML(ep.air_date):''}</span></span>`;
+          `${ep.air_date?'  ·  '+escapeHTML(ep.air_date):''}${upcomingEpisode?' · Coming soon':''}</span></span>`;
         errorImage(card.querySelector('img'));
         card.addEventListener('click',()=>{
           currentSeason=season;currentEpisode=number;

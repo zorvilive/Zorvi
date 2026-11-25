@@ -492,18 +492,29 @@ if (!process.env.DATABASE_URL) {
     const row = result.rows[0];
     res.json({ profile: row ? { ...row, id: Number(row.id), created_at: Number(row.created_at) } : null });
   }));
-  app.get('/api/profile/settings', requireUser, asyncHandler(async (req, res) => {
+  app.get('/api/profile/settings', requireViewingUser, asyncHandler(async (req, res) => {
+    if(req.viewingProfileId){
+      const p=await query('SELECT name AS display_name,autoplay_next,reduced_motion FROM zorvi_viewing_profiles WHERE id=$1 AND owner_id=$2',[req.viewingProfileId,req.user.id]);
+      if(!p.rowCount)return res.status(403).json({error:'Viewing profile unavailable'});
+      return res.json({settings:p.rows[0]});
+    }
     const result = await query(`SELECT display_name,autoplay_next,reduced_motion
       FROM zorvi_profile_settings WHERE user_id=$1`, [req.user.id]);
     res.json({ settings: result.rows[0] || { display_name: '', autoplay_next: 0, reduced_motion: 0 } });
   }));
-  app.put('/api/profile/settings', requireUser, asyncHandler(async (req, res) => {
+  app.put('/api/profile/settings', requireViewingUser, asyncHandler(async (req, res) => {
     const body = req.body || {};
     if (typeof body.display_name !== 'string' || body.display_name.trim().length > 40 ||
         ![0, 1, false, true].includes(body.autoplay_next) || ![0, 1, false, true].includes(body.reduced_motion)) {
       return res.status(400).json({ error: 'Invalid profile settings' });
     }
     const record = [req.user.id, body.display_name.trim(), Number(body.autoplay_next), Number(body.reduced_motion)];
+    if(req.viewingProfileId){
+      if(!record[1]||record[1].length>24)return res.status(400).json({error:'Viewing profile names must be 1–24 characters'});
+      const p=await query('UPDATE zorvi_viewing_profiles SET name=$1,autoplay_next=$2,reduced_motion=$3 WHERE id=$4 AND owner_id=$5 RETURNING name AS display_name,autoplay_next,reduced_motion',[record[1],record[2],record[3],req.viewingProfileId,req.user.id]);
+      if(!p.rowCount)return res.status(403).json({error:'Viewing profile unavailable'});
+      return res.json({success:true,settings:p.rows[0]});
+    }
     await query(`INSERT INTO zorvi_profile_settings(user_id,display_name,autoplay_next,reduced_motion)
       VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET display_name=EXCLUDED.display_name,
       autoplay_next=EXCLUDED.autoplay_next,reduced_motion=EXCLUDED.reduced_motion`, record);

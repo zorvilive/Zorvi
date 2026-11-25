@@ -154,7 +154,7 @@ function clearRecommendations(){
   recommendationState.loadedAt=0;
   if($('rails')?.querySelector('.rail'))renderRails();
 }
-const recommendationQualityPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const recommendationQualityPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
 function personalScore(item){
   const similar=recommendationState.similar.get(item.id)||0;
   const matches=(item.genreIds||[]).reduce((sum,id)=>sum+(recommendationState.genres.get(id)||0),0);

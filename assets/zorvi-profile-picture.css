@@ -2,7 +2,7 @@
 .zvp-picture-frame{position:relative;display:inline-grid;place-items:center;box-sizing:border-box;flex-shrink:0;overflow:hidden;isolation:isolate;vertical-align:middle}
 .zvp-picture-frame>.zvp-picture-art{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:inherit!important;object-fit:cover!important;object-position:50% 28%!important;pointer-events:none;box-sizing:border-box}
 .zvp-picture-frame>svg.zvp-picture-art{padding:8%!important}
-#openAccount.zvp-picture-frame,#tvLanguageSettings.zvp-picture-frame{padding:0!important;aspect-ratio:1;overflow:hidden!important}
+#openAccount.zvp-picture-frame,#tvProfileButton.zvp-picture-frame{padding:0!important;aspect-ratio:1;overflow:hidden!important}
 .profile-hero>.avatar.zvp-picture-frame{overflow:hidden!important;aspect-ratio:1}
 .zvp-nav-picture{width:22px;height:22px;min-width:22px;min-height:22px;border-radius:50%;border:1px solid #d4b5ff88;background:#36234e}
 .zorvi-mobile-dock .zvp-nav-picture,.zwlt-mobile-nav .zvp-nav-picture{width:21px;height:21px;min-width:21px;min-height:21px;margin:0!important}

@@ -124,6 +124,12 @@
 <article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Registered and guest visitors · Los Angeles time</p><span class="stat-line gold-line"></span></article></div>
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active accounts and guests across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active accounts and guests</span><span class="muted">New account counts below each day</span></div></section>
 <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
+<section class="panel top-content" id="systemHealthPanel" hidden aria-label="System health">
+<div class="panel-heading"><div><div class="small-kicker">OPERATIONS</div><h2>System health</h2><p>Recent backend issues, automatic recovery and recommended actions.</p></div><span class="tiny-pill" id="systemHealthStatus">CHECKING</span></div>
+<div id="systemHealthMetrics" class="breakdown" aria-live="polite"></div>
+<div id="systemHealthIssues" class="top-content-list" aria-live="polite"></div>
+<p class="disclaimer" style="margin-bottom:0">Live TV checks monitor catalogues and source listings, not whether a third-party stream is playing. <a href="https://dashboard.render.com/d/dpg-dbpjaeo8v5cc73ee1ue0-a" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">Verify database backups in Render</a>. Metrics cover the current server process; recent issues use a rolling 15-minute window.</p>
+</section>
 <section class="panel top-content"><div class="panel-heading"><div><div class="small-kicker">CONTENT INSIGHTS</div><h2>Most visited watch pages</h2><p>Sorted by time spent on watch pages</p></div><span class="tiny-pill">ALL TIME</span></div><div class="top-content-list" id="topContent"><div class="empty">Loading watch-page activity…</div></div></section><p class="disclaimer"><strong>About the numbers:</strong> Active visitor counts include signed-in accounts and anonymous guest cookies from visible tabs. A guest tag identifies one browser, not necessarily one person; different browsers or cleared cookies can create multiple tags. After signup or login, a guest's activity days move to the account and the guest is not counted again. Watch-page time measures how long signed-in members keep a movie or episode viewer open in a visible tab, even if playback never starts. It is <strong>not actual playback time</strong>. Hidden tabs and closed viewing pages stop the timer.</p></section>
 <section id="playbackPage" hidden aria-label="Playback reliability and server health">
   <div class="panel playback-panel">
@@ -617,10 +623,51 @@
     if(audience==='guests')void loadGuests(state.guestPage);
     if(audience==='activity' && state.overview)renderOverview(state.overview);
   }
+  let systemHealthBusy=false;
+  async function refreshSystemHealth(){
+    if(location.hostname.toLowerCase()!=='zorvi.onrender.com'||systemHealthBusy)return;
+    const panel=$('systemHealthPanel');panel.hidden=false;systemHealthBusy=true;
+    const status=$('systemHealthStatus'),metrics=$('systemHealthMetrics'),issues=$('systemHealthIssues');
+    const row=(parent,title,value,detail,color)=>{
+      const line=document.createElement('div');line.className='metric-row';
+      const icon=document.createElement('span');icon.className='metric-icon';icon.textContent=color==='high'?'!':color==='medium'?'△':'✓';icon.style.color=color==='high'?'var(--error)':color==='medium'?'var(--gold)':'var(--mint)';
+      const body=document.createElement('div');body.className='metric-desc';body.style.minWidth='0';const heading=document.createElement('strong');heading.style.fontSize='15px';heading.textContent=title+' · '+value;const description=document.createElement('small');description.textContent=detail;body.append(heading,description);line.append(icon,body);parent.append(line);
+    };
+    try{
+      const data=await api('/api/admin/backend-health');
+      metrics.replaceChildren();issues.replaceChildren();let high=0,medium=0;
+      const issue=(title,value,detail,severity)=>{if(severity==='high')high++;else medium++;row(issues,title,value,detail,severity);};
+      const groups=Object.entries(data.recent||{});let requests=0,errors=0,slow=0;
+      for(const [name,g] of groups){requests+=g.requests;errors+=g.errors;slow+=g.slow;
+        if(g.errors>=3||g.errors>=1&&g.requests>=5&&g.errors/g.requests>=.2)issue(name+' requests',g.errors+' errors','Check Render logs for this API group; verify database and upstream availability.','high');
+        else if(g.errors)issue(name+' requests',g.errors+' error','Observe for repeated failures; inspect Render logs if this persists.','medium');
+        if(g.requests>=5&&g.slow>=3&&g.slow/g.requests>=.3)issue(name+' latency',g.slow+' slow requests','Inspect query plans, upstream response times and cache usage.','medium');
+      }
+      row(metrics,'Requests / 15 min',String(requests),errors+' errors · '+slow+' slow requests','ok');
+      row(metrics,'Automatic recovery',String(data.recovery?.recovered||0),'Successful metadata retries since process start','ok');
+      row(metrics,'Database pool',String(data.database_pool?.waiting||0)+' waiting','Connections queued for database access','ok');
+      row(metrics,'Metadata cache',String(data.metadata_cache?.hits||0)+' hits','Repeated metadata requests served from cache','ok');
+      if(data.database_pool?.waiting>=4)issue('Database load','High','Check slow database queries and Render database resource metrics.','high');
+      if(data.maintenance?.last_error)issue('Maintenance','Failed','Inspect Render logs for the failed maintenance query.','high');
+      if(data.recovery?.paused)issue('Metadata provider','Cooling down','Temporary circuit break is active; cached data may be served until upstream recovers.','medium');
+      const live=Array.isArray(data.live_tv)?data.live_tv:[];
+      if(!live.length)row(issues,'Live TV','Awaiting activity','Open a country guide on staging to start automatic catalogue observations.','ok');
+      for(const country of live){
+        const age=Math.floor((Date.now()-country.checked_at)/60000);
+        if(age>10)row(issues,'Live TV '+country.country,'Not recently checked','Open this country guide to refresh its status.','medium');
+        else if(country.state!=='fresh')issue('Live TV '+country.country,country.state,'Check provider directory configuration and upstream health. Stale listings are not proof of working streams.',country.state==='unavailable'?'high':'medium');
+        else row(issues,'Live TV '+country.country,country.listed+' listed',country.without_source+' without a configured playback source; actual playback unverified.','ok');
+      }
+      issue('Database backups','Not verified','Confirm a paid backup-enabled plan and recovery point in Render before relying on backups.','medium');
+      status.textContent=high?'NEEDS ATTENTION':medium?'MONITOR':'NO RECENT ERRORS';status.style.color=high?'var(--error)':medium?'var(--gold)':'var(--mint)';
+    }catch{status.textContent='UNAVAILABLE';issues.replaceChildren();row(issues,'Health metrics','Unavailable','Check your admin session and Render logs, then refresh.','high');}
+    finally{systemHealthBusy=false;}
+  }
   async function refresh(){
     if(state.busy)return;
     state.busy=true;const btn=$('refreshBtn');btn.disabled=true;
     clearError();
+    if(state.tab==='overview')void refreshSystemHealth();
     try{
       const data=await api('/api/admin/overview');
       state.overview=data;

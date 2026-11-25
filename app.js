@@ -154,10 +154,12 @@ function clearRecommendations(){
   recommendationState.loadedAt=0;
   if($('rails')?.querySelector('.rail'))renderRails();
 }
+const recommendationQualityPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
 function personalScore(item){
   const similar=recommendationState.similar.get(item.id)||0;
   const matches=(item.genreIds||[]).reduce((sum,id)=>sum+(recommendationState.genres.get(id)||0),0);
   const rating=Math.min(10,Math.max(0,Number(item.rating)||0));
+  if(recommendationQualityPreview){const genreCount=Math.max(1,(item.genreIds||[]).length);const votes=Math.max(0,Number(item.votes)||0);return similar*5+matches/Math.sqrt(genreCount)*1.8+(rating-5)*Math.min(1,Math.log1p(votes)/7)*.35;}
   return similar*4.5+matches*1.9+rating*.17;
 }
 function canSuggestInRail(item,row){
@@ -189,7 +191,15 @@ function personalizedRailItems(row){
     const scoreB=personalScore(b.item)+(b.origin?.9:0)-b.index*.014;
     return scoreB-scoreA;
   });
-  return results.map(entry=>entry.item);
+  const ranked=results.map(entry=>entry.item);
+  if(!recommendationQualityPreview||!['because-watched','hidden-gems'].includes(row.id))return ranked;
+  const remaining=ranked.filter(item=>!futureRelease(item.releaseDate)),diverse=[],counts=new Map();
+  while(remaining.length&&diverse.length<20){
+    let best=0,bestScore=-Infinity;
+    for(let i=0;i<Math.min(40,remaining.length);i++){const item=remaining[i],genre=item.genreIds?.[0]||0;const penalty=(counts.get(genre)||0)*1.5;const score=personalScore(item)-penalty-i*.05;if(score>bestScore){best=i;bestScore=score;}}
+    const item=remaining.splice(best,1)[0],genre=item.genreIds?.[0]||0;counts.set(genre,(counts.get(genre)||0)+1);diverse.push(item);
+  }
+  return diverse;
 }
 // Use confirmed viewing rather than merely opening a player or saving a title.
 function viewingHistorySeeds(rows,now=Date.now()){
@@ -202,8 +212,10 @@ function viewingHistorySeeds(rows,now=Date.now()){
     if(!unique.has(id))unique.set(id,row);
   }
   const history=[...unique.values()];
-  const recent=history.slice(0,6);
-  const older=history.slice(6).sort((a,b)=>historySeedWeight(b,now)-historySeedWeight(a,now)).slice(0,2);
+  const strong=recommendationQualityPreview?history.filter(row=>Number(row.completed)===1||Number(row.position_seconds)>=60||(Number(row.duration_seconds)>0&&Number(row.position_seconds)/Number(row.duration_seconds)>=.05)):history;
+  const ranked=recommendationQualityPreview?[...(strong.length?strong:history)].sort((a,b)=>historySeedWeight(b,now)-historySeedWeight(a,now)):history;
+  const recent=ranked.slice(0,6);
+  const older=ranked.slice(6).sort((a,b)=>historySeedWeight(b,now)-historySeedWeight(a,now)).slice(0,2);
   return {watched:new Set(unique.keys()),seeds:[...recent,...older]};
 }
 function historySeedWeight(row,now=Date.now()){

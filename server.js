@@ -61,7 +61,7 @@ if (!process.env.DATABASE_URL) {
     const region = Object.values(uiLanguages).includes(chosen) ? chosen : null;
     const continueRequest=()=>allowed && req.method === 'GET' && region && req.path.startsWith('/api/')
       ? uiLanguageContext.run(region,next) : next();
-    if(domain==='zorvi.onrender.com' && req.method==='GET' && req.path.startsWith('/api/')){
+    if(allowed && req.method==='GET' && req.path.startsWith('/api/')){
       return metadataPreviewContext.run(true,continueRequest);
     }
     return continueRequest();

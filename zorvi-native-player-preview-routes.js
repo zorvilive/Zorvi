@@ -46,7 +46,8 @@ function install(app) {
     if (!valid(kind,id,season,episode)) return res.status(400).json({error:'Invalid media details'});
     const key = kind === 'movie' ? 'movie-'+id : 'tv-'+id+'-s'+Number(season)+'-e'+Number(episode);
     const collection = Object.hasOwn(registry, key) && Array.isArray(registry[key]) ? registry[key] : [];
-    return res.json({demo:false,sources:collection.slice(0,8).map(acceptedSource).filter(Boolean)});
+    const sources=collection.slice(0,8).map(acceptedSource).filter(Boolean);
+    return res.json({demo:false,availability:sources.length?'configured_unverified':'unverified',sources});
   });
   const renderPlayer = (req,res) => {
     if (!preview(req)) return res.status(404).end();
@@ -63,4 +64,9 @@ function install(app) {
     valid('tv',req.params.id,req.params.season,req.params.episode) ? renderPlayer(req,res) : res.status(404).end());
 }
 module.exports=install;
+module.exports.hasAuthorizedSource=function(type,id,season,episode,sourceId){
+  const key=type==='movie'?'movie-'+id:'tv-'+id+'-s'+season+'-e'+episode;
+  const rows=Object.hasOwn(registry,key)&&Array.isArray(registry[key])?registry[key]:[];
+  return rows.slice(0,8).map(acceptedSource).filter(Boolean).some(row=>row.id===sourceId);
+};
 module.exports._test={sourceUrl,acceptedSource};

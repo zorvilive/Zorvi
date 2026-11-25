@@ -45,7 +45,7 @@
   catch(e){$('vpStatus').textContent=e.status===401?'Sign in to choose a viewing profile. ':e.message+' ';const link=node('a','',e.status===401?'Sign in':'Try again');link.href=e.status===401?'/login?return='+encodeURIComponent(location.pathname+location.search):location.href;$('vpStatus').append(link)}
  }
  function openEditor(p){
-  editing=p;avatar=(catalog.parse(p?.avatar)||catalog.parse('akari:violet')).value;confirmDelete=false;$('vpName').value=p?.name||'';
+  editing=p;avatar=(catalog.parse(p?.avatar)||catalog.parse('naruto:violet')).value;confirmDelete=false;$('vpName').value=p?.name||'';
   $('vpEditorTitle').textContent=p?'Edit profile':'Add profile';
   $('vpDelete').hidden=!p||p.primary;$('vpDelete').textContent='Delete profile';$('vpEditorStatus').textContent='';
   renderAvatarEditor();

@@ -1261,11 +1261,21 @@
     document.dispatchEvent(new CustomEvent('zorvi:watch-playback-state', {detail:{state}}));
   }
 
-  function switchEpisode(nextSeason, nextEpisode, preferredProvider = currentSource?.provider) {
+  let availabilityEpisodeTicket=0;
+  async function switchEpisode(nextSeason, nextEpisode, preferredProvider = currentSource?.provider) {
     const newSeason = episodeNumber(nextSeason);
     const newEpisode = episodeNumber(nextEpisode);
     const sameEpisode = newSeason === season && newEpisode === episode;
     if (sameEpisode && currentSource) return;
+    if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&typeof window.zorviCheckTitleAvailability==='function'){
+      const ticket=++availabilityEpisodeTicket,opening=overlay,requested=mediaId;
+      const availability=await window.zorviCheckTitleAvailability(requested,newSeason,newEpisode);
+      if(ticket!==availabilityEpisodeTicket||overlay!==opening||mediaId!==requested||!overlay)return;
+      if(availability?.status==='coming_soon'){
+        status('This episode is coming soon.');
+        return;
+      }
+    }
     stopMedia();
     triedSources = new Set();
     automaticRecoveryTried = new Set();
@@ -1353,8 +1363,22 @@
       .catch(() => location.assign('/login'));
   }
 
-  function open() {
+  let availabilityOpenTicket=0;
+  async function open() {
     if (overlay) return;
+    const requested=getCurrentId();
+    if(!requested)return;
+    if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&typeof window.zorviCheckTitleAvailability==='function'){
+      const ticket=++availabilityOpenTicket;
+      const requestedSeason=requested.startsWith('tv-')&&typeof currentSeason!=='undefined'?episodeNumber(currentSeason):0;
+      const requestedEpisode=requested.startsWith('tv-')&&typeof currentEpisode!=='undefined'?episodeNumber(currentEpisode):0;
+      const availability=await window.zorviCheckTitleAvailability(requested,requestedSeason,requestedEpisode);
+      if(ticket!==availabilityOpenTicket||overlay||getCurrentId()!==requested)return;
+      if(availability?.status==='coming_soon'){
+        if(typeof notify==='function')notify('Coming soon — this title or episode is not yet released.');
+        return;
+      }
+    }
     mediaId = getCurrentId();
     if (!mediaId) return;
     blockedProviders=new Set();staffDefaultProvider=null;

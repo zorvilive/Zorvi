@@ -52,7 +52,7 @@ if (!process.env.DATABASE_URL) {
   const uiLanguageContext = new AsyncLocalStorage();
   const metadataPreviewContext = new AsyncLocalStorage();
   const healthPreviewContext=new AsyncLocalStorage();
-  const healthPreviewHost=req=>String(req.get('host')||'').toLowerCase().split(':')[0]==='zorvi.onrender.com';
+  const healthPreviewHost=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0]);
   const {createMetadataCache,metadataPolicy,metadataKey}=require('./zorvi-metadata-cache');
   const metadataCache=createMetadataCache();
   const metadataPreviewEnabled=()=>metadataPreviewContext.getStore()===true;

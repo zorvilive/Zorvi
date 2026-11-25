@@ -45,7 +45,7 @@
   catch(e){$('vpStatus').textContent=e.status===401?'Sign in to choose a viewing profile. ':e.message+' ';const link=node('a','',e.status===401?'Sign in':'Try again');link.href=e.status===401?'/login?return='+encodeURIComponent(location.pathname+location.search):location.href;$('vpStatus').append(link)}
  }
  function openEditor(p){
-  editing=p;avatar=(catalog.parse(p?.avatar)||catalog.parse('nova')).value;confirmDelete=false;$('vpName').value=p?.name||'';
+  editing=p;avatar=(catalog.parse(p?.avatar)||catalog.parse('akari:violet')).value;confirmDelete=false;$('vpName').value=p?.name||'';
   $('vpEditorTitle').textContent=p?'Edit profile':'Add profile';
   $('vpDelete').hidden=!p||p.primary;$('vpDelete').textContent='Delete profile';$('vpEditorStatus').textContent='';
   renderAvatarEditor();
@@ -55,9 +55,14 @@
   const choice=catalog.parse(avatar),host=$('vpAvatars'),palette=$('vpColors');
   $('vpPreview').replaceChildren(tile(avatar));
   host.replaceChildren();palette.replaceChildren();
-  for(const shape of Object.keys(catalog.shapes)){
-    const b=node('button');b.type='button';b.dataset.shape=shape;b.setAttribute('aria-label',shape+' avatar');b.setAttribute('aria-pressed',String(choice.shape===shape));b.append(tile(shape+':'+choice.color));
-    b.addEventListener('click',()=>{avatar=shape+':'+choice.color;renderAvatarEditor();host.querySelector('[data-shape="'+shape+'"]')?.focus({preventScroll:true})});host.append(b);
+  const groups=catalog.packs.map(pack=>({...pack,ids:[...pack.ids]}));
+  if(!groups.some(pack=>pack.ids.includes(choice.shape)))groups.push({name:'Current avatar',ids:[choice.shape]});
+  for(const group of groups){
+    const heading=node('h3','vp-pack-heading',group.name);host.append(heading);
+    for(const shape of group.ids){
+    const b=node('button');b.type='button';b.dataset.shape=shape;b.setAttribute('aria-label',catalog.names[shape]||shape+' avatar');b.title=catalog.names[shape]||shape;b.setAttribute('aria-pressed',String(choice.shape===shape));b.append(tile(shape+':'+choice.color));const label=node('span','vp-character-name',(catalog.names[shape]||shape).split(' · ')[0]);b.append(label);
+    b.addEventListener('click',()=>{avatar=shape+':'+choice.color;renderAvatarEditor();host.querySelector('[data-shape="'+shape+'"]')?.focus({preventScroll:false})});host.append(b);
+    }
   }
   for(const [color,colors] of Object.entries(catalog.colors)){
     const b=node('button','vp-color');b.type='button';b.dataset.color=color;b.style.setProperty('--swatch',colors[0]);b.setAttribute('aria-label',color+' background');b.setAttribute('aria-pressed',String(choice.color===color));b.addEventListener('click',()=>{avatar=choice.shape+':'+color;renderAvatarEditor();palette.querySelector('[data-color="'+color+'"]')?.focus({preventScroll:true})});palette.append(b);

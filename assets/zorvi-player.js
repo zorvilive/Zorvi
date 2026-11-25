@@ -759,7 +759,7 @@
     inner.append(orbit,make('span','zpv-startup-brand','ZORVI'),
       make('h2','zpv-startup-heading',source?.demo?'Preparing demo video':series?'Zorvi is finding your episode…':'Zorvi is finding your movie…'),
       make('p','zpv-startup-title',title),track);
-    const extended=source?.kind==='iframe'&&source.provider==='cinesrc';
+    const extended=source?.kind==='iframe'&&(source.provider==='cinesrc'||AUTO_PLAYBACK_PREVIEW&&!tvPlayback);
     if(extended){
       curtain.classList.add('zpv-startup-extended');
       const reveal=make('button','zpv-startup-reveal','Show player');
@@ -769,8 +769,8 @@
     }
     curtain.append(inner);screen.append(curtain);
     startupCurtain=curtain;
-    // CineSrc can report play after its own internal loading stage. The
-    // longer cosmetic window is bounded, and viewers can reveal it instantly.
+    // Embedded providers may report play after their internal loading stage.
+    // This is cosmetic only, with a bounded window and immediate manual reveal.
     startupCurtainTimer=setTimeout(()=>clearStartupCurtain(curtain),extended?15000:8000);
     return curtain;
   }
@@ -929,7 +929,7 @@
       frame.src = frameUrl;
       let curtain=null;
       frame.addEventListener('load',()=>{
-        if(curtain&&frame.isConnected&&currentSource===source&&frame.src===frameUrl&&source.provider!=='cinesrc')clearStartupCurtain(curtain);
+        if(curtain&&frame.isConnected&&currentSource===source&&frame.src===frameUrl&&source.provider!=='cinesrc'&&!(AUTO_PLAYBACK_PREVIEW&&!tvPlayback))clearStartupCurtain(curtain);
       },{once:true});
       frame.addEventListener('error',()=>{if(curtain)clearStartupCurtain(curtain);},{once:true});
       if (source.provider === 'stellar') {
@@ -940,7 +940,7 @@
       if (source.provider === 'stellar') initializeStellar(frame, source);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
-      frame.addEventListener('error', () => { if (currentSource === source) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
+      frame.addEventListener('error', () => { if (currentSource === source&&frame.isConnected&&overlay?.querySelector('.zpv-screen iframe')===frame) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected &&
             frame.src === frameUrl) {
@@ -1030,6 +1030,15 @@
     const host = overlay?.querySelector('#zpv-source-menu');
     if (!host) return;
     host.replaceChildren();
+    if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&currentSource&&!activeAttempt?.confirmed){
+      const alternate=button('Try another source',()=>{
+        if(!overlay||!currentSource||activeAttempt?.confirmed)return;
+        autoRecoverFailedSource('Viewer requested another source.');
+      });
+      alternate.classList.add('zpv-source');
+      alternate.setAttribute('aria-label','Try another source because this one is not playing');
+      host.append(alternate);
+    }
     const sources = configuredForCurrent();
     // Keep CineSrc at the top of the website's available source menu.
     // This changes only presentation, not user/server authentication.
@@ -1504,7 +1513,7 @@
       markSourceStarted(currentSource);
       reportPlaybackState('playing');
     }
-    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'pause', 'ended', 'error'].includes(playbackEvent)) {
+    if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'vidcore:error', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
       reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :
         ['cinesrc:ended', 'vidcore:ended', 'ended'].includes(playbackEvent) ? 'ended' : 'unconfirmed');

@@ -713,6 +713,14 @@ if (!process.env.DATABASE_URL) {
   }));
   // Resume cards contain only verified playback positions; visiting an embed is not playback.
   // Rank episodes by most recent actual watch, then group each series to its latest unfinished episode.
+  app.get('/api/progress/native-resume', requireViewingUser, asyncHandler(async (req,res)=>{
+    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    res.set('Cache-Control','private, no-store');
+    const type=String(req.query.type||''),id=Number(req.query.id),season=type==='movie'?0:Number(req.query.season),episode=type==='movie'?0:Number(req.query.episode);
+    if(!['movie','tv'].includes(type)||!Number.isSafeInteger(id)||id<1||id>2147483647||![season,episode].every(v=>Number.isInteger(v)&&v>=(type==='tv'?1:0)&&v<=999))return res.status(400).json({error:'Invalid title'});
+    const {rows}=await scopedQuery(req,'SELECT position_seconds,duration_seconds,completed,last_watched_at FROM zorvi_watch_progress WHERE user_id=$1 AND media_type=$2 AND media_id=$3 AND season_number=$4 AND episode_number=$5',[req.user.id,type,id,season,episode]);
+    return res.json({record:rows[0]||null});
+  }));
   app.get('/api/progress/continue', requireViewingUser, asyncHandler(async (req, res) => {
     const { rows } = await scopedQuery(req,`SELECT * FROM (
         SELECT DISTINCT ON (media_type,media_id)
@@ -790,7 +798,11 @@ if (!process.env.DATABASE_URL) {
       safeText(body.title, 250) || 'Untitled', safeText(body.episode_title, 250), safeText(body.poster_path, 200),
       Math.round(body.position_seconds * 10) / 10, Math.round(body.duration_seconds * 10) / 10, completed,
       safeText(body.source_id, 64).replace(/[^a-zA-Z0-9._-]/g, ''), now, now];
-    await scopedQuery(req,`INSERT INTO zorvi_watch_progress
+    const nativeRevision=body.native_revision;
+    const nativeSave=nativeRevision!==undefined&&String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+    if(nativeSave&&(!Number.isSafeInteger(nativeRevision)||nativeRevision<0||!require('./zorvi-native-player-preview-routes').hasAuthorizedSource(body.media_type,body.media_id,season,episode,body.native_source)))return res.status(400).json({error:'Invalid native resume update'});
+    if(nativeSave)record.push(nativeRevision);
+    const savedProgress=await scopedQuery(req,`INSERT INTO zorvi_watch_progress
       (user_id,media_type,media_id,season_number,episode_number,title,episode_title,poster_path,
        position_seconds,duration_seconds,completed,source_id,created_at,last_watched_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
@@ -809,8 +821,10 @@ if (!process.env.DATABASE_URL) {
             EXCLUDED.position_seconds-zorvi_watch_progress.position_seconds,
             (EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at)/1000.0,
             60.0
-          ) ELSE 0 END`, record);
-    res.json({ success: true, completed: Boolean(completed) });
+          ) ELSE 0 END
+        ${nativeSave?'WHERE zorvi_watch_progress.last_watched_at=$15':''} RETURNING last_watched_at`, record);
+    if(nativeSave&&!savedProgress.rowCount)return res.status(409).json({error:'Progress changed on another device. Reopen the player to resume there.'});
+    res.json({ success: true, completed: Boolean(completed), ...(nativeSave?{revision:Number(savedProgress.rows[0].last_watched_at)}:{}) });
   }));
 
   // Music and Live Sports & PPV (web site). These modules and pages ship with the site but were

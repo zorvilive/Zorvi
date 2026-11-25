@@ -500,6 +500,9 @@
   .zpv-startup-heading{margin:0;font:650 clamp(15px,2.3vw,28px)/1.15 Outfit,system-ui,sans-serif;color:#fff}
   .zpv-startup-title{margin:0;color:#cfc0e2;font-size:clamp(11px,1.3vw,15px);line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .zpv-startup-track{width:clamp(95px,22vw,230px);height:3px;border-radius:8px;overflow:hidden;background:#a68bc633}
+  .zpv-startup-curtain.zpv-startup-extended{pointer-events:auto}
+  .zpv-startup-reveal{pointer-events:auto;padding:6px 14px;border:1px solid #a98bd268;border-radius:999px;background:#20192f;color:#e6d6fa;font:600 clamp(10px,1vw,12px)/1.2 Outfit,system-ui,sans-serif;cursor:pointer}
+  .zpv-startup-reveal:hover,.zpv-startup-reveal:focus-visible{background:#3d2859;border-color:#d8abff;outline:2px solid #d8abff;outline-offset:2px}
   .zpv-startup-track:after{content:'';display:block;height:100%;width:35%;border-radius:8px;background:linear-gradient(90deg,#8c70e9,#e0a2f7);animation:zpv-startup-scan 1.65s ease-in-out infinite}
   @keyframes zpv-startup-spin{to{transform:rotate(360deg)}}
   @keyframes zpv-startup-scan{from{transform:translateX(-110%)}to{transform:translateX(390%)}}
@@ -756,10 +759,19 @@
     inner.append(orbit,make('span','zpv-startup-brand','ZORVI'),
       make('h2','zpv-startup-heading',source?.demo?'Preparing demo video':series?'Zorvi is finding your episode…':'Zorvi is finding your movie…'),
       make('p','zpv-startup-title',title),track);
+    const extended=source?.kind==='iframe'&&source.provider==='cinesrc';
+    if(extended){
+      curtain.classList.add('zpv-startup-extended');
+      const reveal=make('button','zpv-startup-reveal','Show player');
+      reveal.type='button';
+      reveal.addEventListener('click',()=>clearStartupCurtain(curtain));
+      inner.append(reveal);
+    }
     curtain.append(inner);screen.append(curtain);
     startupCurtain=curtain;
-    // Reveal the provider UI even if it never reports readiness.
-    startupCurtainTimer=setTimeout(()=>clearStartupCurtain(curtain),8000);
+    // CineSrc can report play after its own internal loading stage. The
+    // longer cosmetic window is bounded, and viewers can reveal it instantly.
+    startupCurtainTimer=setTimeout(()=>clearStartupCurtain(curtain),extended?15000:8000);
     return curtain;
   }
   function stopMedia() {
@@ -916,7 +928,9 @@
       frame.allowFullscreen = true;
       frame.src = frameUrl;
       let curtain=null;
-      frame.addEventListener('load',()=>{if(curtain&&frame.isConnected&&currentSource===source&&frame.src===frameUrl)clearStartupCurtain(curtain);},{once:true});
+      frame.addEventListener('load',()=>{
+        if(curtain&&frame.isConnected&&currentSource===source&&frame.src===frameUrl&&source.provider!=='cinesrc')clearStartupCurtain(curtain);
+      },{once:true});
       frame.addEventListener('error',()=>{if(curtain)clearStartupCurtain(curtain);},{once:true});
       if (source.provider === 'stellar') {
         frame.addEventListener('load', () => initializeStellar(frame, source));
@@ -931,7 +945,7 @@
         if (currentSource === source && frame.isConnected &&
             frame.src === frameUrl) {
           telemetry('embed_loaded', source); // Load is NOT successful playback.
-          status(AUTO_PLAYBACK_PREVIEW?(activeAttempt?.confirmed?'Playing':'Ready when playback begins'):tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
+          status(AUTO_PLAYBACK_PREVIEW?(activeAttempt?.confirmed?'Playing':startupCurtain===curtain&&curtain?'Preparing playback…':'Ready when playback begins'):tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
         }
       }, { once: true });
       status(AUTO_PLAYBACK_PREVIEW?'Preparing playback…':`Opening ${name}…`);

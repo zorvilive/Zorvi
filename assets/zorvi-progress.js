@@ -47,7 +47,7 @@
     const params = kind === 'tv' ? '?' + new URLSearchParams({ season: row.season_number, episode: row.episode_number }) : '';
     const card = document.createElement('a');
     card.className = 'zorvi-continue-card';
-    card.href = `/watch/${kind}/${id}${params}`;
+    card.href = location.hostname==='zorvi.onrender.com'&&String(row.source_id||'').startsWith('native-')?'/player/preview?'+new URLSearchParams({type:kind,id:String(id),...(kind==='tv'?{season:row.season_number,episode:row.episode_number}:{})}):`/watch/${kind}/${id}${params}`;
     if (/^\/[A-Za-z0-9_.-]+$/.test(row.poster_path || '')) {
       const art = document.createElement('img');
       art.src = 'https://image.tmdb.org/t/p/w342' + row.poster_path;
@@ -281,4 +281,5 @@
   scan();
   void refreshContinue();
   window.addEventListener('pageshow', () => void refreshContinue());
+  if(location.hostname==='zorvi.onrender.com'&&continueItems){let lastFocus=0;const refreshVisible=()=>{if(document.hidden||Date.now()-lastFocus<15000)return;lastFocus=Date.now();void refreshContinue();};document.addEventListener('visibilitychange',refreshVisible);window.addEventListener('focus',refreshVisible);}
 })();

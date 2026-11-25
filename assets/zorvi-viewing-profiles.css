@@ -16,3 +16,16 @@
 .vp-character-name{font-size:11px;line-height:1.25;color:#e0d6ef;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vp-avatar-options button[aria-pressed=true] .vp-character-name{color:white;font-weight:700}
 @media(max-width:600px){.vp-avatar-options{grid-template-columns:repeat(3,minmax(0,1fr));max-height:280px}.vp-character-name{font-size:10px}}
+
+.vp-collections{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.vp-collection-tab{background:#211730;color:#d7c7ee;border:1px solid #a987d34d;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700}
+.vp-collection-tab[aria-pressed=true]{background:#7550b9;border-color:#d1b4ff;color:white}
+.vp-collection-tab:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.vp-tile .zvp-photo{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:50% 28%;z-index:1}
+.vp-avatar-options .vp-tile{border-radius:8px}
+.vp-avatar-options .vp-photo-card .vp-tile{aspect-ratio:1}
+.vp-avatar-options .vp-photo-card .vp-character-name{font-size:12px;max-width:100%;line-height:1.25;white-space:normal;min-height:28px}
+.vp-gallery-status{grid-column:1/-1;margin:24px 5px;color:#c8b9db;font-size:14px;text-align:center}
+.vp-empty-photo{display:grid;place-items:center;text-align:center;aspect-ratio:1;border-radius:14px;border:1px dashed #ae8bdd;color:#d6c4ee;font-size:12px;padding:8px}
+.vp-credits{font-size:11px;color:#9f92b7;line-height:1.6;margin:20px auto;max-width:720px}.vp-credits a{text-decoration:underline}
+@media(max-width:600px){.vp-collection-tab{font-size:11px;flex:1;padding:8px 5px}}

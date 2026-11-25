@@ -1,5 +1,5 @@
 'use strict';
-const preview=req=>String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+const preview=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
 const avatars=require('./assets/zorvi-avatar-catalog');
 const tableMap={watchlist:'zorvi_viewing_watchlist',zorvi_watch_progress:'zorvi_viewing_progress',zorvi_discovery_feedback:'zorvi_viewing_feedback'};
 function profileQuery(query,req,sql,values=[]){
@@ -15,6 +15,8 @@ module.exports=function mountViewingProfiles({app,query,transaction,requireUser,
       if(err)return next(err);
       try{
         if(!preview(req))return next();
+        const account=req.get('x-zorvi-viewing-account');
+        if(account&&account!==String(req.user.id))return res.status(403).json({error:'Account changed. Choose a profile again.'});
         const selected=req.get('x-zorvi-viewing-profile');
         if(!selected||selected==='main')return next();
         if(!/^[1-9]\d{0,15}$/.test(selected))return res.status(400).json({error:'Invalid viewing profile'});

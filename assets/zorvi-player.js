@@ -503,6 +503,8 @@
   .zpv-startup-title{margin:0;color:#cfc0e2;font-size:clamp(11px,1.3vw,15px);line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .zpv-startup-track{width:clamp(95px,22vw,230px);height:3px;border-radius:8px;overflow:hidden;background:#a68bc633}
   .zpv-startup-curtain.zpv-startup-extended{pointer-events:auto}
+  .zpv-startup-curtain.zpv-startup-compact{inset:10px 10px auto auto;display:flex;align-items:center;gap:8px;padding:7px 10px;max-width:calc(100% - 20px);border:1px solid #a98bd255;border-radius:999px;background:#131023d9;color:#e9d7ff;font:600 11px/1.2 Outfit,system-ui,sans-serif;pointer-events:none;box-shadow:0 3px 16px #0005}
+  .zpv-startup-compact .zpv-startup-orbit{width:14px;min-width:14px;font-size:8px;box-shadow:none}
   .zpv-startup-reveal{pointer-events:auto;padding:6px 14px;border:1px solid #a98bd268;border-radius:999px;background:#20192f;color:#e6d6fa;font:600 clamp(10px,1vw,12px)/1.2 Outfit,system-ui,sans-serif;cursor:pointer}
   .zpv-startup-reveal:hover,.zpv-startup-reveal:focus-visible{background:#3d2859;border-color:#d8abff;outline:2px solid #d8abff;outline-offset:2px}
   .zpv-startup-track:after{content:'';display:block;height:100%;width:35%;border-radius:8px;background:linear-gradient(90deg,#8c70e9,#e0a2f7);animation:zpv-startup-scan 1.65s ease-in-out infinite}
@@ -747,6 +749,18 @@
     startupCurtain?.remove();
     startupCurtain=null;
   }
+  // Preview only: never keep a silent external iframe obscured while it can play.
+  function compactStartupCurtain(expected) {
+    if(!expected || startupCurtain!==expected || expected.classList.contains('zpv-startup-compact'))return;
+    if(startupCurtainTimer!==null)clearTimeout(startupCurtainTimer);
+    expected.classList.remove('zpv-startup-extended');
+    expected.classList.add('zpv-startup-compact');
+    const orbit=make('span','zpv-startup-orbit','✧');
+    orbit.setAttribute('aria-hidden','true');
+    expected.replaceChildren(orbit,make('span','','Opening player…'));
+    // The badge is informational only and must never delay or intercept playback.
+    startupCurtainTimer=setTimeout(()=>clearStartupCurtain(expected),3000);
+  }
   function showStartupCurtain(screen,source=null) {
     if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())||tvPlayback||!screen)return null;
     clearStartupCurtain();
@@ -773,7 +787,9 @@
     startupCurtain=curtain;
     // Embedded providers may report play after their internal loading stage.
     // This is cosmetic only, with a bounded window and immediate manual reveal.
-    startupCurtainTimer=setTimeout(()=>clearStartupCurtain(curtain),extended?15000:8000);
+    startupCurtainTimer=AUTO_PLAYBACK_PREVIEW&&source?.kind==='iframe'
+      ? setTimeout(()=>compactStartupCurtain(curtain),1200)
+      : setTimeout(()=>clearStartupCurtain(curtain),extended?15000:8000);
     return curtain;
   }
   function stopMedia() {
@@ -931,7 +947,9 @@
       frame.src = frameUrl;
       let curtain=null;
       frame.addEventListener('load',()=>{
-        if(curtain&&frame.isConnected&&currentSource===source&&frame.src===frameUrl&&source.provider!=='cinesrc'&&!(AUTO_PLAYBACK_PREVIEW&&!tvPlayback))clearStartupCurtain(curtain);
+        if(!curtain||!frame.isConnected||currentSource!==source||frame.src!==frameUrl)return;
+        if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback)compactStartupCurtain(curtain);
+        else if(source.provider!=='cinesrc')clearStartupCurtain(curtain);
       },{once:true});
       frame.addEventListener('error',()=>{if(curtain)clearStartupCurtain(curtain);},{once:true});
       if (source.provider === 'stellar') {
@@ -1556,6 +1574,8 @@
       const duration = Number(timeline?.duration);
       if (Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0 &&
           duration <= 86400 && seconds >= 0 && seconds <= duration + 2) {
+        // Valid provider progress can reveal the picture without changing verification or telemetry.
+        if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&seconds>0&&!/ended$/.test(eventType))clearStartupCurtain();
         overlay?.dispatchEvent(new CustomEvent('zorvi:provider-progress', { bubbles: true,
           detail: { position_seconds: Math.min(seconds,duration),duration_seconds: duration,
             source_id:currentSource.provider,completed:/ended$/.test(eventType) } }));

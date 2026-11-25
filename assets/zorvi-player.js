@@ -1374,6 +1374,8 @@
       const requestedEpisode=requested.startsWith('tv-')&&typeof currentEpisode!=='undefined'?episodeNumber(currentEpisode):0;
       const availability=await window.zorviCheckTitleAvailability(requested,requestedSeason,requestedEpisode);
       if(ticket!==availabilityOpenTicket||overlay||getCurrentId()!==requested)return;
+      if(requestedSeason&&typeof currentSeason!=='undefined'&&episodeNumber(currentSeason)!==requestedSeason)return;
+      if(requestedEpisode&&typeof currentEpisode!=='undefined'&&episodeNumber(currentEpisode)!==requestedEpisode)return;
       if(availability?.status==='coming_soon'){
         if(typeof notify==='function')notify('Coming soon — this title or episode is not yet released.');
         return;

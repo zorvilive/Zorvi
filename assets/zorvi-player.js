@@ -127,6 +127,8 @@
   };
 
   let overlay = null;
+  let startupCurtain = null;
+  let startupCurtainTimer = null;
   let syncEpisodePicker = null;
   let mediaId = null;
   let blockedProviders = new Set();
@@ -404,6 +406,7 @@
     autoSourceTimer = null;
   }
   function markSourceStarted(source, manuallyConfirmed = false) {
+    clearStartupCurtain();
     verifiedStart(source, manuallyConfirmed);
     if (activeAttempt && activeAttempt.provider === source?.provider && !activeAttempt.savedSuccess) {
       activeAttempt.savedSuccess = true;
@@ -489,6 +492,19 @@
   .zpv-frame{overflow:hidden;border-radius:19px;border:1px solid rgba(220,180,255,.32);background:#080711;box-shadow:0 30px 100px rgba(0,0,0,.6),0 0 65px rgba(123,57,180,.11)}
   .zpv-screen{width:100%;aspect-ratio:16 / 9;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(70,39,105,.3),rgba(5,4,12,.98) 67%);position:relative}
   .zpv-screen video,.zpv-screen iframe{width:100%;height:100%;border:0;background:#000;display:block}
+  .zpv-startup-curtain{position:absolute;inset:0;z-index:3;display:grid;place-items:center;overflow:hidden;pointer-events:none;text-align:center;background:radial-gradient(ellipse at 50% 40%,#292044 0%,#131023 47%,#080710 90%);color:#f8f4ff}
+  .zpv-startup-inner{display:flex;flex-direction:column;align-items:center;gap:clamp(5px,1.2vw,15px);max-width:90%;padding:12px;min-width:0}
+  .zpv-startup-orbit{width:clamp(38px,7vw,80px);aspect-ratio:1;display:grid;place-items:center;position:relative;border:1px solid #9f7edb55;border-radius:50%;box-shadow:0 0 45px #9569f22b;color:#e4c7ff;font-size:clamp(18px,3vw,32px)}
+  .zpv-startup-orbit:before{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid transparent;border-top-color:#e2b2ff;border-right-color:#9b7df0;animation:zpv-startup-spin 1.2s linear infinite}
+  .zpv-startup-brand{font:800 clamp(13px,2vw,23px)/1 Outfit,system-ui,sans-serif;letter-spacing:.28em;color:#e9d7ff}
+  .zpv-startup-heading{margin:0;font:650 clamp(15px,2.3vw,28px)/1.15 Outfit,system-ui,sans-serif;color:#fff}
+  .zpv-startup-title{margin:0;color:#cfc0e2;font-size:clamp(11px,1.3vw,15px);line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .zpv-startup-track{width:clamp(95px,22vw,230px);height:3px;border-radius:8px;overflow:hidden;background:#a68bc633}
+  .zpv-startup-track:after{content:'';display:block;height:100%;width:35%;border-radius:8px;background:linear-gradient(90deg,#8c70e9,#e0a2f7);animation:zpv-startup-scan 1.65s ease-in-out infinite}
+  @keyframes zpv-startup-spin{to{transform:rotate(360deg)}}
+  @keyframes zpv-startup-scan{from{transform:translateX(-110%)}to{transform:translateX(390%)}}
+  @media(max-width:480px){.zpv-startup-inner{gap:6px;padding:8px}.zpv-startup-orbit{width:32px;font-size:17px}.zpv-startup-heading{font-size:14px}.zpv-startup-brand{font-size:12px}.zpv-startup-title{font-size:11px}}
+  @media(prefers-reduced-motion:reduce){.zpv-startup-orbit:before,.zpv-startup-track:after{animation:none}.zpv-startup-track:after{width:100%;opacity:.65}}
   .zpv-empty{display:grid;justify-items:center;gap:15px;text-align:center;max-width:480px;padding:30px 18px;color:#c4b6d5}
   .zpv-empty-mark{width:74px;height:74px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 34% 27%,rgba(255,193,255,.5),rgba(153,92,214,.18) 70%);border:1px solid rgba(215,160,255,.57);box-shadow:0 0 45px rgba(191,93,242,.21);color:#fff;font-size:28px}
   .zpv-empty strong{font-size:clamp(18px,2vw,25px);color:#f9f2ff}.zpv-empty p{margin:0;line-height:1.6;font-size:13px}
@@ -718,7 +734,36 @@
     if (nextEpisodeTimer) { clearTimeout(nextEpisodeTimer); nextEpisodeTimer = null; }
     if (nextEpisodeCountdown) { clearInterval(nextEpisodeCountdown); nextEpisodeCountdown = null; }
   }
+  // Cosmetic curtain: readiness and timeout never confirm actual playback.
+  function clearStartupCurtain(expected) {
+    if(expected && startupCurtain!==expected)return;
+    if(startupCurtainTimer!==null)clearTimeout(startupCurtainTimer);
+    startupCurtainTimer=null;
+    startupCurtain?.remove();
+    startupCurtain=null;
+  }
+  function showStartupCurtain(screen,source=null) {
+    if(!AUTO_PLAYBACK_PREVIEW||tvPlayback||!screen)return null;
+    clearStartupCurtain();
+    const curtain=make('div','zpv-startup-curtain');
+    curtain.setAttribute('role','status');
+    curtain.setAttribute('aria-live','polite');
+    const inner=make('div','zpv-startup-inner');
+    const orbit=make('span','zpv-startup-orbit','✧');orbit.setAttribute('aria-hidden','true');
+    const track=make('div','zpv-startup-track');track.setAttribute('aria-hidden','true');
+    const series=mediaId?.startsWith('tv-');
+    const title=source?.demo?'Demo video':mediaTitle+(series?' · S'+season+' E'+episode:'');
+    inner.append(orbit,make('span','zpv-startup-brand','ZORVI'),
+      make('h2','zpv-startup-heading',source?.demo?'Preparing demo video':series?'Zorvi is finding your episode…':'Zorvi is finding your movie…'),
+      make('p','zpv-startup-title',title),track);
+    curtain.append(inner);screen.append(curtain);
+    startupCurtain=curtain;
+    // Reveal the provider UI even if it never reports readiness.
+    startupCurtainTimer=setTimeout(()=>clearStartupCurtain(curtain),8000);
+    return curtain;
+  }
   function stopMedia() {
+    clearStartupCurtain();
     hideUnconfirmedHelp();
     cancelSourceTimer();
     clearNextEpisodeTimers();
@@ -870,10 +915,14 @@
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;
       frame.src = frameUrl;
+      let curtain=null;
+      frame.addEventListener('load',()=>{if(curtain&&frame.isConnected&&currentSource===source&&frame.src===frameUrl)clearStartupCurtain(curtain);},{once:true});
+      frame.addEventListener('error',()=>{if(curtain)clearStartupCurtain(curtain);},{once:true});
       if (source.provider === 'stellar') {
         frame.addEventListener('load', () => initializeStellar(frame, source));
       }
       screen.append(frame);
+      curtain=showStartupCurtain(screen,source);
       if (source.provider === 'stellar') initializeStellar(frame, source);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
@@ -939,6 +988,13 @@
       else autoRecoverFailedSource('Video failed.');
     });
     screen.append(video);
+    const curtain=showStartupCurtain(screen,source);
+    if(curtain){
+      const reveal=()=>clearStartupCurtain(curtain);
+      video.addEventListener('loadeddata',reveal,{once:true});
+      video.addEventListener('canplay',reveal,{once:true});
+      video.addEventListener('error',reveal,{once:true});
+    }
     currentActiveVideo = video;
     if (!source.demo) installSkipIntro(video);
     video.play().catch(() => { /* user can press play manually */ });
@@ -1045,6 +1101,7 @@
       play(source, Boolean(tvPlayback));
       return;
     }
+    clearStartupCurtain();
     renderServers();
     prompt(AUTO_PLAYBACK_PREVIEW?'Playback unavailable':'Choose a streaming server',AUTO_PLAYBACK_PREVIEW?'Please try again later or report a playback problem.':'No stream is configured for this title.');
     status(AUTO_PLAYBACK_PREVIEW?'Playback unavailable':'Waiting for source');
@@ -1196,6 +1253,7 @@
     overlay.querySelector('.zpv-episode-caption').textContent = `Season ${season} · Episode ${episode}`;
     reportWatchIdentity('zorvi:watch-page-changed');
     reportPlaybackState('unconfirmed');
+    showStartupCurtain(overlay.querySelector('.zpv-screen'));
     const requestedKey=key();
     void refreshSourceBlocks().then(()=>{
       if(overlay&&key()===requestedKey&&!currentSource)loadPreferredServer(preferredProvider);
@@ -1380,6 +1438,7 @@
     shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
+    showStartupCurtain(screen);
     reportWatchIdentity('zorvi:watch-page-opened');
     // Native <video> events are trustworthy; external iframes must send an
     // origin-checked provider event before we report playback as confirmed.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/assets/zorvi-profile-warmup.js?v=1"></script><script src="/assets/zorvi-viewing-profile-bootstrap.js?v=global-profile-pictures-20261125"></script>
   <script src="/assets/zorvi-android-mobile-onboarding-preview.js?v=mobile-android-live-20261123-1"></script>
-  <script src="/assets/zorvi-site-language.js?v=global-profile-pictures-20261125" defer></script>
+  <script src="/assets/zorvi-site-language.js?v=tv-no-language-button-20261125" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0612">
   <meta name="description" content="Zorvi TV: discover stories on your big screen.">
@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/zorvi-tv-pairing.css?v=1">
-  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=firetv-cinesrc-only-20261122-2">
+  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=profile-remote-announcement-20261125">
   <link rel="stylesheet" href="/assets/zorvi-tv-shortcut.css?v=2">
   <!-- Staging-only header collision fix; Fire TV production remains unchanged until approved. -->
   <script src="/assets/zorvi-tv-stability-preview.js?v=tv-recovery-20261123-1" defer></script>
@@ -25,7 +25,7 @@
   <script src="/assets/zorvi-tv-pairing.js?v=1" defer></script>
   <script src="/assets/zorvi-tv-pairing-preview.js?v=onrender-20261122-4" defer></script>
   <script src="/assets/zorvi-tv-pairing-live.js?v=production-20261122-1" defer></script>
-  <script src="/assets/zorvi-tv.js?v=viewing-profiles-production-20261125" defer></script>
+  <script src="/assets/zorvi-tv.js?v=profile-remote-announcement-20261125" defer></script>
   <script src="/assets/zorvi-player.js?v=firetv-cinesrc-only-20261122-2" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
@@ -81,10 +81,10 @@
         <button type="button" data-tv-view="mylist"><svg aria-hidden="true"><use href="#i-list"/></svg><span>My List</span></button>
       </nav>
       <div class="tv-tools">
-        <a class="tv-sync-link" data-viewing-profile-switch href="/viewing-profiles" aria-label="Switch viewing profile" hidden style="display:none">♙ Profiles</a>
+        
         <a href="/support?view=tv" class="tv-donate-link" aria-label="Donate to support Zorvi">♡ Donate</a>
         <button type="button" class="tv-search-button" id="tvSearchToggle" data-tv-view="search" aria-label="Search" aria-controls="tvSearch" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
-        <button type="button" class="tv-account" id="tvLanguageSettings" aria-label="Profile: Language &amp; Region"><span aria-hidden="true">Z</span></button>
+        <button type="button" class="tv-account" id="tvProfileButton" aria-label="Switch viewing profile"><span aria-hidden="true">Z</span></button>
       </div>
     </header>
     <main class="tv-content">

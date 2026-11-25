@@ -129,7 +129,7 @@
 
   let overlay = null;
   let mobileFullscreen=null;
-  const mobileFullscreenPreview=location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback;
+  const mobileFullscreenPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv');
   let syncEpisodePicker = null;
   let mediaId = null;
   let blockedProviders = new Set();

@@ -746,7 +746,7 @@
     startupCurtain=null;
   }
   function showStartupCurtain(screen,source=null) {
-    if(!AUTO_PLAYBACK_PREVIEW||tvPlayback||!screen)return null;
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())||tvPlayback||!screen)return null;
     clearStartupCurtain();
     const curtain=make('div','zpv-startup-curtain');
     curtain.setAttribute('role','status');

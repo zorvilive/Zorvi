@@ -586,41 +586,56 @@
   .zpv-screen:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#000}
 
   .zpv-fullscreen-exit[hidden]{display:none!important}
+  /* Fill the screen, not a flex layout with a separate controls row.
+     Keep the original media element attached to preserve playback. */
   .zpv-frame.zpv-mobile-expanded {
-    box-sizing:border-box; width:100%!important; height:100%!important; min-height:0!important;
-    max-width:none!important; max-height:none!important; margin:0!important; padding:0!important;
-    background:#000!important; border:0!important; border-radius:0!important; box-shadow:none!important;
-    overflow:hidden!important; display:flex!important; flex-direction:column; position:relative;
+    box-sizing:border-box!important; width:100%!important; height:100%!important;
+    min-width:0!important; min-height:0!important; max-width:none!important; max-height:none!important;
+    margin:0!important; padding:0!important; background:#000!important; border:0!important;
+    border-radius:0!important; box-shadow:none!important; overflow:hidden!important;
+    display:block!important; position:relative!important; transform:none!important;
   }
   .zpv-frame.zpv-mobile-expanded > .zpv-screen {
-    flex:1 1 0!important; width:100%!important; height:0!important; min-height:0!important;
-    max-height:none!important; aspect-ratio:auto!important; background:#000!important;
-    border-radius:0!important; overflow:hidden!important; margin:0!important;
+    position:absolute!important; inset:0!important; display:grid!important; place-items:center;
+    width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
+    max-width:none!important; max-height:none!important; aspect-ratio:auto!important;
+    background:#000!important; border:0!important; border-radius:0!important;
+    overflow:hidden!important; margin:0!important; padding:0!important;
+    box-sizing:border-box!important;
   }
   .zpv-frame.zpv-mobile-expanded > .zpv-screen > :is(video,iframe) {
-    display:block; width:100%!important; height:100%!important; max-height:none!important;
-    object-fit:contain; border:0!important;
+    position:absolute!important; inset:0!important; display:block!important;
+    width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
+    max-width:none!important; max-height:none!important; margin:0!important;
+    padding:0!important; object-fit:contain!important; border:0!important;
   }
   .zpv-frame.zpv-mobile-expanded > .zpv-controls {display:none!important}
   .zpv-frame.zpv-mobile-expanded > .zpv-fullscreen-exit:not([hidden]) {
-    display:flex!important; flex:0 0 auto; align-self:flex-end; min-height:44px;
-    padding:8px 16px; margin:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) 8px;
-    border-radius:12px; font-size:13px; background:#17131e; border:1px solid #81748e;
-    color:#fff; box-sizing:border-box; white-space:nowrap;
+    position:absolute!important; z-index:30; top:max(8px,env(safe-area-inset-top));
+    right:max(8px,env(safe-area-inset-right)); bottom:auto; left:auto;
+    display:grid!important; place-items:center; width:44px; height:44px;
+    min-height:44px; min-width:44px; padding:0!important; margin:0!important;
+    border-radius:12px; font-size:23px; line-height:1; background:rgba(8,8,12,.66);
+    border:1px solid rgba(255,255,255,.32); color:#fff; box-sizing:border-box;
+    backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   .zpv-overlay.zpv-mobile-viewport {
-    position:fixed!important; inset:auto 0 auto 0!important; top:var(--zpv-vp-top,0px)!important;
-    width:100%!important; height:var(--zpv-vp-height,100dvh)!important;
-    max-height:var(--zpv-vp-height,100dvh)!important; overflow:hidden!important; background:#000!important;
+    position:fixed!important; inset:auto!important;
+    top:var(--zpv-vp-top,0px)!important; left:var(--zpv-vp-left,0px)!important;
+    width:var(--zpv-vp-width,100vw)!important; height:100vh!important;
+    height:var(--zpv-vp-height,100dvh)!important;
+    max-width:none!important; max-height:none!important; margin:0!important; padding:0!important;
+    overflow:hidden!important; background:#000!important; box-sizing:border-box!important;
   }
   .zpv-overlay.zpv-mobile-viewport > .zpv-shell,
   .zpv-overlay.zpv-mobile-viewport .zpv-theater {
-    width:100%!important; height:100%!important; max-width:none!important; min-height:0!important;
-    margin:0!important; padding:0!important; box-sizing:border-box; transform:none!important;
+    position:absolute!important; inset:0!important;
+    width:100%!important; height:100%!important; max-width:none!important; max-height:none!important;
+    min-width:0!important; min-height:0!important; margin:0!important; padding:0!important;
+    border:0!important; box-sizing:border-box!important; transform:none!important;
   }
   .zpv-overlay.zpv-mobile-viewport :is(.zpv-ambient,.zpv-header,.zpv-heading,.zpv-episode) {display:none!important}
   .zpv-overlay.zpv-mobile-viewport::before,.zpv-overlay.zpv-mobile-viewport::after {display:none!important}
-
   `;
   const style = make('style');
   style.textContent = css;
@@ -1300,9 +1315,12 @@
     const syncViewport=()=>{
       if(mode!=='viewport')return;
       root.style.setProperty('--zpv-vp-height',Math.round(viewport?.height||win.innerHeight)+'px');
+      root.style.setProperty('--zpv-vp-width',Math.round(viewport?.width||win.innerWidth)+'px');
       root.style.setProperty('--zpv-vp-top',Math.round(viewport?.offsetTop||0)+'px');
+      root.style.setProperty('--zpv-vp-left',Math.round(viewport?.offsetLeft||0)+'px');
     };
     const clearTimer=()=>{if(timer!==null){win.clearTimeout(timer);timer=null;}};
+    const clearViewport=()=>{for(const key of ['height','width','top','left'])root.style.removeProperty('--zpv-vp-'+key);};
     function render(next){
       if(disposed)return;
       mode=next;
@@ -1314,7 +1332,7 @@
     }
     function restore(){
       clearTimer();revision++;render('');
-      root.style.removeProperty('--zpv-vp-height');root.style.removeProperty('--zpv-vp-top');
+      clearViewport();
       root.scrollTop=scrollTop;
       if(control.isConnected)control.focus({preventScroll:true});
     }
@@ -1356,7 +1374,7 @@
     return {toggle,leave,active:()=>Boolean(mode),dispose(){
       if(disposed)return;clearTimer();revision++;
       if(nativeElement()===frame){try{const result=nativeExit()?.call(doc);result?.catch?.(()=>{});}catch{}}
-      render('');disposed=true;root.style.removeProperty('--zpv-vp-height');root.style.removeProperty('--zpv-vp-top');
+      render('');disposed=true;clearViewport();
       doc.removeEventListener('fullscreenchange',changed);doc.removeEventListener('webkitfullscreenchange',changed);
       viewport?.removeEventListener('resize',syncViewport);viewport?.removeEventListener('scroll',syncViewport);
       win.removeEventListener('resize',syncViewport);
@@ -1508,7 +1526,8 @@
     toolbar.append(state, actions);
     frame.append(screen, toolbar);
     if(mobileFullscreenPreview&&matchMedia('(pointer:coarse), (max-width:760px)').matches){
-      const exit=button('Exit fullscreen',()=>mobileFullscreen?.leave());
+      const exit=button('×',()=>mobileFullscreen?.leave());
+      exit.setAttribute('aria-label','Exit fullscreen');exit.title='Exit fullscreen';
       exit.classList.add('zpv-fullscreen-exit');exit.hidden=true;
       fullscreenButton.setAttribute('aria-pressed','false');
       frame.append(exit);

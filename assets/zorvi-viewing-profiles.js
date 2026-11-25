@@ -7,7 +7,7 @@
  try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:$|index\.html$|movies\/?$|series(?:\/|$)|anime\/?$|discover\/?$|my-list\/?$|trending\/?$|coming-soon\/?$|watch\/|movie\/|profile(?:\/|$)|tv(?:\/|$)|firetv(?:\/|$)|cinema\/?$|zorvi-tv\.html$)/.test(u.pathname)&&u.pathname!=='/viewing-profiles')target=u.pathname+u.search+u.hash}catch{}
  const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
  if(tv)document.documentElement.classList.add('vp-tv');
- $('vpBrand').href=target;
+ // Branding is decorative and must not bypass profile selection.
  // Warm public metadata and the actual destination's static assets. Do not
  // initialize a hidden logged-in homepage or fetch anyone's private history.
  function warmDestination(){
@@ -77,7 +77,7 @@
   $('vpEditorTitle').textContent=p?'Edit profile':'Add profile';
   $('vpDelete').hidden=!p||p.primary;$('vpDelete').textContent='Delete profile';$('vpEditorStatus').textContent='';
   renderAvatarEditor();
-  editor.showModal();$('vpName').focus();
+  editor.showModal();$('vpName').focus({preventScroll:true});editor.scrollTop=0;
  }
  function renderAvatarEditor(){
   const choice=catalog.parse(avatar),host=$('vpAvatars'),palette=$('vpColors'),tabs=$('vpCollections');
@@ -130,7 +130,7 @@
   setBusy(true);try{await api('/api/viewing-profiles/'+editing.id,{method:'DELETE'});editor.close();await load()}catch(e){$('vpEditorStatus').textContent=e.message}finally{setBusy(false)}
  });
  editor.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
- const focusables=()=>[...(editor.open?editor:document).querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')].filter(el=>el.getClientRects().length&&!el.closest('[hidden]'));
+ const focusables=()=>[...(editor.open?editor:document.querySelector('.vp-main')).querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')].filter(el=>el.getClientRects().length&&!el.closest('[hidden],.vp-credits,.vp-brand'));
  function move(direction){
   const controls=focusables(),active=document.activeElement;
   if(!controls.includes(active)){controls[0]?.focus();return true}
@@ -141,11 +141,11 @@
    const across=direction==='ArrowLeft'||direction==='ArrowRight'?Math.abs(dy):Math.abs(dx);
    if(along>5&&along+across*3<score){best=c;score=along+across*3}
   }
-  best?.focus();return true
+  if(best){best.focus({preventScroll:true});if(editor.open)best.scrollIntoView({block:'nearest',inline:'nearest'});}return true
  }
  const directions=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
  document.addEventListener('keydown',e=>{if(!tv||!directions.includes(e.key))return;if(e.target.matches('input')&&['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();move(e.key)});
- window.zorviTvRemoteKey=k=>{if(directions.includes(k)){if(document.activeElement?.matches('input')&&['ArrowLeft','ArrowRight'].includes(k))return false;return move(k)}if(k==='Enter'){const a=document.activeElement;if(a?.matches('button,a[href]')){a.click();return true}return false}return false};
+ window.zorviTvRemoteKey=k=>{if(directions.includes(k)){if(document.activeElement?.matches('input')&&['ArrowLeft','ArrowRight'].includes(k))return false;return move(k)}if(k==='Enter'){const a=document.activeElement;if(a?.matches('button,a[href]')&&focusables().includes(a)){a.click();return true}return false}return false};
  window.zorviTvBack=()=>{if(editor.open){if(!busy)editor.close();return true}if(manage){manage=false;render();return true}return false};
  window.zorviTvRestoreFocus=()=>{if(!focusables().includes(document.activeElement))focusables()[0]?.focus();return true};
  window.ZorviTVMainReady=true;

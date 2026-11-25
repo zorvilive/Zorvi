@@ -14,7 +14,7 @@
    const helper=window.ZorviProfileWarmup;if(!helper)return;
    const connection=navigator.connection;
    if(connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType))return;
-   for(const src of (tv?["/assets/zorvi-tv.js?v=viewing-profiles-production-20261125","/assets/zorvi-tv.css?v=firetv-cinesrc-only-20261122-2","/assets/zorvi-tv-pairing.js?v=1","/assets/zorvi-site-language.js?v=global-profile-pictures-20261125"]:["/app.js?v=watch-history-homepage-live-20261124","/styles.css?v=desktop-more-live-20261122-1","/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124","/assets/zorvi-progress.css?v=continue-scroll-arrows-20261124","/assets/zorvi-site-language.js?v=global-profile-pictures-20261125","/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1"])){
+   for(const src of (tv?["/assets/zorvi-tv.js?v=profile-remote-announcement-20261125","/assets/zorvi-tv.css?v=profile-remote-announcement-20261125","/assets/zorvi-tv-pairing.js?v=1","/assets/zorvi-site-language.js?v=global-profile-pictures-20261125"]:["/app.js?v=watch-history-homepage-live-20261124","/styles.css?v=desktop-more-live-20261122-1","/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124","/assets/zorvi-progress.css?v=continue-scroll-arrows-20261124","/assets/zorvi-site-language.js?v=global-profile-pictures-20261125","/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1"])){
      const link=document.createElement('link');link.rel='prefetch';link.href=src;link.as=src.includes('.css?')?'style':'script';document.head.append(link);
    }
    let urls=[];try{urls=helper.requests(tv,location.hostname.toLowerCase(),localStorage)}catch{}
@@ -69,7 +69,7 @@
   if(tv)grid.querySelector('button')?.focus({preventScroll:true});
  }
  async function load(){
-  try{const data=await api('/api/viewing-profiles');profiles=data.profiles||[];account=data.account_id;$('vpStatus').textContent='';$('vpManage').hidden=false;render();if(!didWarm){didWarm=true;warmDestination()}}
+  try{const data=await api('/api/viewing-profiles');profiles=data.profiles||[];account=data.account_id;$('vpStatus').textContent='';$('vpManage').hidden=false;$('vpTvSignOut').hidden=!tv;render();if(!didWarm){didWarm=true;warmDestination()}}
   catch(e){$('vpStatus').textContent=e.status===401?'Sign in to choose a viewing profile. ':e.message+' ';const link=node('a','',e.status===401?'Sign in':'Try again');link.href=e.status===401?'/login?return='+encodeURIComponent(location.pathname+location.search):location.href;$('vpStatus').append(link)}
  }
  function openEditor(p){
@@ -116,6 +116,15 @@
  }
  function setBusy(value){busy=value;$('vpSave').disabled=value;$('vpCancel').disabled=value;$('vpDelete').disabled=value}
  $('vpManage').addEventListener('click',()=>{manage=!manage;render()});
+ $('vpTvSignOut').addEventListener('click',async()=>{
+  if(!tv||busy)return;
+  const button=$('vpTvSignOut');button.disabled=true;
+  try{
+   await api('/api/auth/logout',{method:'POST',body:'{}'});
+   try{sessionStorage.removeItem(key)}catch{}
+   location.replace(/^\/(tv|firetv|cinema|zorvi-tv\.html)(?:[/?#]|$)/.test(target)?target:'/tv');
+  }catch(e){$('vpStatus').textContent=e.message||'Unable to sign out. Please try again.';button.disabled=false;button.focus({preventScroll:true})}
+ });
  $('vpCancel').addEventListener('click',()=>{if(!busy)editor.close()});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;const name=$('vpName').value.trim();if(!name)return;

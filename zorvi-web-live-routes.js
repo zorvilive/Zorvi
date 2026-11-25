@@ -14,9 +14,9 @@ const countryNames = new Map(countries.map(({code,name}) => [code,name]));
 const COUNTRY_TTL = 3 * 60 * 1000;
 const DADDY_TTL = 12 * 60 * 1000;
 const cached = new Map();
-// Staging-only, bounded country catalogue health. Directory presence does not verify playback.
+// Bounded website country catalogue health. Directory presence does not verify playback.
 const previewCountries=new Map(),previewPending=new Map();
-const previewHost=req=>String(req.get('host')||'').toLowerCase().split(':')[0]==='zorvi.onrender.com';
+const previewHost=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0]);
 const STALE_LIMIT=15*60*1000;
 async function previewCountry(country,background=false){
   const now=Date.now();let entry=previewCountries.get(country);

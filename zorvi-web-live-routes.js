@@ -14,6 +14,49 @@ const countryNames = new Map(countries.map(({code,name}) => [code,name]));
 const COUNTRY_TTL = 3 * 60 * 1000;
 const DADDY_TTL = 12 * 60 * 1000;
 const cached = new Map();
+// Staging-only, bounded country catalogue health. Directory presence does not verify playback.
+const previewCountries=new Map(),previewPending=new Map();
+const previewHost=req=>String(req.get('host')||'').toLowerCase().split(':')[0]==='zorvi.onrender.com';
+const STALE_LIMIT=15*60*1000;
+async function previewCountry(country,background=false){
+  const now=Date.now();let entry=previewCountries.get(country);
+  if(!entry){
+    entry={lastVisit:now};
+    if(previewCountries.size>=12){const oldest=[...previewCountries].filter(([key])=>!previewPending.has(key)).sort((a,b)=>a[1].lastVisit-b[1].lastVisit)[0];if(!oldest)return listCountry(country);previewCountries.delete(oldest[0]);}
+    previewCountries.set(country,entry);
+  }
+  if(!background)entry.lastVisit=now;
+  if(entry.data&&entry.data.expires>now)return entry.data;
+  if(previewPending.has(country))return previewPending.get(country);
+  const work=Promise.resolve().then(()=>listCountry(country)).then(data=>{
+    const good=!data.failed&&!data.stale&&data.channels.length>0;
+    if(good){entry.lastGood=data;entry.lastGoodAt=Date.now();}
+    const fallback=(!data.channels.length&&entry.lastGood&&Date.now()-entry.lastGoodAt<STALE_LIMIT)?{...entry.lastGood,stale:true,failed:true,expires:Date.now()+45000}:data;
+    entry.data=fallback;
+    const degraded=Boolean(data.failed||data.stale||(process.env.ZORVI_WEB_LIVE_DADDY_API_KEY&&data.partnerProblem));
+    entry.report={country,checked_at:Date.now(),listed:data.channels.length,without_source:data.channels.filter(c=>!c.sources.length).length,
+      stale:Boolean(fallback.stale),partial:degraded,state:!fallback.channels.length?'unavailable':degraded?'degraded':'fresh'};
+    return fallback;
+  }).catch(err=>{
+    entry.report={country,checked_at:Date.now(),state:'unavailable',listed:null,without_source:null,stale:false,partial:true};
+    if(entry.lastGood&&Date.now()-entry.lastGoodAt<STALE_LIMIT){
+      entry.data={...entry.lastGood,stale:true,failed:true,expires:Date.now()+45000};entry.report.state='degraded';entry.report.stale=true;return entry.data;
+    }
+    throw err;
+  }).finally(()=>previewPending.delete(country));
+  previewPending.set(country,work);return work;
+}
+function healthSnapshot(){return [...previewCountries.values()].map(x=>x.report).filter(Boolean).sort((a,b)=>b.checked_at-a.checked_at);}
+let healthRefreshRunning=false;
+const timer=setInterval(async()=>{
+  if(healthRefreshRunning)return;
+  healthRefreshRunning=true;
+  try{
+    const now=Date.now();
+    const active=[...previewCountries.entries()].filter(([key,v])=>now-v.lastVisit<30*60000&&(!v.data||v.data.expires<=now)&&!previewPending.has(key)).sort((a,b)=>(a[1].report?.checked_at||0)-(b[1].report?.checked_at||0)).slice(0,2);
+    for(const [country] of active)await previewCountry(country,true).catch(()=>{});
+  }finally{healthRefreshRunning=false;}
+},60000);timer.unref();
 
 // Web-only channel artwork directory. Official IPTV-org logo records are matched
 // conservatively by exact channel name + country; never guess based on a prefix.
@@ -474,7 +517,7 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     const page=Math.max(1,Math.min(100,Number.parseInt(req.query.page,10)||1));
     const limit=48;
     try {
-      const catalog=await listCountry(country);
+      const catalog=await (previewHost(req)?previewCountry(country):listCountry(country));
       const playable=String(req.query.playable||'')==='1';
     const filtered=catalog.channels.filter(c=>(!q||[c.name,c.category,c.browseCategory,c.description,c.providers.join(' ')].join(' ').toLowerCase().includes(q)) &&
         (!category || c.browseCategory===category) && (!playable || c.sources.length>0));
@@ -492,7 +535,7 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     const country=clean(req.params.country,3).toUpperCase();
     if(!validCountry(country)|| !/^[a-f0-9]{24}$/.test(req.params.id))return res.status(404).json({error:'Channel not found'});
     try {
-      const data=await listCountry(country);
+      const data=await (previewHost(req)?previewCountry(country):listCountry(country));
       const c=data.channels.find(x=>x.id===req.params.id);
       if(!c)return res.status(404).json({error:'Channel unavailable'});
       return res.json({id:c.id,name:c.name,sources:c.sources.map(({priority,verified,...rest})=>({...rest,verified})),
@@ -500,4 +543,5 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
     }catch{return res.status(503).json({error:'Channel sources temporarily unavailable'});}
   });
 };
+module.exports.healthSnapshot=healthSnapshot;
 module.exports._test={keyFor,mergeChannels,approvedSource,channelEntry,guideFor,daddyCountry,publicRow,validCountry,logoKey,buildLogoDirectory,logoForChannel};

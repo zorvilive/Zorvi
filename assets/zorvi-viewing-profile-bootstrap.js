@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
   const key='zorvi:viewing-profile:v1';
   const rawFetch=window.fetch.bind(window);
   const read=()=>{try{const p=JSON.parse(sessionStorage.getItem(key)||'null');return p&&typeof p.account==='string'&&(p.id==='main'||/^[1-9]\d{0,15}$/.test(p.id))?p:null}catch{return null}};
@@ -20,11 +20,11 @@
       if(!res.ok)throw Error('Session unavailable');
       const data=await res.json();
       const account=data.user?.id==null?null:String(data.user.id);
-      if(!account){clear();return true;}
+      if(!account){const wasSelected=Boolean(selected);clear();if(wasSelected&&allowRedirect){redirecting=true;location.reload();return false;}return true;}
       if(selected?.account!==account)clear();
       if(!selected&&allowRedirect){redirect();return false;}
       return true;
-    }catch{return !selected;}
+    }catch{return false;}
   }
   const shouldChoose=home||tv||location.pathname.startsWith('/profile');
   if(shouldChoose&&!selected){
@@ -37,14 +37,21 @@
     let url;
     try{url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href)}catch{return rawFetch(input,init)}
     if(url.origin!==location.origin)return rawFetch(input,init);
+    const method=String(init?.method||(input instanceof Request?input.method:'GET')).toUpperCase();
+    const warm=window.ZorviProfileWarmup;
+    if(method==='GET'&&warm&&selected&&!redirecting){
+      const path=warm.canonical(url.href,location.origin);
+      if(path){try{const cached=warm.take(sessionStorage,path);if(cached!==null)return new Response(cached,{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})}catch{}}
+    }
     if(/^\/api\/(watchlist(?:\/|$)|progress(?:\/|$)|discovery\/feedback(?:\/|$)|profile\/settings$)/.test(url.pathname)){
       if(!await ready||redirecting)throw Error('Choose a viewing profile first');
       if(selected){
         const headers=new Headers(init?.headers||(input instanceof Request?input.headers:undefined));
         headers.set('X-Zorvi-Viewing-Profile',selected.id);
+        headers.set('X-Zorvi-Viewing-Account',selected.account);
         const scopedSelection=selected;
         const response=await rawFetch(input,{...init,headers});
-        if(response.status===403&&selected===scopedSelection&&scopedSelection.id!=='main'){clear();if(shouldChoose)redirect();}
+        if(response.status===403&&selected===scopedSelection){clear();if(shouldChoose)redirect();}
         return response;
       }
     }

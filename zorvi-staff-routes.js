@@ -27,6 +27,7 @@ const sourceTable=req=>stageHost(req)?'zorvi_staff_source_blocks_preview':'zorvi
 const defaultTable=req=>stageHost(req)?'zorvi_staff_source_defaults_preview':'zorvi_staff_source_defaults';
 module.exports = function installZorviStaff({app, query, transaction, requireUser, userFromRequest, ensureGuest, guestReportLimiter, asyncHandler, admin, tmdb}) {
   if (!app || !query || !requireUser || !userFromRequest || !transaction || !asyncHandler || !admin?.isAdmin) throw Error('Staff Center requires Zorvi admin session security');
+  const healthPreview=require('./zorvi-playback-health-preview').createHealthPreview(query);
   const ownerIdRaw=String(process.env.ZORVI_ADMIN_USER_ID||'').trim();
   const ownerEmail=String(process.env.ZORVI_ADMIN_EMAIL||'').trim().toLowerCase();
   const ownerId=numId(ownerIdRaw);
@@ -214,7 +215,18 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     ]);
     const blocked=blockedRows.rows.map(r=>r.provider).filter(p=>STREAM_PROVIDERS.has(p));
     const chosen=defaultRows.rows.find(r=>STREAM_PROVIDERS.has(r.provider)&&!blocked.includes(r.provider));
-    res.json({blocked,default_provider:chosen?.provider||null});
+    const policy={blocked,default_provider:chosen?.provider||null};
+    // Preview only; do not delay playback policy while the shared snapshot refreshes.
+    if(stageHost(req)){
+      policy.reliability=healthPreview.read(String(req.query.device||''));
+    }
+    res.json(policy);
+  }));
+  app.get('/api/staff/playback-health-preview',...staff,asyncHandler(async(req,res)=>{
+    if(!stageHost(req))return res.status(404).json({error:'Not found'});
+    if(!permitted(req.staffRole,'playback'))return res.status(403).json({error:'Playback access required'});
+    const snapshot=healthPreview.snapshot();
+    res.json({status:snapshot?'ready':'collecting',as_of:snapshot?.at||null,devices:snapshot?.scores||{},coverage:'Confirmed starts and explicit provider errors only; unconfirmed embeds are excluded.'});
   }));
   app.get('/api/staff/source-policy',...staff,asyncHandler(async(req,res)=>{
     if(!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback'))

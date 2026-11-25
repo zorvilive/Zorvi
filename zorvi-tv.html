@@ -2,6 +2,7 @@
 <html lang="en" class="zorvi-tv">
 <head>
   <meta charset="utf-8">
+  <script src="/assets/zorvi-viewing-profile-bootstrap.js?v=1"></script>
   <script src="/assets/zorvi-android-mobile-onboarding-preview.js?v=mobile-android-live-20261123-1"></script>
   <script src="/assets/zorvi-site-language.js?v=language-live-20261123-v1" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +25,7 @@
   <script src="/assets/zorvi-tv-pairing.js?v=1" defer></script>
   <script src="/assets/zorvi-tv-pairing-preview.js?v=onrender-20261122-4" defer></script>
   <script src="/assets/zorvi-tv-pairing-live.js?v=production-20261122-1" defer></script>
-  <script src="/assets/zorvi-tv.js?v=language-live-20261123-v1" defer></script>
+  <script src="/assets/zorvi-tv.js?v=viewing-profiles-preview-20261125" defer></script>
   <script src="/assets/zorvi-player.js?v=firetv-cinesrc-only-20261122-2" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
@@ -80,6 +81,7 @@
         <button type="button" data-tv-view="mylist"><svg aria-hidden="true"><use href="#i-list"/></svg><span>My List</span></button>
       </nav>
       <div class="tv-tools">
+        <a class="tv-sync-link" data-viewing-profile-switch href="/viewing-profiles" aria-label="Switch viewing profile" hidden>♙ Profiles</a>
         <a href="/support?view=tv" class="tv-donate-link" aria-label="Donate to support Zorvi">♡ Donate</a>
         <button type="button" class="tv-search-button" id="tvSearchToggle" data-tv-view="search" aria-label="Search" aria-controls="tvSearch" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
         <button type="button" class="tv-account" id="tvLanguageSettings" aria-label="Profile: Language &amp; Region"><span aria-hidden="true">Z</span></button>

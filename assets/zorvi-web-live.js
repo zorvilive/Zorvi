@@ -528,12 +528,12 @@
     };
     populate(modes,modeItems,football.mode,v=>{football.mode=v;drawFootball();});
     const sportTabs=$('zwltSportTypes');
-    if(sportTabs){sportTabs.hidden=!all; if(all)populate(sportTabs,sportItems,football.sport,v=>{football.sport=v;football.league='';if(location.hostname.toLowerCase()==='zorvi.onrender.com')tabs.scrollLeft=0;drawFootball();});}
-    const hideCompetitions=location.hostname.toLowerCase()==='zorvi.onrender.com'&&all&&!football.sport;
+    if(sportTabs){sportTabs.hidden=!all; if(all)populate(sportTabs,sportItems,football.sport,v=>{football.sport=v;football.league='';tabs.scrollLeft=0;drawFootball();});}
+    const hideCompetitions=all&&!football.sport;
     tabs.hidden=hideCompetitions;
     const competitionRow=tabs.closest('.zwlt-sports-arrow-row');
     if(competitionRow)competitionRow.hidden=hideCompetitions;
-    if(hideCompetitions)football.league='';
+    if(hideCompetitions){football.league='';tabs.replaceChildren();delete tabs.dataset.signature;}
     else populate(tabs,leagueItems,football.league,v=>{football.league=v;drawFootball();});
     const filtered=sportRows.filter(x=>!football.league||x.league===football.league);
     const grid=$('zwltFootballGrid');
@@ -677,7 +677,7 @@
     const refresh=el('button','zwlt-ghost','⟳ Refresh');refresh.id='zwltFootballRefresh';refresh.type='button';refresh.addEventListener('click',()=>void refreshFootball());
     header.append(title,refresh);
     const modes=el('div','zwlt-tabs');modes.id='zwltFootballModes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Match status');
-    const leagues=el('div','zwlt-tabs zwlt-football-leagues');leagues.id='zwltFootballLeagues';leagues.setAttribute('role','group');leagues.setAttribute('aria-label','Football competitions');
+    const leagues=el('div','zwlt-tabs zwlt-football-leagues');leagues.id='zwltFootballLeagues';leagues.hidden=allSportsEnabled();leagues.setAttribute('role','group');leagues.setAttribute('aria-label','Football competitions');
     const info=el('p','zwlt-football-detail','Select Football to load fixtures.');info.id='zwltFootballStatus';info.setAttribute('role','status');
     const grid=el('div','zwlt-football-grid');grid.id='zwltFootballGrid';
     const types=el('div','zwlt-tabs zwlt-sports-types');types.id='zwltSportTypes';types.hidden=true;types.setAttribute('role','group');types.setAttribute('aria-label','Sport categories');

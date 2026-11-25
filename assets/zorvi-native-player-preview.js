@@ -26,6 +26,7 @@
   const storageWrite=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
   const prefKey=()=> 'zorvi:native:preferences:'+ (accountId?accountId+':'+profileId:'guest');
   const sourceKey=()=> 'zorvi:native:success:'+ (accountId?accountId+':'+profileId:'guest')+':'+titleKey;
+  const guestResumeKey=()=> 'zorvi:native:resume:guest:'+titleKey;
   const profileHeaders=()=> accountId&&profileId?{'X-Zorvi-Viewing-Account':accountId,'X-Zorvi-Viewing-Profile':profileId}:{};
   const validLang=x=>typeof x==='string'&&/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(x);
   const lang=x=>validLang(x)?x.toLowerCase():'';
@@ -50,9 +51,11 @@
     try{const q=new URLSearchParams({type,id,season:String(season),episode:String(episode)});const r=await fetch('/api/progress/native-resume?'+q,{credentials:'same-origin',cache:'no-store',headers:profileHeaders(),signal:AbortSignal.timeout(5000)});if(!r.ok)return;const data=await r.json();resumeRevision=Number(data.record?.last_watched_at||0);resumePosition=data.record&&!Number(data.record.completed)?Number(data.record.position_seconds)||0:0;}catch{}
   }
   async function saveResume(final=false){
-    if(!selected?.native||selected.demo||!nativeStarted||!signedIn||resumeRevision===null||resumeConflict||savePending||!metadata)return;
+    if(!selected?.native||selected.demo||!nativeStarted||resumeConflict||savePending)return;
     const time=video.currentTime,duration=video.duration;
     if(!Number.isFinite(duration)||duration<1||duration>86400||!Number.isFinite(time)||time<5||time>duration+2)return;
+    if(!signedIn){if(!accountId)storageWrite(guestResumeKey(),video.ended||time/duration>=.93?0:time);return;}
+    if(resumeRevision===null||!metadata)return;
     savePending=true;
     const body={media_type:type,media_id:Number(id),season_number:type==='tv'?season:0,episode_number:type==='tv'?episode:0,title:String(metadata.title||metadata.name||'Untitled'),poster_path:/^\/[a-zA-Z0-9_.-]{1,200}$/.test(metadata.poster_path||'')?metadata.poster_path:'',position_seconds:time,duration_seconds:duration,completed:video.ended,source_id:'native-'+selected.rawId,native_source:selected.rawId,native_revision:resumeRevision};
     try{const r=await fetch('/api/progress',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json',...profileHeaders()},body:JSON.stringify(body),keepalive:final,signal:AbortSignal.timeout(6000)});if(r.status===409){resumeConflict=true;setStatus('Progress was updated on another device. Your current playback continues.');return;}if(r.ok){const data=await r.json();if(Number.isSafeInteger(data.revision))resumeRevision=data.revision;}}catch{}finally{savePending=false;}
@@ -181,7 +184,7 @@
     if(!entry)return;
     if(!recovering){retryUsed=false;recoveryPosition=0;void saveResume(true);}
     stopping();selected=entry;nativeStarted=false;failureSent=false;attemptId=globalThis.crypto?.randomUUID?.()||'';attemptStart=performance.now();renderSources();show($('retry'),true);
-    if(!entry.demo) {try{localStorage.setItem('zorvi:preview-player-source:'+titleKey,entry.id)}catch(_){}}
+    if(!entry.demo&&!entry.native) {try{localStorage.setItem('zorvi:preview-player-source:'+titleKey,entry.id)}catch(_){}}
     if(entry.native){telemetry('selected');return void startNative(entry);}
     const url='https://'+entry.host+entry.link();
     const destination=new URL(url);
@@ -270,9 +273,9 @@
         hls.attachMedia(video);
       }else{video.src=entry.url;video.load()}
       // Selection is a user gesture; autoplay is attempted but never required.
-      const pending=video.play();
-      if(pending&&typeof pending.catch==='function')pending.catch(()=>setStatus('Tap Play to start Zorvi video.'));
-    }catch(error){if(selected===entry)fail(error.message||'Unable to load this video.')}
+      const job=generation;const pending=video.play();
+      if(pending&&typeof pending.catch==='function')pending.catch(()=>{if(job===generation&&!failureSent)setStatus('Tap Play to start Zorvi video.');});
+    }catch(error){if(selected===entry&&!resetting)nativeFailure(error.message||'Unable to load this video.',false);}
   }
   function applyMetadata(data) {
     if(!data)return;
@@ -374,7 +377,7 @@
       populateAudio();
     });
     video.addEventListener('playing',()=>{if(!selected?.native||resetting)return;setStatus(selected.demo?'Playing Zorvi test clip.':'Zorvi Native playback started.');$('playPause').textContent='Ⅱ';if(!nativeStarted){nativeStarted=true;telemetry('confirmed_start');if(!selected.demo){storageWrite(sourceKey(),{id:selected.rawId,at:Date.now()});renderSources();}}});
-    video.addEventListener('pause',()=>{$('playPause').textContent='▶'});
+    video.addEventListener('pause',()=>{$('playPause').textContent='▶';if(!resetting)void saveResume(true);});
     video.addEventListener('waiting',()=>setStatus('Buffering video…'));
     video.addEventListener('ended',()=>{setStatus('Playback finished.');void saveResume(true);});
     window.addEventListener('pagehide',()=>void saveResume(true));
@@ -422,11 +425,11 @@
     if(!demo && result[1]?.status==='fulfilled')applyMetadata(result[1].value);
     if(!demo && result[2]?.status==='fulfilled'){
       const user=result[2].value.user;signedIn=Boolean(user?.email);accountId=user?.id==null?'':String(user.id);
-      try{const p=JSON.parse(sessionStorage.getItem('zorvi:viewing-profile:v1')||'null');if(p?.account===accountId&&(p.id==='main'||/^[1-9]\\d{0,15}$/.test(p.id)))profileId=p.id;}catch{}
+      try{const p=JSON.parse(sessionStorage.getItem('zorvi:viewing-profile:v1')||'null');if(p?.account===accountId&&(p.id==='main'||/^[1-9]\d{0,15}$/.test(p.id)))profileId=p.id;}catch{}
       if(signedIn&&!profileId){profileId='';}
     }
     preferred=storageRead(prefKey(),{audio:'',subtitle:''});if(!preferred||typeof preferred!=='object')preferred={audio:'',subtitle:''};
-    if(!demo)await loadResume();
+    if(!demo){if(signedIn)await loadResume();else if(result[2]?.status==='fulfilled')resumePosition=Number(storageRead(guestResumeKey(),0))||0;}
     if(!demo && result[3]?.status==='fulfilled'){
       const p=result[3].value;
       blocked=new Set(Array.isArray(p.blocked)?p.blocked:[]);

@@ -1377,7 +1377,7 @@ let currentEpisode = 1;
     } else if (type === 'cinesrc:error') {
       embed.playing = false;
       clearTimeout(embed.timeout);
-      transport.status.textContent = 'CineSrc reported a playback error. Choose Retry to reopen this episode.';
+      transport.status.textContent = overlay.classList.contains('zpv-auto-preview')?'Playback interrupted. Press Retry to reopen this title.':'CineSrc reported a playback error. Choose Retry to reopen this episode.';
       syncPlayState();
     } else if (!['cinesrc:timeupdate', 'cinesrc:loadedmetadata', 'cinesrc:seeked'].includes(type)) return;
     if (Number.isFinite(currentTime) && currentTime >= 0) embed.time = currentTime;
@@ -1479,7 +1479,7 @@ let currentEpisode = 1;
       play.id = 'tvPlayerControls';
       play.type = 'button';
       play.addEventListener('click', () => {
-        const retry = overlay?.querySelector('.zpv-actions > button:nth-child(3)');
+        const retry = overlay?.querySelector('#zpv-retry')||overlay?.querySelector('.zpv-actions > button:nth-child(3)');
         if (retry) retry.click();
         else overlay?.querySelector('.zpv-actions > button:nth-child(2)')?.click();
       });
@@ -1492,8 +1492,9 @@ let currentEpisode = 1;
       const back = element('button', 'zpv-btn', 'Back');
       back.type = 'button';
       back.addEventListener('click', closeView);
+      if(overlay.classList.contains('zpv-auto-preview'))servers.hidden=true;
       footer.append(servers, back);
-      const status = element('p', 'tv-transport-status', t('videoSource', 'Choosing a video source…'));
+      const status = element('p', 'tv-transport-status', overlay.classList.contains('zpv-auto-preview')?'Preparing playback…':t('videoSource', 'Choosing a video source…'));
       waiting.append(center, footer, status);
       overlay.append(waiting);
       transport = {primary:play, status, timeline:{disabled:true},clock:{textContent:''}};
@@ -1546,10 +1547,11 @@ let currentEpisode = 1;
       if (menu.hidden) servers.focus({ preventScroll: true });
     }, 'Servers');
     servers.id = 'tvServerButton';
+    if(overlay.classList.contains('zpv-auto-preview'))servers.hidden=true;
     // Retry is available directly on the remote-control bar; do not require
     // navigating to the hidden website toolbar or switching to an unsupported server.
     const retry = control(footer, 'Retry current video', () => {
-      const existing = overlay?.querySelector('.zpv-actions > button:nth-child(3)');
+      const existing = overlay?.querySelector('#zpv-retry')||overlay?.querySelector('.zpv-actions > button:nth-child(3)');
       if (existing) existing.click();
       else transport.status.textContent = 'Retry is unavailable. Select Servers.';
     }, '↻ Retry');
@@ -1580,7 +1582,7 @@ let currentEpisode = 1;
     tryNext.id = 'tvTryNextServer';
     // The TV source menu omits providers that cannot accept remote commands.
     // Without a second compatible source, Try Next would be a dead button.
-    tryNext.hidden = overlay.querySelectorAll('#zpv-source-menu .zpv-source').length < 2;
+    tryNext.hidden = overlay.classList.contains('zpv-auto-preview')||overlay.querySelectorAll('#zpv-source-menu .zpv-source').length < 2;
     control(footer, 'Back to browsing', closeView, 'Back');
     transport = { primary, status, timeline, clock };
     if (media.tagName === 'VIDEO') {
@@ -1612,7 +1614,7 @@ let currentEpisode = 1;
           current.autoAttempted = true;
           // PostMessage is a documented provider command, not a synthetic click in a foreign iframe.
           sendEmbed('play');
-          status.textContent = 'Starting CineSrc…';
+          status.textContent = overlay.classList.contains('zpv-auto-preview')?'Starting playback…':'Starting CineSrc…';
         };
         media.addEventListener('load', requestStart, { once: true });
       }
@@ -1624,7 +1626,7 @@ let currentEpisode = 1;
       embed.timeout = setTimeout(() => {
         if (embed === current && !embed.playing) {
           status.textContent = t('noPlayConfirm', 'Playback not confirmed. Press Play or Retry.');
-          if (embed.commandable && !embed.ready) status.textContent = 'CineSrc not ready. Press Retry or Back.';
+          if (embed.commandable && !embed.ready) status.textContent = overlay.classList.contains('zpv-auto-preview')?'Playback not ready. Press Retry or Back.':'CineSrc not ready. Press Retry or Back.';
           syncPlayState();
         }
       }, 15000);
@@ -1673,7 +1675,8 @@ let currentEpisode = 1;
     const footer = focused.closest('.tv-transport-footer');
     const onTimeline = focused === transport.timeline && transport.timeline?.nodeType === 1;
     if (!center && !footer && !onTimeline) return undefined;
-    const more = overlay?.querySelector('#tvServerButton');
+    const serverControl=overlay?.querySelector('#tvServerButton');
+    const more=serverControl&&!serverControl.hidden?serverControl:options.find(node=>node.closest('.tv-transport-footer'));
     const timeline = transport.timeline.disabled ? null : transport.timeline;
     if (key === 'ArrowLeft' || key === 'ArrowRight') {
       const row = options.filter(node => (center || footer)?.contains(node));

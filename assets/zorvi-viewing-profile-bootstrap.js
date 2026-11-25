@@ -42,8 +42,9 @@
       if(selected){
         const headers=new Headers(init?.headers||(input instanceof Request?input.headers:undefined));
         headers.set('X-Zorvi-Viewing-Profile',selected.id);
+        const scopedSelection=selected;
         const response=await rawFetch(input,{...init,headers});
-        if(response.status===403&&selected.id!=='main'){clear();if(shouldChoose)redirect();}
+        if(response.status===403&&selected===scopedSelection&&scopedSelection.id!=='main'){clear();if(shouldChoose)redirect();}
         return response;
       }
     }

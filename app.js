@@ -49,7 +49,7 @@ function errorImage(img){img.addEventListener('error',()=>{if(!img.src.endsWith(
 async function api(url,options={}){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});const json=await response.json().catch(()=>({}));if(!response.ok)throw new Error(json.error||`Request failed (${response.status})`);return json}
 function notify(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function isValidId(id){return /^(movie|tv)-[1-9]\d{0,9}$/.test(String(id))}
-const availabilityPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const availabilityPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
 const availabilityMemo=new Map();
 function futureRelease(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date>new Date().toISOString().slice(0,10);}
 async function checkTitleAvailability(id,season=0,episode=0){
@@ -59,7 +59,7 @@ async function checkTitleAvailability(id,season=0,episode=0){
   const [type,number]=id.split('-');
   const params=new URLSearchParams({region:'US'});
   if(type==='tv'&&season&&episode){params.set('season',season);params.set('episode',episode);}
-  const promise=api('/api/media/'+type+'/'+number+'/availability?'+params,{signal:AbortSignal.timeout(18000)})
+  const promise=api('/api/media/'+type+'/'+number+'/availability?'+params,{signal:AbortSignal.timeout(5000)})
     .catch(()=>{availabilityMemo.delete(cacheKey);return {status:'unconfirmed',region:'US',check_failed:true,zorvi_playable:false};});
   availabilityMemo.set(cacheKey,{promise,until:Date.now()+15*60000});
   if(availabilityMemo.size>100)availabilityMemo.delete(availabilityMemo.keys().next().value);

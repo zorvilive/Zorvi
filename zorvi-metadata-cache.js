@@ -3,6 +3,7 @@
 // viewing history, payment data, auth tokens, or provider playback URLs here.
 const MINUTE=60000;
 function metadataPolicy(endpoint){
+  if(/^\/(movie|tv)\/\d+\/watch\/providers$/.test(endpoint))return {ttl:15*MINUTE,stale:0};
   if(/^\/search\/(multi|movie|tv|keyword|person)$/.test(endpoint))return {ttl:5*MINUTE,stale:30*MINUTE};
   if(/^\/(movie|tv)\/\d+(?:\/season\/\d+)?$/.test(endpoint))return {ttl:30*MINUTE,stale:24*60*MINUTE};
   if(/^\/(movie|tv)\/\d+\/(similar|recommendations)$/.test(endpoint))return {ttl:30*MINUTE,stale:6*60*MINUTE};

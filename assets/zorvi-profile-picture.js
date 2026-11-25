@@ -5,7 +5,7 @@ window.ZorviProfilePictures=true;
 const key='zorvi:viewing-profile:v1';
 const directSelector='#openAccount,#tvLanguageSettings,.profile-hero>.avatar';
 const navSelector='.zorvi-mobile-dock a[href="/profile"],.zwlt-mobile-nav a[href="/profile"],.zwlt-user[href="/profile"],[data-zvp-nav]';
-const original=new WeakMap(),navFrames=new Map(),activeFrames=new Set();
+const original=new WeakMap(),navFrames=new Map(),activeFrames=new Set(),failed=new Set();
 let verified=null,generation=0,queued=false,checking=null;
 function read(){
  try{const p=JSON.parse(sessionStorage.getItem(key)||'null');return p&&typeof p.account==='string'&&typeof p.avatar==='string'&&(p.id==='main'||/^[1-9]\d{0,15}$/.test(p.id))?p:null}catch{return null}
@@ -22,14 +22,14 @@ function clear(){
  navFrames.clear();
 }
 function paint(frame,p){
- const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(p.avatar);if(!choice)return;
+ const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(p.avatar);if(!choice||failed.has(choice.value))return;
  const existing=frame.querySelector(':scope > .zvp-picture-art');
  if(frame.dataset.zvpPicture===choice.value&&existing)return;
  if(!original.has(frame))original.set(frame,{children:[...frame.childNodes].map(n=>n.cloneNode(true)),background:frame.style.getPropertyValue('background')});
  const template=document.createElement('template');template.innerHTML=catalog.svg(choice.value);
  const art=template.content.firstElementChild;if(!art)return;
  art.classList.add('zvp-picture-art');art.setAttribute('aria-hidden','true');
- if(art.tagName==='IMG'){art.alt='';art.addEventListener('error',()=>{if(frame.dataset.zvpPicture===choice.value&&art.isConnected)restore(frame)},{once:true})}
+ if(art.tagName==='IMG'){art.alt='';art.addEventListener('error',()=>{if(frame.dataset.zvpPicture===choice.value&&art.isConnected){failed.add(choice.value);clear()}},{once:true})}
  frame.classList.add('zvp-picture-frame');frame.dataset.zvpPicture=choice.value;
  frame.style.background='linear-gradient(145deg,'+catalog.colors[choice.color].join(',')+')';
  frame.replaceChildren(art);activeFrames.add(frame);
@@ -50,6 +50,7 @@ function nav(link,p){
 function render(){
  const p=read();if(!same(p,verified)){clear();return}
  if(!window.ZorviAvatarCatalog)return;
+ const choice=window.ZorviAvatarCatalog.parse(p.avatar);if(!choice||failed.has(choice.value)){clear();return;}
  for(const frame of [...activeFrames])if(!frame.isConnected){activeFrames.delete(frame);original.delete(frame)}
  for(const [link] of navFrames)if(!link.isConnected)navFrames.delete(link);
  for(const frame of document.querySelectorAll(directSelector))paint(frame,p);
@@ -57,7 +58,7 @@ function render(){
 }
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render()})}
 async function verify(){
- const p=read();if(!p){generation++;verified=null;clear();return}
+ const p=read();if(!p){generation++;checking=null;verified=null;clear();return}
  if(same(p,verified)){schedule();return}
  if(checking&&same(checking,p))return;
  checking=p;const revision=++generation;
@@ -78,7 +79,8 @@ function boot(){
  document.addEventListener('zorvi:account',()=>{verified=null;void verify()});
  window.addEventListener('pageshow',()=>{verified=null;void verify()});
  window.addEventListener('focus',()=>{verified=null;void verify()});
- window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+ window.addEventListener('storage',e=>{if(e.key===key){verified=null;void verify()}});
+ // Retain observer across back-forward cache restores; normal navigation destroys the document.
  void verify();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();

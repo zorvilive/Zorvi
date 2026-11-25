@@ -253,6 +253,27 @@ app.get('/api/browse/:kind', async (req,res) => {
     console.error('Zorvi media API:', reason?.message||reason);
     res.status(502).json({error:'Unable to load additional media information'});
   }
+  app.get('/api/media/:type/:id/availability', async (req,res)=>{
+    if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).json({error:'Preview unavailable'});
+    const {type,id}=req.params,region=String(req.query.region||'US').toUpperCase();
+    const season=Number(req.query.season||0),episode=Number(req.query.episode||0);
+    if(!['movie','tv'].includes(type)||!validId(id)||!['US','GB','CA','AU','IN','DE','FR','ES','IT','BR','JP','KR','NL','PL','MX'].includes(region)||
+      !Number.isInteger(season)||!Number.isInteger(episode)||season<0||episode<0||season>999||episode>999||(Boolean(season)!==Boolean(episode))||(type==='movie'&&(season||episode)))return res.status(400).json({error:'Invalid availability request'});
+    try{
+      const {releaseGate,regionalRelease,listingResult}=require('./zorvi-release-availability');
+      const details=await tmdb('/'+type+'/'+id,type==='movie'?{append_to_response:'release_dates'}:{});
+      let date=type==='movie'?regionalRelease(details,region).date:details.first_air_date;
+      if(season&&episode){
+        const info=await tmdb('/tv/'+id+'/season/'+season);
+        date=(info.episodes||[]).find(x=>x.episode_number===episode)?.air_date;
+      }
+      const gate=releaseGate(date);
+      res.set('Cache-Control','no-store');
+      if(gate.status!=='eligible')return res.json({...gate,region,zorvi_playable:false});
+      const listings=await tmdb('/'+type+'/'+id+'/watch/providers');
+      return res.json(listingResult(listings,region,type,id,gate,Boolean(season&&episode)));
+    }catch(err){return res.status(502).json({error:'Availability could not be verified right now'});}
+  });
   app.get('/api/media/:type/:id', async (req, res) => {
     const {type,id} = req.params;
     if (!['tv','movie'].includes(type) || !validId(id)) return res.status(400).json({error:'Invalid media identifier'});

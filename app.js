@@ -14,7 +14,7 @@ function applyLayout(){let chosen;try{chosen=localStorage.getItem(layoutStorageK
   if(document.getElementById('rails')?.querySelector('.rail'))renderRails();
 }
 const GUEST_KEY='zorvi_watchlist_v2';
-const discoveryUpgrade=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const discoveryUpgrade=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
 if(discoveryUpgrade)document.documentElement.classList.add('z-live-search');
 function searchText(value){return String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');}
 function editDistance(a,b){

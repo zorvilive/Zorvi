@@ -822,7 +822,7 @@ if (!process.env.DATABASE_URL) {
             (EXCLUDED.last_watched_at-zorvi_watch_progress.last_watched_at)/1000.0,
             60.0
           ) ELSE 0 END
-        ${nativeSave?'WHERE zorvi_watch_progress.last_watched_at=$15':''} RETURNING last_watched_at`, record);
+        ${nativeSave?'WHERE zorvi_watch_progress.last_watched_at=$15 RETURNING last_watched_at':''}`, record);
     if(nativeSave&&!savedProgress.rowCount)return res.status(409).json({error:'Progress changed on another device. Reopen the player to resume there.'});
     res.json({ success: true, completed: Boolean(completed), ...(nativeSave?{revision:Number(savedProgress.rows[0].last_watched_at)}:{}) });
   }));

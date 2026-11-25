@@ -836,6 +836,7 @@
   }
   function retryCurrentSource() {
     const target = currentSource;
+    if(AUTO_PLAYBACK_PREVIEW)automaticRecoveryTried=new Set();
     if (!target) return loadPreferredServer();
     telemetry('retry', target);
     status(`Retrying ${target.name || target.provider}…`);
@@ -1347,8 +1348,9 @@
     actions.append(sourceAnchor);
     if(!tvPlayback)actions.append(button('Report problem',reportPlaybackIssue));
     if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback)actions.append(button('Playback help',()=>{sourceAnchor.hidden=!sourceAnchor.hidden;if(!sourceAnchor.hidden)sourceButton.focus();else toggleSourceMenu(false)}));
+    const retryButton=button('↻ Retry',retryCurrentSource);retryButton.id='zpv-retry';
     actions.append(findSourceButton,
-      button('↻ Retry', retryCurrentSource),
+      retryButton,
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
     toolbar.append(state, actions);

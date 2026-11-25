@@ -1,6 +1,5 @@
 'use strict';
-// Date-only metadata cannot establish an exact release hour. Wait until the
-// next UTC calendar day, then look for a regional legal streaming listing.
+// Check regional streaming listings without a mandatory release-day delay.
 // Catalog listings are not evidence of a Zorvi distribution licence.
 function releaseDay(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}/.test(value))return null;
@@ -12,7 +11,6 @@ function releaseGate(date,now=Date.now()){
   if(!day)return {status:'unconfirmed',release_date:null};
   const today=new Date(now).toISOString().slice(0,10);
   if(day>today)return {status:'coming_soon',release_date:day};
-  if(day===today)return {status:'release_day',release_date:day};
   return {status:'eligible',release_date:day};
 }
 function regionalRelease(detail,region){
@@ -29,6 +27,6 @@ function listingResult(data,region,type,id,gate,episode=false){
   const any=Object.values(groups).some(x=>x.length);
   let link=null;
   try{const u=new URL(listing?.link);if(u.protocol==='https:'&&u.hostname==='www.themoviedb.org'&&u.pathname.startsWith('/'+type+'/'+id)&&u.pathname.endsWith('/watch'))link=u.href}catch(_){}
-  return {...gate,status:any?'streaming_listed':'unconfirmed',region,groups,link,episode_scope:episode?'series_only':'title',zorvi_playable:false};
+  return {...gate,status:any?'streaming_listed':gate.status==='coming_soon'?'coming_soon':'unconfirmed',region,groups,link,episode_scope:episode?'series_only':'title',zorvi_playable:false};
 }
 module.exports={releaseDay,releaseGate,regionalRelease,listingResult};

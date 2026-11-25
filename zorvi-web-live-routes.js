@@ -31,7 +31,7 @@ async function previewCountry(country,background=false){
   const work=Promise.resolve().then(()=>listCountry(country)).then(data=>{
     const good=!data.failed&&!data.stale&&data.channels.length>0;
     if(good){entry.lastGood=data;entry.lastGoodAt=Date.now();}
-    const fallback=(!data.channels.length&&entry.lastGood&&Date.now()-entry.lastGoodAt<STALE_LIMIT)?{...entry.lastGood,stale:true,failed:true,expires:Date.now()+45000}:data;
+    const fallback=(!data.channels.length&&(data.failed||data.stale)&&entry.lastGood&&Date.now()-entry.lastGoodAt<STALE_LIMIT)?{...entry.lastGood,channels:entry.lastGood.channels.map(c=>({...c,sources:[],providerUrl:''})),stale:true,failed:true,expires:Date.now()+45000}:data;
     entry.data=fallback;
     const degraded=Boolean(data.failed||data.stale||(process.env.ZORVI_WEB_LIVE_DADDY_API_KEY&&data.partnerProblem));
     entry.report={country,checked_at:Date.now(),listed:data.channels.length,without_source:data.channels.filter(c=>!c.sources.length).length,
@@ -40,7 +40,7 @@ async function previewCountry(country,background=false){
   }).catch(err=>{
     entry.report={country,checked_at:Date.now(),state:'unavailable',listed:null,without_source:null,stale:false,partial:true};
     if(entry.lastGood&&Date.now()-entry.lastGoodAt<STALE_LIMIT){
-      entry.data={...entry.lastGood,stale:true,failed:true,expires:Date.now()+45000};entry.report.state='degraded';entry.report.stale=true;return entry.data;
+      entry.data={...entry.lastGood,channels:entry.lastGood.channels.map(c=>({...c,sources:[],providerUrl:''})),stale:true,failed:true,expires:Date.now()+45000};entry.report.state='degraded';entry.report.stale=true;return entry.data;
     }
     throw err;
   }).finally(()=>previewPending.delete(country));

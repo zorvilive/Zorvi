@@ -59,7 +59,7 @@
     if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
       window.ZorviTVPairing.onUnlock(()=>{ready=verify(true)});
     }
-    const avatarScript=document.createElement('script');avatarScript.src='/assets/zorvi-avatar-catalog.js?v=1';
+    const avatarScript=document.createElement('script');avatarScript.src='/assets/zorvi-avatar-catalog.js?v=characters-20261125';
     const update=()=>{
       if(!selected){for(const el of document.querySelectorAll('[data-zvp-icon]')){el.textContent='Z';delete el.dataset.zvpIcon;el.style.removeProperty('background');}for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}
       const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(selected.avatar);

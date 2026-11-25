@@ -100,7 +100,7 @@
     }
   </style>
 <link rel="stylesheet" href="/assets/zorvi-responsive.css?v=20261120-allpages-v1">
-<link rel="stylesheet" href="/assets/zorvi-search-results.css?v=all-devices-20261121"><link rel="stylesheet" href="/assets/zorvi-appearance.css?v=studio-coordinated-20261121-2">
+<link rel="stylesheet" href="/assets/zorvi-search-results.css?v=live-search-layout-20261125"><link rel="stylesheet" href="/assets/zorvi-appearance.css?v=studio-coordinated-20261121-2">
 <script src="/assets/zorvi-appearance.js?v=studio-coordinated-20261121-2" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-founder.css?v=founder-countdown-live-20261122-1">
 <link rel="stylesheet" href="/assets/zorvi-founder-menus.css?v=seamless-all-pages-20261122-1">
@@ -319,8 +319,8 @@
     <div class="overlay-shade" data-close="search"></div>
     <section class="search-dialog glass" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
       <div class="dialog-top"><div><p class="kicker">FIND YOUR NEXT OBSESSION</p><h2 id="searchTitle">Search the universe</h2></div><button class="round-btn" data-close="search" aria-label="Close search"><svg><use href="#i-close"/></svg></button></div>
-      <div class="search-field"><svg><use href="#i-search"/></svg><input id="searchInput" aria-label="Search movies and shows" type="search" placeholder="Movies, series, people..." autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
-      <p class="search-summary" id="searchSummary">Popular stories</p><div class="search-results" id="searchResults"></div>
+      <div class="search-field"><svg><use href="#i-search"/></svg><input id="searchInput" aria-label="Search movies and shows" type="search" placeholder="Movies, series, people..." autocomplete="off" spellcheck="false" maxlength="100" enterkeyhint="search"><kbd>/</kbd><button id="searchSubmit" type="button" hidden>Search</button></div>
+      <p class="search-summary" id="searchSummary" role="status" aria-live="polite">Popular stories</p><div class="search-results" id="searchResults"></div>
     </section>
   </div>
 
@@ -344,7 +344,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
-  <script id="zorvi-main-app" src="/app.js?v=smart-search-preview-20261125" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=live-search-layout-20261125" defer></script>
   
   <script src="/assets/zorvi-title-audio-preview.js?v=spoken-language-guide-20261123-1" defer></script>
   <script src="/assets/zorvi-retention.js?v=feature-notices-20261122" defer></script>

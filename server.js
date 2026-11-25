@@ -51,6 +51,8 @@ if (!process.env.DATABASE_URL) {
   });
   const uiLanguageContext = new AsyncLocalStorage();
   const metadataPreviewContext = new AsyncLocalStorage();
+  const healthPreviewContext=new AsyncLocalStorage();
+  const healthPreviewHost=req=>String(req.get('host')||'').toLowerCase().split(':')[0]==='zorvi.onrender.com';
   const {createMetadataCache,metadataPolicy,metadataKey}=require('./zorvi-metadata-cache');
   const metadataCache=createMetadataCache();
   const metadataPreviewEnabled=()=>metadataPreviewContext.getStore()===true;
@@ -62,7 +64,7 @@ if (!process.env.DATABASE_URL) {
     const continueRequest=()=>allowed && req.method === 'GET' && region && req.path.startsWith('/api/')
       ? uiLanguageContext.run(region,next) : next();
     if(allowed && req.method==='GET' && req.path.startsWith('/api/')){
-      return metadataPreviewContext.run(true,continueRequest);
+      return metadataPreviewContext.run(true,()=>healthPreviewContext.run(healthPreviewHost(req),continueRequest));
     }
     return continueRequest();
   });
@@ -140,6 +142,23 @@ if (!process.env.DATABASE_URL) {
   }
   // Low-cardinality counters; no raw paths, bodies, IPs or account identifiers.
   const ops={started:Date.now(),requests:0,errors:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
+  const recentHealth=new Map();
+  const recovery={retried:0,recovered:0,failed:0,circuitUntil:0,consecutive:0};
+  function noteHealth(group,code,ms){
+    const minute=Math.floor(Date.now()/60000);
+    for(const key of recentHealth.keys())if(key<minute-14)recentHealth.delete(key);
+    if(!recentHealth.has(minute))recentHealth.set(minute,{});
+    const bucket=recentHealth.get(minute),row=bucket[group]||=({requests:0,errors:0,slow:0,limited:0});
+    row.requests++;if(code>=500)row.errors++;if(ms>=1500)row.slow++;if(code===429)row.limited++;
+  }
+  function recentHealthSummary(){
+    const since=Math.floor(Date.now()/60000)-14,groups={};
+    for(const [minute,bucket] of recentHealth)if(minute>=since)for(const [group,row] of Object.entries(bucket)){
+      const total=groups[group]||=({requests:0,errors:0,slow:0,limited:0});
+      for(const key of Object.keys(total))total[key]+=row[key];
+    }
+    return groups;
+  }
   app.use('/api',(req,res,next)=>{
     const start=performance.now(),section=req.path.split('/')[1]||'other';
     const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health'].includes(section)?section:'other';
@@ -150,6 +169,7 @@ if (!process.env.DATABASE_URL) {
       counts.requests++;if(code>=500){ops.errors++;counts.errors++;}
       if(ms>=1500){ops.slow++;counts.slow++;}
       if(code===429)ops.limited++;
+      noteHealth(group,code,ms);
     };
     res.once('finish',finish);res.once('close',finish);next();
   });
@@ -384,9 +404,23 @@ if (!process.env.DATABASE_URL) {
     url.searchParams.set('language', uiLanguageContext.getStore() || 'en-US');
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
     const load=async()=>{
-      const response=await fetch(url,{signal:AbortSignal.timeout(12000)});
-      if(!response.ok){const error=new Error(`TMDB status ${response.status}`);error.status=response.status;throw error;}
-      return response.json();
+      const read=async(timeout)=>{
+        const response=await fetch(url,{signal:AbortSignal.timeout(timeout)});
+        if(!response.ok){const error=new Error('TMDB status '+response.status);error.status=response.status;throw error;}
+        return response.json();
+      };
+      if(!healthPreviewContext.getStore())return read(12000);
+      const transient=err=>!err.status||[502,503,504].includes(err.status);
+      if(recovery.circuitUntil>Date.now()){const error=new Error('Metadata temporarily unavailable');error.status=503;throw error;}
+      let first;
+      try{const value=await read(5500);recovery.consecutive=0;return value;}
+      catch(err){if(!transient(err)){if(err.status===429)recovery.circuitUntil=Date.now()+15000;throw err;}first=err;}
+      if(recovery.circuitUntil>Date.now())throw first;
+      recovery.retried++;
+      await new Promise(resolve=>setTimeout(resolve,200+Math.floor(Math.random()*300)));
+      if(recovery.circuitUntil>Date.now())throw first;
+      try{const value=await read(5500);recovery.recovered++;recovery.consecutive=0;return value;}
+      catch(err){recovery.failed++;if(transient(err)&&++recovery.consecutive>=4){recovery.circuitUntil=Date.now()+20000;recovery.consecutive=0;}else if(err.status===429)recovery.circuitUntil=Date.now()+15000;throw err;}
     };
     if(!metadataPreviewEnabled())return load();
     return metadataCache.get(metadataKey(endpoint,url.searchParams),load,metadataPolicy(endpoint));
@@ -811,7 +845,9 @@ if (!process.env.DATABASE_URL) {
       overload_rejections:ops.overload,active_requests:ops.active,peak_requests:ops.peak,
       route_groups:ops.groups,metadata_cache:metadataCache.snapshot(),
       database_pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},
-      memory_mb:Math.round(process.memoryUsage().rss/1048576),maintenance:maintenanceState});
+      memory_mb:Math.round(process.memoryUsage().rss/1048576),maintenance:maintenanceState,
+      ...(healthPreviewHost(req)?{recent:recentHealthSummary(),recovery:{retried:recovery.retried,recovered:recovery.recovered,failed:recovery.failed,paused:recovery.circuitUntil>Date.now()},
+        live_tv:require('./zorvi-web-live-routes').healthSnapshot(),backup:{verified:false,message:'Managed backups must be confirmed in the Render database dashboard.'}}:{})});
   }));
   const staffCenter = require('./zorvi-staff-routes')({
     app, query, transaction, requireUser, userFromRequest,

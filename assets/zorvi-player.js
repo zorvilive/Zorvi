@@ -271,13 +271,13 @@
     return scored.sort((a, b) => b.score - a.score).map(item => item.source);
   }
   // Switch on a confirmed error, never on a timer or an iframe's load event.
-  function autoRecoverFailedSource(reason) {
+  function autoRecoverFailedSource(reason, viewerReported=false) {
     if (!overlay || !currentSource) return;
     const failed = currentSource;
     if(AUTO_PLAYBACK_PREVIEW && activeAttempt?.failed)return;
     rememberSource(failed, false);
     automaticRecoveryTried.add(failed.provider);
-    recordPlaybackFailure(failed, 'provider_error');
+    recordPlaybackFailure(failed, viewerReported?'reported_failure':'provider_error');
     rememberGlobalOutcome(failed, false);
     const options = smartSourceOrder(configuredForCurrent().filter(item =>
       !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)),AUTO_PLAYBACK_PREVIEW?DEFAULT_WEBSITE_PROVIDER:undefined);
@@ -407,6 +407,8 @@
   }
   function markSourceStarted(source, manuallyConfirmed = false) {
     clearStartupCurtain();
+    const alternate=overlay?.querySelector('.zpv-recovery-next');
+    if(alternate)alternate.remove();
     verifiedStart(source, manuallyConfirmed);
     if (activeAttempt && activeAttempt.provider === source?.provider && !activeAttempt.savedSuccess) {
       activeAttempt.savedSuccess = true;
@@ -1033,9 +1035,9 @@
     if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&currentSource&&!activeAttempt?.confirmed){
       const alternate=button('Try another source',()=>{
         if(!overlay||!currentSource||activeAttempt?.confirmed)return;
-        autoRecoverFailedSource('Viewer requested another source.');
+        autoRecoverFailedSource('Viewer requested another source.',true);
       });
-      alternate.classList.add('zpv-source');
+      alternate.classList.add('zpv-source','zpv-recovery-next');
       alternate.setAttribute('aria-label','Try another source because this one is not playing');
       host.append(alternate);
     }

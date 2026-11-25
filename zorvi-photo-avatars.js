@@ -40,7 +40,7 @@ async function buildGroup(type,name,id,tmdb,read=json){
 }
 module.exports=function installPhotoAvatars(app,tmdb,limit){
  app.get('/api/viewing-profiles/avatar-gallery',limit('avatar-gallery',40,60000),async(req,res)=>{
-  if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase()))return res.status(404).end();
   const category=req.query.category;
   if(typeof category!=='string'||!Object.hasOwn(collections,category))return res.status(400).json({error:'Unknown avatar collection'});
   const groups=[];

@@ -216,14 +216,14 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const blocked=blockedRows.rows.map(r=>r.provider).filter(p=>STREAM_PROVIDERS.has(p));
     const chosen=defaultRows.rows.find(r=>STREAM_PROVIDERS.has(r.provider)&&!blocked.includes(r.provider));
     const policy={blocked,default_provider:chosen?.provider||null};
-    // Preview only; do not delay playback policy while the shared snapshot refreshes.
-    if(stageHost(req)){
+    // Nonblocking health snapshot for both websites; staff overrides still take priority.
+    if(staffHost(req)){
       policy.reliability=healthPreview.read(String(req.query.device||''));
     }
     res.json(policy);
   }));
   app.get('/api/staff/playback-health-preview',...staff,asyncHandler(async(req,res)=>{
-    if(!stageHost(req))return res.status(404).json({error:'Not found'});
+    if(!staffHost(req))return res.status(404).json({error:'Not found'});
     if(!permitted(req.staffRole,'playback'))return res.status(403).json({error:'Playback access required'});
     const snapshot=healthPreview.snapshot();
     res.json({status:snapshot?'ready':'collecting',as_of:snapshot?.at||null,devices:snapshot?.scores||{},coverage:'Confirmed starts and explicit provider errors only; unconfirmed embeds are excluded.'});

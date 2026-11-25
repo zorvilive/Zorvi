@@ -818,7 +818,7 @@ if (!process.env.DATABASE_URL) {
   // Staging-only first-party playback demo and licensed-stream lookup; live routes are unchanged.
   require('./zorvi-native-player-preview-routes')(app);
   app.get('/viewing-profiles',(req,res)=>{
-    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase()))return res.status(404).end();
     res.set('Cache-Control','private, no-store').sendFile(page('zorvi-viewing-profiles.html'));
   });
   app.get('/', (req, res) => res.sendFile(page('index.html')));

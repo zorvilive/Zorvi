@@ -128,6 +128,8 @@
   };
 
   let overlay = null;
+  let mobileFullscreen=null;
+  const mobileFullscreenPreview=location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback;
   let syncEpisodePicker = null;
   let mediaId = null;
   let blockedProviders = new Set();
@@ -582,6 +584,43 @@
   .zpv-auto-help-actions .zpv-btn{min-height:44px}
   @media(max-width:660px){.zpv-auto-help{bottom:5px;left:5px;right:5px;padding:9px;gap:7px;max-height:calc(100% - 10px);overflow-y:auto}.zpv-auto-help-copy strong{font-size:12px}.zpv-auto-help-copy span{font-size:11px}.zpv-auto-help-actions{gap:5px}.zpv-auto-help-actions .zpv-btn{padding:7px 8px;font-size:11px;min-height:38px}.zpv-unavailable{padding:12px 10px;gap:8px;max-height:100%;overflow:auto}.zpv-unavailable h2{font-size:17px}.zpv-unavailable p{font-size:12px;line-height:1.4}.zpv-unavailable-actions .zpv-btn{min-height:44px}}
   .zpv-screen:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#000}
+
+  .zpv-fullscreen-exit[hidden]{display:none!important}
+  .zpv-frame.zpv-mobile-expanded {
+    box-sizing:border-box; width:100%!important; height:100%!important; min-height:0!important;
+    max-width:none!important; max-height:none!important; margin:0!important; padding:0!important;
+    background:#000!important; border:0!important; border-radius:0!important; box-shadow:none!important;
+    overflow:hidden!important; display:flex!important; flex-direction:column; position:relative;
+  }
+  .zpv-frame.zpv-mobile-expanded > .zpv-screen {
+    flex:1 1 0!important; width:100%!important; height:0!important; min-height:0!important;
+    max-height:none!important; aspect-ratio:auto!important; background:#000!important;
+    border-radius:0!important; overflow:hidden!important; margin:0!important;
+  }
+  .zpv-frame.zpv-mobile-expanded > .zpv-screen > :is(video,iframe) {
+    display:block; width:100%!important; height:100%!important; max-height:none!important;
+    object-fit:contain; border:0!important;
+  }
+  .zpv-frame.zpv-mobile-expanded > .zpv-controls {display:none!important}
+  .zpv-frame.zpv-mobile-expanded > .zpv-fullscreen-exit:not([hidden]) {
+    display:flex!important; flex:0 0 auto; align-self:flex-end; min-height:44px;
+    padding:8px 16px; margin:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) 8px;
+    border-radius:12px; font-size:13px; background:#17131e; border:1px solid #81748e;
+    color:#fff; box-sizing:border-box; white-space:nowrap;
+  }
+  .zpv-overlay.zpv-mobile-viewport {
+    position:fixed!important; inset:auto 0 auto 0!important; top:var(--zpv-vp-top,0px)!important;
+    width:100%!important; height:var(--zpv-vp-height,100dvh)!important;
+    max-height:var(--zpv-vp-height,100dvh)!important; overflow:hidden!important; background:#000!important;
+  }
+  .zpv-overlay.zpv-mobile-viewport > .zpv-shell,
+  .zpv-overlay.zpv-mobile-viewport .zpv-theater {
+    width:100%!important; height:100%!important; max-width:none!important; min-height:0!important;
+    margin:0!important; padding:0!important; box-sizing:border-box; transform:none!important;
+  }
+  .zpv-overlay.zpv-mobile-viewport :is(.zpv-ambient,.zpv-header,.zpv-heading,.zpv-episode) {display:none!important}
+  .zpv-overlay.zpv-mobile-viewport::before,.zpv-overlay.zpv-mobile-viewport::after {display:none!important}
+
   `;
   const style = make('style');
   style.textContent = css;
@@ -1227,6 +1266,7 @@
 
   function close() {
     if (!overlay) return;
+    mobileFullscreen?.dispose();mobileFullscreen=null;
     sourcePolicyTicket++;
     blockedProviders=new Set();staffDefaultProvider=null;
     document.dispatchEvent(new Event('zorvi:watch-page-closed'));
@@ -1250,6 +1290,78 @@
     }
   }
 
+  // Fullscreen never replaces or reloads the playing iframe/video. If the browser
+  // cannot fullscreen a container (e.g. some iPhone browsers), expand in-page.
+  function createMobileFullscreen(root,frame,control,exit,doc=document,win=window){
+    let mode='',revision=0,timer=null,disposed=false,scrollTop=0;
+    const viewport=win.visualViewport;
+    const nativeElement=()=>doc.fullscreenElement||doc.webkitFullscreenElement||null;
+    const nativeExit=()=>doc.exitFullscreen||doc.webkitExitFullscreen;
+    const syncViewport=()=>{
+      if(mode!=='viewport')return;
+      root.style.setProperty('--zpv-vp-height',Math.round(viewport?.height||win.innerHeight)+'px');
+      root.style.setProperty('--zpv-vp-top',Math.round(viewport?.offsetTop||0)+'px');
+    };
+    const clearTimer=()=>{if(timer!==null){win.clearTimeout(timer);timer=null;}};
+    function render(next){
+      if(disposed)return;
+      mode=next;
+      root.classList.toggle('zpv-mobile-viewport',mode==='viewport');
+      frame.classList.toggle('zpv-mobile-expanded',mode==='viewport'||mode==='native');
+      exit.hidden=mode!=='viewport'&&mode!=='native';
+      control.setAttribute('aria-pressed',String(Boolean(mode)));
+      syncViewport();
+    }
+    function restore(){
+      clearTimer();revision++;render('');
+      root.style.removeProperty('--zpv-vp-height');root.style.removeProperty('--zpv-vp-top');
+      root.scrollTop=scrollTop;
+      if(control.isConnected)control.focus({preventScroll:true});
+    }
+    function changed(){
+      if(disposed)return;
+      if(nativeElement()===frame){clearTimer();render('native');}
+      else if(mode==='native')restore();
+    }
+    function fallback(ticket){
+      if(disposed||ticket!==revision||mode!=='pending')return;
+      clearTimer();render('viewport');
+    }
+    function enter(){
+      if(disposed||mode)return;
+      scrollTop=root.scrollTop;const ticket=++revision;render('pending');
+      const request=frame.requestFullscreen||frame.webkitRequestFullscreen||frame.webkitRequestFullScreen;
+      if(typeof request!=='function'){fallback(ticket);return;}
+      try{
+        const result=request.call(frame);
+        if(nativeElement()===frame){changed();return;}
+        if(result&&typeof result.then==='function'){
+          result.then(()=>{if(disposed||ticket!==revision)return;if(nativeElement()===frame)changed();else fallback(ticket);},()=>fallback(ticket));
+        }else timer=win.setTimeout(()=>{if(nativeElement()===frame)changed();else fallback(ticket);},450);
+      }catch{fallback(ticket);}
+    }
+    function leave(){
+      if(!mode||disposed)return false;
+      if(nativeElement()===frame){
+        const closeNative=nativeExit();
+        if(typeof closeNative==='function'){try{const result=closeNative.call(doc);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch{}}
+        if(nativeElement()===frame)return true;
+      }
+      restore();return true;
+    }
+    const toggle=()=>{if(mode)leave();else enter();};
+    doc.addEventListener('fullscreenchange',changed);doc.addEventListener('webkitfullscreenchange',changed);
+    viewport?.addEventListener('resize',syncViewport);viewport?.addEventListener('scroll',syncViewport);
+    win.addEventListener('resize',syncViewport);
+    return {toggle,leave,active:()=>Boolean(mode),dispose(){
+      if(disposed)return;clearTimer();revision++;
+      if(nativeElement()===frame){try{const result=nativeExit()?.call(doc);result?.catch?.(()=>{});}catch{}}
+      render('');disposed=true;root.style.removeProperty('--zpv-vp-height');root.style.removeProperty('--zpv-vp-top');
+      doc.removeEventListener('fullscreenchange',changed);doc.removeEventListener('webkitfullscreenchange',changed);
+      viewport?.removeEventListener('resize',syncViewport);viewport?.removeEventListener('scroll',syncViewport);
+      win.removeEventListener('resize',syncViewport);
+    }};
+  }
   function button(label, action) {
     const control = make('button', 'zpv-btn', label);
     control.type = 'button';
@@ -1387,12 +1499,21 @@
     if(!tvPlayback)actions.append(button('Report problem',reportPlaybackIssue));
     if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback)actions.append(button('Playback help',()=>{sourceAnchor.hidden=!sourceAnchor.hidden;if(!sourceAnchor.hidden)sourceButton.focus();else toggleSourceMenu(false)}));
     const retryButton=button('↻ Retry',retryCurrentSource);retryButton.id='zpv-retry';
-    actions.append(findSourceButton,
-      retryButton,
-      button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
+    const fullscreenButton=button('▣ Fullscreen',()=>{
+      if(mobileFullscreen){mobileFullscreen.toggle();return;}
+      screen.requestFullscreen?.().catch(()=>status('Use the fullscreen control inside the player.'));
+    });
+    actions.append(findSourceButton,retryButton,fullscreenButton,
       button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
     toolbar.append(state, actions);
     frame.append(screen, toolbar);
+    if(mobileFullscreenPreview&&matchMedia('(pointer:coarse), (max-width:760px)').matches){
+      const exit=button('Exit fullscreen',()=>mobileFullscreen?.leave());
+      exit.classList.add('zpv-fullscreen-exit');exit.hidden=true;
+      fullscreenButton.setAttribute('aria-pressed','false');
+      frame.append(exit);
+      mobileFullscreen=createMobileFullscreen(overlay,frame,fullscreenButton,exit);
+    }
     theater.append(frame);
 
     if (series) {
@@ -1528,6 +1649,7 @@
     if (!overlay) return;
     if (event.key === 'Escape' || event.key === 'BrowserBack' || event.key === 'GoBack') {
       event.preventDefault(); event.stopImmediatePropagation();
+      if(mobileFullscreen?.active()){mobileFullscreen.leave();return;}
       if (!overlay.querySelector('#zpv-source-menu')?.hidden) {
         toggleSourceMenu(false);
         overlay.querySelector('#zpv-change')?.focus();

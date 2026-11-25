@@ -140,6 +140,8 @@ let currentEpisode = 1;
   let searchResults = [];
   let searchStatus = '';
   let searchRequest;
+  let liveSearchTimer;
+  const liveSearchEnabled=location.hostname.toLowerCase()==='zorvi.onrender.com';
   let progressRevision = 0;
   let catalogLoading = true;
   let overlay;
@@ -572,6 +574,11 @@ let currentEpisode = 1;
     shelves.style.transform = '';
     if (view === 'search') {
       shelves.replaceChildren(shelf('Search results', searchResults, searchStatus));
+      if(activeCard&&liveSearchEnabled){
+        const cards=[...shelves.querySelectorAll('.tv-card')];
+        const restored=cards.find(card=>card.dataset.titleKey===activeCard.key)||cards[0]||$('tvSearch').querySelector('button[type="submit"]');
+        if(restored){restored.focus({preventScroll:true});reveal(restored);}
+      }
       return;
     }
     if (view === 'mylist') {
@@ -655,6 +662,7 @@ let currentEpisode = 1;
   }
 
   function setView(next) {
+    clearTimeout(liveSearchTimer);
     searchRequest?.abort();
     view = next;
     const searching = next === 'search';
@@ -967,6 +975,51 @@ let currentEpisode = 1;
   $('tvSpace').addEventListener('click', () => editSearch(searchInput.value + ' '));
   $('tvDelete').addEventListener('click', () => editSearch(searchInput.value.slice(0, -1)));
   $('tvClear').addEventListener('click', () => editSearch(''));
+  function localTitleMatches(query){
+    const words=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if(!words.length)return [];
+    return [...byTitle.values()].filter(item=>words.every(word=>item.name.toLowerCase().includes(word))).slice(0,20);
+  }
+  async function runLiveSearch(query,manual=false){
+    clearTimeout(liveSearchTimer);searchRequest?.abort();
+    if(view!=='search'||!query)return;
+    const request=new AbortController();searchRequest=request;
+    if(manual&&!searchResults.length){searchStatus=t('searching','Searching…');renderView(true);}
+    try{
+      const params=new URLSearchParams({q:query});
+      if(languageSortPreview){params.set('language',preferences?.language||'en');params.set('region',preferences?.region||'GB');}
+      const data=await api('/api/search?'+params,request.signal);
+      if(request.signal.aborted||request!==searchRequest||view!=='search'||searchInput.value.trim()!==query)return;
+      const matches=(Array.isArray(data.results)?data.results:[]).map(row=>catalogTitle(row)).filter(Boolean);
+      const unique=new Map(matches.map(item=>[titleKey(item),item]));
+      for(const item of localTitleMatches(query))if(!unique.has(titleKey(item)))unique.set(titleKey(item),item);
+      searchResults=[...unique.values()];
+      if(languageSortPreview)searchResults.sort((a,b)=>Number(matchesContentLanguage(b))-Number(matchesContentLanguage(a)));
+      searchStatus=t('noMatches','No matching movies or series.');
+    }catch{
+      if(request.signal.aborted||request!==searchRequest||view!=='search'||searchInput.value.trim()!==query)return;
+      searchResults=localTitleMatches(query);searchStatus=t('searchFailed','Search is unavailable right now. Try again.');
+    }
+    if(overlay)return;
+    renderView(true);
+    // Live updates never take focus from the on-screen keyboard. Manual Search retains existing focus behavior.
+    if(manual&&searchForm.contains(document.activeElement))shelves.querySelector('.tv-card')?.focus({preventScroll:true});
+  }
+  if(liveSearchEnabled){
+    searchInput.addEventListener('input',()=>{
+      clearTimeout(liveSearchTimer);searchRequest?.abort();
+      const query=searchInput.value.trim();
+      searchResults=localTitleMatches(query);
+      searchStatus=query.length>=2?t('searching','Searching…'):query?t('noMatches','No matching movies or series.'):t('searchHint','Enter a title to search.');
+      if(view==='search')renderView(true);
+      if(query.length>=2&&view==='search')liveSearchTimer=setTimeout(()=>void runLiveSearch(query),450);
+    });
+    searchForm.addEventListener('submit',event=>{
+      event.preventDefault();const query=searchInput.value.trim();
+      if(!query){keyboard.firstElementChild.focus();return;}
+      void runLiveSearch(query,true);
+    });
+  }else{
   searchInput.addEventListener('input', () => {
     searchRequest?.abort();
     searchResults = [];
@@ -1008,6 +1061,8 @@ let currentEpisode = 1;
     const first = shelves.querySelector('button');
     if (first && searchForm.contains(document.activeElement)) first.focus();
   });
+
+  }
   for (const button of document.querySelectorAll('[data-tv-view]')) {
     button.addEventListener('click', () => setView(button.dataset.tvView));
   }

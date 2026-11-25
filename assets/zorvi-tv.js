@@ -821,7 +821,11 @@ let currentEpisode = 1;
     audioSelect.value = languageSelect.value;
     regionSelect.value = primaryRegion[languageSelect.value] || 'US';
   });
-  $('tvLanguageSettings').addEventListener('click', () => openLanguageSettings(false));
+  // The visible account icon switches viewing profiles, not language.
+  window.zorviTvOpenLanguageSetup=()=>{if(!window.ZorviTVPairing?.isLocked()&&!overlay)openLanguageSettings(false)};
+  $('tvProfileButton').addEventListener('click',()=>{
+    location.assign('/viewing-profiles?return='+encodeURIComponent(location.pathname+location.search+location.hash));
+  });
   localeForm.addEventListener('submit', event => {
     event.preventDefault();
     preferences = { language: languageSelect.value, audio: audioSelect.value, region: regionSelect.value };
@@ -834,7 +838,7 @@ let currentEpisode = 1;
     }
     searchStatus = '';
     modal.hidden = true;
-    $('tvLanguageSettings').focus({preventScroll:true});
+    $('tvProfileButton').focus({preventScroll:true});
     void loadCatalog();
   });
   async function loadExpandedHome(revision) {
@@ -1009,13 +1013,15 @@ let currentEpisode = 1;
   }
 
   function closeView() {
+    const notice=announcementClose();
+    if(notice&&document.activeElement===notice){notice.click();return true;}
     if (window.ZorviTVPairing?.isLocked()) { window.ZorviTVPairing.focus(); return true; }
     if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); return true; }
     if (!modal.hidden) {
       // Back cancels Language & Region (unsaved). On first run a choice is required, so keep it open.
       if (preferences) {
         modal.hidden = true;
-        $('tvLanguageSettings').focus({ preventScroll: true });
+        $('tvProfileButton').focus({ preventScroll: true });
       } else if (!modal.contains(document.activeElement)) {
         languageSelect.focus({ preventScroll: true });
       }
@@ -1759,15 +1765,51 @@ let currentEpisode = 1;
     return null;
   }
 
+  // Announcements are outside the browsing shell. Include an explicit remote
+  // path without letting focus escape pairing, language setup or playback.
+  let announcementReturn=null;
+  function announcementClose(){
+    if(overlay||!modal.hidden||window.ZorviTVPairing?.isLocked())return null;
+    const button=document.querySelector('#zorvi-announcement:not([hidden]):not(.zann-fading) .zann-close');
+    return button&&button.getClientRects().length&&getComputedStyle(button).visibility==='visible'?button:null;
+  }
+  function announcementReturnTarget(){
+    const target=announcementReturn;announcementReturn=null;
+    return target?.isConnected&&target.getClientRects().length&&!target.closest('[hidden],[inert]')?target:document.querySelector('[data-tv-view="home"]');
+  }
+  document.addEventListener('focusin',event=>{
+    if(event.target.matches?.('#zorvi-announcement .zann-close'))return;
+    if(tvShell.contains(event.target))announcementReturn=event.target;
+  });
+  // Restore the previous content control if a notice is dismissed or expires.
+  const announcementObserver=new MutationObserver(()=>{
+    const active=document.activeElement;
+    if(announcementReturn&&(!announcementClose())&&(active?.matches?.('#zorvi-announcement .zann-close')||active===document.body)&&!overlay&&modal.hidden&&!window.ZorviTVPairing?.isLocked()){
+      announcementReturnTarget()?.focus({preventScroll:true});
+    }
+  });
+  function observeAnnouncement(){
+    const banner=document.getElementById('zorvi-announcement');
+    if(banner){announcementObserver.observe(banner,{attributes:true,attributeFilter:['hidden','class','aria-hidden']});return;}
+    const watcher=new MutationObserver(()=>{const found=document.getElementById('zorvi-announcement');if(found){watcher.disconnect();announcementObserver.observe(found,{attributes:true,attributeFilter:['hidden','class','aria-hidden']})}});
+    watcher.observe(document.body,{childList:true});
+  }
+  observeAnnouncement();
   function directionTarget(key) {
     const focused = document.activeElement;
+    const notice=announcementClose();
+    if(notice&&focused===notice)return announcementReturnTarget();
     const menu = overlay?.querySelector('#zpv-source-menu');
     const scope = menu && !menu.hidden ? menu : overlay || document.querySelector('.tv-shell');
     const options = [...scope.querySelectorAll('button:not(:disabled),a[href],input:not([type=hidden]):not(:disabled)')]
       .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
         (!document.fullscreenElement || document.fullscreenElement.contains(node)));
     if (!options.includes(focused)) return options[0] || null;
-    if (!overlay) return browseDirection(focused, key, options);
+    if (!overlay) {
+      const next=browseDirection(focused,key,options);
+      if(notice&&((key==='ArrowUp'&&focused.closest('.tv-header'))||(key==='ArrowDown'&&!next))){announcementReturn=focused;return notice;}
+      return next;
+    }
     if (menu && !menu.hidden) {
       const list = options.filter(node => node.matches('button:not(:disabled)'));
       const i = list.indexOf(focused);

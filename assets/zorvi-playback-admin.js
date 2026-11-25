@@ -51,6 +51,14 @@
           body.append(tr);
         }
       }
+      if(location.hostname==='zorvi.onrender.com'){
+        let panel=$('nativePlaybackIssues');
+        if(!panel){panel=document.createElement('section');panel.id='nativePlaybackIssues';panel.className='panel top-content';$('playbackPage').append(panel);}
+        panel.replaceChildren();const h=document.createElement('h2');h.textContent='Native playback issues';panel.append(h);
+        const items=Array.isArray(data.native_issues)?data.native_issues:[];
+        if(!items.length){const p=document.createElement('p');p.textContent='No reported native playback failures in this period. This does not establish playback availability.';panel.append(p);}
+        for(const item of items){const p=document.createElement('p');p.className='metric-row';p.textContent=(item.media_type==='tv'?'Series':'Movie')+' #'+item.media_id+(item.media_type==='tv'?' · S'+item.season+' E'+item.episode:'')+' · '+item.failures+' failed attempts / '+item.starts+' observed starts. Check the authorized media file or manifest.';panel.append(p);}
+      }
       set('playbackUpdated',`Updated ${new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(data.as_of))} · ${days} days`);
     } catch (error) {
       set('playbackUpdated',`Unable to load playback diagnostics: ${error.message}`);

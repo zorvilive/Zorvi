@@ -37,12 +37,14 @@
     let url;
     try{url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href)}catch{return rawFetch(input,init)}
     if(url.origin!==location.origin)return rawFetch(input,init);
-    if(/^\/api\/(watchlist(?:\/|$)|progress(?:\/|$)|discovery\/feedback(?:\/|$))/.test(url.pathname)){
+    if(/^\/api\/(watchlist(?:\/|$)|progress(?:\/|$)|discovery\/feedback(?:\/|$)|profile\/settings$)/.test(url.pathname)){
       if(!await ready||redirecting)throw Error('Choose a viewing profile first');
       if(selected){
         const headers=new Headers(init?.headers||(input instanceof Request?input.headers:undefined));
         headers.set('X-Zorvi-Viewing-Profile',selected.id);
-        return rawFetch(input,{...init,headers});
+        const response=await rawFetch(input,{...init,headers});
+        if(response.status===403&&selected.id!=='main'){clear();if(shouldChoose)redirect();}
+        return response;
       }
     }
     const response=await rawFetch(input,init);
@@ -56,8 +58,17 @@
     if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
       window.ZorviTVPairing.onUnlock(()=>{ready=verify(true)});
     }
+    const avatarScript=document.createElement('script');avatarScript.src='/assets/zorvi-avatar-catalog.js?v=1';
     const update=()=>{
-      if(!selected)return;
+      if(!selected){for(const el of document.querySelectorAll('[data-zvp-icon]')){el.textContent='Z';delete el.dataset.zvpIcon;el.style.removeProperty('background');}for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}
+      const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(selected.avatar);
+      if(choice){
+        for(const el of document.querySelectorAll('#openAccount>span,#tvLanguageSettings>span,.profile-hero>.avatar')){
+          if(el.dataset.zvpIcon===choice.value&&el.querySelector('svg'))continue;
+          el.dataset.zvpIcon=choice.value;el.innerHTML=catalog.svg(choice.value);el.style.background='linear-gradient(145deg,'+catalog.colors[choice.color].join(',')+')';
+          const svg=el.querySelector('svg');if(svg){svg.style.width='82%';svg.style.height='82%';svg.style.display='block';svg.style.margin='auto';}
+        }
+      }
       for(const link of document.querySelectorAll('[data-viewing-profile-switch]')){
         link.hidden=false;link.style.removeProperty('display');link.href=chooser();
       }
@@ -66,6 +77,8 @@
         const link=document.createElement('a');link.href=chooser();link.textContent='Switch profile';link.dataset.viewingProfileSwitch='';mobile.append(link);
       }
     };
+    avatarScript.onload=update;document.head.append(avatarScript);
+    document.addEventListener('zorvi:account',update);
     void ready.then(update);
     if(shouldChoose){
       const observer=new MutationObserver(update);observer.observe(document.body,{childList:true,subtree:true});

@@ -3,7 +3,7 @@
 if(window.ZorviProfilePictures||!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
 window.ZorviProfilePictures=true;
 const key='zorvi:viewing-profile:v1';
-const directSelector='#openAccount,#tvLanguageSettings,.profile-hero>.avatar';
+const directSelector='#openAccount,#tvProfileButton,.profile-hero>.avatar';
 const navSelector='.zorvi-mobile-dock a[href="/profile"],.zwlt-mobile-nav a[href="/profile"],.zwlt-user[href="/profile"],[data-zvp-nav]';
 const original=new WeakMap(),navFrames=new Map(),activeFrames=new Set(),failed=new Set();
 let verified=null,generation=0,queued=false,checking=null;
@@ -72,7 +72,7 @@ async function verify(){
  finally{if(revision===generation)checking=null}
 }
 function boot(){
- const css=document.createElement('link');css.rel='stylesheet';css.href='/assets/zorvi-profile-picture.css?v=1';document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/assets/zorvi-profile-picture.css?v=2';document.head.append(css);
  const catalog=document.createElement('script');catalog.src='/assets/zorvi-avatar-catalog.js?v=photos-20261125';catalog.onload=schedule;
  if(!window.ZorviAvatarCatalog)document.head.append(catalog);
  const observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true});

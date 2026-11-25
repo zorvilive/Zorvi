@@ -32,7 +32,7 @@ function validateRows(input) {
   for (const row of defaultRows()) if (!seen.has(row.id)) rows.push({...row,position:rows.length});
   return rows;
 }
-module.exports = ({app,query,requireUser,asyncHandler,isAdmin}) => {
+module.exports = ({app,query,requireUser,asyncHandler,isAdmin,requireViewingUser=requireUser,scopedQuery=(_req,sql,values)=>query(sql,values)}) => {
   if (!app || !query || !requireUser || !asyncHandler || !isAdmin) throw new Error('Discovery requires the existing Zorvi account and admin services');
   const noStore=(_req,res,next)=>{res.set('Cache-Control','no-store');next();};
   const requireAdmin=async(req,res,next)=>{try{if(!await isAdmin(req.user))return res.status(403).json({error:'Admin access required'});next();}catch(err){next(err)}};
@@ -53,24 +53,24 @@ module.exports = ({app,query,requireUser,asyncHandler,isAdmin}) => {
       updated_at BIGINT NOT NULL
     )`);
   }
-  app.get('/api/discovery/feedback',noStore,requireUser,asyncHandler(async(req,res)=>{
-    const result=await query('SELECT media_id FROM zorvi_discovery_feedback WHERE user_id=$1 ORDER BY created_at DESC LIMIT 500',[req.user.id]);
+  app.get('/api/discovery/feedback',noStore,requireViewingUser,asyncHandler(async(req,res)=>{
+    const result=await scopedQuery(req,'SELECT media_id FROM zorvi_discovery_feedback WHERE user_id=$1 ORDER BY created_at DESC LIMIT 500',[req.user.id]);
     res.json({not_interested:result.rows.map(row=>row.media_id)});
   }));
-  app.put('/api/discovery/feedback',noStore,requireUser,asyncHandler(async(req,res)=>{
+  app.put('/api/discovery/feedback',noStore,requireViewingUser,asyncHandler(async(req,res)=>{
     const id=req.body?.media_id;
     if(!safeId(id))return res.status(400).json({error:'Invalid title'});
-    await query(`INSERT INTO zorvi_discovery_feedback(user_id,media_id,created_at) VALUES($1,$2,$3)
+    await scopedQuery(req,`INSERT INTO zorvi_discovery_feedback(user_id,media_id,created_at) VALUES($1,$2,$3)
       ON CONFLICT(user_id,media_id) DO UPDATE SET created_at=EXCLUDED.created_at`,[req.user.id,id,Date.now()]);
     res.json({media_id:id,not_interested:true});
   }));
-  app.delete('/api/discovery/feedback/:id',noStore,requireUser,asyncHandler(async(req,res)=>{
+  app.delete('/api/discovery/feedback/:id',noStore,requireViewingUser,asyncHandler(async(req,res)=>{
     if(!safeId(req.params.id))return res.status(400).json({error:'Invalid title'});
-    await query('DELETE FROM zorvi_discovery_feedback WHERE user_id=$1 AND media_id=$2',[req.user.id,req.params.id]);
+    await scopedQuery(req,'DELETE FROM zorvi_discovery_feedback WHERE user_id=$1 AND media_id=$2',[req.user.id,req.params.id]);
     res.json({media_id:req.params.id,not_interested:false});
   }));
-  app.delete('/api/discovery/feedback',noStore,requireUser,asyncHandler(async(req,res)=>{
-    await query('DELETE FROM zorvi_discovery_feedback WHERE user_id=$1',[req.user.id]);
+  app.delete('/api/discovery/feedback',noStore,requireViewingUser,asyncHandler(async(req,res)=>{
+    await scopedQuery(req,'DELETE FROM zorvi_discovery_feedback WHERE user_id=$1',[req.user.id]);
     res.json({cleared:true});
   }));
   app.get('/api/admin/homepage',noStore,requireUser,requireAdmin,asyncHandler(async(req,res)=>{

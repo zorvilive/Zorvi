@@ -42,6 +42,7 @@
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
   const AUTO_PLAYBACK_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const WEBSITE_RELIABILITY=!tvPlayback&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let healthScores={};
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
   // Auth is checked against the existing first-party session endpoint, not localStorage.
@@ -263,7 +264,7 @@
       const globalEvidence = Math.min(5, Number(g.success) || 0) - Math.min(5, Number(g.failure) || 0);
       const score = (cooling ? -1000 : 0) + (verified ? 100 : 0) +
         (!cooling && source.provider === preferredProvider ? 10 : 0) + globalEvidence +
-        (AUTO_PLAYBACK_PREVIEW ? Math.max(-20,Math.min(20,Number(healthScores[source.provider])||0)) : 0) - index / 100;
+        ((AUTO_PLAYBACK_PREVIEW||WEBSITE_RELIABILITY) ? Math.max(-20,Math.min(20,Number(healthScores[source.provider])||0)) : 0) - index / 100;
       return { source, score };
     });
     return scored.sort((a, b) => b.score - a.score).map(item => item.source);
@@ -628,7 +629,7 @@
       season:String(match[1]==='tv'?selectedSeason:0),
       episode:String(match[1]==='tv'?selectedEpisode:0)
     });
-    if(AUTO_PLAYBACK_PREVIEW)params.set('device',tvPlayback?'fire_tv':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'mobile':'web');
+    if(AUTO_PLAYBACK_PREVIEW||WEBSITE_RELIABILITY)params.set('device',tvPlayback?'fire_tv':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'mobile':'web');
     try{
       const response=await fetch('/api/player/source-policy?'+params,{
         credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)
@@ -638,7 +639,7 @@
       if(ticket!==sourcePolicyTicket||mediaId!==selected||
          season!==selectedSeason||episode!==selectedEpisode)return;
       blockedProviders=new Set(Array.isArray(data.blocked)?data.blocked.filter(p=>typeof p==='string'):[]);
-      if(AUTO_PLAYBACK_PREVIEW&&data.reliability&&typeof data.reliability==='object')healthScores=data.reliability;
+      if((AUTO_PLAYBACK_PREVIEW||WEBSITE_RELIABILITY)&&data.reliability&&typeof data.reliability==='object')healthScores=data.reliability;
       staffDefaultProvider=typeof data.default_provider==='string' &&
         !blockedProviders.has(data.default_provider) ? data.default_provider : null;
     }catch(_){/* A diagnostics endpoint outage must never blank a player's source menu. */}
@@ -1044,7 +1045,7 @@
     // Historical reliability scores can otherwise promote other providers above
     // the site's default. A fresh viewer should get CineSrc first whenever
     // it is accessible and has not been reported failing for this title.
-    if (CINESRC_PRIMARY && !explicit && preferred && !recentlyFailed(preferred)) {
+    if (CINESRC_PRIMARY && !explicit && preferred && !recentlyFailed(preferred) && (!WEBSITE_RELIABILITY||Number(healthScores[preferred.provider]||0)>-10||!accessible.some(item=>!recentlyFailed(item)&&Number(healthScores[item.provider]||0)>=5))) {
       return preferred;
     }
     return smartSourceOrder(accessible, effectivePreference)[0];
@@ -1196,7 +1197,7 @@
     const newEpisode = episodeNumber(nextEpisode);
     const sameEpisode = newSeason === season && newEpisode === episode;
     if (sameEpisode && currentSource) return;
-    if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&typeof window.zorviCheckTitleAvailability==='function'){
+    if(WEBSITE_RELIABILITY&&typeof window.zorviCheckTitleAvailability==='function'){
       const ticket=++availabilityEpisodeTicket,opening=overlay,requested=mediaId;
       const availability=await window.zorviCheckTitleAvailability(requested,newSeason,newEpisode);
       if(ticket!==availabilityEpisodeTicket||overlay!==opening||mediaId!==requested||!overlay)return;
@@ -1296,7 +1297,7 @@
     if (overlay) return;
     const requested=getCurrentId();
     if(!requested)return;
-    if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback&&typeof window.zorviCheckTitleAvailability==='function'){
+    if(WEBSITE_RELIABILITY&&typeof window.zorviCheckTitleAvailability==='function'){
       const ticket=++availabilityOpenTicket;
       const requestedSeason=requested.startsWith('tv-')&&typeof currentSeason!=='undefined'?episodeNumber(currentSeason):0;
       const requestedEpisode=requested.startsWith('tv-')&&typeof currentEpisode!=='undefined'?episodeNumber(currentEpisode):0;

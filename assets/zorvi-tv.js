@@ -76,7 +76,10 @@ let currentEpisode = 1;
   const background = $('heroBackdrop');
   const tvShell = document.querySelector('.tv-shell');
   const listToggle = $('tvMyListToggle');
-  const myListKey = 'zorvi:tv:my-list-v1';
+  const viewingProfile=location.hostname.toLowerCase()==='zorvi.onrender.com'?window.ZorviViewingProfile:null;
+  const separateProfile=Boolean(viewingProfile&&viewingProfile.id!=='main');
+  const profileSuffix=separateProfile?':profile:'+viewingProfile.id:'';
+  const myListKey = 'zorvi:tv:my-list-v1'+profileSuffix;
   const genreNames = { 28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime',
     99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy', 36: 'History', 27: 'Horror',
     10402: 'Music', 9648: 'Mystery', 10749: 'Romance', 878: 'Sci-Fi', 10770: 'TV Movie', 53: 'Thriller',
@@ -110,7 +113,7 @@ let currentEpisode = 1;
     languageSeries: [], hindiCinema: [], anime: [], justReleased: [], curated: [] };
   let catalogRevision = 0;
   const preferencesKey = 'zorvi:tv:preferences-v1';
-  const recentKey = 'zorvi:tv:recent-v1';
+  const recentKey = 'zorvi:tv:recent-v1'+profileSuffix;
   const modal = $('tvLanguageDialog');
   const localeForm = $('tvPreferencesForm');
   const languageSelect = $('tvUiLanguage');
@@ -515,8 +518,31 @@ let currentEpisode = 1;
   function inMyList(item) {
     return Boolean(item) && myList.some(other => titleKey(other) === titleKey(item));
   }
-  listToggle.addEventListener('click', () => {
-    if (!selected) return;
+  let profileListBusy=false;
+  async function refreshViewingList(){
+    if(!separateProfile||profileListBusy)return;
+    try{
+      const data=await api('/api/watchlist',AbortSignal.timeout(8000));
+      if(profileListBusy)return;
+      const art=(url,kind)=>typeof url==='string'&&/^https:\/\/image\.tmdb\.org\/t\/p\/[\w]+\/[\w.-]+$/.test(url)?url.slice(url.lastIndexOf('/')):'';
+      myList=(data.results||[]).map(row=>{const id=/^(movie|tv)-([1-9]\d{0,9})$/.exec(row.id||'');return id?{type:id[1],id:Number(id[2]),name:row.title,poster:art(row.image),backdrop:art(row.backdrop),year:row.year,overview:row.description}:null}).filter(validEntry).slice(0,60);
+      try{localStorage.setItem(myListKey,JSON.stringify(myList))}catch{}
+      syncHeroActions();if(view==='mylist')renderView();
+    }catch{}
+  }
+  listToggle.addEventListener('click', async () => {
+    if (!selected||profileListBusy) return;
+    if(separateProfile){
+      const item=selected,key=titleKey(item),exists=inMyList(item);profileListBusy=true;listToggle.disabled=true;
+      try{
+        const response=await fetch('/api/watchlist'+(exists?'/'+encodeURIComponent(key):''),{method:exists?'DELETE':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},...(exists?{}:{body:JSON.stringify({id:key})}),signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw Error('Could not update watchlist');
+        if(exists)myList=myList.filter(other=>titleKey(other)!==key);else myList=[item,...myList].slice(0,60);
+        try{localStorage.setItem(myListKey,JSON.stringify(myList))}catch{}
+        syncHeroActions();if(view==='mylist')renderView();
+      }catch(err){console.warn('Profile watchlist:',err.message)}finally{profileListBusy=false;listToggle.disabled=false;}
+      return;
+    }
     const key = titleKey(selected);
     if (inMyList(selected)) myList = myList.filter(other => titleKey(other) !== key);
     else {
@@ -1850,6 +1876,7 @@ let currentEpisode = 1;
   window.ZorviTVMainReady = true;
   restoreMyList();
   restoreRecent();
+  if(separateProfile)void refreshViewingList();
   if (!window.ZorviTVPairing?.isLocked()) void refreshAccountRecent();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !window.ZorviTVPairing?.isLocked()) void refreshAccountRecent(); });
   renderView();

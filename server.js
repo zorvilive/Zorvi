@@ -118,20 +118,51 @@ if (!process.env.DATABASE_URL) {
 
   // Best-effort per-process rate limiting; use external WAF for public scale.
   const limits = new Map();
+  let lastLimitSweep=0;
   function limit(prefix, allowed, windowMs) {
     return (req, res, next) => {
       const now = Date.now();
-      if (limits.size > 4000) limits.clear();
+      if(now-lastLimitSweep>60000){
+        lastLimitSweep=now;
+        for(const [key,value] of limits)if(value.expires<=now)limits.delete(key);
+      }
       const key = `${prefix}:${req.ip}`;
       let entry = limits.get(key);
-      if (!entry || entry.expires < now) entry = { count: 0, expires: now + windowMs };
+      if (!entry || entry.expires <= now) {
+        if(!entry&&limits.size>=12000){res.set('Retry-After','30');return res.status(429).json({error:'Too many requests. Try again shortly.'});}
+        entry = { count: 0, expires: now + windowMs };
+      }
       entry.count++;
       limits.set(key, entry);
-      if (entry.count > allowed) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+      if (entry.count > allowed) {res.set('Retry-After',String(Math.max(1,Math.ceil((entry.expires-now)/1000))));return res.status(429).json({ error: 'Too many requests. Try again later.' });}
       next();
     };
   }
+  // Low-cardinality counters; no raw paths, bodies, IPs or account identifiers.
+  const ops={started:Date.now(),requests:0,errors:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
+  app.use('/api',(req,res,next)=>{
+    const start=performance.now(),section=req.path.split('/')[1]||'other';
+    const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health'].includes(section)?section:'other';
+    ops.active++;ops.peak=Math.max(ops.peak,ops.active);let done=false;
+    const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
+      const ms=performance.now()-start,code=res.statusCode;
+      const counts=ops.groups[group]||=( {requests:0,errors:0,slow:0} );
+      counts.requests++;if(code>=500){ops.errors++;counts.errors++;}
+      if(ms>=1500){ops.slow++;counts.slow++;}
+      if(code===429)ops.limited++;
+    };
+    res.once('finish',finish);res.once('close',finish);next();
+  });
   app.use('/api', limit('api', 180, 60000));
+  // Cap expensive concurrent public catalog requests, not account or progress writes.
+  let catalogInFlight=0;
+  app.use('/api',(req,res,next)=>{
+    if(req.method!=='GET'||!/^\/(?:search|browse|collections|media|trending|popular|top-rated|upcoming|tv\/catalog)(?:\/|$)/.test(req.path))return next();
+    if(catalogInFlight>=48){ops.overload++;res.set('Retry-After','3');return res.status(503).json({error:'Zorvi is busy. Please retry shortly.'});}
+    catalogInFlight++;let done=false;
+    const release=()=>{if(!done){done=true;catalogInFlight--;}};
+    res.once('finish',release);res.once('close',release);next();
+  });
   stripeTips.mountCheckout(app, { publicOrigin, limit });
   const authLimit = limit('auth', 8, 15 * 60000);
 
@@ -441,7 +472,7 @@ if (!process.env.DATABASE_URL) {
     res.json({ language, region, ...result });
   }));
   app.get('/api/search', asyncHandler(async (req, res) => {
-    const search = String(req.query.q || '').trim();
+    const search = String(req.query.q || '').normalize('NFC').trim().replace(/\s+/gu,' ');
     if (!search || search.length > 100) return res.status(400).json({ error: 'Enter 1–100 characters' });
     res.json(await tmdb('/search/multi', { query: search, include_adult: 'false' }));
   }));
@@ -656,7 +687,7 @@ if (!process.env.DATABASE_URL) {
         FROM zorvi_watch_progress
         WHERE user_id=$1 AND completed=0 AND continue_hidden=FALSE
           AND position_seconds>=5 AND duration_seconds>0 AND position_seconds/duration_seconds<0.93
-        ORDER BY media_type,media_id,last_watched_at DESC
+        ORDER BY media_type,media_id,last_watched_at DESC,season_number DESC,episode_number DESC
       ) latest ORDER BY last_watched_at DESC LIMIT 60`, [req.user.id]);
     res.json({ results: rows.map(readProgress) });
   }));
@@ -772,6 +803,16 @@ if (!process.env.DATABASE_URL) {
   });
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
+  const maintenanceState={last_run:null,indexes_ready:false,last_error:false};
+  app.get('/api/admin/backend-health',requireUser,asyncHandler(async(req,res)=>{
+    if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
+    res.json({as_of:Date.now(),uptime_seconds:Math.floor((Date.now()-ops.started)/1000),
+      requests:ops.requests,errors:ops.errors,slow_requests:ops.slow,rate_limited:ops.limited,
+      overload_rejections:ops.overload,active_requests:ops.active,peak_requests:ops.peak,
+      route_groups:ops.groups,metadata_cache:metadataCache.snapshot(),
+      database_pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},
+      memory_mb:Math.round(process.memoryUsage().rss/1048576),maintenance:maintenanceState});
+  }));
   const staffCenter = require('./zorvi-staff-routes')({
     app, query, transaction, requireUser, userFromRequest,
     ensureGuest:guestPresence.ensureGuest, guestReportLimiter:limit('staff-reports',12,3600000),
@@ -861,6 +902,25 @@ if (!process.env.DATABASE_URL) {
     res.status(500).json({ error: 'Request could not be completed' });
   });
 
+  async function backendMaintenance(){
+    if(maintenanceState.running)return;
+    maintenanceState.running=true;
+    try{
+      if(!maintenanceState.indexes_ready){
+        for(const sql of [
+          'CREATE INDEX CONCURRENTLY IF NOT EXISTS zorvi_progress_resume_lookup ON zorvi_watch_progress(user_id,media_type,media_id,last_watched_at DESC) WHERE completed=0 AND continue_hidden=FALSE',
+          'CREATE INDEX CONCURRENTLY IF NOT EXISTS zorvi_viewing_progress_resume_lookup ON zorvi_viewing_progress(user_id,media_type,media_id,last_watched_at DESC) WHERE completed=0 AND continue_hidden=FALSE',
+          'CREATE INDEX CONCURRENTLY IF NOT EXISTS zorvi_playback_member_attempt_lookup ON zorvi_playback_events(user_id,attempt_id,event)',
+          'CREATE INDEX CONCURRENTLY IF NOT EXISTS zorvi_playback_guest_attempt_lookup ON zorvi_playback_events(guest_id,attempt_id,event)'
+        ])await query(sql);
+        maintenanceState.indexes_ready=true;
+      }
+      await query('DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM sessions WHERE expires_at<=$1 LIMIT 500)',[Date.now()]);
+      await query('DELETE FROM zorvi_playback_events WHERE id IN (SELECT id FROM zorvi_playback_events WHERE at_ms<$1 LIMIT 1000)',[Date.now()-30*86400000]);
+      maintenanceState.last_run=Date.now();maintenanceState.last_error=false;
+    }catch(err){maintenanceState.last_error=true;console.warn('Backend maintenance:',err.message);}
+    finally{maintenanceState.running=false;}
+  }
   (async () => {
     if (production && !publicOrigin.startsWith('https://')) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
@@ -879,6 +939,8 @@ if (!process.env.DATABASE_URL) {
     await viewingProfiles.initialize();
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
+      setTimeout(()=>void backendMaintenance(),30000).unref();
+      setInterval(()=>void backendMaintenance(),15*60000).unref();
     });
   })().catch(err => { console.error('Zorvi could not start:', err.message); process.exitCode = 1; pool.end().catch(() => {}); });
 }

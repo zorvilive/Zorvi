@@ -41,6 +41,8 @@
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
+  const AUTO_PLAYBACK_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  let healthScores={};
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
   // Auth is checked against the existing first-party session endpoint, not localStorage.
   let premiumSignedIn = false;
@@ -260,7 +262,8 @@
       const g = global[source.provider] || {};
       const globalEvidence = Math.min(5, Number(g.success) || 0) - Math.min(5, Number(g.failure) || 0);
       const score = (cooling ? -1000 : 0) + (verified ? 100 : 0) +
-        (!cooling && source.provider === preferredProvider ? 10 : 0) + globalEvidence - index / 100;
+        (!cooling && source.provider === preferredProvider ? 10 : 0) + globalEvidence +
+        (AUTO_PLAYBACK_PREVIEW ? Math.max(-20,Math.min(20,Number(healthScores[source.provider])||0)) : 0) - index / 100;
       return { source, score };
     });
     return scored.sort((a, b) => b.score - a.score).map(item => item.source);
@@ -269,20 +272,21 @@
   function autoRecoverFailedSource(reason) {
     if (!overlay || !currentSource) return;
     const failed = currentSource;
+    if(AUTO_PLAYBACK_PREVIEW && activeAttempt?.failed)return;
     rememberSource(failed, false);
     automaticRecoveryTried.add(failed.provider);
     recordPlaybackFailure(failed, 'provider_error');
     rememberGlobalOutcome(failed, false);
     const options = smartSourceOrder(configuredForCurrent().filter(item =>
-      !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)));
-    if (!options.length) {
+      !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)),AUTO_PLAYBACK_PREVIEW?DEFAULT_WEBSITE_PROVIDER:undefined);
+    if (!options.length || (AUTO_PLAYBACK_PREVIEW && activeAttempt?.confirmed)) {
       showSourceUnavailable();
       return;
     }
     const next = options[0];
     automaticRecoveryTried.add(next.provider);
     telemetry('switch', failed);
-    status(`${reason || 'Source failed.'} Switching to ${next.name || next.provider}…`);
+    status(AUTO_PLAYBACK_PREVIEW?'Preparing playback…':`${reason || 'Source failed.'} Switching to ${next.name || next.provider}…`);
     play(next, false);
   }
   function cancelIframeHelpTimer() {} // Retained for compatibility with older calls.
@@ -388,6 +392,7 @@
     screen.append(strip);
   }
   function scheduleIframeHelp(source, frame) {
+    if(AUTO_PLAYBACK_PREVIEW)return;
     // Visible immediately, no 20-second wait; does not interrupt the iframe.
     showFinderControls(source, frame);
   }
@@ -613,6 +618,7 @@
     const selected=mediaId,selectedSeason=season,selectedEpisode=episode;
     blockedProviders=new Set();
     staffDefaultProvider=null;
+    healthScores={};
     const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(selected||'');
     if(!match)return;
     const params=new URLSearchParams({
@@ -620,6 +626,7 @@
       season:String(match[1]==='tv'?selectedSeason:0),
       episode:String(match[1]==='tv'?selectedEpisode:0)
     });
+    if(AUTO_PLAYBACK_PREVIEW)params.set('device',tvPlayback?'fire_tv':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'mobile':'web');
     try{
       const response=await fetch('/api/player/source-policy?'+params,{
         credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)
@@ -629,6 +636,7 @@
       if(ticket!==sourcePolicyTicket||mediaId!==selected||
          season!==selectedSeason||episode!==selectedEpisode)return;
       blockedProviders=new Set(Array.isArray(data.blocked)?data.blocked.filter(p=>typeof p==='string'):[]);
+      if(AUTO_PLAYBACK_PREVIEW&&data.reliability&&typeof data.reliability==='object')healthScores=data.reliability;
       staffDefaultProvider=typeof data.default_provider==='string' &&
         !blockedProviders.has(data.default_provider) ? data.default_provider : null;
     }catch(_){/* A diagnostics endpoint outage must never blank a player's source menu. */}
@@ -654,13 +662,29 @@
     return tvPlayback?.rank ? result.sort((a, b) => tvPlayback.rank(a) - tvPlayback.rank(b)) : result;
   }
   function status(message) {
-    if (overlay) overlay.querySelector('.zpv-status').textContent = message;
+    if(!overlay)return;
+    if(AUTO_PLAYBACK_PREVIEW){
+      if(/reports playback started|Now playing configured media/i.test(message))message='Playing';
+      else if(/Opening |Switching to|Trying |Retrying |Connecting to|Selecting a server|Loading configured media/i.test(message))message='Preparing playback…';
+      else if(/CineSrc opened/i.test(message))message='Press Play to begin.';
+      else if(/Buffering…/i.test(message))message='Buffering…';
+    }
+    overlay.querySelector('.zpv-status').textContent=message;
   }
   // Iframes cannot be inspected for a provider's on-screen errors because of
   // cross-origin browser isolation. Only call this after an explicit provider
   // error or when the viewer confirms the movie is not playing.
   function showSourceUnavailable() {
     if (!overlay || !currentSource) return;
+    if(AUTO_PLAYBACK_PREVIEW){
+      stopMedia();const screen=overlay.querySelector('.zpv-screen');screen.replaceChildren();
+      const panel=make('section','zpv-unavailable');panel.setAttribute('role','alert');
+      panel.append(make('h2','','Playback interrupted'),make('p','','Please retry or report the problem.'));
+      const actions=make('div','zpv-unavailable-actions');
+      actions.append(button('Try again',()=>{automaticRecoveryTried=new Set();retryCurrentSource()}));
+      if(!tvPlayback)actions.append(button('Report problem',reportPlaybackIssue));
+      panel.append(actions);screen.append(panel);status('Playback unavailable');return;
+    }
     if (sourceFinderActive) { sourceFinderNext('Provider reported playback failure.'); return; }
     const failedSource = currentSource;
     const name = failedSource.name || failedSource.provider;
@@ -857,10 +881,10 @@
         if (currentSource === source && frame.isConnected &&
             frame.src === frameUrl) {
           telemetry('embed_loaded', source); // Load is NOT successful playback.
-          status(tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
+          status(AUTO_PLAYBACK_PREVIEW?(activeAttempt?.confirmed?'Playing':'Ready when playback begins'):tvPlayback ? `Connecting to ${name}.` : `${name} selected. Use the player controls to start.`);
         }
       }, { once: true });
-      status(`Opening ${name}…`);
+      status(AUTO_PLAYBACK_PREVIEW?'Preparing playback…':`Opening ${name}…`);
       scheduleSourceCheck(source, frame);
       scheduleIframeHelp(source, frame);
       return;
@@ -994,6 +1018,7 @@
     // If unavailable on this device or recently reported failing, fall back safely.
     const staffChoice=accessible.find(item=>item.provider===staffDefaultProvider);
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
+    if(AUTO_PLAYBACK_PREVIEW)return smartSourceOrder(accessible,preferredProvider||DEFAULT_WEBSITE_PROVIDER)[0];
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
       ? (tvPreference || 'cinesrc')
@@ -1020,8 +1045,8 @@
       return;
     }
     renderServers();
-    prompt('Choose a streaming server', 'No stream is configured for this title.');
-    status('Waiting for source');
+    prompt(AUTO_PLAYBACK_PREVIEW?'Playback unavailable':'Choose a streaming server',AUTO_PLAYBACK_PREVIEW?'Please try again later or report a playback problem.':'No stream is configured for this title.');
+    status(AUTO_PLAYBACK_PREVIEW?'Playback unavailable':'Waiting for source');
   }
 
   function episodeNumber(value) {
@@ -1267,6 +1292,7 @@
     document.body.classList.add('modal-open');
 
     overlay = make('div', 'zpv-overlay');
+    if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', `Watch ${mediaTitle}`);
@@ -1303,10 +1329,10 @@
     const screen = make('div', 'zpv-screen');
     const toolbar = make('div', 'zpv-controls');
     const state = make('div', 'zpv-state');
-    state.append(make('i', 'zpv-dot'), make('span', 'zpv-status', 'Selecting a server…'));
+    state.append(make('i', 'zpv-dot'), make('span', 'zpv-status', AUTO_PLAYBACK_PREVIEW?'Preparing playback…':'Selecting a server…'));
     const actions = make('div', 'zpv-right zpv-actions');
     const sourceAnchor = make('div', 'zpv-menu-anchor');
-    const sourceButton = button('⇄ Change Source', () => toggleSourceMenu());
+    const sourceButton = button(AUTO_PLAYBACK_PREVIEW?'Playback options':'⇄ Change Source', () => toggleSourceMenu());
     sourceButton.id = 'zpv-change';
     sourceButton.setAttribute('aria-expanded', 'false');
     sourceButton.setAttribute('aria-controls', 'zpv-source-menu');
@@ -1317,8 +1343,10 @@
     const findSourceButton = button('Find working source for me', startSourceFinder);
     findSourceButton.id = 'zpv-find-source';
     if (tvPlayback) findSourceButton.hidden = configuredForCurrent().length < 2;
+    if(AUTO_PLAYBACK_PREVIEW){sourceAnchor.hidden=true;findSourceButton.hidden=true;}
     actions.append(sourceAnchor);
     if(!tvPlayback)actions.append(button('Report problem',reportPlaybackIssue));
+    if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback)actions.append(button('Playback help',()=>{sourceAnchor.hidden=!sourceAnchor.hidden;if(!sourceAnchor.hidden)sourceButton.focus();else toggleSourceMenu(false)}));
     actions.append(findSourceButton,
       button('↻ Retry', retryCurrentSource),
       button('▣ Fullscreen', () => screen.requestFullscreen?.().catch(() => status('Use the fullscreen control inside the player.'))),
@@ -1437,6 +1465,7 @@
     if (currentSource.provider === 'vidcore') {
       if (event.data.type === 'vidcore:play') status('VidCore reports playback started.');
       if (event.data.type === 'vidcore:ended') onEpisodeCompleted(currentSource);
+      if(AUTO_PLAYBACK_PREVIEW&&event.data.type==='vidcore:error')autoRecoverFailedSource('Playback error.');
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');

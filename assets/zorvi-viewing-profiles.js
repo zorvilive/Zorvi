@@ -22,6 +22,7 @@
   try{sessionStorage.setItem(key,JSON.stringify({account,id:p.id,name:p.name,avatar:p.avatar}));location.replace(target);}
   catch{$('vpStatus').textContent='Profile selection requires browser session storage. Please enable it.'}
  }
+ function editPrimary(p){try{sessionStorage.setItem(key,JSON.stringify({account,id:p.id,name:p.name,avatar:p.avatar}));location.assign('/profile/settings')}catch{$('vpStatus').textContent='Profile selection requires browser session storage.'}}
  function render(){
   grid.replaceChildren();
   $('vpTitle').textContent=manage?'Manage profiles':"Who's watching?";
@@ -33,7 +34,7 @@
    card.append(art,node('span','vp-labelname',p.name));
    if(p.primary)card.append(node('small','','Main profile'));
    card.setAttribute('aria-label',(manage?'Manage ':'Watch as ')+p.name);
-   card.addEventListener('click',()=>manage?(p.primary?location.assign('/profile/settings'):openEditor(p)):choose(p));
+   card.addEventListener('click',()=>manage?(p.primary?editPrimary(p):openEditor(p)):choose(p));
    grid.append(card);
   }
   if(profiles.length<5){const add=node('button','vp-card vp-add');add.type='button';add.append(tile('plus'),node('span','vp-labelname','Add profile'));add.addEventListener('click',()=>openEditor(null));grid.append(add)}

@@ -360,6 +360,7 @@ if (!process.env.DATABASE_URL) {
     if(!metadataPreviewEnabled())return load();
     return metadataCache.get(metadataKey(endpoint,url.searchParams),load,metadataPolicy(endpoint));
   }
+  require('./zorvi-photo-avatars')(app,tmdb,limit);
   app.get('/api/health', asyncHandler(async (req, res) => {
     await query('SELECT 1');
     res.json({ status: 'online', application: 'Zorvi', database: 'connected', tmdbConfigured: Boolean(apiKey) });

@@ -158,7 +158,28 @@ Object.assign(names,{
  batman:'Batman · DC',spiderman:'Spider-Man · Marvel',vader:'Darth Vader · Star Wars',ironman:'Iron Man · Marvel',shrek:'Shrek · Shrek',elsa:'Elsa · Frozen',stitch:'Stitch · Lilo & Stitch',spongebob:'SpongeBob · SpongeBob SquarePants',bugs:'Bugs Bunny · Looney Tunes'
 });
 const defaults={nova:'violet',luna:'blue',orbit:'mint',ember:'sunset',aurora:'rose',cosmic:'midnight'};
-function parse(value){const [shape,color,...rest]=String(value||'').split(':');if(rest.length||!Object.hasOwn(shapes,shape)||color&&!Object.hasOwn(colors,color))return null;return {shape,color:color||defaults[shape]||'violet',value:shape+':'+(color||defaults[shape]||'violet')}}
-function svg(value){const p=parse(value)||parse('nova');return '<svg viewBox="0 0 100 100" aria-hidden="true">'+shapes[p.shape]+'</svg>'}
-return {colors,shapes,parse,svg,packs,names};
+
+// Only known image-CDN paths are permitted; no arbitrary user-supplied URLs.
+const photoOrigins={tmdb:'https://image.tmdb.org/t/p/w185/',maze:'https://static.tvmaze.com/uploads/images/',mal:'https://cdn.myanimelist.net/images/characters/'};
+function photoUrl(shape){
+ const match=/^img~(tmdb|maze|mal)~([A-Za-z0-9_./-]{1,180})$/.exec(shape);
+ if(!match||match[2].split('/').some(part=>!part||part==='.'||part==='..')||! /\.(jpg|jpeg|png|webp)$/i.test(match[2]))return null;
+ if(match[1]==='tmdb'&&match[2].includes('/'))return null;
+ return photoOrigins[match[1]]+match[2];
+}
+function photoId(source,url){
+ if(!Object.hasOwn(photoOrigins,source)||typeof url!=='string'||!url.startsWith(photoOrigins[source]))return null;
+ const id='img~'+source+'~'+url.slice(photoOrigins[source].length);
+ return photoUrl(id)===url?id:null;
+}
+function parse(value){
+ if(typeof value!=='string'||value.length>240)return null;
+ const [shape,color,...rest]=value.split(':');const image=photoUrl(shape);
+ if(rest.length||(!Object.hasOwn(shapes,shape)&&!image)||color&&!Object.hasOwn(colors,color))return null;
+ const chosen=color||defaults[shape]||'violet';
+ return {shape,color:chosen,value:shape+':'+chosen,image};
+}
+function svg(value){const p=parse(value)||parse('nova');if(p.image)return '<img class="zvp-photo" src="'+p.image+'" alt="" referrerpolicy="no-referrer" decoding="async">';return '<svg viewBox="0 0 100 100" aria-hidden="true">'+shapes[p.shape]+'</svg>'}
+return {colors,shapes,parse,svg,packs,names,photoId,photoUrl};
+
 });

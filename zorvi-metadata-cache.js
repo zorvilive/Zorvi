@@ -5,8 +5,9 @@ const MINUTE=60000;
 function metadataPolicy(endpoint){
   if(/^\/(movie|tv)\/\d+\/watch\/providers$/.test(endpoint))return {ttl:15*MINUTE,stale:0};
   if(/^\/search\/(multi|movie|tv|keyword|person)$/.test(endpoint))return {ttl:5*MINUTE,stale:30*MINUTE};
-  if(/^\/(movie|tv)\/\d+(?:\/season\/\d+)?$/.test(endpoint))return {ttl:30*MINUTE,stale:24*60*MINUTE};
+  if(/^\/(movie|tv)\/\d+(?:\/season\/\d+(?:\/episode\/\d+)?)?$/.test(endpoint))return {ttl:30*MINUTE,stale:24*60*MINUTE};
   if(/^\/(movie|tv)\/\d+\/(similar|recommendations)$/.test(endpoint))return {ttl:30*MINUTE,stale:6*60*MINUTE};
+  if(/^\/(genre\/(movie|tv)\/list|configuration\/languages|configuration\/countries)$/.test(endpoint))return {ttl:24*60*MINUTE,stale:24*60*MINUTE};
   if(/^\/(discover|trending)\//.test(endpoint)||/^\/(movie|tv)\/(popular|top_rated|upcoming|now_playing|airing_today|on_the_air)$/.test(endpoint))return {ttl:5*MINUTE,stale:60*MINUTE};
   return null;
 }

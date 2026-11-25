@@ -170,3 +170,98 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr));
   }
 }
+
+/* Staging live-search layout. Scoped to search only; safe with Founder, Christmas,
+   mobile navigation and all homepage layout presets. The scroll area, not the cards,
+   absorbs height changes when a phone's on-screen keyboard is open. */
+html.z-live-search #searchOverlay:not([hidden]) {
+  position:fixed; inset:auto 0 auto 0; top:var(--z-search-top,0px);
+  height:var(--z-search-height,100dvh); max-height:var(--z-search-height,100dvh);
+  z-index:1050; align-items:center; justify-content:center;
+  padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));
+  overflow:hidden; isolation:isolate;
+}
+html.z-live-search #searchOverlay .search-dialog {
+  width:min(960px,100%); max-width:100%; min-width:0; min-height:0;
+  height:min(820px,100%); max-height:100%; padding:20px; margin:0;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+html.z-live-search #searchOverlay .dialog-top { flex:none; min-width:0; gap:12px; margin-bottom:12px; }
+html.z-live-search #searchOverlay .dialog-top > div { min-width:0; }
+html.z-live-search #searchOverlay .dialog-top h2 { margin:4px 0 0; font-size:clamp(20px,3vw,28px); }
+html.z-live-search #searchOverlay .dialog-top .round-btn { flex:0 0 44px; width:44px; height:44px; }
+html.z-live-search #searchOverlay .search-field {
+  flex:0 0 auto; display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:9px;
+  min-height:54px; padding:6px 7px 6px 12px; width:100%; box-sizing:border-box; align-items:center;
+}
+html.z-live-search #searchOverlay .search-field > svg { width:20px; height:20px; }
+html.z-live-search #searchOverlay .search-field kbd { display:none; }
+html.z-live-search #searchOverlay .search-field input { width:100%; min-width:0; font-size:16px; min-height:40px; padding:0; }
+html.z-live-search #searchOverlay #searchSubmit:not([hidden]) {
+  display:inline-flex; align-items:center; justify-content:center; min-height:40px;
+  padding:0 15px; border-radius:11px; background:#bb94f5; color:#190c28;
+  border:0; font-size:13px; font-weight:750; white-space:nowrap;
+}
+html.z-live-search #searchOverlay #searchSubmit:focus-visible,
+html.z-live-search #searchOverlay .poster-card:focus-visible { outline:2px solid #d8bcff; outline-offset:2px; }
+html.z-live-search #searchOverlay .search-summary {
+  flex:0 0 auto; margin:10px 0; min-height:17px; font-size:12px; line-height:1.4; overflow-wrap:anywhere;
+}
+html.z-live-search #searchOverlay .search-results {
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-auto-rows:max-content;
+  align-content:start; align-items:start; flex:1 1 0; width:100%; min-width:0; min-height:0;
+  height:auto; max-height:none; gap:14px; padding:4px 3px 20px;
+  overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+  scrollbar-width:thin; box-sizing:border-box;
+}
+html.z-live-search #searchOverlay .search-results > .poster-card {
+  display:flex; flex-direction:column; width:100%; min-width:0; max-width:100%;
+  height:auto; min-height:0; max-height:none; align-self:start; margin:0;
+  flex:none; overflow:hidden; transform:none;
+}
+html.z-live-search #searchOverlay .search-results .poster-image {
+  display:block; position:relative; flex:0 0 auto; width:100%; height:auto;
+  min-height:0; max-height:none; aspect-ratio:2/3; overflow:hidden; background:#140f20;
+}
+html.z-live-search #searchOverlay .search-results .poster-image > img {
+  position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%;
+  display:block; object-fit:contain; object-position:center; aspect-ratio:auto; transform:none!important;
+}
+html.z-live-search #searchOverlay .search-results .poster-caption {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:4px; width:100%; min-width:0;
+  height:auto; min-height:94px; padding:9px 10px 10px; align-content:start; box-sizing:border-box;
+}
+html.z-live-search #searchOverlay .search-results .poster-caption > span { min-width:0; }
+html.z-live-search #searchOverlay .search-results .poster-name {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  min-height:2.7em; line-height:1.35; font-size:13px; overflow:hidden; overflow-wrap:anywhere; white-space:normal;
+}
+html.z-live-search #searchOverlay .search-results .poster-sub {
+  display:block; font-size:11px; white-space:normal; line-height:1.3; overflow-wrap:anywhere;
+}
+html.z-live-search #searchOverlay .search-results .poster-rating {
+  display:block; width:fit-content; font-size:11px; margin:0; white-space:nowrap;
+}
+html.z-live-search #searchOverlay .search-results > .empty-state { grid-column:1/-1; }
+@media(max-width:1000px){html.z-live-search #searchOverlay .search-results{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:760px){html.z-live-search #searchOverlay .search-results{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:560px){
+  html.z-live-search #searchOverlay:not([hidden]){padding:0;align-items:stretch;}
+  html.z-live-search #searchOverlay .search-dialog{
+    width:100%;height:100%;max-height:100%;border-radius:0;border:0;
+    padding: max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  html.z-live-search #searchOverlay .dialog-top{margin-bottom:8px;}
+  html.z-live-search #searchOverlay .dialog-top .kicker{display:none;}
+  html.z-live-search #searchOverlay .search-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-inline:2px;}
+  html.z-live-search #searchOverlay .search-results .poster-caption{padding:8px;min-height:90px;}
+  html.z-live-search #searchOverlay #searchSubmit:not([hidden]){padding:0 11px;}
+}
+@media(max-width:280px){html.z-live-search #searchOverlay .search-results{grid-template-columns:minmax(0,1fr);}}
+@media(max-height:440px){
+  html.z-live-search #searchOverlay .search-dialog{padding-block:6px;}
+  html.z-live-search #searchOverlay .dialog-top{margin-bottom:4px;}
+  html.z-live-search #searchOverlay .dialog-top .kicker{display:none;}
+  html.z-live-search #searchOverlay .dialog-top h2{font-size:19px;}
+  html.z-live-search #searchOverlay .search-summary{margin:5px 0;}
+}

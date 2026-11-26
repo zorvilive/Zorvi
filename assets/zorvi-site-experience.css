@@ -194,3 +194,60 @@ html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zs
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=live] body.zwlt-body #zwltGuide .zwlt-category-picker{flex:0 0 auto!important;width:100%!important}
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=live] body.zwlt-body #zwltGuide .zwlt-sports-arrow-row .zwlt-tabs{overflow-x:auto!important;touch-action:pan-x pan-y}
 }
+
+/* Page-specific quality pass: compact headings and native controls on the actual page templates. */
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) .profile-nav a, html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) .logout{border-radius:var(--zs-radius)!important;color:var(--zs-muted)!important;border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) .profile-nav a:is(.active,[aria-current=page],:hover,:focus-visible){background:var(--zs-raised)!important;color:var(--zs-ink)!important;border-color:var(--zs-line)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) .stat{padding:16px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) :is(.stat span,.media-card p,.media-card .action,.settings-form label){color:var(--zs-muted)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) .media-card img{background:var(--zs-surface)!important;border-radius:var(--zs-radius)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=profile] body:not(.zorvi-browse-page) .media-card:hover{transform:none!important;border-color:var(--zs-line)!important}
+html.zsite-style[data-zsite-style=netflix][data-zsite-page=friends] body:not(.zorvi-browse-page) .hero.social-hero{min-height:0!important;padding:18px 0!important;margin:12px 0 18px!important;background:none!important;border:0!important;box-shadow:none!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=friends] body:not(.zorvi-browse-page) .hero.social-hero{min-height:0!important;padding:24px!important;margin:18px 0 24px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) .social-hero h1{font:750 clamp(26px,3vw,38px)/1.2 "DM Sans",system-ui!important;margin:0 0 9px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) .social-hero p{font-size:14px!important;color:var(--zs-muted)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) :is(.friends-grid,.stack){gap:14px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) :is(.panel,.welcome-panel){padding:20px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) .welcome-panel{min-height:0!important;margin:20px auto!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) .panel-heading{align-items:center!important;flex-wrap:wrap;gap:12px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) :is(.person,.party-card,.friends-info,.setup-orb,.panel-icon){background:var(--zs-surface)!important;border-color:var(--zs-line)!important;box-shadow:none!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=party] body:not(.zorvi-browse-page) :is(.party-people-panel,.party-link-panel,.party-invite-panel,.party-embed-controls,.party-film-card,.party-control-card){background:var(--zs-surface)!important;border-color:var(--zs-line)!important;border-radius:var(--zs-radius)!important;box-shadow:none!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=party] body:not(.zorvi-browse-page) .party-page-heading h1{font-size:clamp(25px,3vw,38px)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=party] body:not(.zorvi-browse-page) :is(.party-page-heading p,.party-section-heading p,.party-side-heading p){color:var(--zs-muted)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=party] body:not(.zorvi-browse-page) :is(.party-section-icon,.party-side-heading-title .panel-icon){background:var(--zs-raised)!important;box-shadow:none!important;border-color:var(--zs-line)!important;color:var(--zs-ink)!important}
+html.zsite-style[data-zsite-style=netflix][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero{grid-template-columns:minmax(0,1fr)!important;min-height:0!important;margin:16px 0 26px!important;padding:16px 0!important;border:0!important;background:transparent!important}
+html.zsite-style[data-zsite-style=netflix][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero-art{display:none!important}
+html.zsite-style[data-zsite-style=netflix][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero-copy{padding:0!important;max-width:720px!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero{min-height:0!important;margin-top:18px!important;padding:24px!important;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero-copy{padding:0!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero-art{min-height:220px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero h1{font:750 clamp(28px,3.5vw,45px)/1.15 "DM Sans",system-ui!important;margin:0 0 12px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero-copy>p{color:var(--zs-muted)!important;font-size:14px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) :is(.zl-hero-actions,.zl-hero-proof){margin-top:16px!important;gap:8px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-section-heading{align-items:center!important;gap:12px!important;margin-bottom:14px!important;flex-wrap:wrap}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-section-heading h2{font-size:clamp(20px,2.2vw,28px)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) :is(.zl-card-body>p,.zl-mini-tag,.zl-template-meta,.zl-template-category,.zl-disclaimer){color:var(--zs-muted)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) :is(.zl-mini-tag,.zl-mini-count,.zl-template,.zl-choice){background:var(--zs-surface)!important;border-color:var(--zs-line)!important;box-shadow:none!important}
+html.zsite-style[data-zsite-style=netflix][data-zsite-page=music] body:not(.zorvi-browse-page) .hero{min-height:0!important;padding:16px 0 22px!important;margin-top:10px!important;background:none!important;border:0!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=music] body:not(.zorvi-browse-page) .hero{min-height:0!important;padding:28px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=music] body:not(.zorvi-browse-page) .hero h1{font:750 clamp(28px,4vw,42px)/1.2 "DM Sans",system-ui!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=music] body:not(.zorvi-browse-page) .hero p{margin:8px 0 16px!important;color:var(--zs-muted)!important;font-size:14px}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=music] body:not(.zorvi-browse-page) :is(.views,.genres,.player-actions) button{background:transparent!important;border:1px solid var(--zs-line)!important;color:var(--zs-muted)!important;border-radius:var(--zs-radius)!important;box-shadow:none!important;min-height:36px}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=music] body:not(.zorvi-browse-page) :is(.views,.genres) button[aria-pressed=true]{background:var(--zs-action)!important;color:var(--zs-action-ink)!important;border-color:transparent!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=music] body:not(.zorvi-browse-page) .layout{gap:16px!important;margin-top:16px!important}
+html.zsite-style[data-zsite-style=netflix][data-zsite-page=install] body:not(.zorvi-browse-page) .pv-hero{padding:18px 0 24px!important;background:transparent!important;border:0!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=install] body:not(.zorvi-browse-page) .pv-hero{padding:28px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=install] body:not(.zorvi-browse-page) .pv-hero h1{font:750 clamp(28px,3.5vw,44px)/1.15 "DM Sans",system-ui!important;margin:10px 0!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=install] body:not(.zorvi-browse-page) .pv-hero>p{font-size:14px!important;color:var(--zs-muted)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=install] body:not(.zorvi-browse-page) .pv-hero-perks{margin-top:14px!important;gap:8px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=install] body:not(.zorvi-browse-page) .pv-hero-perks span{background:var(--zs-surface)!important;color:var(--zs-muted)!important;border-color:var(--zs-line)!important;border-radius:var(--zs-radius)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=install] body:not(.zorvi-browse-page) .pv-section-head{margin-bottom:13px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=install] body:not(.zorvi-browse-page) .pv-device-grid{gap:10px!important}
+@media(max-width:760px){
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero{grid-template-columns:minmax(0,1fr)!important}
+html.zsite-style[data-zsite-style=prime][data-zsite-page=lists] body:not(.zorvi-browse-page) .zl-hero-art{min-height:160px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) .hero.social-hero{align-items:flex-start;flex-wrap:wrap}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=friends] body:not(.zorvi-browse-page) .panel{padding:15px!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=music] body:not(.zorvi-browse-page) .layout{grid-template-columns:minmax(0,1fr)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=party] body:not(.zorvi-browse-page) .party-layout{grid-template-columns:minmax(0,1fr)!important}
+}

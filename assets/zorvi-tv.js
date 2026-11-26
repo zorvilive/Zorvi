@@ -246,7 +246,8 @@ let currentEpisode = 1;
   function titleDetails(item) {
     const key = titleKey(item);
     if (!details.has(key)) {
-      details.set(key, api(`/api/media/${item.type}/${item.id}`).then(data => {
+      if(details.size>=160)details.delete(details.keys().next().value);
+      details.set(key, api(`/api/media/${item.type}/${item.id}`,deadlineSignal(10000)).then(data => {
         const region = preferences?.region || 'US';
         let certification = '';
         if (item.type === 'tv') {
@@ -647,11 +648,12 @@ let currentEpisode = 1;
   // Worldwide popularity is independent of the viewer's language/region shelves.
   let spotlightHour=-1,spotlightPool=[],spotlightItems=[],spotlightIndex=0,spotlightStyle='',spotlightJob=null,spotlightFetchedHour=-1,spotlightRetryAt=0,spotlightElapsed=0,spotlightTick=0;
   const spotlightDuration=5000;
+  let lastSpotlightInteraction=0;
   let spotlightArtwork=null,spotlightArtworkKey='';
   function warmSpotlightArtwork(item){const src=image(item?.backdrop,'w1280');if(!src||src===spotlightArtworkKey)return;spotlightArtworkKey=src;spotlightArtwork=new Image();spotlightArtwork.decoding='async';spotlightArtwork.src=src;}
   const hourSlot=()=>Math.floor(Date.now()/3600000);
   const spotlightActive=()=>redesignedCinema()&&view==='home';
-  function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions')||(netflixFlow()&&homeCanvas().scrollTop>12);}
+  function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||(document.activeElement?.closest('.tv-hero-actions')&&performance.now()-lastSpotlightInteraction<8000)||(netflixFlow()&&homeCanvas().scrollTop>12);}
   function loadSpotlightPool(){
     const hour=hourSlot();
     if(!spotlightActive()||spotlightJob||spotlightFetchedHour===hour||Date.now()<spotlightRetryAt)return;
@@ -2164,6 +2166,7 @@ let currentEpisode = 1;
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
+    if(event.target.closest('.tv-hero-actions'))lastSpotlightInteraction=performance.now();
     if(netflixFlow()&&event.target.closest('.tv-hero'))homeCanvas().scrollTop=0;
     if(discoveryView()&&shelves.contains(event.target)){
       const lane=event.target.closest('.tv-discovery-collection-grid');
@@ -2428,6 +2431,7 @@ let currentEpisode = 1;
   document.addEventListener('keydown', event => {
     if (window.ZorviTVPairing?.isLocked()) return;
     const key = tvCinemaPolish && event.key?.length === 1 && event.target.matches?.('input,textarea,[contenteditable=true]') ? event.key : ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    if(document.activeElement?.closest('.tv-hero-actions'))lastSpotlightInteraction=performance.now();
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat && !['Escape','BrowserBack','GoBack','Backspace'].includes(key)) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
@@ -2545,7 +2549,7 @@ let currentEpisode = 1;
     void refreshAccountRecent();
     // The original TV setup still runs on a first launch, but an existing
     // account is never forced into the new website language welcome.
-    if (!preferences) {openLanguageSettings(true);window.ZorviTVStartup?.finish();}
+    if (!preferences) {openLanguageSettings(true);window.ZorviTVStartup?.finish('setup');}
     else {
       void loadCatalog();
       document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });

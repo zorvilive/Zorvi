@@ -920,11 +920,11 @@ function refreshPrimeHeroLogo(item){
   const generation=++primeLogoGeneration;
   const heading=$('detailTitle');if(!heading)return;
   heading.querySelector('.zs-prime-title-logo')?.remove();heading.classList.remove('zs-has-title-logo');
-  if(browseStyle()!=='prime'||page!=='home'||detailMode||!item||!isValidId(item.id))return;
+  if(browseStyle()!=='prime'||(!detailMode&&page!=='home')||!item||!isValidId(item.id))return;
   const id=item.id;const [kind,n]=id.split('-');
   if(!primeLogoCache.has(id)){primeLogoCache.set(id,api('/api/media/'+kind+'/'+n+'/title-logo').then(data=>data.logo||'').catch(()=>{primeLogoCache.delete(id);return '';}));if(primeLogoCache.size>60)primeLogoCache.delete(primeLogoCache.keys().next().value);}
-  void primeLogoCache.get(id).then(path=>{if(generation!==primeLogoGeneration||featured?.id!==id||browseStyle()!=='prime'||detailMode||page!=='home'||!/^\/[A-Za-z0-9._-]+\.(png|svg|webp)$/i.test(path))return;
-    const img=document.createElement('img');img.className='zs-prime-title-logo';img.alt=item.title;img.decoding='async';img.onload=()=>{if(generation===primeLogoGeneration&&featured?.id===id&&browseStyle()==='prime'&&!detailMode&&page==='home'){heading.replaceChildren(img);heading.classList.add('zs-has-title-logo');}};img.src='https://image.tmdb.org/t/p/w500'+path;
+  void primeLogoCache.get(id).then(path=>{if(generation!==primeLogoGeneration||featured?.id!==id||browseStyle()!=='prime'||(!detailMode&&page!=='home')||!/^\/[A-Za-z0-9._-]+\.(png|svg|webp)$/i.test(path))return;
+    const img=document.createElement('img');img.className='zs-prime-title-logo';img.alt=item.title;img.decoding='async';img.onload=()=>{if(generation===primeLogoGeneration&&featured?.id===id&&browseStyle()==='prime'&&(detailMode||page==='home')){heading.replaceChildren(img);heading.classList.add('zs-has-title-logo');}};img.src='https://image.tmdb.org/t/p/w500'+path;
   });
 }
 function renderHeroMetadata(item){
@@ -967,7 +967,17 @@ function renderCinematicOverview(detail,item){
   for(const [label,value]of fields){const row=document.createElement('div');const dt=document.createElement('dt');dt.textContent=label;const dd=document.createElement('dd');dd.textContent=value;row.append(dt,dd);grid.append(row);}
   if(grid.childNodes.length)host.append(grid);
   else{const p=document.createElement('p');p.className='muted';p.textContent='No additional title information available.';host.append(p);}
+  if(browseStyle()==='prime'&&detailMode)appendPrimeDetailCollections(host,detail,item);
 }
+
+function appendPrimeDetailCollections(host,detail,item){
+  const related=(detail.similar?.results||[]).map(raw=>normalize(raw,item.id.startsWith('movie-')?'movies':'series')).filter(entry=>entry&&entry.id!==item.id&&!recommendationState.hidden.has(entry.id)&&!recommendationState.watched.has(entry.id)).slice(0,8);
+  const cast=(detail.credits?.cast||[]).filter(actor=>actor.name&&actor.profile_path).slice(0,8);
+  function section(label){const block=document.createElement('section');block.className='zs-prime-detail-collection';const heading=document.createElement('h3');heading.textContent=label;block.append(heading);host.append(block);return block;}
+  if(related.length){const block=section('More like this');const row=document.createElement('div');row.className='zs-prime-related-row';for(const entry of related){const card=document.createElement('button');card.type='button';card.className='zs-prime-related-card';card.setAttribute('aria-label','View '+entry.title);const image=document.createElement('img');image.alt='';image.loading='lazy';image.src=displayImage(entry.backdrop||entry.image,'w780');if(!entry.backdrop)image.classList.add('zs-prime-poster-fallback');errorImage(image,entry.image);const title=document.createElement('span');title.textContent=entry.title;card.append(image,title);card.addEventListener('click',()=>void selectTitle(entry));row.append(card);}block.append(row);}
+  if(cast.length){const block=section('Cast');const row=document.createElement('div');row.className='zs-prime-detail-cast';for(const actor of cast){const card=document.createElement('div');const image=document.createElement('img');image.alt='';image.loading='lazy';image.src=safeImage(imageURL(actor.profile_path));errorImage(image);const name=document.createElement('strong');name.textContent=actor.name;const role=document.createElement('small');role.textContent=actor.character||'';card.append(image,name,role);row.append(card);}block.append(row);}
+}
+
 let episodeRailResize;
 async function renderTab(){episodeRailResize?.disconnect();const item=featured;if(!item)return;const host=$('detailTabBody');if(!currentDetails){renderTextPanel('About this title',item.description);return}const token=detailToken,media=item.id.startsWith('tv-')?'tv':'movie',id=item.id.split('-')[1];if(currentTab==='overview'&&cinematicDetailsPreview&&detailMode){renderCinematicOverview(currentDetails,item);return}if(currentTab==='overview'){renderTextPanel('THE STORY',currentDetails.overview||item.description);const extra=document.createElement('p');extra.className='muted';extra.textContent=[currentDetails.status,currentDetails.original_language?`Original language: ${currentDetails.original_language.toUpperCase()}`:'',currentDetails.tagline].filter(Boolean).join('  ·  ');host.append(extra);return}
 if(currentTab==='episodes'){

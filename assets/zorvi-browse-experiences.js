@@ -79,11 +79,9 @@ function cinemaNavigation(api){
 }
 function primeNavigation(api){
   const nav=el('nav','zs-experience-nav prime-navigation');nav.setAttribute('aria-label','Prime-inspired navigation');
-  for(const [label,page] of [['Home','home'],['Movies','movies'],['TV shows','series'],['Anime','anime'],['My stuff','list']])nav.append(navButton(label,page,api));
-  nav.append(navLink('Live TV','/livetv'));
-  const menu=el('details','zs-experience-more');const body=el('div','zs-experience-more-list');for(const [label,page] of [['Categories','genres'],['New releases','new'],['Trending','trending'],['Coming soon','coming-soon']])body.append(navButton(label,page,api));
-  for(const [label,href] of [['Music','/music'],['Continue watching','/#continue-watching'],['Shared lists','/lists'],['Friends','/friends'],['Switch profile','/viewing-profiles']])body.append(navLink(label,href));
-  body.addEventListener('click',()=>menu.open=false);menu.append(el('summary','','Browse'),body);nav.append(menu);return nav;
+  for(const [label,page] of [['Home','home'],['Movies','movies'],['TV shows','series'],['Anime','anime']])nav.append(navButton(label,page,api));
+  nav.append(navLink('Live TV','/livetv'),navButton('My stuff','list',api));
+  return nav;
 }
 window.ZorviBrowseExperiences=Object.freeze({
   netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:api.mobile}),navigation:cinemaNavigation}),

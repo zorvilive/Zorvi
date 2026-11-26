@@ -35,6 +35,13 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
     )`);
     await query(`ALTER TABLE zorvi_guests ADD COLUMN IF NOT EXISTS last_ui TEXT`);
     await query(`ALTER TABLE zorvi_guests ADD COLUMN IF NOT EXISTS ui_seen_at BIGINT`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_guest_ui_daily (
+      guest_id TEXT NOT NULL REFERENCES zorvi_guests(id) ON DELETE CASCADE,
+      day DATE NOT NULL, ui TEXT NOT NULL CHECK(ui IN ('zorvi','netflix','prime')),
+      device TEXT NOT NULL, PRIMARY KEY(guest_id,day,ui,device)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_guest_ui_day ON zorvi_guest_ui_daily(day)`);
+    await query(`DELETE FROM zorvi_guest_ui_daily WHERE day < (now() AT TIME ZONE 'America/Los_Angeles')::date - 89`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_guests_unconverted_seen
       ON zorvi_guests(last_seen_at DESC) WHERE converted_user_id IS NULL`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_guests_converted_user
@@ -156,6 +163,8 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
         [row.id,now,page,device,title,mediaType,mediaId,season,episode,playback]);
       }
       if(ui)await client.query(`UPDATE zorvi_guests SET last_ui=$2,ui_seen_at=$3 WHERE id=$1 AND converted_user_id IS NULL AND (ui_seen_at IS NULL OR ui_seen_at <= $3)`,[row.id,ui,now]);
+      if(ui)await client.query(`INSERT INTO zorvi_guest_ui_daily(guest_id,day,ui,device)
+        VALUES($1,(now() AT TIME ZONE 'America/Los_Angeles')::date,$2,$3) ON CONFLICT DO NOTHING`,[row.id,ui,device]);
       await client.query(`INSERT INTO zorvi_guest_daily(guest_id,day)
         VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [row.id]);
       await client.query(`INSERT INTO zorvi_guest_pacific_daily(guest_id,day)

@@ -2,6 +2,14 @@
 <html lang="en" class="zorvi-tv">
 <head>
   <meta charset="utf-8">
+  <script>
+  // Compatibility for older Fire OS WebViews, before the profile bootstrap.
+  (()=>{if(typeof AbortSignal==='undefined'||typeof AbortController==='undefined'||typeof AbortSignal.timeout==='function')return;
+    Object.defineProperty(AbortSignal,'timeout',{configurable:true,writable:true,value:function(ms){
+      const controller=new AbortController();setTimeout(()=>controller.abort(),ms);return controller.signal;
+    }});
+  })();
+  </script>
   <script src="/assets/zorvi-profile-warmup.js?v=1"></script><script src="/assets/zorvi-viewing-profile-bootstrap.js?v=global-profile-pictures-20261125"></script>
   <script src="/assets/zorvi-android-mobile-onboarding-preview.js?v=mobile-android-live-20261123-1"></script>
   <script src="/assets/zorvi-site-language.js?v=tv-no-language-button-20261125" defer></script>

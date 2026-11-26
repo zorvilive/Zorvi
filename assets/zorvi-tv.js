@@ -256,6 +256,7 @@ let currentEpisode = 1;
           certification = pick(region) || pick('US') || pick('GB') || '';
         }
         return {
+          logo: tvCinemaPolish?(Array.isArray(data.images?.logos)?data.images.logos:[]).find(row=>row?.iso_639_1==='en'&&typeof row.file_path==='string'&&/^\/[A-Za-z0-9._-]+\.(png|svg|webp)$/i.test(row.file_path))?.file_path||'':'',
           certification: typeof certification === 'string' ? certification.slice(0, 10) : '',
           seasons: Number.isInteger(data.number_of_seasons) ? data.number_of_seasons : 0,
           runtime: Number.isInteger(data.runtime) && data.runtime > 0 ? data.runtime : 0,
@@ -335,7 +336,7 @@ let currentEpisode = 1;
     if (item) {
       renderFacts(item, null);
       detailTimer = setTimeout(() => titleDetails(item).then(extra => {
-        if (extra && selected === item) renderFacts(item, extra);
+        if (extra && selected === item) {renderFacts(item, extra);if(tvCinemaPolish&&readTvStyle()==='prime'&&extra.logo){const logo=document.createElement('img');logo.className='tv-prime-title-logo';logo.alt=name;logo.onload=()=>{if(selected===item&&readTvStyle()==='prime')title.replaceChildren(logo);};logo.src='https://image.tmdb.org/t/p/w500'+extra.logo;}}
       }), 300);
       const backdrop = image(item.backdrop || known?.backdrop, 'w1280');
       if(tvCinemaPolish){background.dataset.posterFallback=image(item.poster||known?.poster,'w500');background.classList.remove('tv-backdrop-poster');}
@@ -879,12 +880,12 @@ let currentEpisode = 1;
     if(look&&trigger){
       trigger.hidden=false;look.parentElement.hidden=false;
       trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
-      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null)paintTvStyle(readTvStyle());});
+      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}}});
     }
   }
   localeForm.addEventListener('submit', event => {
     event.preventDefault();
-    if(tvCinemaPolish){const look=document.getElementById('tvExperienceSelect');if(look){const value=tvStyleValid(look.value);try{localStorage.setItem(tvStyleKey,value);}catch{}paintTvStyle(value);}}
+    if(tvCinemaPolish){const look=document.getElementById('tvExperienceSelect');if(look){const value=tvStyleValid(look.value);try{localStorage.setItem(tvStyleKey,value);}catch{}paintTvStyle(value);const old=selected;if(old){selected=null;showTitle(old);}}}
     preferences = { language: languageSelect.value, audio: audioSelect.value, region: regionSelect.value };
     try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch {}
     document.documentElement.lang = preferences.language;

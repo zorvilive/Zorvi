@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/zorvi-native-player-preview.css?v=1">
-<script src="/assets/zorvi-native-player-preview.js?v=native-cinema-20261126" defer></script>
+<script src="/assets/zorvi-native-player-preview.js?v=native-title-routing-20261126" defer></script>
 <style id="native-cinema-styles">
   [hidden]{display:none!important}
   .zorvi-native-cinema{background:#08070b;color-scheme:dark}
@@ -20,6 +20,10 @@
   .zorvi-native-cinema .shell{max-width:1680px;padding:0 clamp(12px,3vw,44px)}
   .zorvi-native-cinema .masthead{min-height:66px;border-bottom-color:#ffffff12}
   .zorvi-native-cinema .main{padding:20px 0 28px}
+  .zorvi-native-embedded .masthead,.zorvi-native-embedded .title-head{display:none}
+  .zorvi-native-embedded .main{padding-top:10px}
+  .zorvi-native-embedded .screen{max-height:calc(100dvh - 75px)}
+  .zorvi-native-embedded .screen:fullscreen{max-height:none}
   .zorvi-native-cinema .title-head{min-height:0;margin:0 0 16px}
   .zorvi-native-cinema .title-head h1{font-size:clamp(22px,3vw,34px);margin:0;letter-spacing:-.025em}
   .zorvi-native-cinema .layout{display:flex;flex-direction:column;gap:12px}

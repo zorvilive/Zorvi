@@ -6,11 +6,12 @@ const byId=new Map(),saved=new Map();
 const catalog={trending:[],movies:[],series:[],anime:[],curated:[],justReleased:[]};
 const ZORVI_LAYOUTS=['cinematic','showcase','gallery'];
 let layoutChoice='cinematic';
+const browseStyle=()=>location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(document.documentElement.dataset.zstyle)?document.documentElement.dataset.zstyle:'zorvi';
 function layoutStorageKey(user){return `zorvi_layout_v1_${user?.id??'guest'}`;}
 function applyLayout(){let chosen;try{chosen=localStorage.getItem(layoutStorageKey(currentUser));}catch{}
-  layoutChoice=ZORVI_LAYOUTS.includes(chosen)?chosen:'cinematic';
+  layoutChoice=browseStyle()!=='zorvi'?'cinematic':ZORVI_LAYOUTS.includes(chosen)?chosen:'cinematic';
   document.documentElement.dataset.zorviLayout=layoutChoice;
-  const indicator=document.getElementById('layoutCurrent');if(indicator)indicator.textContent=layoutChoice.charAt(0).toUpperCase()+layoutChoice.slice(1);
+  const indicator=document.getElementById('layoutCurrent');if(indicator)indicator.textContent=browseStyle()==='netflix'?'Netflix-inspired':browseStyle()==='prime'?'Prime Video-inspired':layoutChoice.charAt(0).toUpperCase()+layoutChoice.slice(1);
   if(document.getElementById('rails')?.querySelector('.rail'))renderRails();
 }
 const GUEST_KEY='zorvi_watchlist_v2';
@@ -361,10 +362,15 @@ function renderRails(){
   const extra=relevantCurated.filter(row=>row.id!=='christmas');
   const list=[...(holiday?[holiday]:[]), ...personalRows.filter(row=>row.items.length), ...defaults.slice(0,2),
     ...extra.slice(0,4), ...defaults.slice(2), ...extra.slice(4)];
+  const style=browseStyle();
+  const preferred=style==='netflix'?['trending','because-watched','popular','series','just-released','hidden-gems','anime']:style==='prime'?['popular','series','just-released','because-watched','trending','anime','hidden-gems']:[];
+  if(preferred.length){const priority=id=>{const n=preferred.indexOf(id);return n<0?preferred.length:n;};list.sort((a,b)=>priority(a.id)-priority(b.id));}
   const rails=$('rails');rails.replaceChildren();
   for(const row of list){
     if(!row.items?.length)continue;
-    const {id,title,description}=row;
+    const {id,description}=row;
+    const names=style==='netflix'?{trending:'Trending on Zorvi',popular:'Popular movies',series:'Popular TV shows','just-released':'New releases',anime:'Anime', 'because-watched':'Because you watched','hidden-gems':'Hidden gems'}:style==='prime'?{popular:'Movies for you',series:'TV shows for you','just-released':'Recently released',trending:'Trending now',anime:'Explore anime','because-watched':'Recommended for you','hidden-gems':'Discover hidden gems'}:{};
+    const title=names[id]||row.title;
     const items=personalizedRailItems(row);
     if(!items.length)continue;
     const section=document.createElement('section');section.className='rail';
@@ -381,8 +387,11 @@ function renderRails(){
       head.querySelector('.rail-head > div')?.append(tip);
     }
     const track=document.createElement('div');track.className='rail-track';
-    const landscape=layoutChoice!=='gallery';
+    const tall=style==='netflix'&&id==='trending';
+    const landscape=!tall&&layoutChoice!=='gallery';
     const max=layoutChoice==='showcase'?7:layoutChoice==='gallery'?12:14;
+    if(tall)section.classList.add('zs-tall-rail');
+    if(style==='prime'&&id==='popular')section.classList.add('zs-feature-rail');
     items.slice(0,max).forEach(item=>track.append(discoveryPoster(item,landscape)));
     const scroll=(dir)=>{ if(layoutChoice!=='cinematic')return;
       track.scrollBy({left:dir*track.clientWidth*.78,behavior:'smooth'}); };
@@ -1069,6 +1078,7 @@ function boot(){populateYears();syncView();applyLayout();wire();guestSaved().for
       : $('openSearch');
   }
 }
+window.addEventListener('zorvi:browse-style-changed',()=>{if(location.hostname.toLowerCase()==='zorvi.onrender.com')applyLayout();});
 window.addEventListener('storage',event=>{
   if(event.key===layoutStorageKey(currentUser))applyLayout();
   if(['zorvi:tv:preferences-v1','zorvi-live-tv-country'].includes(event.key)) {

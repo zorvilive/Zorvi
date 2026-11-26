@@ -82,3 +82,19 @@
 .zfl-sport-picker .zfl-picker-note{margin:4px 8px;color:var(--muted);font-size:13px}
 .zfl-sport-picker .zfl-close{top:16px;right:16px;min-height:34px;padding:0 8px;font-size:12px}
 .zfl-sport-picker .zfl-dialog-hint{font-size:11px}
+
+html.zfl-tv[data-tv-experience=netflix]{--tv-bg:#141414;--tv-panel:#181818;--tv-control:#2f2f2f;--light:#fff;--edge:#ffffff26;--active:#e50914;--muted:#b3b3b3}
+html.zfl-tv[data-tv-experience=prime]{--tv-bg:#00050d;--tv-panel:#0f141b;--tv-control:#262a31;--light:#fff;--edge:#ffffff26;--active:#1375ec;--muted:#9ea0a3}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]),html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-app{background:var(--tv-bg)!important;color:white!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.zfl-header,.zfl-channel-panel,.zfl-viewer-panel,.zfl-modal,.zfl-dialog-panel){background:var(--tv-panel)!important;border-color:var(--edge)!important;box-shadow:none!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-header-actions{flex:1 1 auto;overflow-x:auto;scrollbar-width:none;padding:4px}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-header-actions button{flex:none}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-brand>span{display:none}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-brand small,html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-eyebrow,html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-help{color:var(--muted)!important}
+html.zfl-tv[data-tv-experience=netflix] .zfl-brand{color:#e50914!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.zfl-header button,.zfl-controls button,.zfl-modal button,.zfl-list-footer button,.zfl-channel-image,.zfl-logo,.zfl-modal input){background:var(--tv-control)!important;color:white!important;border-color:var(--edge)!important;box-shadow:none!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-channel{background:transparent!important;border-color:transparent!important;border-bottom-color:var(--edge)!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-channel:is(:hover,[aria-selected=true]){background:var(--tv-control)!important;border-color:var(--edge)!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-empty-mark{color:var(--muted)!important;filter:none!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(button,input):focus{outline:3px solid #fff!important;outline-offset:-3px!important;box-shadow:none!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-list{scrollbar-color:var(--tv-control) var(--tv-bg)!important}

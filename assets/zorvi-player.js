@@ -131,6 +131,7 @@
 
   let overlay = null;
   let mobileFullscreen=null;
+  let cinemaIdle=null;
   const mobileFullscreenPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv');
   let syncEpisodePicker = null;
   let mediaId = null;
@@ -714,6 +715,13 @@
     .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-picker-list {max-height:38vh}
   }
   .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-screen:fullscreen {width:100vw!important;height:100vh!important;aspect-ratio:auto!important}
+
+  /* Reserve the chrome space so fading never resizes the active video. */
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) :is(.zpv-header,.zpv-controls,.zpv-episode) {transition:opacity .24s ease}
+  .zpv-overlay.zpv-cinema-layout.zpv-cinema-idle:not(.zpv-mobile-viewport) :is(.zpv-header,.zpv-controls,.zpv-episode) {opacity:0;pointer-events:none}
+  .zpv-overlay.zpv-cinema-layout .zpv-cinema-wake {display:none}
+  .zpv-overlay.zpv-cinema-layout.zpv-cinema-idle:not(.zpv-mobile-viewport) > .zpv-cinema-wake {display:inline-flex;position:fixed;z-index:12;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:8px 12px;align-items:center;background:#100e19;color:#d4c9e2;border:1px solid #ffffff26;border-radius:8px;font-size:12px;box-shadow:none}
+  @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout :is(.zpv-header,.zpv-controls,.zpv-episode){transition:none!important}}
   `;
   const style = make('style');
   style.textContent = css;
@@ -805,6 +813,7 @@
       else if(/Buffering…/i.test(message))message='Buffering…';
     }
     overlay.querySelector('.zpv-status').textContent=message;
+    if(/buffering|failed|error|interrupted|not playing|unavailable|could not|retry/i.test(message))cinemaIdle?.reveal();
   }
   // Iframes cannot be inspected for a provider's on-screen errors because of
   // cross-origin browser isolation. Only call this after an explicit provider
@@ -1318,6 +1327,7 @@
 
   function reportPlaybackState(state) {
     if (!overlay) return;
+    cinemaIdle?.setPlayback(state);
     // A test clip is not evidence that the selected title is actually playing.
     if (currentSource?.demo && state === 'playing') return;
     document.dispatchEvent(new CustomEvent('zorvi:watch-playback-state', {detail:{state}}));
@@ -1359,6 +1369,7 @@
 
   function close() {
     if (!overlay) return;
+    cinemaIdle?.dispose();cinemaIdle=null;
     mobileFullscreen?.dispose();mobileFullscreen=null;
     sourcePolicyTicket++;
     blockedProviders=new Set();staffDefaultProvider=null;
@@ -1460,6 +1471,42 @@
       win.removeEventListener('resize',syncViewport);
     }};
   }
+
+  // Only Zorvi chrome is hidden. No iframe interaction or playback commands.
+  function createCinemaIdle(root,wake,back,doc=document,clock=window){
+    const idleClass='zpv-cinema-idle';
+    const blocked='.zpv-source-menu:not([hidden]),.zpv-picker:not([hidden]),.zpv-premium-unlock,.zpv-unavailable,.zpv-finder-strip:not([hidden]),.zpv-auto-help:not([hidden]),.zpv-binge';
+    let timer=null,disposed=false,keyboard=false,hold=false;
+    function clear(){if(timer!==null){clock.clearTimeout(timer);timer=null;}}
+    function protectedUI(){
+      return hold||root.classList.contains('zpv-mobile-viewport')||Boolean(root.querySelector(blocked))||
+        (keyboard&&Boolean(doc.activeElement?.closest?.('.zpv-header,.zpv-controls,.zpv-episode')));
+    }
+    function schedule(){
+      clear();if(disposed)return;
+      timer=clock.setTimeout(()=>{
+        timer=null;if(disposed)return;
+        if(protectedUI()){root.classList.remove(idleClass);schedule();return;}
+        root.classList.add(idleClass);
+      },5000);
+    }
+    function reveal(){if(disposed)return;root.classList.remove(idleClass);schedule();}
+    function pointer(event){keyboard=false;if(event.target===wake||wake.contains(event.target))return;reveal();}
+    function key(event){keyboard=true;if(event.target===wake&&(event.key==='Enter'||event.key===' '))return;reveal();}
+    function focus(event){if(event.target===wake)return;reveal();}
+    function clickWake(event){keyboard=event.detail===0;reveal();back.focus({preventScroll:true});}
+    const listeners=[['pointermove',pointer],['pointerdown',pointer],['touchstart',pointer],['keydown',key],['focusin',focus],['scroll',reveal]];
+    for(const [name,handler] of listeners)root.addEventListener(name,handler,true);
+    wake.addEventListener('click',clickWake);
+    const observer=new MutationObserver(()=>{if(root.classList.contains(idleClass)&&protectedUI())reveal();});
+    observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','aria-expanded']});
+    schedule();
+    return {reveal,setPlayback(state){hold=state==='paused'||state==='ended'||state==='buffering';reveal();},dispose(){
+      disposed=true;clear();observer.disconnect();for(const [name,handler] of listeners)root.removeEventListener(name,handler,true);
+      wake.removeEventListener('click',clickWake);root.classList.remove(idleClass);
+    }};
+  }
+
   function button(label, action) {
     const control = make('button', 'zpv-btn', label);
     control.type = 'button';
@@ -1644,6 +1691,11 @@
     }else shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
+    if(CINEMA_LAYOUT_PREVIEW){
+      const wake=make('button','zpv-btn zpv-cinema-wake','Show controls');
+      wake.type='button';wake.setAttribute('aria-label','Show cinema controls');
+      overlay.append(wake);cinemaIdle=createCinemaIdle(overlay,wake,back);
+    }
     reportWatchIdentity('zorvi:watch-page-opened');
     // Native <video> events are trustworthy; external iframes must send an
     // origin-checked provider event before we report playback as confirmed.

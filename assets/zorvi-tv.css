@@ -829,8 +829,8 @@ html.zorvi-tv.z-tv-cinema-polish .zpv-overlay #zpv-source-menu,html.zorvi-tv.z-t
 @media(max-height:600px){html.zorvi-tv.z-tv-cinema-polish .zpv-overlay .tv-player-transport{max-height:48vh;row-gap:5px!important;padding:8px 14px!important}html.zorvi-tv.z-tv-cinema-polish .zpv-overlay .tv-player-transport .zpv-btn{min-height:40px!important;padding:6px 10px!important}html.zorvi-tv.z-tv-cinema-polish .zpv-overlay #zpv-source-menu,html.zorvi-tv.z-tv-cinema-polish .zpv-overlay.tv-episodes-open .zpv-episode{bottom:calc(3vh + 152px)!important;max-height:calc(94vh - 160px)!important}}
 
 /* TV-specific alternate appearance: existing remote-driven shelves, no web hover menus. */
-html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix]{--tv-bg:#141414;--tv-ink:#fff;--tv-muted:#b3b3b3;--tv-accent:#e50914;--tv-violet:#e50914;--tv-panel:#181818;--tv-control:#2f2f2f;--tv-fade:rgba(20,20,20,.85);--tv-radius:4px}
-html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime]{--tv-bg:#00050d;--tv-ink:#fff;--tv-muted:#9ea0a3;--tv-accent:#1375ec;--tv-violet:#1375ec;--tv-panel:#0f141b;--tv-control:#262a31;--tv-fade:rgba(0,5,13,.85);--tv-radius:10px}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix]{--tv-bg:#141414;--tv-ink:#fff;--tv-muted:#b3b3b3;--tv-accent:#e50914;--tv-violet:#e50914;--tv-panel:#181818;--tv-control:#2f2f2f;--tv-fade:rgba(20,20,20,.85);--tv-radius:clamp(4px,.32vw,7px)}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime]{--tv-bg:#00050d;--tv-ink:#fff;--tv-muted:#9ea0a3;--tv-accent:#1375ec;--tv-violet:#1375ec;--tv-panel:#0f141b;--tv-control:#262a31;--tv-fade:rgba(0,5,13,.85);--tv-radius:clamp(6px,.45vw,10px)}
 html.zorvi-tv.z-tv-cinema-polish .tv-appearance-button{min-height:calc(3 * var(--u));padding:0 calc(.65 * var(--u));white-space:nowrap;font:650 calc(.92 * var(--u))/1.2 system-ui;color:inherit;background:transparent;border:1px solid #ffffff30;border-radius:6px}
 html.zorvi-tv.z-tv-cinema-polish .tv-appearance-button:focus{outline:2px solid #fff!important;outline-offset:-2px}
 html.zorvi-tv.z-tv-cinema-polish .tv-experience-field label{display:block;margin-bottom:6px}
@@ -880,12 +880,12 @@ html.zorvi-tv.z-tv-cinema-polish .tv-backdrop.tv-backdrop-poster{object-fit:cont
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-backdrop{width:100%!important;object-position:center 28%!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-backdrop-layer::after{background:linear-gradient(90deg,#00050de6,#00050d80 28%,transparent 65%),linear-gradient(0deg,#00050d 0%,#00050d 24%,#00050da8 38%,transparent 70%),linear-gradient(180deg,#00050db3,transparent 20%)!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-header{background:linear-gradient(180deg,#00050db3,transparent)!important}
-html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-header .tv-nav button{padding-inline:calc(.95 * var(--u));border-radius:calc(.35 * var(--u))!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-header .tv-nav button{padding-inline:calc(.95 * var(--u));border-radius:var(--tv-radius)!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-kicker::before{display:none}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-hero h1 .tv-prime-title-logo{display:block;width:auto;max-width:calc(32 * var(--u));max-height:calc(10 * var(--u));object-fit:contain;object-position:left center}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-hero h1{font-size:calc(3 * var(--u));margin-bottom:calc(.7 * var(--u))}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-description{display:none!important}
-html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card{border-radius:calc(.6 * var(--u))!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card{border-radius:var(--tv-radius)!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card-art::after{background:linear-gradient(0deg,#00050dc0,transparent 70%)!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-remote-guide{background:#151c26!important;border-color:#ffffff30!important}
 
@@ -895,3 +895,6 @@ html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experi
 html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .zpv-dot{background:var(--tv-accent)!important;box-shadow:none!important}
 html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay :is(.zpv-status,.zpv-state,.zpv-episode-caption){color:var(--tv-muted)!important}
 html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-card-art--poster img{object-fit:contain!important;background:var(--tv-panel)!important}
+
+/* Match the active TV experience's shape system without changing focus or layout. */
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.tv-card,.tv-locale-panel,.tv-pair-panel,.tv-search input,.tv-keyboard button,.tv-search-actions button,.tv-hero-actions button,.tv-header .tv-nav button,.zpv-source-menu,.zpv-picker,.zpv-picker-item,.zpv-btn,.zpv-source,.zpv-cinema-wake){border-radius:var(--tv-radius)!important}

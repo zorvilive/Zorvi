@@ -10,13 +10,13 @@ const pages=Object.freeze({
  'zorvi-viewing-profiles.html':'viewing-profiles','zorvi-web-live.html':'live',
  'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
-const version='20261126-catalog-loading-v16';
+const version='20261126-prime-reference-v17';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;
  const bootstrap='<script src="/assets/zorvi-site-experience.js?v='+version+'" data-zsite-page="'+page+'"></script>';
  const stylesheet='<link rel="stylesheet" href="/assets/zorvi-site-experience.css?v='+version+'"><link rel="stylesheet" href="/assets/zorvi-flat-experience.css?v='+version+'">';
- return html.replace(/\/assets\/(zorvi-appearance|zorvi-founder|zorvi-viewing-profiles|zorvi-progress|zorvi-mobile)\.js\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.js?v='+version).replace(/\/assets\/zorvi-viewing-profiles\.css\?v=[^"']+/g,'/assets/zorvi-viewing-profiles.css?v='+version).replace(/\/app\.js\?v=[^"']+/g,'/app.js?v='+version).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);
+ return html.replace(/\/assets\/(zorvi-appearance|zorvi-founder|zorvi-viewing-profiles|zorvi-progress|zorvi-mobile|zorvi-browse-experiences)\.js\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.js?v='+version).replace(/\/assets\/zorvi-viewing-profiles\.css\?v=[^"']+/g,'/assets/zorvi-viewing-profiles.css?v='+version).replace(/\/app\.js\?v=[^"']+/g,'/app.js?v='+version).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);
 }
 function install(app,root=__dirname){
  const allowed=new Map(Object.entries(pages).map(([file,kind])=>[path.resolve(root,file),kind]));

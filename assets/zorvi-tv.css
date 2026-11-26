@@ -1190,3 +1190,34 @@ html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[
 html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime]) body.tv-searching .tv-backdrop-layer{display:none}
 html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-hero-actions [hidden],html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-prime-spotlight-nav[hidden]{display:none!important}
 @media(max-height:540px){html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=prime] .tv-hero .tv-description{display:none!important}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-hero-copy{width:75%!important;max-width:75%!important}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-hero-actions{min-height:33px!important}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-header .tv-nav :is(button,a){font-size:clamp(9px,1vw,15px)!important}}
+
+
+/* TV discovery pages, opt-in via staging JS. No impact on ordinary browsing. */
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-content{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-shelf-viewport{grid-row:1!important;grid-column:1!important;inset:0!important;position:relative!important;height:100%!important;overflow-y:auto!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-backdrop-layer{display:none!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-page{padding:clamp(10px,2vh,28px) 4vw 4vh;min-height:100%;color:white}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:clamp(12px,2vh,25px)}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-bar h2{margin:0;font:750 clamp(23px,3vw,54px)/1.15 system-ui,sans-serif}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-note{font-size:clamp(11px,1.2vw,20px);color:#b3bdcb;margin:0 0 2vh}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.3vw,22px);min-width:0}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-option{min-height:clamp(60px,12vh,145px);border:2px solid transparent;border-radius:8px;padding:8px;color:white;background:#242424;font:700 clamp(15px,2vw,34px)/1.15 system-ui,sans-serif;white-space:normal}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-choices .tv-discovery-option:nth-child(4n+1){background:#55263b}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-choices .tv-discovery-option:nth-child(4n+2){background:#254454}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-choices .tv-discovery-option:nth-child(4n+3){background:#4e3930}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-choices .tv-discovery-option:nth-child(4n+4){background:#363055}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=prime] body.tv-discovery-view .tv-discovery-option{background:#142337;border-radius:12px}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=prime] body.tv-discovery-view .tv-discovery-choices .tv-discovery-option:nth-child(2n){background:#203c56}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-filters,html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-pagination{display:flex;align-items:center;gap:10px;margin:0 0 2vh}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-pagination{justify-content:center;margin:2vh 0 0}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view :is(.tv-discovery-back,.tv-discovery-filter,.tv-discovery-pagination button){border:1px solid #ffffff35;background:#ffffff13;color:white;border-radius:6px;padding:9px 16px;min-height:35px;font:650 clamp(11px,1.2vw,20px)/1.2 system-ui,sans-serif}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-filter[aria-pressed=true]{background:white;color:#101010}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-grid .tv-card{width:100%!important;height:auto!important;min-width:0!important;aspect-ratio:16/9;flex:none!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-titles{grid-template-columns:repeat(6,minmax(0,1fr))}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-grid .tv-card.tv-netflix-expand{width:100%!important;height:auto!important;aspect-ratio:2/3}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-grid .tv-card.tv-netflix-expand:focus{width:100%!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-grid .tv-card.tv-netflix-expand:focus .tv-netflix-wide{display:none!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-discovery-view .tv-discovery-grid .tv-card.tv-netflix-expand:focus .tv-card-art img:not(.tv-netflix-wide){display:block!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=prime] body.tv-discovery-view .tv-discovery-titles{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-page button:focus{outline:3px solid white!important;outline-offset:-3px!important}
+html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-discovery-page .tv-status{margin:10px 0}

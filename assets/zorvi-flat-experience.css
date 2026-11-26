@@ -730,3 +730,28 @@ html.zsite-style[data-zsite-page=profile] .zsite-look .zorvi-interface-preview{a
 html.zstyle-preview body.zorvi-browse-page .zstyle-switcher .zstyle-toolbar{display:none!important}
 html.zstyle-preview body.zorvi-browse-page .zstyle-switcher:has(>.zstyle-panel[hidden]){display:none!important}
 html.zstyle-preview:not(.zs-interface-chooser-open) body.zorvi-browse-page .zstyle-switcher{display:none!important}
+
+/* Netflix home density pass. Header and other themes intentionally untouched. */
+@media(min-width:761px){
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page > .main-stage > #heroSection:not([hidden]){min-height:clamp(280px,40vh,430px)!important;height:auto!important;align-items:flex-end!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page > .main-stage > #heroSection .hero-content{padding-top:30px!important;padding-bottom:22px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page > .main-stage > #heroSection .hero-title{font-size:clamp(28px,3vw,46px)!important;margin-bottom:8px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page > .main-stage > #heroSection .hero-description{-webkit-line-clamp:2!important;margin-bottom:10px!important}
+}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #discoverView{margin-top:4px!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails .cinema-shelf{margin:0 0 18px!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails .rail-head{margin-bottom:8px!important;min-height:24px!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails .rail-title{font-size:clamp(17px,1.45vw,24px)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title{width:clamp(112px,10.2vw,176px)!important;flex:0 0 clamp(112px,10.2vw,176px)!important;min-width:0!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title .poster-image{aspect-ratio:2/3!important;height:auto!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title .cinema-rank{font-size:clamp(12px,1.3vw,19px)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title{width:clamp(120px,15vw,240px)!important;flex:0 0 clamp(120px,15vw,240px)!important;min-width:0!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title .poster-image{aspect-ratio:2/3!important;height:auto!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title:first-child{width:clamp(260px,40vw,640px)!important;flex:0 0 clamp(260px,40vw,640px)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title:first-child .poster-image{aspect-ratio:16/9!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #continue-watching{margin:4px 0 20px!important}
+@media(max-width:760px){
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page .main-stage>#heroSection:not([hidden]){min-height:clamp(270px,80vw,400px)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title{width:clamp(95px,29vw,145px)!important;flex-basis:clamp(95px,29vw,145px)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title:first-child{width:clamp(245px,77vw,390px)!important;flex-basis:clamp(245px,77vw,390px)!important}
+}

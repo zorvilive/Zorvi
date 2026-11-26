@@ -664,7 +664,66 @@ let currentEpisode = 1;
     showTitle(candidates[primeSpotlightIndex]);
     if(focused&&!controls.hidden)controls.children[primeSpotlightIndex]?.focus({preventScroll:true});
   }
+  const tvDiscoveryPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  let tvDiscoveryKind='',tvDiscoveryChoice=null,tvDiscoveryPage=1,tvDiscoveryMedia='movies',tvDiscoveryJob=0;
+  const genreChoices=[['Action',28,10759],['Adventure',12,10759],['Animation',16,16],['Comedy',35,35],['Crime',80,80],['Documentaries',0,99],['Drama',18,18],['Family',10751,10751],['Fantasy',14,10765],['History',36,0],['Horror',27,0],['Mystery',9648,9648],['Romance',10749,0],['Science fiction',878,10765],['Thriller',53,0],['Kids',0,10762],['Reality',0,10764],['Western',0,37],['War & politics',0,10768]];
+  const providerChoices=[['Netflix','8'],['Prime Video','9'],['Disney+','337'],['Hulu','15'],['Apple TV+','350'],['Max','1899'],['Paramount+','531'],['Peacock','387']];
+  const discoveryView=()=>tvDiscoveryPreview&&['genres','subscriptions'].includes(view);
+  function discoveryNav(){
+    if(!tvDiscoveryPreview)return;
+    const nav=document.querySelector('.tv-nav');
+    for(const [id,label,style] of [['genres','Genres','netflix'],['subscriptions','Subscriptions','prime']]){
+      let button=nav.querySelector('[data-tv-view="'+id+'"]');
+      if(!button){button=element('button','',label);button.type='button';button.dataset.tvView=id;nav.insertBefore(button,nav.querySelector('[data-tv-view=mylist]'));button.addEventListener('click',()=>setView(id));}
+      button.hidden=readTvStyle()!==style;
+    }
+  }
+  function discoveryButton(label,fn,cls='tv-discovery-option'){const button=element('button',cls,label);button.type='button';button.addEventListener('click',fn);return button;}
+  function renderDiscovery(){
+    const job=++tvDiscoveryJob,provider=view==='subscriptions',heading=provider?'Subscriptions':'Genres';
+    const page=element('section','tv-discovery-page');
+    const bar=element('div','tv-discovery-bar');
+    bar.append(element('h2','',tvDiscoveryChoice?tvDiscoveryChoice[0]:heading));
+    if(tvDiscoveryChoice)bar.append(discoveryButton('Back to '+heading,()=>{tvDiscoveryChoice=null;tvDiscoveryPage=1;renderDiscovery();},'tv-discovery-back'));
+    page.append(bar);
+    if(!tvDiscoveryChoice){
+      if(provider)page.append(element('p','tv-discovery-note','Browse subscription catalog metadata for '+(preferences?.region||'US')+'. Availability varies; no subscription is included.'));
+      const grid=element('div','tv-discovery-grid tv-discovery-choices');
+      for(const item of (provider?providerChoices:genreChoices)){
+        const button=discoveryButton(item[0],()=>{tvDiscoveryChoice=item;tvDiscoveryPage=1;tvDiscoveryMedia=provider||item[1]?'movies':'series';renderDiscovery();});
+        grid.append(button);
+      }
+      page.append(grid);shelves.replaceChildren(page);shelfViewport.scrollTop=0;grid.firstElementChild?.focus({preventScroll:true});return;
+    }
+    const choice=tvDiscoveryChoice;
+    const filters=element('div','tv-discovery-filters');
+    for(const [kind,label,index] of [['movies','Movies',1],['series','Series',2]]){
+      if(!provider&&!choice[index])continue;
+      const button=discoveryButton(label,()=>{tvDiscoveryMedia=kind;tvDiscoveryPage=1;renderDiscovery();},'tv-discovery-filter');button.setAttribute('aria-pressed',String(kind===tvDiscoveryMedia));filters.append(button);
+    }
+    page.append(filters);
+    const grid=element('div','tv-discovery-grid tv-discovery-titles');
+    const message=element('p','tv-status','Loading titles…');page.append(message,grid);shelves.replaceChildren(page);shelfViewport.scrollTop=0;bar.querySelector('button')?.focus({preventScroll:true});
+    const params=new URLSearchParams({page:String(tvDiscoveryPage),sort:'popular'});
+    if(provider){params.set('provider',choice[1]);params.set('region',preferences?.region||'US');}
+    else params.set('genre',String(choice[tvDiscoveryMedia==='movies'?1:2]));
+    if(tvDiscoveryMedia==='movies'&&preferredContentLanguage()==='hi')params.set('language','hi');
+    const kind=tvDiscoveryMedia;
+    api('/api/browse/'+kind+'?'+params,deadlineSignal(12000)).then(data=>{
+      if(job!==tvDiscoveryJob||!discoveryView()||!page.isConnected)return;
+      const items=(Array.isArray(data.results)?data.results:[]).map(item=>catalogTitle(item,kind==='movies'?'movie':'tv')).filter(Boolean);
+      for(const item of items){byTitle.set(titleKey(item),item);grid.append(makeCard(item));}
+      message.textContent=items.length?'':'No titles found on this page.';
+      if(items.length)message.hidden=true;
+      const pager=element('div','tv-discovery-pagination');
+      if(tvDiscoveryPage>1)pager.append(discoveryButton('Previous page',()=>{tvDiscoveryPage--;renderDiscovery();}));
+      pager.append(element('span','','Page '+tvDiscoveryPage));
+      if(tvDiscoveryPage<Math.min(500,Number(data.total_pages)||0))pager.append(discoveryButton('Next page',()=>{tvDiscoveryPage++;renderDiscovery();}));
+      page.append(pager);
+    }).catch(()=>{if(job===tvDiscoveryJob&&page.isConnected){message.textContent='Could not load this catalog.';page.append(discoveryButton('Try again',renderDiscovery));}});
+  }
   function renderView(preserveShelfFocus = false) {
+    discoveryNav();
     // Curated rows arrive after the first paint. Restore the focused card when
     // the catalogue expands so remote users don't lose their place.
     const activeCard = (preserveShelfFocus||tvCinemaPolish) && shelves.contains(document.activeElement)
@@ -681,6 +740,7 @@ let currentEpisode = 1;
     activeShelf = null;
     shelves.style.transform = '';
     if(tvRedesign){document.body.dataset.tvBrowseView=view;shelfViewport.scrollTop=0;updatePrimeSpotlight();}
+    if(discoveryView()){renderDiscovery();return;}
     if (view === 'search') {
       shelves.replaceChildren(shelf('Search results', searchResults, searchStatus));
       if(activeCard&&liveSearchEnabled){
@@ -800,11 +860,13 @@ let currentEpisode = 1;
     clearTimeout(liveSearchTimer);
     searchRequest?.abort();
     if(tvCinemaPolish&&next==='search'&&view!=='search')searchReturnView=view;
+    if(tvDiscoveryPreview&&['genres','subscriptions'].includes(next)){tvDiscoveryChoice=null;tvDiscoveryPage=1;tvDiscoveryKind=next;}else ++tvDiscoveryJob;
     view = next;
     const searching = next === 'search';
     document.body.classList.toggle('tv-searching', searching);
     searchForm.hidden = !searching;
-    $('tvHero').hidden = searching;
+    $('tvHero').hidden = searching||discoveryView();
+    document.body.classList.toggle('tv-discovery-view',discoveryView());
     searchToggle.setAttribute('aria-expanded', String(searching));
     if (searching) {
       searchStatus ||= t('searchHint', 'Enter a title to search.');
@@ -814,7 +876,7 @@ let currentEpisode = 1;
         if(!fresh){searchResults=localTitleMatches(query);searchStatus=query.length>=2?t('searching','Searching…'):query?t('noMatches','No matching movies or series.'):t('searchHint','Enter a title to search.');}
         if(query.length>=2&&!fresh)liveSearchTimer=setTimeout(()=>void runLiveSearch(query),450);
       }
-    } else if (next === 'mylist') showTitle(myList[0] || (tvCinemaPolish?null:selected));
+    } else if (discoveryView()) {} else if (next === 'mylist') showTitle(myList[0] || (tvCinemaPolish?null:selected));
     else if (next !== 'home') showTitle(catalog[next]?.[0] || (tvCinemaPolish?null:selected));
     else showTitle((languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
       catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
@@ -1953,7 +2015,7 @@ let currentEpisode = 1;
     const heroItems = options.filter(node => node.closest('.tv-hero'));
     const sections = [...shelves.children].filter(node => node.querySelector?.('.tv-card'));
     const heroButton = () => heroItems[0] || null;
-    const firstCard = () => sections[0]?.querySelector('.tv-card') || null;
+    const firstCard = () => discoveryView()?shelves.querySelector('button:not([disabled])'):sections[0]?.querySelector('.tv-card') || null;
     if (focused.closest('.tv-header')) {
       if (key === 'ArrowUp') return null;
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
@@ -1961,6 +2023,10 @@ let currentEpisode = 1;
         return headerItems[i + (key === 'ArrowRight' ? 1 : -1)] || null;
       }
       return view === 'search' ? searchInput : (heroButton() || firstCard());
+    }
+    if(discoveryView()&&shelves.contains(focused)){
+      const controls=options.filter(node=>shelves.contains(node));
+      return nearest(focused,key,controls)||(key==='ArrowUp'?currentTab():null);
     }
     if (view === 'search') return searchDirection(focused, key, options);
     if (focused.closest('.tv-hero')) {

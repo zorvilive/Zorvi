@@ -315,13 +315,27 @@ app.get('/api/browse/:kind', async (req,res) => {
       return res.json(listingResult(listings,region,type,id,gate,Boolean(season&&episode)));
     }catch(err){return res.status(502).json({error:'Availability could not be verified right now'});}
   });
+  // Staging-only metadata for the Prime-inspired title treatment.
+  app.get('/api/media/:type/:id/title-logo', async (req,res)=>{
+    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.sendStatus(404);
+    const {type,id}=req.params;
+    if(!['tv','movie'].includes(type)||!validId(id))return res.status(400).json({error:'Invalid media identifier'});
+    try{
+      const data=await tmdb('/'+type+'/'+id+'/images',{include_image_language:'en,null'});
+      const logo=chooseTitleLogo(data?.logos);
+      res.json({logo});
+    }catch(err){error(res,err)}
+  });
+  function chooseTitleLogo(logos){
+    return (Array.isArray(logos)?logos:[]).filter(row=>typeof row?.file_path==='string'&&/^\/[A-Za-z0-9._-]+\.(png|svg|webp)$/i.test(row.file_path)&&(!row.iso_639_1||row.iso_639_1==='en')).sort((a,b)=>Number(b.iso_639_1==='en')-Number(a.iso_639_1==='en')+(Number(b.vote_count||0)-Number(a.vote_count||0))/1000)[0]?.file_path||'';
+  }
   app.get('/api/media/:type/:id', async (req, res) => {
     const {type,id} = req.params;
     if (!['tv','movie'].includes(type) || !validId(id)) return res.status(400).json({error:'Invalid media identifier'});
     try {
       // content_ratings / release_dates supply the age rating (e.g. TV-14) shown on Zorvi TV.
       const ratings = type === 'tv' ? 'content_ratings' : 'release_dates';
-      const result = await tmdb(`/${type}/${id}`, {append_to_response:`credits,videos,similar,${ratings}`,include_image_language:'en,null'});
+      const result = await tmdb(`/${type}/${id}`, {append_to_response:`credits,videos,similar,${ratings}${String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'?',images':''}`,include_image_language:'en,null'});
       res.json(result);
     } catch (err) {error(res,err)}
   });

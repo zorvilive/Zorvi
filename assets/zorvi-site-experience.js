@@ -44,7 +44,7 @@ function mountAppearance(host){
 }
 window.ZorviSiteExperience=Object.freeze({mountAppearance,setStyle});
 
-window.addEventListener('storage',e=>{if(e.key===key||e.key===null){const style=apply(read());if(kind!=='browse')window.dispatchEvent(new CustomEvent('zorvi:site-style-changed',{detail:{style}}));}});
+window.addEventListener('storage',e=>{if(e.key===key||e.key===null){const style=apply(read());if(kind==='browse'&&root.dataset.zstyle!==style){root.dataset.zstyle=style;window.dispatchEvent(new Event('zorvi:browse-style-changed'));}window.dispatchEvent(new CustomEvent('zorvi:site-style-changed',{detail:{style}}));}});
 window.addEventListener('zorvi:browse-style-changed',()=>apply(root.dataset.zstyle||read()));
 function mount(){
  if(kind==='browse'||root.classList.contains('vp-tv')||root.classList.contains('zorvi-tv')||document.querySelector('[data-zsite-style-control]'))return;

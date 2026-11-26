@@ -1081,7 +1081,7 @@ if(header){
   const menu=make('details','zs-clean-menu'),summary=make('summary','');menuSummary=summary;summary.setAttribute('aria-label','Open site menu');summary.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   const list=make('div','zs-clean-menu-list');list.id='zs-cinema-menu';summary.setAttribute('aria-controls',list.id);
   function group(name){const g=make('div','zs-menu-group');g.append(make('p','zs-menu-label',name));list.append(g);return g;}
-  function action(g,name,run){const b=make('button','zs-menu-item',name);b.type='button';b.addEventListener('click',()=>{menu.open=false;run();});g.append(b);}
+  function action(g,name,run){const b=make('button','zs-menu-item',name);b.type='button';b.addEventListener('click',()=>{menu.open=false;run();});g.append(b);return b;}
   function link(g,name,href){const a=make('a','zs-menu-item',name);a.href=href;a.addEventListener('click',()=>{menu.open=false;});g.append(a);}
   const browse=group('Discover');
   for(const [name,page] of [['Trending','trending'],['Coming soon','coming-soon'],['New releases','new'],['Categories','genres'],['For you','foryou'],['Collections','collections']])action(browse,name,()=>{if(typeof navigate==='function')navigate(page);else location.assign('/');});
@@ -1094,11 +1094,11 @@ if(header){
   action(support,'Recent updates',()=>{const b=document.querySelector('.ztd-updates-launch');if(b)b.click();else location.assign('/?updates=1');});
   action(support,'Request a title',()=>{const b=document.querySelector('[data-zrequest-open]');if(b)b.click();else location.assign('/?request=1');});
   link(support,'Get the app','/get-app');link(support,'Help center','/help');link(support,'Donate','/support');
-  action(support,'Christmas mode',()=>{document.querySelector('.zchristmas-toggle')?.click();});
+  const christmasAction=action(support,'Christmas mode',()=>{const control=document.querySelector('.zchristmas-toggle');if(control)control.click();});christmasAction.hidden=true;
   const getApp=make('a','zs-cinema-get-app');getApp.href='/get-app';getApp.setAttribute('aria-label','Get Zorvi app');getApp.title='Get Zorvi app';
   getApp.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Get App</span>';
   menu.append(summary,list);header.append(getApp,menu);root.classList.add('zs-clean-ready');
-  menu.addEventListener('toggle',()=>summary.setAttribute('aria-expanded',String(menu.open)));
+  menu.addEventListener('toggle',()=>{summary.setAttribute('aria-expanded',String(menu.open));if(menu.open){const control=document.querySelector('.zchristmas-toggle');christmasAction.hidden=!control||control.disabled;}});
   menu.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.open=false;summary.focus();}});
   document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
   window.addEventListener('zorvi:browse-style-changed',()=>{menu.open=false;const legacy=document.getElementById('zorvi-mobile-more');if(['netflix','prime'].includes(chosen)&&legacy?.open)legacy.close();});

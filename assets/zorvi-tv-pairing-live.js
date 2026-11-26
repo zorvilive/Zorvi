@@ -1,9 +1,9 @@
 /* Production Zorvi Fire TV: tested remote-safe sign in, registration and automatic device pairing. */
 (() => {
   'use strict';
-  // Production TV pairing runs only on zorvi.live; OnRender retains its approved preview.
-  if (location.hostname !== 'zorvi.live') return;
-  const isApp = /\bZorviTV\//i.test(navigator.userAgent);
+  // Both approved hosts use the same tested pairing logic.
+  if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)) return;
+  const isApp = /\bZorviTV\//i.test(navigator.userAgent)||new URLSearchParams(location.search).get('app')==='firetv';
   const $ = id => document.getElementById(id);
   const noop = () => {};
   if (!isApp || !$('tvPairDialog')) {
@@ -223,7 +223,7 @@
       if (data.status === 'approved') {
         // Poll sets a same-origin HttpOnly session cookie on the server.
         // Keep the bearer response for existing native clients; never store it in browser JS.
-        const me = await json('/api/auth/me');
+        const me = window.ZorviSessionCheck?await window.ZorviSessionCheck(true):await json('/api/auth/me');
         if (current !== version || !locked) return;
         if (me.user?.id) { unlock(); return; }
         message('The connection succeeded, but sign-in was not saved. Sign in on this TV or try again.');
@@ -257,7 +257,7 @@
     try {
       await json(action === 'register' ? '/api/auth/register' : '/api/auth/login',
         { email: emailValue, password: pass, stayLoggedIn: true });
-      const me = await json('/api/auth/me');
+      const me = window.ZorviSessionCheck?await window.ZorviSessionCheck(true):await json('/api/auth/me');
       if (!me.user?.id) throw Error('Sign-in session was not saved. Try again.');
       password.value = '';
       unlock();

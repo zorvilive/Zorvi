@@ -817,3 +817,8 @@ html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-top-ten .prime-numbered:last-child .prime-rank-number{font-size:clamp(48px,13vw,70px)!important}
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-description{font-size:13px!important}
 }
+
+/* Staging navigation audit: keep long menus within the visible viewport. */
+html.zsite-style.zstyle-preview body.zorvi-browse-page .zs-clean-menu-list{max-height:calc(100vh - 84px)!important;max-height:calc(100dvh - 84px)!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.zsite-style.zstyle-preview body.zorvi-browse-page .zs-clean-menu-list [hidden]{display:none!important}
+@media(max-width:760px){html.zsite-style .zorvi-mobile-more[open]{max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}html.zsite-style .zorvi-mobile-more-links :is(a,button){min-height:44px;box-sizing:border-box}html.zsite-style.zstyle-preview body.zorvi-browse-page .zs-clean-menu-list{position:fixed!important;top:65px!important;right:8px!important;left:auto!important;width:min(340px,calc(100vw - 16px))!important;max-height:calc(100dvh - 84px)!important}}

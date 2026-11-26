@@ -1474,6 +1474,12 @@ let currentEpisode = 1;
     if (transport.clock.textContent !== label) transport.clock.textContent = label;
   }
 
+  function primeTransportIcon(control,kind,label){
+  const paths={play:'<path d="M8 5v14l12-7z" fill="currentColor" stroke="none"/>',pause:'<path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor" stroke="none"/>',rewind:'<path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/><text x="12" y="15.5" text-anchor="middle" font-size="8" stroke="none" fill="currentColor" font-weight="700">10</text>',forward:'<path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/><text x="12" y="15.5" text-anchor="middle" font-size="8" stroke="none" fill="currentColor" font-weight="700">10</text>',volume:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',muted:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>',fullscreen:'<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>'};
+  if(!paths[kind])return;
+  if(control.dataset.primeIcon!==kind){control.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';control.dataset.primeIcon=kind;}
+  control.setAttribute('aria-label',label);control.title=label;
+}
   function syncPlayState() {
     // CineSrc can accept queued Play before reporting ready; keep the TV's Play button.
     const external = embed && !embed.commandable;
@@ -1481,8 +1487,8 @@ let currentEpisode = 1;
     transport.primary.setAttribute('aria-label', external
       ? t('sourceControls', 'Open Source Controls') : isPlaying()
         ? t('pause', 'Pause') : t('play', 'Play'));
-    transport.primary.textContent = isPlaying() ? 'Ⅱ ' + t('pause', 'Pause') :
-      external ? t('sourceControls', 'Source Controls') : '▶ ' + t('play', 'Play');
+    if(tvCinemaPolish&&readTvStyle()==='prime'&&!external){primeTransportIcon(transport.primary,isPlaying()?'pause':'play',tEnglish(label));}
+    else{delete transport.primary.dataset.primeIcon;transport.primary.textContent = isPlaying() ? 'Ⅱ ' + t('pause', 'Pause') : external ? t('sourceControls', 'Source Controls') : '▶ ' + t('play', 'Play');}
   }
 
   window.addEventListener('message', event => {
@@ -1673,6 +1679,7 @@ let currentEpisode = 1;
     primary.id = 'tvPlayerControls';
     primary.classList.add('tv-player-primary');
     const forward = control(center, t('forward', 'Forward 10 seconds'), () => mediaAction('forward'), '+10s');
+    if(tvCinemaPolish&&readTvStyle()==='prime'){primeTransportIcon(rewind,'rewind',t('rewind','Rewind 10 seconds'));primeTransportIcon(forward,'forward',t('forward','Forward 10 seconds'));}
     const servers = control(footer, 'Choose server', () => {
       overlay.classList.remove('tv-episodes-open', 'tv-provider-active');
       const menu = overlay.querySelector('#zpv-source-menu');

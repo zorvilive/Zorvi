@@ -11,12 +11,12 @@ if(kind==='viewing-profiles'){
 const root=document.documentElement,key='zorvi:browse-style:v1',choices=[['zorvi','Original Zorvi'],['netflix','Netflix-inspired'],['prime','Prime Video-inspired']];
 const valid=v=>choices.some(([id])=>id===v);
 function read(){try{const s=localStorage.getItem(key);return valid(s)?s:'zorvi';}catch{return 'zorvi';}}
-let select;
-function apply(value){const style=valid(value)?value:'zorvi';root.dataset.zsiteStyle=style;if(select)select.value=style;return style;}
+function apply(value){const style=valid(value)?value:'zorvi';root.dataset.zsiteStyle=style;return style;}
 root.classList.add('zsite-style');root.dataset.zsitePage=kind;apply(read());
 const styleNames={zorvi:'Original Zorvi',netflix:'Netflix-inspired',prime:'Prime Video-inspired'};
 function setStyle(value){
  const style=apply(value);try{localStorage.setItem(key,style);}catch{}
+ if(kind==='browse'){root.dataset.zstyle=style;window.dispatchEvent(new Event('zorvi:browse-style-changed'));}
  window.dispatchEvent(new CustomEvent('zorvi:site-style-changed',{detail:{style}}));
  return style;
 }
@@ -40,11 +40,11 @@ function mountAppearance(host){
  const note=make('p','zsite-appearance-note');note.setAttribute('role','status');
  section.append(heading,cards,note);host.prepend(section);
  const sync=()=>{const style=root.dataset.zsiteStyle;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.look===style));note.textContent=styleNames[style]+' is active on this browser.'+(style==='zorvi'?' Customize the original design below.':' This interface uses its own layout and colors.');};
- window.addEventListener('zorvi:site-style-changed',sync);window.addEventListener('storage',sync);sync();
+ window.addEventListener('zorvi:site-style-changed',sync);sync();
 }
 window.ZorviSiteExperience=Object.freeze({mountAppearance,setStyle});
 
-window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply(read());});
+window.addEventListener('storage',e=>{if(e.key===key||e.key===null){const style=apply(read());if(kind!=='browse')window.dispatchEvent(new CustomEvent('zorvi:site-style-changed',{detail:{style}}));}});
 window.addEventListener('zorvi:browse-style-changed',()=>apply(root.dataset.zstyle||read()));
 function mount(){
  if(kind==='browse'||root.classList.contains('vp-tv')||root.classList.contains('zorvi-tv')||document.querySelector('[data-zsite-style-control]'))return;

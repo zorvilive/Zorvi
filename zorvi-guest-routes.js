@@ -33,6 +33,8 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
       converted_user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
       converted_at BIGINT
     )`);
+    await query(`ALTER TABLE zorvi_guests ADD COLUMN IF NOT EXISTS last_ui TEXT`);
+    await query(`ALTER TABLE zorvi_guests ADD COLUMN IF NOT EXISTS ui_seen_at BIGINT`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_guests_unconverted_seen
       ON zorvi_guests(last_seen_at DESC) WHERE converted_user_id IS NULL`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_guests_converted_user
@@ -95,6 +97,7 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
     if (await userFromRequest(req)) return res.status(204).end();
     const now = Date.now();
     const data = req.body || {};
+    const ui=['zorvi','netflix','prime'].includes(data.ui)?data.ui:null;
     const page = allowedPages.has(data.page) ? data.page : 'other';
     const watching = ['watch_movie','watch_series'].includes(page);
     const mediaPage = watching || ['movie_detail','series_detail'].includes(page);
@@ -152,6 +155,7 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
           WHERE id=$1 AND converted_user_id IS NULL`,
         [row.id,now,page,device,title,mediaType,mediaId,season,episode,playback]);
       }
+      if(ui)await client.query(`UPDATE zorvi_guests SET last_ui=$2,ui_seen_at=$3 WHERE id=$1 AND converted_user_id IS NULL AND (ui_seen_at IS NULL OR ui_seen_at <= $3)`,[row.id,ui,now]);
       await client.query(`INSERT INTO zorvi_guest_daily(guest_id,day)
         VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [row.id]);
       await client.query(`INSERT INTO zorvi_guest_pacific_daily(guest_id,day)
@@ -211,6 +215,7 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
             THEN EXCLUDED.last_playback_state ELSE zorvi_user_activity.last_playback_state END`,
         [userId,row.last_seen_at,row.last_page,row.last_device_label,row.last_media_title,
           row.last_media_type,row.last_media_id,row.last_season_number,row.last_episode_number,row.last_playback_state]);
+      if(['zorvi','netflix','prime'].includes(row.last_ui)&&row.ui_seen_at!=null)await client.query(`UPDATE zorvi_user_activity SET last_ui=$2,ui_seen_at=$3 WHERE user_id=$1 AND (ui_seen_at IS NULL OR ui_seen_at <= $3)`,[userId,row.last_ui,row.ui_seen_at]);
       await client.query(`UPDATE zorvi_guests SET converted_user_id=$2,converted_at=$3
         WHERE id=$1 AND converted_user_id IS NULL`, [row.id,userId,Date.now()]);
       return true;

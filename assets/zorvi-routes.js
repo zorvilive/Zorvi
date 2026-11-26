@@ -7,6 +7,7 @@
   const toPath={home:'/',movies:'/movies',series:'/series',trending:'/discover',anime:'/anime',list:'/my-list','coming-soon':'/coming-soon'};
   const detailPattern=/^\/(movie|series)\/([1-9]\d{0,9})\/?$/;
   const watchPattern=/^\/watch\/(movie|tv)\/([1-9]\d{0,9})\/?$/;
+  const staging=location.hostname.toLowerCase()==='zorvi.onrender.com';
   let internalNav=false;
   function publishPath(path){
     if(internalNav || location.pathname===path)return;
@@ -19,7 +20,10 @@
     if(control.matches('[data-page]')) {publishPath(toPath[control.dataset.page]||'/discover');return;}
     if(control.matches('.poster-card')&&control.dataset.id){
       const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(control.dataset.id);
-      if(match)publishPath(`/${match[1]==='tv'?'series':'movie'}/${match[2]}`);
+      if(match){const path=`/${match[1]==='tv'?'series':'movie'}/${match[2]}`;
+        if(staging){if(event.detail!==0&&control.closest('.rail-track')?.dataset.dragClick==='1')return;queueMicrotask(()=>{if(!event.defaultPrevented)publishPath(path);});}
+        else publishPath(path);
+      }
       return;
     }
     if(control.id==='detailBack'){publishPath('/');return;}
@@ -29,7 +33,7 @@
     if(!match)return;
     if(control.id==='detailWatch'){
       publishPath(`/watch/${match[1]}/${match[2]}`);
-    }else{publishPath(`/${match[1]==='tv'?'series':'movie'}/${match[2]}`);}
+    }else{const path=`/${match[1]==='tv'?'series':'movie'}/${match[2]}`;if(staging)queueMicrotask(()=>{if(!event.defaultPrevented)publishPath(path);});else publishPath(path);}
   },true);
   // Restore detail location after the existing player is closed.
   let previouslyOpen=false;
@@ -42,7 +46,7 @@
     previouslyOpen=open;
   }).observe(document.body,{subtree:true,childList:true});
   async function restorePath(){
-    const path=location.pathname;
+    const path=staging?(location.pathname.replace(/\/$/,'')||'/'):location.pathname;
     if(path in toPage){
       if(path!=='/' && typeof navigate==='function')navigate(toPage[path]);
       return;

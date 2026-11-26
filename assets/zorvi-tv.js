@@ -712,10 +712,11 @@ let currentEpisode = 1;
     mark.append(element('span','tv-provider-fallback',item[0]));
     if(!providerLogoJob)providerLogoJob=api('/api/tv/provider-logos',deadlineSignal(12000)).catch(()=>{providerLogoJob=null;return null;});
     providerLogoJob.then(data=>{
-      const url=image(data?.logos?.[item[1]],'w185');
+      const logoPath=data?.logos?.[item[1]],url=image(logoPath,'original');
       if(!url||!button.isConnected)return;
       const img=element('img','tv-provider-logo');img.alt='';img.decoding='async';
-      img.addEventListener('load',()=>{if(button.isConnected)mark.replaceChildren(img);},{once:true});
+      img.addEventListener('load',()=>{if(button.isConnected){mark.replaceChildren(img);button.classList.add('tv-provider-has-logo');}},{once:true});
+      img.addEventListener('error',()=>{if(img.src===url)img.src=image(logoPath,'w185');},{once:true});
       img.src=url;
     });
   }

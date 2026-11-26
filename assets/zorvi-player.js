@@ -41,7 +41,7 @@
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
-  const AUTO_PLAYBACK_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const AUTO_PLAYBACK_PREVIEW=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   // Presentation-only preview; preserve the independent Fire TV layout.
   const CINEMA_LAYOUT_PREVIEW=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv');
   const NATIVE_ROUTING_PREVIEW=CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com';
@@ -1796,10 +1796,10 @@
   let cinemaFullscreenSession=null,cinemaOpening=false;
   function themedCinemaRequested(){
     const root=document.documentElement,look=root.dataset.zsiteStyle||root.dataset.zstyle;
-    return location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!root.classList.contains('zorvi-tv')&&['netflix','prime'].includes(look);
+    return ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!root.classList.contains('zorvi-tv')&&['netflix','prime'].includes(look);
   }
   const cinemaFullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
-  function mobileLandscapeRequested(){return location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')&&(/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent||'')||(navigator.maxTouchPoints>0&&matchMedia('(max-width:1024px), (max-height:600px)').matches)||matchMedia('(pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:600px)').matches);}
+  function mobileLandscapeRequested(){return ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')&&(/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent||'')||(navigator.maxTouchPoints>0&&matchMedia('(max-width:1024px), (max-height:600px)').matches)||matchMedia('(pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:600px)').matches);}
   function unlockCinemaOrientation(session){if(!session?.orientationLocked)return;session.orientationLocked=false;try{window.screen?.orientation?.unlock?.();}catch{}}
   function lockCinemaOrientation(session){
     if(!session?.mobile||session.cancelled||session.orientationRequested||cinemaFullscreenElement()!==session.target)return;
@@ -1883,10 +1883,10 @@
     overlay = pending||make('div', 'zpv-overlay');
     if(pending){pending.className='zpv-overlay';pending.replaceChildren();}
     if(mobileLandscapeRequested()||pending?.dataset.mobileLandscape==='1')overlay.classList.add('zpv-mobile-landscape-session');
-    if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
+    if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
-    if(CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)').matches)overlay.classList.add('zpv-touch-polish');
+    if(CINEMA_LAYOUT_PREVIEW&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)').matches)overlay.classList.add('zpv-touch-polish');
     overlay.setAttribute('role', 'dialog');
     overlay.removeAttribute('aria-live');
     overlay.setAttribute('aria-modal', 'true');

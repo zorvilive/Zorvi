@@ -144,7 +144,8 @@ let currentEpisode = 1;
   let resumeStatus = 'Loading…';
   let selected = null;
   let view = 'home';
-  let searchReturnView='home', settingsOpener=null;
+  let searchReturnView='home', settingsOpener=null, appearanceMode=false;
+  const appearanceMenuPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
   let searchResults = [];
   let searchStatus = '';
   let searchRequest;
@@ -831,6 +832,7 @@ let currentEpisode = 1;
     }
   }
   function openLanguageSettings(initial = false) {
+    appearanceMode=false;modal.classList.remove('tv-appearance-mode');
     if(tvCinemaPolish){settingsOpener=document.activeElement;const cancel=document.getElementById('tvSettingsCancel');if(cancel)cancel.hidden=initial||!preferences;}
     let chosen = preferences?.language || 'en';
     if (initial && languageSortPreview) {
@@ -898,7 +900,23 @@ let currentEpisode = 1;
     if(look&&trigger){
       trigger.hidden=false;look.parentElement.hidden=false;
       const cancel=element('button','tv-list-toggle','Cancel');cancel.type='button';cancel.id='tvSettingsCancel';cancel.hidden=true;cancel.addEventListener('click',()=>closeView());localeForm.querySelector('.tv-locale-actions')?.append(cancel);
-      trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
+      if(appearanceMenuPreview){
+        const panel=element('section','tv-appearance-choices');panel.hidden=true;
+        const heading=element('h2','','Choose your interface');heading.id='tvAppearanceTitle';
+        panel.append(heading,element('p','','Choose a layout using your remote. Your account and viewing history stay the same.'));
+        const options=element('div','tv-appearance-options');
+        const choices=[];
+        for(const [id,label,description] of [['zorvi','Original Zorvi','The original galaxy-inspired experience'],['netflix','Netflix-inspired','Black cinema layout and red accents'],['prime','Prime-inspired','Deep navy and cinematic artwork']]){
+          const b=element('button','tv-appearance-choice');b.type='button';b.dataset.look=id;
+          b.append(element('strong','',label),element('span','',description));
+          b.addEventListener('click',()=>{if(!appearanceMode)return;try{localStorage.setItem(tvStyleKey,id);localStorage.setItem('zorvi:interface-intro:v1','1');}catch{}paintTvStyle(id);closeAppearance();setView('home');trigger.focus({preventScroll:true});});
+          choices.push(b);options.append(b);
+        }
+        const dismiss=element('button','tv-appearance-cancel','Cancel');dismiss.type='button';dismiss.addEventListener('click',()=>closeAppearance());panel.append(options,dismiss);localeForm.append(panel);
+        function closeAppearance(){appearanceMode=false;panel.hidden=true;modal.hidden=true;modal.classList.remove('tv-appearance-mode');modal.setAttribute('aria-labelledby','tvLocaleTitle');trigger.focus({preventScroll:true});}
+        trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;if(!preferences){openLanguageSettings(true);return;}appearanceMode=true;modal.classList.add('tv-appearance-mode');modal.setAttribute('aria-labelledby','tvAppearanceTitle');panel.hidden=false;modal.hidden=false;for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.look===readTvStyle()));(choices.find(b=>b.dataset.look===readTvStyle())||choices[0]).focus({preventScroll:true});});
+        modal.addEventListener('zorvi:close-appearance',closeAppearance);
+      }else trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
       window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}if(view==='home')renderView(true);}});
     }
   }
@@ -1147,6 +1165,7 @@ let currentEpisode = 1;
     if (window.ZorviTVPairing?.isLocked()) { window.ZorviTVPairing.focus(); return true; }
     if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); return true; }
     if (!modal.hidden) {
+      if(appearanceMode){modal.dispatchEvent(new Event('zorvi:close-appearance'));return true;}
       // Back cancels Language & Region (unsaved). On first run a choice is required, so keep it open.
       if (preferences) {
         modal.hidden = true;
@@ -2027,6 +2046,13 @@ let currentEpisode = 1;
       return;
     }
     if (!modal.hidden) {
+      if(appearanceMode){
+        const fields=[...modal.querySelectorAll('.tv-appearance-choices button:not(:disabled)')];
+        const index=fields.indexOf(document.activeElement);
+        if(key==='Enter'){event.preventDefault();event.stopImmediatePropagation();if(fields.includes(document.activeElement))document.activeElement.click();return;}
+        if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){event.preventDefault();event.stopImmediatePropagation();const delta=['ArrowDown','ArrowRight'].includes(key)?1:-1;fields[index<0?0:Math.max(0,Math.min(fields.length-1,index+delta))]?.focus({preventScroll:true});return;}
+        return;
+      }
       // Fire remote cannot TAB through native selects: Up/Down moves between
       // fields and Left/Right changes a select option without focus escaping.
       const fields = [...modal.querySelectorAll('select,button')]

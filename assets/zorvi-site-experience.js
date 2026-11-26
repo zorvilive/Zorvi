@@ -24,7 +24,7 @@ function mountAppearance(host){
  if(!host||host.querySelector('.zsite-appearance'))return;
  const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
  const section=make('section','zsite-appearance');section.setAttribute('aria-label','Website interface');
- const heading=make('div','zsite-appearance-heading');heading.append(make('h3','','Website interface'),make('p','','Choose how Zorvi looks and works. Your account, saved titles and viewing progress stay the same.'));
+ const heading=make('div','zsite-appearance-heading');heading.append(make('h3','','Website interface'),make('p','','Choose your interface anytime. Your account, saved titles and viewing progress stay the same. This choice is saved on this browser or device.'));
  const cards=make('div','zsite-appearance-options'),buttons=[];
  const info={netflix:['Cinema','Compact navigation, wide artwork and clean browsing rows.'],prime:['Prime Video','Spacious collections, navy surfaces and detailed cards.'],zorvi:['Zorvi','The original purple galaxy with customizable colors and layouts.']};
  for(const id of ['netflix','prime','zorvi']){

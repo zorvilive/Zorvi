@@ -27,6 +27,18 @@ function primeTile(item,api,{portrait=false,featured=false}={}){
   const meta=el('span','prime-meta',[item.year,item.type,item.rating&&item.rating!=='N/A'?item.rating+' ★':''].filter(Boolean).join(' · '));
   caption.append(meta);b.append(art,caption);return b;
 }
+// Search has its own artwork and metadata composition for each experience.
+function cinemaSearchTile(item,api){
+  const portrait=!item.backdrop;
+  const b=cinemaTile(item,api,{portrait});
+  b.classList.add('cinema-search-title');
+  return b;
+}
+function primeSearchTile(item,api){
+  const b=primeTile(item,api,{portrait:!item.backdrop});
+  b.classList.add('prime-search-title');
+  return b;
+}
 function cinemaShelf(row,items,api,ranked=false){
   const s=el('section','rail cinema-shelf'+(ranked?' cinema-top-ten zs-ranked-rail':''));s.id='rail-'+row.id;s.dataset.rail=row.id;
   const head=el('div','rail-head cinema-shelf-heading'),title=el('h3','rail-title',row.title),arrows=el('div','rail-arrows');
@@ -84,7 +96,7 @@ function primeNavigation(api){
   return nav;
 }
 window.ZorviBrowseExperiences=Object.freeze({
-  netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:api.mobile}),navigation:cinemaNavigation}),
-  prime:Object.freeze({renderHome:primeHome,card:(item,api)=>primeTile(item,api,{portrait:true}),navigation:primeNavigation})
+  netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:api.mobile}),navigation:cinemaNavigation,searchCard:cinemaSearchTile}),
+  prime:Object.freeze({renderHome:primeHome,card:(item,api)=>primeTile(item,api,{portrait:true}),navigation:primeNavigation,searchCard:primeSearchTile})
 });
 })();

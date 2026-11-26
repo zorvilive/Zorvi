@@ -1060,6 +1060,8 @@
     if (source.kind === 'iframe') {
       const frame = make('iframe');
       frame.title = `External provider player — ${source.name || source.provider}`;
+      const themedCine=overlay.dataset.playerStyle&&source.provider==='cinesrc'&&source.documented&&url.origin==='https://cinesrc.st';
+      if(themedCine)url.searchParams.set('color',overlay.dataset.playerStyle==='netflix'?'#e50914':'#22bde8');
       const frameUrl = tvPlayback?.embedUrl(url) || url.href;
       // External players require their own origin and an unsandboxed iframe.
       // Stellar requires an origin referrer and encrypted-media permission.
@@ -1071,6 +1073,7 @@
         frame.addEventListener('load', () => initializeStellar(frame, source));
       }
       screen.append(frame);
+      if(themedCine)installThemedTransport(frame);
       if (source.provider === 'stellar') initializeStellar(frame, source);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
@@ -1309,7 +1312,7 @@
     let ticket = 0;
     let browsingSeason = season;
     const toggle = button(CINEMA_LAYOUT_PREVIEW?'Episodes ▾':'Seasons ▾', () => {
-      if (mode === 'seasons') {
+      if (overlay?.dataset.playerStyle ? !panel.hidden : mode === 'seasons') {
         mode = '';
         ticket++;
         panel.hidden = true;
@@ -1357,6 +1360,7 @@
         }
         if (request !== ticket || !panel.isConnected) return;
         const rows = nextMode === 'seasons' ? allSeasons : seasonLists.get(selectedSeason);
+        if(overlay?.dataset.playerStyle&&nextMode==='episodes'){const back=button('← All seasons',()=>void render('seasons'));panel.insertBefore(back,list);}
         if (!rows.length) {
           list.replaceChildren(make('p', '', 'No results available.'));
           return;
@@ -1369,6 +1373,7 @@
               browsingSeason = number;
               void render('episodes');
             } else {
+              if(overlay?.dataset.playerStyle){mode='';ticket++;panel.hidden=true;toggle.setAttribute('aria-expanded','false');}
               switchEpisode(selectedSeason, number);
               toggle.focus();
             }
@@ -1610,9 +1615,11 @@
   // Only expose direct transport for a real, locally accessible HTML video.
   // Never infer iframe support or change provider selection.
   let themedTransportCleanup=null;
-  function installThemedTransport(video){
+  function installThemedTransport(media){
     const root=overlay;
     if(!root||!root.dataset.playerStyle||tvPlayback)return;
+    const embedded=media.tagName==='IFRAME';
+    if(embedded&&(currentSource?.provider!=='cinesrc'||!currentSource?.documented||new URL(media.src).origin!=='https://cinesrc.st'))return;
     const toolbar=root.querySelector('.zpv-controls');
     if(!toolbar)return;
     themedTransportCleanup?.();
@@ -1620,28 +1627,51 @@
     bar.setAttribute('role','group');bar.setAttribute('aria-label','Playback controls');
     const row=make('div','zpv-themed-controls'),timeline=make('input','zpv-themed-timeline'),clock=make('span','zpv-themed-clock');
     timeline.type='range';timeline.min='0';timeline.max='1';timeline.step='0.1';timeline.disabled=true;timeline.setAttribute('aria-label','Playback position');
-    const rewind=button('−10s',()=>seek(video.currentTime-10));rewind.setAttribute('aria-label','Rewind 10 seconds');
-    const play=button('Play',()=>{if(video.paused||video.ended)video.play().catch(()=>status('Press Play to resume.'));else video.pause();});play.classList.add('zpv-themed-play');
-    const forward=button('+10s',()=>seek(video.currentTime+10));forward.setAttribute('aria-label','Forward 10 seconds');
-    const mute=button('Mute',()=>{video.muted=!video.muted;});
+    const remote={ready:false,time:0,duration:0,paused:true,muted:false,pausedKnown:false,mutedKnown:false};
+    function send(command,args=[]){if(embedded&&media.isConnected&&overlay===root&&media===root.querySelector('.zpv-screen iframe'))media.contentWindow?.postMessage({type:'cinesrc:command',command,args},'https://cinesrc.st');}
+    function snapshot(){return embedded?remote:{ready:true,time:media.currentTime,duration:media.duration,paused:media.paused||media.ended,muted:media.muted,pausedKnown:true,mutedKnown:true};}
+    function seek(n){const s=snapshot();if(!s.ready||!Number.isFinite(s.duration)||s.duration<=0)return;const target=Math.max(0,Math.min(s.duration,n));if(embedded)send('seek',[target]);else try{media.currentTime=target;}catch{}}
+    const rewind=button('↶ 10',()=>seek(snapshot().time-10));rewind.setAttribute('aria-label','Rewind 10 seconds');
+    const play=button('Play',()=>{const s=snapshot();if(!s.ready||!s.pausedKnown)return;if(embedded)send(s.paused?'play':'pause');else if(s.paused)media.play().catch(()=>status('Press Play to resume.'));else media.pause();});play.classList.add('zpv-themed-play');
+    const forward=button('10 ↷',()=>seek(snapshot().time+10));forward.setAttribute('aria-label','Forward 10 seconds');
+    const mute=button('Mute',()=>{const s=snapshot();if(!s.ready||!s.mutedKnown)return;if(embedded)send('setMuted',[!s.muted]);else media.muted=!s.muted;});
     const format=n=>{n=Math.max(0,Math.floor(Number(n)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
-    function seek(n){if(Number.isFinite(video.duration)&&video.duration>0){try{video.currentTime=Math.max(0,Math.min(video.duration,n));}catch{}}}
     function sync(){
-      const ready=Number.isFinite(video.duration)&&video.duration>0;
-      const current=Number(video.currentTime)||0;
+      const s=snapshot(),ready=s.ready&&Number.isFinite(s.duration)&&s.duration>0,current=Math.max(0,Number(s.time)||0);
       timeline.disabled=rewind.disabled=forward.disabled=!ready;
-      timeline.max=String(ready?video.duration:1);timeline.value=String(ready?Math.min(current,video.duration):0);
-      timeline.style.setProperty('--zpv-fill',(ready?Math.min(100,100*current/video.duration):0)+'%');
-      timeline.setAttribute('aria-valuetext',format(current));clock.textContent=format(current)+' / '+(ready?format(video.duration):'–:––');
-      const paused=video.paused||video.ended;play.textContent=paused?'▶ Play':'Ⅱ Pause';play.setAttribute('aria-label',paused?'Play':'Pause');
-      mute.textContent=video.muted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(video.muted));
+      play.disabled=!s.ready||!s.pausedKnown;mute.disabled=!s.ready||!s.mutedKnown;
+      timeline.max=String(ready?s.duration:1);timeline.value=String(ready?Math.min(current,s.duration):0);
+      timeline.style.setProperty('--zpv-fill',(ready?Math.min(100,100*current/s.duration):0)+'%');
+      timeline.setAttribute('aria-valuetext',format(current));clock.textContent=format(current)+' / '+(ready?format(s.duration):'–:––');
+      play.textContent=s.paused?'▶ Play':'Ⅱ Pause';play.setAttribute('aria-label',s.paused?'Play':'Pause');
+      mute.textContent=s.muted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(s.muted));
+    }
+    function queryState(){for(const command of ['getPaused','getMuted','getCurrentTime','getDuration'])send(command);}
+    function onMessage(event){
+      if(event.origin!=='https://cinesrc.st'||event.source!==media.contentWindow||overlay!==root||!media.isConnected)return;
+      const d=event.data;if(!d||typeof d!=='object'||typeof d.type!=='string'||!d.type.startsWith('cinesrc:'))return;
+      if(d.type==='cinesrc:ready'){remote.ready=true;queryState();}
+      else if(d.type==='cinesrc:play'||d.type==='cinesrc:pause'||d.type==='cinesrc:ended'){remote.ready=true;remote.paused=d.type!=='cinesrc:play';remote.pausedKnown=true;}
+      else if(d.type==='cinesrc:error'){remote.ready=false;remote.pausedKnown=false;remote.mutedKnown=false;}
+      else if(d.type==='cinesrc:volumechange'&&typeof d.muted==='boolean'){remote.muted=d.muted;remote.mutedKnown=true;}
+      else if(d.type==='cinesrc:response'){
+        if(d.command==='getPaused'&&typeof d.result==='boolean'){remote.paused=d.result;remote.pausedKnown=true;remote.ready=true;}
+        if(d.command==='getMuted'&&typeof d.result==='boolean'){remote.muted=d.result;remote.mutedKnown=true;}
+        if(d.command==='getCurrentTime'&&Number.isFinite(d.result)&&d.result>=0)remote.time=d.result;
+        if(d.command==='getDuration'&&Number.isFinite(d.result)&&d.result>0&&d.result<=86400)remote.duration=d.result;
+      }else if(!['cinesrc:timeupdate','cinesrc:loadedmetadata','cinesrc:seeked','cinesrc:seeking'].includes(d.type))return;
+      if(Number.isFinite(d.currentTime)&&d.currentTime>=0)remote.time=d.currentTime;
+      if(Number.isFinite(d.duration)&&d.duration>0&&d.duration<=86400)remote.duration=d.duration;
+      sync();
     }
     timeline.addEventListener('input',()=>seek(Number(timeline.value)));
     row.append(rewind,play,forward,mute,clock);bar.append(timeline,row);toolbar.prepend(bar);
     const events=['loadedmetadata','durationchange','timeupdate','play','pause','ended','volumechange','emptied'];
-    events.forEach(name=>video.addEventListener(name,sync));sync();
-    // Preserve the browser's native controls for audio, subtitles and fullscreen.
-    themedTransportCleanup=()=>{events.forEach(name=>video.removeEventListener(name,sync));bar.remove();};
+    if(embedded){window.addEventListener('message',onMessage);media.addEventListener('load',queryState);queryState();}
+    else events.forEach(name=>media.addEventListener(name,sync));
+    sync();
+    // Keep the provider/native controls available for captions, quality and other supported options.
+    themedTransportCleanup=()=>{if(embedded){window.removeEventListener('message',onMessage);media.removeEventListener('load',queryState);}else events.forEach(name=>media.removeEventListener(name,sync));bar.remove();};
   }
 
   function button(label, action) {
@@ -1818,7 +1848,7 @@
       }
       const picker = addEpisodePicker(controls);
       controls.append(button('← Previous', () => switchEpisode(season, episode - 1)),
-                      button('Next Episode →', () => switchEpisode(season, episode + 1)),
+                      button('Next Episode →', async () => {if(!overlay?.dataset.playerStyle){switchEpisode(season,episode+1);return;}const root=overlay,selected=key();const next=await getNextEpisode();if(overlay===root&&key()===selected)void switchEpisode(next.season,next.episode);}),
                       autoplayButton());
       controls.append(picker);
       theater.append(controls);
@@ -1957,6 +1987,9 @@
       if (!overlay.querySelector('#zpv-source-menu')?.hidden) {
         toggleSourceMenu(false);
         overlay.querySelector('#zpv-change')?.focus();
+      } else if(overlay.dataset.playerStyle&&!overlay.querySelector('#zpv-season-picker')?.hidden&&overlay.querySelector('#zpv-season-picker')) {
+        overlay.querySelector('[aria-controls="zpv-season-picker"]')?.click();
+        overlay.querySelector('[aria-controls="zpv-season-picker"]')?.focus();
       } else close();
       return;
     }

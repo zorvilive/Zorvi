@@ -37,7 +37,7 @@
   const shouldChoose=home||tv||location.pathname.startsWith('/profile');
   if(shouldChoose&&!selected){
     document.documentElement.classList.add('zvp-checking');
-    const style=document.createElement('style');style.textContent='html.zvp-checking body{visibility:hidden}html.zvp-checking{background:#090714}';
+    const style=document.createElement('style');style.textContent='html.zvp-checking body{visibility:hidden}html.zvp-checking{background:#090714}html.zvp-checking body #tvStartup:not([hidden]){visibility:visible!important}';
     document.head.append(style);
   }
   let ready=auth?Promise.resolve(true):verify(shouldChoose).finally(()=>{if(!redirecting)document.documentElement.classList.remove('zvp-checking')});

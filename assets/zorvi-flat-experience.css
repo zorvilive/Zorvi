@@ -505,7 +505,7 @@ html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-s
 html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=netflix] body.zorvi-browse-page #searchOverlay.zs-inline-search-results .search-results{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr))!important;gap:24px 12px!important}
 html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=netflix] body.zorvi-browse-page #searchOverlay.zs-inline-search-results .search-dialog{padding-top:26px!important}
 html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar{flex-wrap:wrap!important}
-html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar > .zs-inline-search-field{flex:0 0 min(100%,800px)!important;max-width:800px!important;width:100%!important;margin:5px auto 12px!important;border-radius:8px!important;background:#262a31!important;border-color:transparent!important;min-height:52px}
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar > .zs-inline-search-field{border-radius:6px!important;background:#262a31!important;border-color:#ffffff26!important;}
 html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page #searchOverlay.zs-inline-search-results .search-dialog{box-sizing:border-box;padding:24px clamp(16px,4vw,64px) 48px!important}
 html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page #searchOverlay.zs-inline-search-results .search-results{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important;gap:26px 16px!important}
 @media(max-width:1279px){
@@ -572,11 +572,11 @@ html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection :is(.genre-pills,.hero-description){display:none!important}
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-actions .btn{min-height:40px!important;border-radius:5px!important;padding:8px 12px!important;font-size:12px!important}
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-secondary-actions{display:none!important}
-html.zsite-style[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .zs-prime-icon-rail{position:fixed;left:8px;top:38vh;z-index:69;display:flex;flex-direction:column;gap:5px}
+html.zsite-style[data-zsite-style=prime][data-zstyle-page] body.zorvi-browse-page .zs-prime-icon-rail{position:fixed;left:8px;top:clamp(96px,30vh,240px);z-index:69;display:flex;flex-direction:column;gap:5px}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button{display:grid;place-items:center;width:44px;height:44px;background:transparent;color:#c0c8d3;border:0;border-radius:5px}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button:is(:hover,:focus-visible){background:#26313f;color:white;outline:2px solid white}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button svg{width:20px;height:20px}
-html.zsite-style.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail{display:none}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button:is([aria-current=page],[aria-expanded=true]){background:#262a31;color:#fff}
 }
 @media(max-width:760px){
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home]{--prime-tile:clamp(145px,44vw,230px)}
@@ -584,4 +584,26 @@ html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection :is(.genre-pills,.hero-secondary-actions){display:none!important}
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-description{-webkit-line-clamp:2!important;margin-bottom:12px!important}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-title-logo{max-height:88px!important;max-width:75%!important}
+}
+
+/* Prime compact search and persistent navigation across browse tabs. */
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar .zs-inline-search-field{min-height:38px!important;height:auto!important;padding:6px 10px!important;gap:7px!important;border-radius:6px!important;background:#262a31!important;border:1px solid #ffffff26!important}
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar .zs-inline-search-field input{font-size:15px!important;line-height:1.3!important;min-height:24px!important}
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar .zs-inline-search-field:focus-within{outline:1px solid #fff!important;outline-offset:0!important}
+@media(min-width:1280px){
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page > .topbar{flex-wrap:nowrap!important}
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .header-actions .zs-inline-search-field{flex:0 1 clamp(190px,18vw,300px)!important;width:clamp(190px,18vw,300px)!important;max-width:300px!important;margin:0!important}
+}
+@media(max-width:1279px){
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar > .zs-inline-search-field{flex:0 0 min(100%,360px)!important;width:min(100%,360px)!important;max-width:360px!important;justify-self:center!important;margin:3px auto 5px!important;min-height:42px!important}
+}
+@media(max-width:760px){
+html.zsite-style.zstyle-preview.z-live-search.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .topbar .zs-inline-search-field input{font-size:16px!important;min-height:28px!important}
+}
+@media(min-width:1024px){
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page] body.zorvi-browse-page > .topbar{position:sticky!important;top:0!important;z-index:70!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page]:not([data-zstyle-page=home]) body.zorvi-browse-page > .main-stage{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin-inline:0!important;padding-inline:clamp(64px,5vw,84px) 30px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav.zs-inline-search-open[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page > .main-stage{padding-left:clamp(64px,5vw,84px)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page] body.zorvi-browse-page .zs-prime-icon-rail{z-index:64}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page] body.zorvi-browse-page :is(#catalogGrid,#searchResults) .poster-card{scroll-margin-top:84px}
 }

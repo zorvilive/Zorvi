@@ -6,7 +6,7 @@ let currentSeason = 1;
 let currentEpisode = 1;
 
 (() => {
-  const tvCinemaPolish=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const tvCinemaPolish=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   if(tvCinemaPolish)document.documentElement.classList.add('z-tv-cinema-polish');
   // The TV uses its own remote-first interface, not the desktop DOM.
   const tvStyleKey='zorvi:browse-style:v1';
@@ -105,10 +105,9 @@ let currentEpisode = 1;
   const appView = inZorviApp || new URLSearchParams(location.search).get('app') === 'firetv';
   // Opt-in low-resource rescue mode when a Fire TV cannot complete the full homepage startup.
   // Staging-only: never alter production TV catalog behavior without owner approval.
-  const lowResourceTv = tvHostname === 'zorvi.onrender.com' &&
+  const lowResourceTv = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname) &&
     new URLSearchParams(location.search).get('tvSafe') === '1';
-  const expandedTvHome = !lowResourceTv && (tvHostname === 'zorvi.onrender.com' ||
-    (['zorvi.live', 'www.zorvi.live'].includes(tvHostname) && appView));
+  const expandedTvHome = !lowResourceTv && ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname);
   // Test selected-language catalog on Render only until the owner approves live.
   // Existing live members keep their previous catalog until they opt into a
   // website language. Preview retains its existing discovery behavior.
@@ -1633,7 +1632,7 @@ let currentEpisode = 1;
       const back = element('button', 'zpv-btn', 'Back');
       back.type = 'button';
       back.addEventListener('click', closeView);
-      if(overlay.classList.contains('zpv-auto-preview'))servers.hidden=true;
+      if(overlay.classList.contains('zpv-auto-preview'))servers.hidden=overlay.querySelectorAll('#zpv-source-menu .zpv-source:not(.zpv-source-locked)').length<2;
       footer.append(servers, back);
       const status = element('p', 'tv-transport-status', overlay.classList.contains('zpv-auto-preview')?'Preparing playback…':t('videoSource', 'Choosing a video source…'));
       waiting.append(center, footer, status);
@@ -1689,7 +1688,7 @@ let currentEpisode = 1;
       if (menu.hidden) servers.focus({ preventScroll: true });
     }, 'Servers');
     servers.id = 'tvServerButton';
-    if(overlay.classList.contains('zpv-auto-preview'))servers.hidden=true;
+    if(overlay.classList.contains('zpv-auto-preview'))servers.hidden=overlay.querySelectorAll('#zpv-source-menu .zpv-source:not(.zpv-source-locked)').length<2;
     // Retry is available directly on the remote-control bar; do not require
     // navigating to the hidden website toolbar or switching to an unsupported server.
     const retry = control(footer, 'Retry current video', () => {
@@ -1724,7 +1723,7 @@ let currentEpisode = 1;
     tryNext.id = 'tvTryNextServer';
     // The TV source menu omits providers that cannot accept remote commands.
     // Without a second compatible source, Try Next would be a dead button.
-    tryNext.hidden = overlay.classList.contains('zpv-auto-preview')||overlay.querySelectorAll('#zpv-source-menu .zpv-source').length < 2;
+    tryNext.hidden = overlay.querySelectorAll('#zpv-source-menu .zpv-source:not(.zpv-source-locked)').length < 2;
     control(footer, 'Back to browsing', closeView, 'Back');
     transport = { primary, status, timeline, clock };
     if (media.tagName === 'VIDEO') {

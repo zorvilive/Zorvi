@@ -21,7 +21,7 @@ function cinemaTile(item,api,{portrait=false,rank=0}={}){
   const b=openButton(item,'poster-card cinema-title'+(portrait?'':' is-landscape'),api);
   const art=el('span','poster-image');appendArtwork(art,item,!portrait,api);
   if(rank){const badge=el('span','cinema-rank','TOP '+rank);badge.setAttribute('aria-hidden','true');art.append(badge);}
-  if(api.isUpcoming(item))art.append(el('span','cinema-release','Coming soon'));
+  if(api.isUpcoming(item))art.append(el('span','cinema-release',item.upcomingDate?'Coming '+item.upcomingDate:'Coming soon'));
   const caption=el('span','poster-caption cinema-caption'),copy=el('span','cinema-copy');
   copy.append(el('span','poster-name',item.title),el('span','poster-sub',[item.year,item.type].filter(Boolean).join(' · ')));
   caption.append(copy);if(item.rating&&item.rating!=='N/A')caption.append(el('span','poster-rating',item.rating+' ★'));
@@ -30,7 +30,7 @@ function cinemaTile(item,api,{portrait=false,rank=0}={}){
 function primeTile(item,api,{portrait=false,featured=false}={}){
   const b=openButton(item,'poster-card prime-title'+(portrait?'':' is-landscape')+(featured?' prime-featured-title':''),api);
   const art=el('span','poster-image');appendArtwork(art,item,!portrait,api);
-  if(api.isUpcoming(item))art.append(el('span','prime-release','Coming soon'));
+  if(api.isUpcoming(item))art.append(el('span','prime-release',item.upcomingDate?'Coming '+item.upcomingDate:'Coming soon'));
   const caption=el('span','poster-caption prime-caption');
   caption.append(el('span','poster-name',item.title));
   if(featured)caption.append(el('span','prime-summary',item.description||''));
@@ -106,7 +106,7 @@ function primeNavigation(api){
   return nav;
 }
 window.ZorviBrowseExperiences=Object.freeze({
-  netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:api.mobile}),navigation:cinemaNavigation,searchCard:cinemaSearchTile}),
-  prime:Object.freeze({renderHome:primeHome,card:(item,api)=>primeTile(item,api,{portrait:true}),navigation:primeNavigation,searchCard:primeSearchTile})
+  netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:false}),navigation:cinemaNavigation,searchCard:cinemaSearchTile}),
+  prime:Object.freeze({renderHome:primeHome,card:(item,api)=>primeTile(item,api,{portrait:false}),navigation:primeNavigation,searchCard:primeSearchTile})
 });
 })();

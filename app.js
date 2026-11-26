@@ -79,7 +79,7 @@ async function api(url,options={}){const response=await fetch(url,{credentials:'
 function notify(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function isValidId(id){return /^(movie|tv)-[1-9]\d{0,9}$/.test(String(id))}
 const availabilityPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
-const cinematicDetailsPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const cinematicDetailsPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!document.documentElement.classList.contains('zorvi-tv');
 const availabilityMemo=new Map();
 function futureRelease(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date>new Date().toISOString().slice(0,10);}
 async function checkTitleAvailability(id,season=0,episode=0){
@@ -110,7 +110,7 @@ function paintAvailability(item,result){
   control.disabled=future;
   const party=$('watchTogether');
   if(party){if(future&&!party.disabled){party.disabled=true;party.dataset.releaseGate='1';}else if(!future&&party.dataset.releaseGate==='1'){party.disabled=false;delete party.dataset.releaseGate;}}
-  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+  if(cinematicDetailsPreview){
     control.innerHTML=icon(future?'info':'play')+(future?' Coming soon':' Play');
     control.title=future?'This title is not yet released':'Open player';
     note.replaceChildren();

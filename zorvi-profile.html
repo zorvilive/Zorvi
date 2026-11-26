@@ -96,7 +96,7 @@
     const head=elt('header','route-heading'); head.append(elt('h2','',title),elt('p','muted',description)); return head;
   }
   function empty(message){return elt('div','empty',message)}
-  const alternateProfile=()=>location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(document.documentElement.dataset.zsiteStyle);
+  const alternateProfile=()=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&['netflix','prime'].includes(document.documentElement.dataset.zsiteStyle);
   const profileArtCache=new Map();
   const artworkPath=p=>typeof p==='string'&&/^\/[A-Za-z0-9_.-]+$/.test(p)?'https://image.tmdb.org/t/p/w780'+p:'';
   function profileBackdrop(row,image,poster){

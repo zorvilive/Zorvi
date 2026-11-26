@@ -142,7 +142,7 @@ let currentEpisode = 1;
   let searchRequest;
   let liveSearchTimer;
   let completedSearchQuery='',completedSearchAt=0;
-  const qualityPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const qualityPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   const liveSearchEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let progressRevision = 0;
   let catalogLoading = true;

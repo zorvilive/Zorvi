@@ -61,6 +61,7 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
     const user=await userFromRequest(req);
     const guestId=user?null:await ensureGuest(req,res);
     const actorColumn=user?'user_id':'guest_id',actorId=user?user.id:guestId;
+    if(event.event==='verified_progress'&&!actorId)return res.status(400).json({error:'Missing playback identity'});
     if(Date.now()-lastPruneAt>86400000){
       await query('DELETE FROM zorvi_playback_events WHERE at_ms < $1',[Date.now()-30*86400000]);
       lastPruneAt=Date.now();
@@ -73,6 +74,13 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
         WHERE ${actorColumn}=$1 AND attempt_id=$2 AND event=$3 LIMIT 1`,
         [actorId,event.attempt_id,event.event]);
       if(exists.rowCount)return res.status(204).end();
+    }
+    if(event.event==='verified_progress'){
+      const proof=await query(`SELECT COUNT(DISTINCT event)::integer AS n FROM zorvi_playback_events
+        WHERE ${actorColumn}=$1 AND attempt_id=$2 AND provider=$3 AND device=$4 AND media_type=$5 AND media_id=$6 AND season=$7 AND episode=$8
+          AND ((event='selected' AND at_ms<=$9) OR event='confirmed_start') AND at_ms >= $10`,
+        [actorId,event.attempt_id,event.provider,event.device,event.media_type,event.media_id,event.season,event.episode,Date.now()-8000,Date.now()-3600000]);
+      if(Number(proof.rows[0]?.n)!==2)return res.status(204).end();
     }
     await query(`INSERT INTO zorvi_playback_events(user_id,guest_id,attempt_id,provider,event,
       device,media_type,media_id,season,episode,startup_ms,at_ms)

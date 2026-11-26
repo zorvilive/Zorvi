@@ -562,7 +562,9 @@ async function loadBrowseChunk(reset=false){
     const hindi=page==='movies' && $('movieLanguageFilter')?.value==='hi';
     $('catalogTitle').textContent=hindi?'Hindi Movies':title;
     $('catalogDesc').textContent=hindi?'Explore films originally produced in Hindi · playback depends on your streaming sources':desc;
-    $('catalogGrid').innerHTML='<div class="browse-loading"><span class="catalog-spinner" aria-hidden="true"></span><strong>Searching the Zorvi universe…</strong><span>Finding more stories for you</span></div>';
+    $('catalogGrid').innerHTML=browseStyle()==='zorvi'
+      ? '<div class="browse-loading"><span class="catalog-spinner" aria-hidden="true"></span><strong>Searching the Zorvi universe…</strong><span>Finding more stories for you</span></div>'
+      : '<div class="browse-loading" role="status"><span class="catalog-spinner" aria-hidden="true"></span><strong>'+({movies:'Loading movies…',series:'Loading TV shows…',anime:'Loading anime…'}[page]||'Loading titles…')+'</strong><span>Finding available titles</span></div>';
     $('catalogCount').textContent='Discover thousands of titles';
     $('catalogPageLabel').textContent='';$('catalogPagination').hidden=true;
   }

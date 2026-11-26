@@ -636,7 +636,7 @@ const homepageCycleEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender
 let homepageLastActivity=0,homepagePointerDown=false,homepageSnapshot=null,homepageRenderedHour=-1,homepageAttemptAt=0;
 function homepageRefreshSafe(){
   return !document.hidden&&page==='home'&&!detailMode&&!titlePopupState&&
-    !document.body.classList.contains('modal-open')&&!document.querySelector('.zpv-overlay, .zs-clean-menu[open], #navMore[open], .zstyle-panel:not([hidden])')&&
+    $('searchOverlay').hidden&&!document.body.classList.contains('modal-open')&&!document.querySelector('.zpv-overlay, .zs-clean-menu[open], #navMore[open], .zstyle-panel:not([hidden])')&&
     window.scrollY<120&&!homepagePointerDown&&Date.now()-homepageLastActivity>=2500&&
     !document.activeElement?.closest?.('#rails,#heroSection,#continue-watching');
 }
@@ -787,7 +787,7 @@ function openTitlePopup(){
   for(const el of [$('mainContent'),$('sidebar'),document.querySelector('.topbar'),...document.querySelectorAll('[data-zs-experience-nav=mobile],.zorvi-mobile-dock')]){
     if(el){state.inert.push([el,el.hasAttribute('inert')]);el.setAttribute('inert','');}
   }
-  if(fromSearch){if(discoveryUpgrade)cancelSmartSearch();search.hidden=true;document.body.classList.remove('modal-open');}
+  if(fromSearch){if(discoveryUpgrade)cancelSmartSearch();search.hidden=true;if(inlineSearchHome)syncSearchPresentation();document.body.classList.remove('modal-open');}
   titlePopupState=state;
   scroller.append(hero,panel);
   document.body.classList.add('z-title-popup-open');
@@ -812,7 +812,7 @@ function closeTitlePopup(restore=true){
   if($('accountOverlay').hidden&&$('searchOverlay').hidden&&!document.querySelector('.zpv-overlay'))document.body.classList.remove('modal-open');
   if(!restore)return;
   if(state.fromSearch){
-    $('searchOverlay').hidden=false;document.body.classList.add('modal-open');syncSearchViewport();
+    $('searchOverlay').hidden=false;syncSearchPresentation();syncSearchViewport();
   }
   window.scrollTo({left:state.x,top:state.y,behavior:'instant'});
   if(state.opener?.isConnected&&!state.opener.closest('[hidden]'))state.opener.focus({preventScroll:true});
@@ -858,6 +858,7 @@ function syncView(){
 }
 function navigate(next){
   if(titlePopupState)closeTitlePopup(false);
+  if(inlineSearchHome){$('searchOverlay').hidden=true;cancelSmartSearch();syncSearchPresentation();}
   page=next;
   detailMode=false;
   ++detailToken; ++episodeRequestVersion;
@@ -1082,7 +1083,41 @@ if(currentTab==='cast'){host.innerHTML='<div class="panel-heading"><h3>CAST & CR
 if(currentTab==='similar'){const list=currentDetails.similar?.results||[];host.innerHTML='<div class="panel-heading"><h3>MORE LIKE THIS</h3></div>';const wrap=document.createElement('div');wrap.className='media-scroller';list.map(raw=>normalize(raw,media==='movie'?'movies':'series')).filter(item=>item&&!recommendationState.hidden.has(item.id)&&!recommendationState.watched.has(item.id)).slice(0,15).forEach(entry=>{const button=document.createElement('button');button.className='mini-poster';button.innerHTML=`<img src="${escapeHTML(safeImage(entry.image))}" alt=""><span>${escapeHTML(entry.title)}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>void selectTitle(entry));wrap.append(button)});host.append(wrap);if(!wrap.childNodes.length)wrap.textContent='No recommendations available.';return}
 if(currentTab==='trailers'){const list=(currentDetails.videos?.results||[]).filter(video=>video.site==='YouTube'&&/^[A-Za-z0-9_-]{11}$/.test(video.key)&&['Trailer','Teaser'].includes(video.type));host.innerHTML='<div class="panel-heading"><h3>OFFICIAL TRAILERS</h3></div>';if(!list.length){host.innerHTML+='<p class="muted">No trailer listed for this title.</p>';return}const wrap=document.createElement('div');wrap.className='media-scroller';list.slice(0,8).forEach(video=>{const btn=document.createElement('button');btn.className='btn btn-glass';btn.textContent=video.name||'Watch trailer';btn.addEventListener('click',()=>window.open(`https://www.youtube.com/watch?v=${video.key}`,'_blank','noopener,noreferrer'));wrap.append(btn)});host.append(wrap)} }
 function openPlayerForEpisode(season,episode){if(!featured)return;const s=Number(season),e=Number(episode);if(!Number.isInteger(s)||s<1||!Number.isInteger(e)||e<1)return;currentSeason=s;currentEpisode=e;currentDetail=featured.id;$('detailWatch').click();}
-function syncSearchPresentation(){const alt=['netflix','prime'].includes(browseStyle());$('searchTitle').textContent=alt?'Search':'Search the universe';$('searchInput').placeholder=alt?'Search movies, TV shows and more':'Movies, series, people...';}
+const inlineSearchEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(browseStyle());
+let inlineSearchHome=null;
+function syncSearchPresentation(){
+  const style=browseStyle(),alt=['netflix','prime'].includes(style),overlay=$('searchOverlay'),input=$('searchInput');
+  $('searchTitle').textContent=alt?'Search':'Search the universe';
+  input.placeholder=style==='netflix'?'Titles, people, genres':alt?'Search movies, TV shows and more':'Movies, series, people...';
+  const dialog=overlay.querySelector('.search-dialog'),field=input.closest('.search-field'),bar=document.querySelector('.topbar'),actions=bar?.querySelector('.header-actions'),trigger=$('openSearch'),main=$('mainContent');
+  if(!dialog||!field||!bar||!actions||!trigger||!main)return;
+  const inline=inlineSearchEnabled()&&!overlay.hidden;
+  if(inline&&!inlineSearchHome){
+    const overlayMarker=document.createComment('search-results-home'),fieldMarker=document.createComment('search-field-home');
+    overlay.before(overlayMarker);field.before(fieldMarker);inlineSearchHome={overlayMarker,fieldMarker};
+  }
+  if(inline){
+    const focused=document.activeElement===input;
+    if(overlay.parentNode!==main)main.prepend(overlay);
+    if(style==='netflix'&&window.matchMedia('(min-width: 1280px)').matches){if(field.parentNode!==actions)actions.insertBefore(field,trigger);}
+    else if(field.parentNode!==bar)bar.append(field);
+    field.classList.add('zs-inline-search-field');overlay.classList.add('zs-inline-search-results');
+    dialog.setAttribute('role','region');dialog.removeAttribute('aria-modal');
+    trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls','searchOverlay');trigger.setAttribute('aria-label','Close search');trigger.title='Close search';
+    trigger.querySelector('use')?.setAttribute('href','#i-close');
+    if(focused&&document.activeElement!==input)input.focus({preventScroll:true});
+  }else if(inlineSearchHome){
+    const {overlayMarker,fieldMarker}=inlineSearchHome;
+    fieldMarker.replaceWith(field);overlayMarker.replaceWith(overlay);inlineSearchHome=null;
+    field.classList.remove('zs-inline-search-field');overlay.classList.remove('zs-inline-search-results');
+    dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+    trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Search titles');trigger.title='Search (/)';
+    trigger.querySelector('use')?.setAttribute('href','#i-search');
+  }
+  document.documentElement.classList.toggle('zs-inline-search-open',inline);
+  if(!$('accountOverlay').hidden||(!overlay.hidden&&!inline))document.body.classList.add('modal-open');
+  else if(!titlePopupState&&!document.querySelector('.zpv-overlay'))document.body.classList.remove('modal-open');
+}
 function searchSuggestions(){
   if(browseStyle()==='zorvi')return {items:catalog.trending.slice(0,10),message:'Trending titles'};
   const pool=[...new Map([...catalog.trending,...catalog.movies,...catalog.series,...catalog.anime].filter(x=>x&&x.id).map(x=>[x.id,x])).values()];
@@ -1093,7 +1128,7 @@ function searchSuggestions(){
   return {items:chosen,message:'Popular movies and shows'};
 }
 function renderSearchSuggestions(){const {items,message}=searchSuggestions();renderSearch(items,message);}
-function openSearch(){syncSearchPresentation();returnFocus=document.activeElement;if(discoveryUpgrade)cancelSmartSearch();$('searchOverlay').hidden=false;document.body.classList.add('modal-open');$('searchInput').value='';renderSearchSuggestions();if(discoveryUpgrade)syncSearchViewport();$('searchInput').focus()}
+function openSearch(){if(inlineSearchEnabled()&&!$('searchOverlay').hidden){closeOverlay('searchOverlay');return;}returnFocus=document.activeElement;if(discoveryUpgrade)cancelSmartSearch();$('searchOverlay').hidden=false;syncSearchPresentation();$('searchInput').value='';renderSearchSuggestions();if(discoveryUpgrade)syncSearchViewport();if(inlineSearchEnabled())window.scrollTo({top:0,behavior:'instant'});$('searchInput').focus({preventScroll:inlineSearchEnabled()});}
 let lastSearchRender=null;
 function renderSearch(items,message,pending=false){
   lastSearchRender={items,message,pending};
@@ -1114,6 +1149,7 @@ let smartSearchAbort=null;
 function cancelSmartSearch(){clearTimeout(searchTimer);smartSearchAbort?.abort();smartSearchAbort=null;++searchToken;}
 function syncSearchViewport(){
   const overlay=$('searchOverlay');if(!discoveryUpgrade||overlay.hidden)return;
+  if(inlineSearchEnabled()){syncSearchPresentation();return;}
   const vp=window.visualViewport;
   if(vp){overlay.style.setProperty('--z-search-height',Math.round(vp.height)+'px');overlay.style.setProperty('--z-search-top',Math.round(vp.offsetTop)+'px');}
 }
@@ -1137,9 +1173,9 @@ function searchTitles(term,manual=false){
   };
   if(manual)void run();else searchTimer=setTimeout(run,320);
 }
-function closeOverlay(id){if(discoveryUpgrade&&id==='searchOverlay')cancelSmartSearch();$(id).hidden=true;if($('searchOverlay').hidden&&$('accountOverlay').hidden)document.body.classList.remove('modal-open');if(returnFocus?.isConnected)returnFocus.focus()}
+function closeOverlay(id){if(discoveryUpgrade&&id==='searchOverlay')cancelSmartSearch();$(id).hidden=true;if(id==='searchOverlay'&&inlineSearchHome)syncSearchPresentation();if($('searchOverlay').hidden&&$('accountOverlay').hidden)document.body.classList.remove('modal-open');if(returnFocus?.isConnected)returnFocus.focus()}
 function updateAccountView(){document.dispatchEvent(new Event('zorvi:account'));const logged=Boolean(currentUser);$('accountGuest').hidden=logged;$('accountSignedIn').hidden=!logged;$('accountEmail').textContent=currentUser?.email||'';$('openAccount').title=logged?currentUser.email:'Sign in';$('accountHeading').textContent=logged?'Your Zorvi account':'Welcome back.'}
-function openAccount(){returnFocus=document.activeElement;updateAccountView();$('accountOverlay').hidden=false;document.body.classList.add('modal-open');(currentUser?$('logoutButton'):$('emailInput')).focus()}
+function openAccount(){if(inlineSearchHome)closeOverlay('searchOverlay');returnFocus=document.activeElement;updateAccountView();$('accountOverlay').hidden=false;document.body.classList.add('modal-open');(currentUser?$('logoutButton'):$('emailInput')).focus()}
 function switchLogin(mode){loginMode=mode;const login=mode==='login';$('tabLogin').setAttribute('aria-selected',String(login));$('tabRegister').setAttribute('aria-selected',String(!login));$('accountSubmit').textContent=login?'Sign in':'Create account';$('passwordInput').setAttribute('autocomplete',login?'current-password':'new-password');$('accountStatus').textContent=''}
 async function submitLogin(event){event.preventDefault();if(accountBusy)return;const email=$('emailInput').value.trim(),password=$('passwordInput').value;accountBusy=true;$('accountSubmit').disabled=true;$('accountStatus').textContent='Connecting…';try{const data=await api(`/api/auth/${loginMode}`,{method:'POST',body:JSON.stringify({email,password})});if(!data.user?.email)throw new Error('Unexpected account response');currentUser=data.user;await syncWatchlist();authReady=true;applyLayout();void loadPersonalRecommendations(true);updateAccountView();$('passwordInput').value='';$('accountStatus').textContent='';closeOverlay('accountOverlay');notify(loginMode==='login'?'Signed in successfully':'Account created successfully')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false;$('accountSubmit').disabled=false}}
 async function logout(){if(accountBusy)return;accountBusy=true;try{await api('/api/auth/logout',{method:'POST'});currentUser=null;saved.clear();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();applyLayout();clearRecommendations();updateAccountView();closeOverlay('accountOverlay');notify('Signed out')}catch(e){$('accountStatus').textContent=e.message}finally{accountBusy=false}}

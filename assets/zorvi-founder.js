@@ -20,13 +20,16 @@
   const hasThemeAccess = () => Boolean(state && state.theme_available); // All registered members.
   const isDemo = () => Boolean(preview && !hasThemeAccess());
   const themeOn = () => hasThemeAccess() ? Boolean(state.enabled) : isDemo() && demoEnabled;
+  // Keep the saved Founder choice and earned identity; only suspend its visual skin in alternate web presets.
+  const alternateExperience = () => isRenderPreview && ['netflix','prime'].includes(document.documentElement.dataset.zsiteStyle || document.documentElement.dataset.zstyle);
+  const founderSkinOn = () => themeOn() && !alternateExperience();
   function applyTheme() {
     const root = document.documentElement;
-    root.classList.toggle('zui-founder-theme', themeOn());
-    if (themeOn()) root.classList.add('zui-active');
+    root.classList.toggle('zui-founder-theme', founderSkinOn());
+    if (founderSkinOn()) root.classList.add('zui-active');
     else if (typeof window.ZorviAppearance?.sync === 'function') void window.ZorviAppearance.sync();
     syncFounderBrand();
-    if (themeOn()) {
+    if (founderSkinOn()) {
       installFounderBackground();
       installFounderHeroLighting();
       loadFounderCosmos();
@@ -176,7 +179,7 @@
       originalBrandMarkup = element.innerHTML;
       originalBrandLabel = element.getAttribute('aria-label');
     }
-    if (themeOn()) {
+    if (founderSkinOn()) {
       if (!element.classList.contains('zf-founder-brand')) {
         element.innerHTML = founderBrandMarkup;
         element.classList.add('zf-founder-brand');
@@ -237,7 +240,7 @@
   }
   function installFounderIdentity() {
     if (!isOwner() && !isDemo() && !themeOn()) return;
-    if (themeOn()) installFounderBackground();
+    if (founderSkinOn()) installFounderBackground();
     installFounderHeroLighting();
     syncFounderBrand();
     const profileHero = document.querySelector('.profile-hero');
@@ -311,11 +314,17 @@
     // Keep the preview active without overwriting the user's saved preferences.
     const root = document.documentElement;
     new MutationObserver(() => {
-      if (themeOn() && !root.classList.contains('zui-active')) root.classList.add('zui-active');
+      if (founderSkinOn() && !root.classList.contains('zui-active')) root.classList.add('zui-active');
     }).observe(root, { attributes:true, attributeFilter:['class'] });
     waitForThemeCard();
+    if(isRenderPreview){
+      const refreshSkin=()=>applyTheme();
+      window.addEventListener('zorvi:site-style-changed',refreshSkin);
+      window.addEventListener('zorvi:browse-style-changed',refreshSkin);
+      window.addEventListener('storage',event=>{if(event.key==='zorvi:browse-style:v1'||event.key===null)refreshSkin();});
+    }
     window.addEventListener('zorvi:appearance-changed',()=>{
-      if(themeOn())requestAnimationFrame(()=>document.documentElement.classList.add('zui-active'));
+      if(founderSkinOn())requestAnimationFrame(()=>{if(founderSkinOn())document.documentElement.classList.add('zui-active');});
     });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void boot(),{once:true});

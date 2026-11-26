@@ -458,7 +458,7 @@ function createFixtureRecovery(primary,backup,clock=Date.now){
 }
 module.exports=function installWebLiveRoutes(app, { userFromRequest,readSportsSchedule } = {}) {
   const recovery=createFixtureRecovery(getMatchoraSports,()=>readSportsSchedule());
-  const fixtures=req=>String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'?recovery():getMatchoraSports();
+  const fixtures=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase())?recovery():getMatchoraSports();
   // This gate applies only to /api/web-live. Do not change /api/live, /tv,
   // native APK routes or the site's public login and account APIs.
   // No channel metadata or source URLs are returned to anonymous guest cookies.

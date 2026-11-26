@@ -717,26 +717,37 @@ let currentEpisode = 1;
       img.src=url;
     });
   }
-  function discoveryArt(button,item,provider){
-    if(provider){providerLogo(button,item);return;}
+  function discoveryArt(button,item,provider,used){
+    if(provider){button.setAttribute('aria-label',item[0]);providerLogo(button,item);return;}
     button.classList.add('tv-genre-tile');button.replaceChildren(element('span','tv-genre-tile-label',item[0]));
     const key='genre:'+item[0];
     const pool=[...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>row.items)].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
-    const paint=path=>{const url=image(path,'w780');if(url&&button.isConnected){
+    function choose(candidates){
+      if(!button.isConnected)return false;
+      const title=candidates.find(row=>row&&image(row.backdrop,'w780')&&!used.paths.has(row.backdrop)&&!used.titles.has(titleKey(row)));
+      if(!title)return false;
+      used.paths.add(title.backdrop);used.titles.add(titleKey(title));
       const img=element('img','tv-genre-tile-art');img.alt='';img.decoding='async';
       img.addEventListener('load',()=>{if(button.isConnected){button.prepend(img);button.classList.add('tv-has-art');}},{once:true});
-      img.src=url;
-    }};
-    const local=pool.find(title=>image(title.backdrop,'w780'));
-    if(local){queueMicrotask(()=>paint(local.backdrop));return;}
-    if(discoveryArtCache.has(key)){queueMicrotask(()=>paint(discoveryArtCache.get(key)));return;}
+      img.addEventListener('error',()=>{if(button.isConnected)choose(candidates);},{once:true});
+      img.src=image(title.backdrop,'w780');
+      return true;
+    }
     artTasks.push(async()=>{
       if(!button.isConnected)return;
-      const params=new URLSearchParams({page:'1',sort:'popular',genre:String(item[1]||item[2])});
-      try{const data=await api('/api/browse/'+(item[1]?'movies':'series')+'?'+params,deadlineSignal(10000));
-        const path=(data.results||[]).find(raw=>image(raw.backdrop_path,'w780'))?.backdrop_path;
-        if(path){discoveryArtCache.set(key,path);paint(path);}
-      }catch{}
+      const cached=discoveryArtCache.get(key)||[];
+      if(choose([...pool,...cached]))return;
+      const media=item[1]?'movies':'series';
+      for(let page=1;page<=3&&button.isConnected;page++){
+        const params=new URLSearchParams({page:String(page),sort:'popular',genre:String(item[1]||item[2])});
+        try{
+          const data=await api('/api/browse/'+media+'?'+params,deadlineSignal(10000));
+          const candidates=(data.results||[]).map(raw=>catalogTitle(raw,media==='movies'?'movie':'tv')).filter(Boolean);
+          discoveryArtCache.set(key,[...(discoveryArtCache.get(key)||[]),...candidates].slice(0,60));
+          if(choose(candidates))return;
+          if(page>=Number(data.total_pages||0))break;
+        }catch{break;}
+      }
     });
     queueMicrotask(runArtTasks);
   }
@@ -750,9 +761,10 @@ let currentEpisode = 1;
     if(!tvDiscoveryChoice){
       if(provider)page.append(element('p','tv-discovery-note','Browse subscription catalog metadata for '+(preferences?.region||'US')+'. Availability varies; no subscription is included.'));
       const grid=element('div','tv-discovery-grid tv-discovery-choices');
+      const usedArtwork={paths:new Set(),titles:new Set()};
       for(const item of (provider?providerChoices:genreChoices)){
         const button=discoveryButton(item[0],()=>{tvDiscoveryChoice=item;tvDiscoveryPage=1;tvDiscoveryMedia=provider||item[1]?'movies':'series';renderDiscovery();});
-        grid.append(button);discoveryArt(button,item,provider);
+        grid.append(button);discoveryArt(button,item,provider,usedArtwork);
       }
       page.append(grid);shelves.replaceChildren(page);shelfViewport.scrollTop=0;grid.firstElementChild?.focus({preventScroll:true});return;
     }

@@ -778,11 +778,22 @@ let currentEpisode = 1;
     function addRow(title,items){
       if(!valid()||!items.length)return;
       const section=element('section','tv-discovery-collection');
-      const grid=element('div','tv-discovery-grid tv-discovery-titles tv-discovery-collection-grid');
-      section.append(element('h3','',title),grid);
+      const heading=element('h3','',title);
+      const track=element('div','tv-discovery-collection-grid');
+      track.setAttribute('role','group');track.setAttribute('aria-label',title);
+      const detail=element('div','tv-discovery-selection-detail');
+      detail.setAttribute('aria-hidden','true');
+      section.append(heading,track,detail);
       const seen=new Set();
-      for(const item of items.filter(item=>item&&!seen.has(titleKey(item))&&seen.add(titleKey(item))).slice(0,6)){byTitle.set(titleKey(item),item);grid.append(makeCard(item));}
-      if(grid.children.length){rows.push(section);content.append(section);}
+      for(const item of items.filter(item=>item&&!seen.has(titleKey(item))&&seen.add(titleKey(item))).slice(0,12)){
+        byTitle.set(titleKey(item),item);
+        const card=makeCard(item);
+        card.addEventListener('focus',()=>{
+          detail.replaceChildren(element('strong','',item.name),element('span','',subtitle(item)));
+        });
+        track.append(card);
+      }
+      if(track.children.length){rows.push(section);content.append(section);}
     }
     const normalize=(data,hint)=>(Array.isArray(data?.results)?data.results:[]).map(raw=>catalogTitle(raw,hint)).filter(Boolean);
     const requests=[{title:provider?'Trending this week on '+choice[0]:'Trending this week',path:'/api/tv/discovery-week?'+weekly,hint:undefined}];
@@ -2105,7 +2116,14 @@ let currentEpisode = 1;
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
     if(discoveryView()&&shelves.contains(event.target)){
-      const r=event.target.getBoundingClientRect(),b=shelfViewport.getBoundingClientRect();
+      const lane=event.target.closest('.tv-discovery-collection-grid');
+      if(lane){
+        const box=lane.getBoundingClientRect(),card=event.target.getBoundingClientRect();
+        if(card.left<box.left+5)lane.scrollLeft+=card.left-box.left-5;
+        else if(card.right>box.right-5)lane.scrollLeft+=card.right-box.right+5;
+      }
+      const section=event.target.closest('.tv-discovery-collection');
+      const r=(section||event.target).getBoundingClientRect(),b=shelfViewport.getBoundingClientRect();
       if(r.top<b.top+6)shelfViewport.scrollTop+=r.top-b.top-6;
       else if(r.bottom>b.bottom-6)shelfViewport.scrollTop+=r.bottom-b.bottom+6;
     }
@@ -2166,6 +2184,18 @@ let currentEpisode = 1;
     }
     if(discoveryView()&&shelves.contains(focused)){
       const controls=options.filter(node=>shelves.contains(node));
+      const lane=focused.closest('.tv-discovery-collection-grid');
+      const lanes=[...shelves.querySelectorAll('.tv-discovery-collection-grid')];
+      if(lane){
+        const cards=[...lane.querySelectorAll('.tv-card')].filter(node=>controls.includes(node));
+        const index=cards.indexOf(focused);
+        if(key==='ArrowLeft'||key==='ArrowRight')return cards[index+(key==='ArrowRight'?1:-1)]||null;
+        const other=lanes[lanes.indexOf(lane)+(key==='ArrowDown'?1:-1)];
+        if(other){const next=[...other.querySelectorAll('.tv-card')].filter(node=>controls.includes(node));return next[Math.min(Math.max(index,0),next.length-1)]||null;}
+        if(key==='ArrowUp')return shelves.querySelector('.tv-discovery-filter[aria-pressed=true]')||shelves.querySelector('.tv-discovery-back')||currentTab();
+        return null;
+      }
+      if(lanes.length&&key==='ArrowDown'&&focused.closest('.tv-discovery-filters'))return lanes[0].querySelector('.tv-card');
       return nearest(focused,key,controls)||(key==='ArrowUp'?currentTab():null);
     }
     if (view === 'search') return searchDirection(focused, key, options);

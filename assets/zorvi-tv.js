@@ -450,7 +450,7 @@ let currentEpisode = 1;
         const detail=section?.querySelector('.tv-netflix-row-detail');
         if(detail){detail.replaceChildren(element('strong','',item.name),element('span','',subtitle(item)),element('p','',item.synopsis||known?.synopsis||''));}
       }
-      if(!(redesignedCinema()&&readTvStyle()==='prime'&&view==='home'))showTitle(item);
+      if(!discoveryView()&&!(redesignedCinema()&&readTvStyle()==='prime'&&view==='home'))showTitle(item);
     });
     button.addEventListener('click', () => openTitle(item));
     return button;
@@ -665,7 +665,7 @@ let currentEpisode = 1;
     if(focused&&!controls.hidden)controls.children[primeSpotlightIndex]?.focus({preventScroll:true});
   }
   const tvDiscoveryPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
-  let tvDiscoveryKind='',tvDiscoveryChoice=null,tvDiscoveryPage=1,tvDiscoveryMedia='movies',tvDiscoveryJob=0;
+  let tvDiscoveryChoice=null,tvDiscoveryPage=1,tvDiscoveryMedia='movies',tvDiscoveryJob=0;
   const genreChoices=[['Action',28,10759],['Adventure',12,10759],['Animation',16,16],['Comedy',35,35],['Crime',80,80],['Documentaries',0,99],['Drama',18,18],['Family',10751,10751],['Fantasy',14,10765],['History',36,0],['Horror',27,0],['Mystery',9648,9648],['Romance',10749,0],['Science fiction',878,10765],['Thriller',53,0],['Kids',0,10762],['Reality',0,10764],['Western',0,37],['War & politics',0,10768]];
   const providerChoices=[['Netflix','8'],['Prime Video','9'],['Disney+','337'],['Hulu','15'],['Apple TV+','350'],['Max','1899'],['Paramount+','531'],['Peacock','387']];
   const discoveryView=()=>tvDiscoveryPreview&&['genres','subscriptions'].includes(view);
@@ -860,7 +860,7 @@ let currentEpisode = 1;
     clearTimeout(liveSearchTimer);
     searchRequest?.abort();
     if(tvCinemaPolish&&next==='search'&&view!=='search')searchReturnView=view;
-    if(tvDiscoveryPreview&&['genres','subscriptions'].includes(next)){tvDiscoveryChoice=null;tvDiscoveryPage=1;tvDiscoveryKind=next;}else ++tvDiscoveryJob;
+    if(tvDiscoveryPreview&&['genres','subscriptions'].includes(next)){tvDiscoveryChoice=null;tvDiscoveryPage=1;}else ++tvDiscoveryJob;
     view = next;
     const searching = next === 'search';
     document.body.classList.toggle('tv-searching', searching);
@@ -1192,7 +1192,7 @@ let currentEpisode = 1;
         catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
-    if (view !== 'search') renderView();
+    if (view !== 'search'&&!discoveryView()) renderView();
     if (expandedTvHome) void loadExpandedHome(revision);
   }
 
@@ -1363,6 +1363,7 @@ let currentEpisode = 1;
       (tvCinemaPolish?document.querySelector('[data-tv-view][aria-current=page]')||searchToggle:searchToggle)?.focus({preventScroll:true});
       return true;
     }
+    if(discoveryView()&&tvDiscoveryChoice){tvDiscoveryChoice=null;tvDiscoveryPage=1;renderDiscovery();return true;}
     if (view !== 'home') {
       setView('home');
       document.querySelector('[data-tv-view=home]').focus();
@@ -1969,6 +1970,11 @@ let currentEpisode = 1;
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
+    if(discoveryView()&&shelves.contains(event.target)){
+      const r=event.target.getBoundingClientRect(),b=shelfViewport.getBoundingClientRect();
+      if(r.top<b.top+6)shelfViewport.scrollTop+=r.top-b.top-6;
+      else if(r.bottom>b.bottom-6)shelfViewport.scrollTop+=r.bottom-b.bottom+6;
+    }
     if(redesignedCinema()&&readTvStyle()==='netflix'){
       const current=event.target.closest('.tv-shelf');
       for(const row of shelves.querySelectorAll('.tv-netflix-active-row'))if(row!==current)row.classList.remove('tv-netflix-active-row');

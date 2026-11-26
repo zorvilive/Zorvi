@@ -5,6 +5,10 @@
  const raw=new URLSearchParams(location.search).get('return')||'/';
  let target='/';
  try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:$|index\.html$|movies\/?$|series(?:\/|$)|anime\/?$|discover\/?$|my-list\/?$|trending\/?$|coming-soon\/?$|watch\/|movie\/|profile(?:\/|$)|tv(?:\/|$)|firetv(?:\/|$)|cinema\/?$|zorvi-tv\.html$)/.test(u.pathname)&&u.pathname!=='/viewing-profiles')target=u.pathname+u.search+u.hash}catch{}
+ // Preserve legitimate viewer destinations without allowing arbitrary redirects.
+ if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&target==='/'){
+   try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:livetv|sports|music|friends|lists(?:\/[A-Za-z0-9_-]+)?|party\/[A-Za-z0-9_-]+|help|support|donate|get-app|report-issue)\/?$/.test(u.pathname))target=u.pathname+u.search+u.hash;}catch{}
+ }
  const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
  if(tv)document.documentElement.classList.add('vp-tv');
  const tvProfileEditor=tv&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());

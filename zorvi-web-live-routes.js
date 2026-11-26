@@ -419,7 +419,7 @@ async function getMatchoraSports(){
       if(!Array.isArray(data.events))throw Error('Invalid fixture feed');
       return data.events.map(normalizeMatchora).filter(Boolean);
     }));
-    if(responses.every(x=>x.status==='rejected')){console.warn('Sports fixture feed failed:',responses.map(x=>x.reason?.message||'Unavailable').join('; '));throw Error('Matchora fixture feed unavailable');}
+    if(responses.every(x=>x.status==='rejected')){console.error(JSON.stringify({level:'error',event:'sports_fixture_feed_failed',failed_endpoints:responses.length}));throw Error('Matchora fixture feed unavailable');}
     const map=new Map();
     for(const result of responses)if(result.status==='fulfilled')for(const event of result.value)map.set(event.id,event);
     const result={events:[...map.values()].sort((a,b)=>a.start.localeCompare(b.start)),partial:responses.some(x=>x.status==='rejected'),updatedAt:new Date().toISOString()};

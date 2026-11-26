@@ -968,3 +968,15 @@ html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay .tv-tr
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay .zpv-header{background:transparent!important;border-color:transparent!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay.tv-controls-hidden .zpv-header{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 @media(max-height:600px){html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay .tv-player-transport{padding:6px 4vw 2vh!important;row-gap:5px!important;max-height:48vh!important}html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay .tv-transport-center [data-prime-icon]{width:44px!important;height:44px!important;padding:7px!important}html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay .tv-transport-footer .zpv-btn{min-height:36px!important;padding:5px 9px!important}html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay #zpv-source-menu,html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=netflix] .zpv-overlay.tv-episodes-open .zpv-episode{bottom:calc(2vh + 125px)!important;max-height:calc(92vh - 140px)!important}}
+
+/* Dedicated appearance choices: explicit buttons, not native select navigation. */
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-locale-panel>*:not(.tv-appearance-choices){display:none!important}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choices:not([hidden]){display:grid;gap:14px;width:100%;min-width:0}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-options{display:grid;gap:10px}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;min-height:68px;margin:0;padding:12px 18px;border:1px solid #ffffff30;background:#ffffff0a;color:white;text-align:left;border-radius:8px;font:inherit}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice strong{font-size:1.1em}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice span{font-size:.74em;color:#bbc4cf}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice[aria-pressed=true]{border-color:#fff;background:#ffffff17}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice:focus,html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-cancel:focus{outline:3px solid #fff!important;outline-offset:3px!important}
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-cancel{padding:9px 24px;border:1px solid #ffffff40;border-radius:8px;color:#fff;background:transparent;font:inherit}
+@media(max-height:620px){html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice{min-height:50px;padding:8px 12px}html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choices{gap:8px}}

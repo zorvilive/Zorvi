@@ -60,7 +60,7 @@
 </script>
 </head>
 <body class="zresp zresp-profile"><div class="nebula" aria-hidden="true"></div><header class="z-header"><a href="/" class="logo" aria-label="Zorvi homepage">ZORVI<span>✦</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="/movies">Movies</a><a href="/series">TV Series</a><a href="/my-list">My List</a></nav><span class="header-tag">YOUR UNIVERSE</span></header>
-<div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-viewing-profile-switch href="/viewing-profiles" hidden style="display:none">♙ Switch profile</a><a data-route="/profile" href="/profile">✦ Overview</a><a data-route="/profile/continue" href="/profile/continue">▶ Continue Watching</a><a data-route="/profile/history" href="/profile/history">◷ Watch History</a><a data-route="/profile/movies" href="/profile/movies">▣ Movies Watched</a><a data-route="/profile/series" href="/profile/series">▤ TV Shows Watched</a><a data-route="/my-list" href="/my-list">♡ My List</a><a href="/friends">✧ Friends &amp; Watch Parties</a><a data-route="/profile/settings" href="/profile/settings">⚙ Account Settings</a><a class="zui-nav-appearance" data-route="/profile/settings#appearance" href="/profile/settings#appearance">✧ Appearance</a></nav><button id="logout" class="logout">Sign out</button></aside>
+<div class="layout"><aside class="sidebar glass" aria-label="Profile navigation"><div class="sidebar-heading">YOUR SPACE</div><nav id="profileNavigation" class="profile-nav"><a data-viewing-profile-switch href="/viewing-profiles" hidden style="display:none"><span class="zprofile-legacy-icon" aria-hidden="true">♙&nbsp;</span>Switch profile</a><a data-route="/profile" href="/profile"><span class="zprofile-legacy-icon" aria-hidden="true">✦&nbsp;</span>Overview</a><a data-route="/profile/continue" href="/profile/continue"><span class="zprofile-legacy-icon" aria-hidden="true">▶&nbsp;</span>Continue Watching</a><span class="zprofile-nav-group" hidden>Activity</span><a data-route="/profile/history" href="/profile/history"><span class="zprofile-legacy-icon" aria-hidden="true">◷&nbsp;</span>Watch History</a><a data-route="/profile/movies" href="/profile/movies"><span class="zprofile-legacy-icon" aria-hidden="true">▣&nbsp;</span>Movies Watched</a><a data-route="/profile/series" href="/profile/series"><span class="zprofile-legacy-icon" aria-hidden="true">▤&nbsp;</span>TV Shows Watched</a><a data-route="/my-list" href="/my-list"><span class="zprofile-legacy-icon" aria-hidden="true">♡&nbsp;</span>My List</a><a href="/friends"><span class="zprofile-legacy-icon" aria-hidden="true">✧&nbsp;</span>Friends &amp; Watch Parties</a><span class="zprofile-nav-group" hidden>Settings</span><a data-route="/profile/settings" href="/profile/settings"><span class="zprofile-legacy-icon" aria-hidden="true">⚙&nbsp;</span>Account Settings</a><a class="zui-nav-appearance" data-route="/profile/settings#appearance" href="/profile/settings#appearance"><span class="zprofile-legacy-icon" aria-hidden="true">✧&nbsp;</span>Appearance</a></nav><button id="logout" class="logout">Sign out</button></aside>
 <main id="main" class="main"><section class="profile-hero glass"><div class="avatar" aria-hidden="true">Z</div><div><p class="eyebrow">WELCOME TO YOUR SPACE</p><h1 id="profileName">Your Profile</h1><p class="muted" id="profileEmail">Loading your account…</p><p class="muted small" id="joined"></p></div><a class="btn ghost profile-settings-link" href="/profile/settings">Settings</a></section>
 <section id="routeContent" aria-live="polite"><div class="loading">Loading your Zorvi profile…</div></section><p class="footnote">Your watch history is private to your account. Embedded players can save the episode you opened. Exact playback position requires a player that reports it.</p></main></div>
 <script>'use strict';
@@ -96,6 +96,23 @@
     const head=elt('header','route-heading'); head.append(elt('h2','',title),elt('p','muted',description)); return head;
   }
   function empty(message){return elt('div','empty',message)}
+  const alternateProfile=()=>location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(document.documentElement.dataset.zsiteStyle);
+  const profileArtCache=new Map();
+  const artworkPath=p=>typeof p==='string'&&/^\/[A-Za-z0-9_.-]+$/.test(p)?'https://image.tmdb.org/t/p/w780'+p:'';
+  function profileBackdrop(row,image,poster){
+    const kind=row.media_type,id=String(row.media_id||'');
+    if(!['movie','tv'].includes(kind)||!/^\d+$/.test(id))return;
+    const apply=url=>{if(!url||!alternateProfile()||!image.isConnected)return;image.classList.add('zprofile-wide-art');image.src=url;};
+    const immediate=artworkPath(row.backdrop_path);
+    if(immediate){queueMicrotask(()=>apply(immediate));return;}
+    const key=kind+'-'+id;
+    if(!profileArtCache.has(key)){
+      const task=fetch('/api/media/'+kind+'/'+id,{credentials:'same-origin',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(d=>artworkPath(d?.backdrop_path)).catch(()=> '');
+      profileArtCache.set(key,task);
+    }
+    profileArtCache.get(key).then(apply);
+    image.addEventListener('error',()=>{if(image.classList.contains('zprofile-wide-art')){image.classList.remove('zprofile-wide-art');if(poster)image.src=poster;else image.removeAttribute('src');}});
+  }
   function card(row, kind='progress') {
     const box=elt('a','media-card glass'); box.href=kind==='saved'
       ? (/^tv-\d+$/.test(row.id)?`/series/${row.id.slice(3)}`:`/movie/${row.id.slice(6)}`)
@@ -110,6 +127,7 @@
     }
     if (poster) image.src=poster;
     else {image.style.display='none';box.style.minHeight='135px';}
+    if(alternateProfile()){box.classList.add('zprofile-card');box.dataset.cardKind=kind;if(kind==='continue'&&poster)profileBackdrop(row,image,poster);}
     box.append(image,elt('h3','',row.title||'Untitled'));
     if(kind==='saved'){box.append(elt('p','muted',row.type||''));}
     else {
@@ -121,8 +139,9 @@
         const fill = elt('div', 'progress-value');
         fill.style.width = `${percentage}%`;
         track.append(fill);
-        box.append(track, elt('p', 'muted', row.completed ? 'Completed'
-          : `${Math.floor(row.position_seconds / 60)} of ${Math.ceil(row.duration_seconds / 60)} min · ${Math.round(percentage)}%`));
+        const time=elt('p','muted zprofile-time',row.completed?'Completed':`${Math.floor(row.position_seconds / 60)} of ${Math.ceil(row.duration_seconds / 60)} min · ${Math.round(percentage)}%`);
+        if(alternateProfile()&&!row.completed&&kind==='continue'){const remaining=Math.max(0,Math.ceil((row.duration_seconds-row.position_seconds)/60));time.textContent=remaining+' min left';}
+        box.append(track,time);
       }
       box.append(elt('span', 'action', row.completed ? 'Watch again' : 'Continue watching'));
     }
@@ -132,7 +151,7 @@
     const wrap=elt('section','section');const top=elt('div','section-title');top.append(elt('h3','',title));
     if(link){const a=elt('a','', 'View all');a.href=link;top.append(a);}wrap.append(top);
     if (!rows.length) {wrap.append(empty(emptyText));return wrap;}
-    const grid=elt('div','media-grid');rows.forEach(row=>grid.append(card(row,kind)));wrap.append(grid);return wrap;
+    const grid=elt('div','media-grid');if(alternateProfile())grid.dataset.profileKind=kind;rows.forEach(row=>grid.append(card(row,kind)));wrap.append(grid);return wrap;
   }
   function stats(){
     const movies=history.filter(x=>x.media_type==='movie'&&x.completed).length;
@@ -154,7 +173,7 @@
       return true;
     });
   }
-  function overview(){area.append(header(...label[route]),stats(),section('Continue Watching',unfinished().slice(0,6),'No unfinished movies or episodes yet.','/profile/continue','continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
+  function overview(){area.append(header(...(alternateProfile()?['Overview','']:label[route])),stats(),section('Continue Watching',unfinished().slice(0,6),'No unfinished movies or episodes yet.','/profile/continue','continue'),section('Recently Watched',history.slice(0,6),'No recorded viewing history yet.','/profile/history'),section('My List',list.slice(0,6),'You have not saved anything yet.','/my-list','saved'));}
   function filteredView(){
     const items=route.endsWith('/continue')?unfinished():route.endsWith('/movies')?history.filter(x=>x.media_type==='movie'&&x.completed):route.endsWith('/series')?history.filter(x=>x.media_type==='tv'&&x.completed):history;
     area.append(header(...(label[route]||label['/profile'])),section('',items,'Nothing to show here yet.','',route.endsWith('/continue')?'continue':'progress'));
@@ -272,6 +291,7 @@
       if(route==='/profile/settings')settingsView();else if(route==='/profile')overview();else filteredView();
     }catch(error){area.replaceChildren(elt('div','error',`Could not load profile: ${error.message}`));}
   }
+  if(window.ZorviSiteExperience){const repaint=()=>{if(!profile||route==='/profile/settings')return;area.replaceChildren();if(route==='/profile')overview();else filteredView();};window.addEventListener('zorvi:site-style-changed',repaint);window.addEventListener('storage',e=>{if(e.key==='zorvi:browse-style:v1')repaint();});}
   $('logout').addEventListener('click',async()=>{try{await api('/api/auth/logout',{method:'POST'});location.assign('/login');}catch(e){area.prepend(elt('div','error',`Sign out failed: ${e.message}`));}});
   boot();
 })();
@@ -314,7 +334,7 @@
       if (nav.querySelector('a[href="/admin"]')) return;
       const link = document.createElement('a');
       link.href = '/admin';
-      link.textContent = '✧ Admin Dashboard';
+      const symbol=document.createElement('span');symbol.className='zprofile-legacy-icon';symbol.setAttribute('aria-hidden','true');symbol.textContent='✧ ';link.append(symbol,document.createTextNode('Admin Dashboard'));
       link.setAttribute('aria-label','Open the Zorvi administration dashboard');
       nav.append(link);
     } catch (_) { /* No link when disconnected. */ }

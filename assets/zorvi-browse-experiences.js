@@ -2,6 +2,8 @@
 (function(){
 'use strict';
 if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+const updateCinemaHeader=()=>document.documentElement.classList.toggle('zs-cinema-scrolled',window.scrollY>24);
+window.addEventListener('scroll',updateCinemaHeader,{passive:true});updateCinemaHeader();
 const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=String(value);return n;};
 function image(item,wide,api){const im=el('img');im.src=api.image(wide?(item.backdrop||item.image):item.image,wide?'w780':'w300');im.alt='';im.loading='lazy';im.draggable=false;api.errorImage(im);return im;}
 function openButton(item,cls,api){const b=el('button',cls);b.type='button';b.dataset.id=item.id;b.setAttribute('aria-label','Open '+item.title+' details');b.addEventListener('click',()=>api.open(item));return b;}

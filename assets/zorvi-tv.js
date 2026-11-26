@@ -1361,7 +1361,7 @@ let currentEpisode = 1;
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search'&&!discoveryView()) renderView();
-    window.ZorviTVStartup?.finish();
+    window.ZorviTVStartup?.finish(catalog.movies.length||catalog.series.length||catalog.trending.length?'ready':'connection');
     if (expandedTvHome) void loadExpandedHome(revision);
   }
 

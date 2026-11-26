@@ -107,13 +107,32 @@ function currentCollectionParams(id,params){
   if(id!=='classics')for(const key of ['primary_release_date.lte','first_air_date.lte'])if(key in current)current[key]=releaseMax();
   return current;
 }
-async function buildCollections(refreshDates=false,repair=false) {
+// A bounded, shared hourly window: every category retains its own filters.
+function homepageCollectionPage(id,hour){
+  if(!Number.isSafeInteger(hour))return 1;
+  const salt=Array.from(id).reduce((sum,ch)=>sum+ch.charCodeAt(0),0);
+  return 1+((hour+salt)%5+5)%5;
+}
+async function rotatingCollection(id,title,description,type,endpoint,params,refreshDates,hour){
+  const filters=refreshDates?currentCollectionParams(id,params):params;
+  const page=homepageCollectionPage(id,hour);
+  let results;
+  if(page>1){
+    try{results=verifiedItems(await tmdb(endpoint,{...filters,page}),type);}catch{}
+  }
+  // Keep the category available even if a later discovery page is empty or sparse.
+  if(!results||results.length<8){
+    const first=verifiedItems(await tmdb(endpoint,filters),type);
+    results=[...new Map([...(results||[]),...first].map(item=>[item.id,item])).values()].slice(0,14);
+  }
+  return {id,title,description,type,results};
+}
+async function buildCollections(refreshDates=false,repair=false,hour=null) {
   const results = await Promise.allSettled([
     christmasCollection(),
     requestedAnimationCollection(repair),
-    ...collectionSpecs.map(async ([id,title,description,type,endpoint,params]) => ({
-      id,title,description,type,results:verifiedItems(await tmdb(endpoint,refreshDates?currentCollectionParams(id,params):params),type)
-    }))
+    ...collectionSpecs.map(([id,title,description,type,endpoint,params]) =>
+      rotatingCollection(id,title,description,type,endpoint,params,refreshDates,hour))
   ]);
   return { collections: results.flatMap((r,i) => r.status==='fulfilled' && r.value.results.length
     ? [r.value] : ((r.status==='rejected'?console.error(JSON.stringify({level:'error',event:'collection_failed',collection_index:i})):console.info(JSON.stringify({level:'info',event:'collection_empty',collection_index:i}))), [])),
@@ -161,9 +180,11 @@ app.get('/api/collections', async (req, res) => {
   try {
     if(metadataPreviewEnabled()){
       const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
-      const key=JSON.stringify([metadataLocale(),releaseMax(),repair]);
+      const rotating=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+      const hour=rotating?Math.floor(Date.now()/3600000):null;
+      const key=JSON.stringify([metadataLocale(),releaseMax(),repair,hour]);
       const data=await previewCollections.get(key,async()=>{
-        const value=await buildCollections(true,repair);
+        const value=await buildCollections(true,repair,hour);
         if(!value.collections.length)throw new Error('Collections temporarily unavailable');
         return value;
       },{ttl:5*60000,stale:60*60000});

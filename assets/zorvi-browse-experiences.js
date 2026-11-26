@@ -74,10 +74,7 @@ function navLink(label,href){const a=el('a','zs-experience-nav-item',label);a.hr
 function cinemaNavigation(api){
   const nav=el('nav','zs-experience-nav cinema-navigation');nav.setAttribute('aria-label','Cinema navigation');
   for(const [label,page,ico] of [['Home','home','home'],['Movies','movies','film'],['Shows','series','tv'],['Anime','anime','sparkles'],['My List','list','layers']])nav.append(navButton(label,page,api,ico));
-  const menu=el('details','zs-experience-more');const title=el('summary','','More');const body=el('div','zs-experience-more-list');
-  for(const [label,page] of [['Trending','trending'],['Coming soon','coming-soon'],['Genres','genres']])body.append(navButton(label,page,api));
-  for(const [label,href] of [['Live TV','/livetv'],['Music','/music'],['Continue watching','/#continue-watching'],['Shared lists','/lists'],['Friends','/friends'],['Switch profile','/viewing-profiles']])body.append(navLink(label,href));
-  body.addEventListener('click',()=>menu.open=false);menu.append(title,body);nav.append(menu);return nav;
+  return nav;
 }
 function primeNavigation(api){
   const nav=el('nav','zs-experience-nav prime-navigation');nav.setAttribute('aria-label','Prime-inspired navigation');

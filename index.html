@@ -721,6 +721,7 @@ html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .zs-scrol
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #rails .zs-scroll-rail .rail-arrow{width:32px!important;height:32px!important;min-height:32px!important}
 }
 </style>
+<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=1">
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -947,7 +948,8 @@ html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-bro
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
-  <script id="zorvi-main-app" src="/app.js?v=rail-quality-20261126" defer></script>
+  <script src="/assets/zorvi-browse-experiences.js?v=1" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=independent-experiences-20261126" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
   <script src="/assets/zorvi-retention.js?v=maintenance-notices-live-20261126" defer></script>
@@ -1018,8 +1020,8 @@ if(!root.classList.contains('zstyle-preview')||location.hostname.toLowerCase()!=
 const host=document.getElementById('mainContent');if(!host)return;
 const key='zorvi:browse-style:v1';
 const presets=[
-  {id:'netflix',name:'Netflix-inspired',desc:'Full-width artwork, compact titles over images, trending poster rows and a stacked title preview.'},
-  {id:'prime',name:'Prime Video-inspired',desc:'Movies and TV first, large widescreen shelves, titles below artwork and split-screen details.'},
+  {id:'netflix',name:'Netflix-inspired',desc:'Cinema-first browsing: compact navigation, ranked movies, wide artwork and simple title information.'},
+  {id:'prime',name:'Prime Video-inspired',desc:'A separate browsing experience with wide feature shelves, richer title summaries and Prime-style navigation.'},
   {id:'zorvi',name:'Original Zorvi',desc:'Your familiar purple galaxy, signature artwork and existing appearance preferences.'}
 ];
 const valid=id=>presets.some(p=>p.id===id);

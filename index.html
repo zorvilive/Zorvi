@@ -1036,7 +1036,7 @@ const presets=[
 const valid=id=>presets.some(p=>p.id===id);
 let chosen='';try{const stored=localStorage.getItem(key);if(valid(stored))chosen=stored;}catch{}
 const launchKey='zorvi:interface-intro:v1',previewMode=new URLSearchParams(location.search).get('preview');
-const compactChooser=location.hostname.toLowerCase()==='zorvi.onrender.com';if(compactChooser)root.classList.add('zs-compact-chooser');
+const compactChooser=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());if(compactChooser)root.classList.add('zs-compact-chooser');
 const mobileChooserFix=compactChooser&&(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia('(max-width:760px)').matches);if(mobileChooserFix)root.classList.add('zs-mobile-refinement');
 const seenIntro=()=>{try{return localStorage.getItem(launchKey)==='1';}catch{return false;}};
 const markIntro=()=>{if(previewMode)return;try{localStorage.setItem(launchKey,'1');}catch{}};
@@ -1109,7 +1109,7 @@ toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventLis
 panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});
 window.addEventListener('storage',event=>{if(event.key===key||event.key===null){chosen=valid(event.newValue)?event.newValue:(mobileChooserFix?'':'zorvi');root.dataset.zstyle=chosen;window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false);}});
 window.addEventListener('zorvi:site-style-changed',event=>{const value=event.detail?.style;if(valid(value)&&chosen!==value){chosen=value;sync();expand(false);}});
-sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const requestedChooser=new URLSearchParams(location.search).get('interface')==='choose';const showChooser=previewMode==='interfaces'||requestedChooser||(!chosen&&(mobileChooserFix||!seenIntro())&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(showChooser&&!mobileChooserFix&&!previewMode&&!requestedChooser)markIntro();if(requestedChooser){const url=new URL(location.href);url.searchParams.delete('interface');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
+sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const requestedChooser=new URLSearchParams(location.search).get('interface')==='choose';const showChooser=previewMode==='interfaces'||requestedChooser||(!chosen&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(requestedChooser){const url=new URL(location.href);url.searchParams.delete('interface');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
 })();
 </script>
 </body>

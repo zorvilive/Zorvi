@@ -66,19 +66,38 @@ async function christmasCollection() {
     description:'The festive film collection · Christmas favourites and winter magic',
     type:'movie', seasonal:true, results:result };
 }
-async function requestedAnimationCollection() {
+function isRequestedAnimation(detail){
+  if(!detail||!Number.isSafeInteger(detail.id)||detail.id<=0||detail.adult===true)return false;
+  const names=[detail.name,detail.original_name].map(v=>String(v||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' '));
+  const year=Number(String(detail.first_air_date||'').slice(0,4));
+  return names.includes('helluva boss')&&year>=2019&&year<=2020;
+}
+async function resolveRequestedAnimation(){
+  const english={language:'en-US'};
+  let detail=await tmdb('/tv/289892',english).catch(()=>null);
+  if(isRequestedAnimation(detail))return detail;
+  const search=await tmdb('/search/tv',{...english,query:'Helluva Boss',include_adult:'false'});
+  const candidates=(Array.isArray(search.results)?search.results:[]).filter(isRequestedAnimation).slice(0,3);
+  for(const item of candidates){
+    detail=await tmdb('/tv/'+item.id,english).catch(()=>null);
+    if(isRequestedAnimation(detail))return detail;
+  }
+  throw Error('Requested animation title could not be verified');
+}
+async function requestedAnimationCollection(repair=false) {
   // Helluva Boss has TMDB TV id 289892. Never invent a video source here:
   // this is catalogue information only, using the same title detail player flow.
-  const detail = await tmdb('/tv/289892');
-  if (String(detail.name || '').trim().toLowerCase() !== 'helluva boss') {
+  const detail = repair?await resolveRequestedAnimation():await tmdb('/tv/289892');
+  if (!repair&&String(detail.name || '').trim().toLowerCase() !== 'helluva boss') {
     throw new Error('Helluva Boss TMDB identity mismatch');
   }
   let related=[];
   try {
-    const payload=await tmdb('/tv/289892/similar', {include_adult:'false'});
+    const payload=await tmdb('/tv/'+detail.id+'/similar', {include_adult:'false'});
     related=Array.isArray(payload.results)?payload.results:[];
   } catch (e) { console.warn('Related animated shows unavailable:',e.message); }
   const results=verifiedItems({results:[detail,...related]},'tv');
+  if(repair&&!results.some(row=>row.id===detail.id))throw Error('Requested animation artwork unavailable');
   return {id:'requested-animation',title:'REQUESTED: HELLUVA BOSS & MORE',
     description:'Requested animated series · catalogue entries do not guarantee playback',
     type:'tv',results};
@@ -88,10 +107,10 @@ function currentCollectionParams(id,params){
   if(id!=='classics')for(const key of ['primary_release_date.lte','first_air_date.lte'])if(key in current)current[key]=releaseMax();
   return current;
 }
-async function buildCollections(refreshDates=false) {
+async function buildCollections(refreshDates=false,repair=false) {
   const results = await Promise.allSettled([
     christmasCollection(),
-    requestedAnimationCollection(),
+    requestedAnimationCollection(repair),
     ...collectionSpecs.map(async ([id,title,description,type,endpoint,params]) => ({
       id,title,description,type,results:verifiedItems(await tmdb(endpoint,refreshDates?currentCollectionParams(id,params):params),type)
     }))
@@ -141,9 +160,10 @@ async function applyHomepageLayout(base){
 app.get('/api/collections', async (req, res) => {
   try {
     if(metadataPreviewEnabled()){
-      const key=JSON.stringify([metadataLocale(),releaseMax()]);
+      const repair=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+      const key=JSON.stringify([metadataLocale(),releaseMax(),repair]);
       const data=await previewCollections.get(key,async()=>{
-        const value=await buildCollections(true);
+        const value=await buildCollections(true,repair);
         if(!value.collections.length)throw new Error('Collections temporarily unavailable');
         return value;
       },{ttl:5*60000,stale:60*60000});

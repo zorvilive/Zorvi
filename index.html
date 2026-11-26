@@ -1029,9 +1029,9 @@ if(!root.classList.contains('zstyle-preview')||location.hostname.toLowerCase()!=
 const host=document.getElementById('mainContent');if(!host)return;
 const key='zorvi:browse-style:v1';
 const presets=[
-  {id:'netflix',name:'Netflix-inspired',desc:'Cinema-first browsing: compact navigation, ranked movies, wide artwork and simple title information.'},
-  {id:'prime',name:'Prime Video-inspired',desc:'A separate browsing experience with wide feature shelves, richer title summaries and Prime-style navigation.'},
-  {id:'zorvi',name:'Original Zorvi',desc:'Your familiar purple galaxy, signature artwork and existing appearance preferences.'}
+  {id:'netflix',name:'Netflix-inspired',desc:'Black and red, cinematic artwork and streamlined browsing rows.'},
+  {id:'prime',name:'Prime Video-inspired',desc:'Deep navy, full-width artwork and compact landscape collections.'},
+  {id:'zorvi',name:'Original Zorvi',desc:'Signature purple galaxy, animated details and customizable colors.'}
 ];
 const valid=id=>presets.some(p=>p.id===id);
 let chosen=valid(root.dataset.zstyle)?root.dataset.zstyle:'';
@@ -1053,9 +1053,9 @@ const heading=make('div','zstyle-heading'),headingCopy=make('div');
 headingCopy.append(make('p','zstyle-welcome-kicker','YOUR ZORVI EXPERIENCE'),make('h2','','Make Zorvi yours'),make('p','','Choose how you want to browse. All three interfaces have the same movies, shows and features.'));
 const close=make('button','zstyle-close','×');close.type='button';close.setAttribute('aria-label','Close style choices');heading.append(headingCopy,close);
 const options=make('div','zstyle-options');const controls=[];
-function mini(id){const visual=make('span','zstyle-mini');visual.dataset.look=id;visual.setAttribute('aria-hidden','true');for(const [cls,count] of [['zstyle-mini-nav',4],['zstyle-mini-hero',3],['zstyle-mini-rows',5]]){const part=make('span',cls);for(let i=0;i<count;i++)part.append(make('i'));visual.append(part);}return visual;}
+function mini(id){return window.ZorviSiteExperience?.createInterfacePreview(id)||make('span','zorvi-interface-preview','Preview unavailable');}
 function sync(){label.textContent=chosen?'Style: '+presets.find(p=>p.id===chosen).name:'Choose your style';for(const b of controls){const active=b.dataset.style===chosen;b.setAttribute('aria-pressed',String(active));b.querySelector('.zstyle-choice-status').textContent=active?'Selected':'Choose this interface';}keep.textContent=chosen?'Keep my current interface':'Continue with Original Zorvi';}
-function expand(open,focus=false){panel.hidden=!open;root.classList.toggle('zs-interface-chooser-open',open);toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(['netflix','prime'].includes(chosen)&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
+function expand(open,focus=false){panel.hidden=!open;root.classList.toggle('zs-interface-chooser-open',open);if(open)void window.ZorviSiteExperience?.loadInterfacePreviews();toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(['netflix','prime'].includes(chosen)&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
 function choose(id){if(!valid(id))return;chosen=id;root.dataset.zstyle=id;try{localStorage.setItem(key,id);}catch{}markIntro();hideAnnouncement();window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false,true);}
 for(const p of [presets[2],presets[0],presets[1]]){const button=make('button','zstyle-option');button.type='button';button.dataset.style=p.id;const copy=make('span','zstyle-option-copy');copy.append(make('strong','',p.name),make('small','',p.desc),make('span','zstyle-choice-status','Choose this interface'));button.append(mini(p.id),copy);button.addEventListener('click',()=>choose(p.id));controls.push(button);options.append(button);}
 const instructions=make('div','zstyle-onboarding-note');const noteCopy=make('div');noteCopy.append(make('strong','','Change your mind anytime'),make('p','','Go to Profile → Settings → Appearance, or use Change interface in the site menu. Your account, saved titles and viewing progress stay the same.'));instructions.append(noteCopy);

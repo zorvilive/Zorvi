@@ -721,7 +721,7 @@ html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .zs-scrol
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #rails .zs-scroll-rail .rail-arrow{width:32px!important;height:32px!important;min-height:32px!important}
 }
 </style>
-<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=cinema-menu-20261126">
+<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=cinema-menu-final-20261126">
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -948,7 +948,7 @@ html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-bro
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
-  <script src="/assets/zorvi-browse-experiences.js?v=cinema-menu-20261126" defer></script>
+  <script src="/assets/zorvi-browse-experiences.js?v=cinema-menu-final-20261126" defer></script>
   <script id="zorvi-main-app" src="/app.js?v=site-experience-20261126" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
@@ -1062,7 +1062,7 @@ if(header){
   const account=group('Your account');
   link(account,'Profile & settings','/profile');link(account,'Switch profile','/viewing-profiles');link(account,'Friends & watch parties','/friends');
   action(account,'Change interface',()=>{expand(true,true);section.scrollIntoView({block:'nearest'});});
-  action(account,'Language',()=>{document.querySelector('.zlang-trigger')?.click();});
+  action(account,'Language',()=>{const b=document.querySelector('.zlang-trigger');if(b){b.scrollIntoView({block:'nearest'});b.click();}else location.assign('/profile/settings');});
   const support=group('Zorvi');
   action(support,'Recent updates',()=>{const b=document.querySelector('.ztd-updates-launch');if(b)b.click();else location.assign('/?updates=1');});
   action(support,'Request a title',()=>{const b=document.querySelector('[data-zrequest-open]');if(b)b.click();else location.assign('/?request=1');});

@@ -642,7 +642,8 @@ let currentEpisode = 1;
     return rows.length?rows:[shelf(isMovie?'Movies':'Series',[],status)];
   }
   // Worldwide popularity is independent of the viewer's language/region shelves.
-  let spotlightHour=-1,spotlightPool=[],spotlightItems=[],spotlightIndex=0,spotlightStyle='',spotlightJob=null,spotlightFetchedHour=-1,spotlightRetryAt=0,spotlightLast=0;
+  let spotlightHour=-1,spotlightPool=[],spotlightItems=[],spotlightIndex=0,spotlightStyle='',spotlightJob=null,spotlightFetchedHour=-1,spotlightRetryAt=0,spotlightElapsed=0,spotlightTick=0;
+  const spotlightDuration=8500;
   const hourSlot=()=>Math.floor(Date.now()/3600000);
   const spotlightActive=()=>redesignedCinema()&&view==='home';
   function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions');}
@@ -658,9 +659,10 @@ let currentEpisode = 1;
   function updatePrimeSpotlight(){
     const hero=$('tvHero'),style=readTvStyle();
     let controls=hero.querySelector('.tv-prime-spotlight-nav');
+    const now=performance.now(),delta=spotlightTick?Math.min(250,Math.max(0,now-spotlightTick)):0;
+    spotlightTick=now;
     if(!spotlightActive()){if(controls)controls.hidden=true;return;}
     if(!controls){controls=element('div','tv-prime-spotlight-nav tv-auto-spotlight');controls.setAttribute('aria-hidden','true');hero.append(controls);}
-    controls.hidden=true;
     loadSpotlightPool();
     if(spotlightPaused()) {controls.hidden=spotlightItems.length<2;return;}
     const hour=hourSlot(),count=style==='prime'?5:3;
@@ -671,18 +673,18 @@ let currentEpisode = 1;
       const previous=new Set(spotlightHour!==hour&&spotlightStyle===style?spotlightItems.map(titleKey):[]),offset=(hour*count+(style==='netflix'?0:3))%pool.length;
       const rotated=[...pool.slice(offset),...pool.slice(0,offset)];
       spotlightItems=[...rotated.filter(item=>!previous.has(titleKey(item))),...rotated.filter(item=>previous.has(titleKey(item)))].slice(0,count);
-      spotlightHour=hour;spotlightStyle=style;spotlightIndex=0;spotlightLast=Date.now();
+      spotlightHour=hour;spotlightStyle=style;spotlightIndex=0;spotlightElapsed=0;
     }
     if(!spotlightItems.length)return;
-    if(!change&&Date.now()-spotlightLast>=8500){spotlightIndex=(spotlightIndex+1)%spotlightItems.length;spotlightLast=Date.now();}
+    if(!change){spotlightElapsed+=delta;if(spotlightElapsed>=spotlightDuration){spotlightIndex=(spotlightIndex+1)%spotlightItems.length;spotlightElapsed=0;}}
     controls.hidden=spotlightItems.length<2;
     if(controls.children.length!==spotlightItems.length)controls.replaceChildren(...spotlightItems.map(()=>element('span','tv-prime-spotlight-dot')));
-    [...controls.children].forEach((dot,index)=>dot.classList.toggle('is-active',index===spotlightIndex));
+    [...controls.children].forEach((dot,index)=>{const active=index===spotlightIndex;dot.classList.toggle('is-active',active);dot.style.setProperty('--tv-spotlight-progress',active?String(Math.min(1,spotlightElapsed/spotlightDuration)):'0');});
     const next=spotlightItems[spotlightIndex];
     if(selected!==next){showTitle(next);hero.classList.remove('tv-spotlight-arrive');void hero.offsetWidth;hero.classList.add('tv-spotlight-arrive');}
   }
   // The timer never changes the actionable title while a viewer is on Play/My List.
-  window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();},1000);
+  window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},150);
   const tvDiscoveryPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let tvDiscoveryChoice=null,tvDiscoveryPage=1,tvDiscoveryMedia='movies',tvDiscoveryJob=0;
   const genreChoices=[['Action',28,10759],['Adventure',12,10759],['Animation',16,16],['Comedy',35,35],['Crime',80,80],['Documentaries',0,99],['Drama',18,18],['Family',10751,10751],['Fantasy',14,10765],['History',36,0],['Horror',27,0],['Mystery',9648,9648],['Romance',10749,0],['Science fiction',878,10765],['Thriller',53,0],['Kids',0,10762],['Reality',0,10764],['Western',0,37],['War & politics',0,10768]];

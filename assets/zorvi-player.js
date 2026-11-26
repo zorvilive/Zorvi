@@ -719,6 +719,7 @@
   /* Reserve the chrome space so fading never resizes the active video. */
   .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) :is(.zpv-header,.zpv-controls,.zpv-episode) {transition:opacity .24s ease}
   .zpv-overlay.zpv-cinema-layout.zpv-cinema-idle:not(.zpv-mobile-viewport) :is(.zpv-header,.zpv-controls,.zpv-episode) {opacity:0;pointer-events:none}
+  body.zpv-cinema-preview-open > .zlang-control {display:none!important}
   .zpv-overlay.zpv-cinema-layout .zpv-cinema-wake {display:none}
   .zpv-overlay.zpv-cinema-layout.zpv-cinema-idle:not(.zpv-mobile-viewport) > .zpv-cinema-wake {display:inline-flex;position:fixed;z-index:12;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:8px 12px;align-items:center;background:#100e19;color:#d4c9e2;border:1px solid #ffffff26;border-radius:8px;font-size:12px;box-shadow:none}
   @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout :is(.zpv-header,.zpv-controls,.zpv-episode){transition:none!important}}
@@ -813,7 +814,7 @@
       else if(/Buffering…/i.test(message))message='Buffering…';
     }
     overlay.querySelector('.zpv-status').textContent=message;
-    if(/buffering|failed|error|interrupted|not playing|unavailable|could not|retry/i.test(message))cinemaIdle?.reveal();
+    // Recovery dialogs are handled by the idle observer; status polling must not reset inactivity.
   }
   // Iframes cannot be inspected for a provider's on-screen errors because of
   // cross-origin browser isolation. Only call this after an explicit provider
@@ -1370,6 +1371,7 @@
   function close() {
     if (!overlay) return;
     cinemaIdle?.dispose();cinemaIdle=null;
+    document.body.classList.remove('zpv-cinema-preview-open');
     mobileFullscreen?.dispose();mobileFullscreen=null;
     sourcePolicyTicket++;
     blockedProviders=new Set();staffDefaultProvider=null;
@@ -1476,10 +1478,10 @@
   function createCinemaIdle(root,wake,back,doc=document,clock=window){
     const idleClass='zpv-cinema-idle';
     const blocked='.zpv-source-menu:not([hidden]),.zpv-picker:not([hidden]),.zpv-premium-unlock,.zpv-unavailable,.zpv-finder-strip:not([hidden]),.zpv-auto-help:not([hidden]),.zpv-binge';
-    let timer=null,disposed=false,keyboard=false,hold=false;
+    let timer=null,disposed=false,keyboard=false,lastPlayback='';
     function clear(){if(timer!==null){clock.clearTimeout(timer);timer=null;}}
     function protectedUI(){
-      return hold||root.classList.contains('zpv-mobile-viewport')||Boolean(root.querySelector(blocked))||
+      return root.classList.contains('zpv-mobile-viewport')||Boolean(root.querySelector(blocked))||
         (keyboard&&Boolean(doc.activeElement?.closest?.('.zpv-header,.zpv-controls,.zpv-episode')));
     }
     function schedule(){
@@ -1501,7 +1503,12 @@
     const observer=new MutationObserver(()=>{if(root.classList.contains(idleClass)&&protectedUI())reveal();});
     observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','aria-expanded']});
     schedule();
-    return {reveal,setPlayback(state){hold=state==='paused'||state==='ended'||state==='buffering';reveal();},dispose(){
+    return {reveal,setPlayback(state){
+      // The idle clock is driven by viewer input, not repeating provider events.
+      if(state===lastPlayback)return;
+      lastPlayback=state;
+      if(state==='unconfirmed'||state==='ended')reveal();
+    },dispose(){
       disposed=true;clear();observer.disconnect();for(const [name,handler] of listeners)root.removeEventListener(name,handler,true);
       wake.removeEventListener('click',clickWake);root.classList.remove(idleClass);
     }};
@@ -1692,6 +1699,7 @@
     overlay.append(shell);
     document.body.append(overlay);
     if(CINEMA_LAYOUT_PREVIEW){
+      document.body.classList.add('zpv-cinema-preview-open');
       const wake=make('button','zpv-btn zpv-cinema-wake','Show controls');
       wake.type='button';wake.setAttribute('aria-label','Show cinema controls');
       overlay.append(wake);cinemaIdle=createCinemaIdle(overlay,wake,back);

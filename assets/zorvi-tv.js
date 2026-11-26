@@ -1833,14 +1833,14 @@ let currentEpisode = 1;
     const section = focused.closest('.tv-shelf');
     if (section && focused.classList.contains('tv-card')) {
       const row = focused.parentElement;
-      const cards = [...row.querySelectorAll(':scope > .tv-card')];
+      const cards = [...row.querySelectorAll(':scope > .tv-card')].filter(node=>!tvCinemaPolish||options.includes(node));
       const index = cards.indexOf(focused);
       if (key === 'ArrowLeft' || key === 'ArrowRight')
         return cards[index + (key === 'ArrowRight' ? 1 : -1)] || null;
       const shelfIndex = sections.indexOf(section);
       const nextShelf = sections[shelfIndex + (key === 'ArrowDown' ? 1 : -1)];
       if (!nextShelf) return key === 'ArrowUp' ? heroButton() || currentTab() : null;
-      const nextCards = [...nextShelf.querySelectorAll('.tv-row > .tv-card')];
+      const nextCards = [...nextShelf.querySelectorAll('.tv-row > .tv-card')].filter(node=>!tvCinemaPolish||options.includes(node));
       return nextCards[Math.min(index, nextCards.length - 1)] || null;
     }
     return null;
@@ -1849,9 +1849,10 @@ let currentEpisode = 1;
   // Explicit 6-column on-screen keyboard. Never use geometry for its keys:
   // labels and responsive layout must not change directional intent.
   function searchDirection(focused, key, options) {
-    const letters = [...keyboard.querySelectorAll('button')];
-    const actions = [...searchForm.querySelectorAll('.tv-search-actions button')];
-    const results = [...shelves.querySelectorAll('.tv-card')];
+    const isAvailable = node => !tvCinemaPolish || options.includes(node);
+    const letters = [...keyboard.querySelectorAll('button')].filter(isAvailable);
+    const actions = [...searchForm.querySelectorAll('.tv-search-actions button')].filter(isAvailable);
+    const results = [...shelves.querySelectorAll('.tv-card')].filter(isAvailable);
     const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
     if (focused === searchInput) {
       if (key === 'ArrowUp') return document.getElementById('tvSearchToggle');
@@ -1921,6 +1922,7 @@ let currentEpisode = 1;
     const scope = menu && !menu.hidden ? menu : episodes||overlay||document.querySelector('.tv-shell');
     const options = [...scope.querySelectorAll('button:not(:disabled),a[href],input:not([type=hidden]):not(:disabled)')]
       .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
+        (!tvCinemaPolish || !node.closest('[hidden],[inert],[aria-hidden=true]')) &&
         (!document.fullscreenElement || document.fullscreenElement.contains(node)));
     if (!options.includes(focused)) return options[0] || null;
     if (!overlay) {
@@ -1981,7 +1983,7 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     if (window.ZorviTVPairing?.isLocked()) return;
-    const key = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    const key = tvCinemaPolish && event.key?.length === 1 ? event.key : ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }

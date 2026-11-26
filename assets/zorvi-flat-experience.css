@@ -1267,3 +1267,16 @@ body.zorvi-browse-page #catalogView.wd-mode{min-width:0;max-width:100%;overflow:
 #webDiscovery .wd-title:is(:hover,:focus-visible) .wd-title-art{outline:2px solid var(--wd-accent);outline-offset:-2px}
 #webDiscovery .wd-more{align-self:center;min-width:130px}
 @media(max-width:760px){#webDiscovery .wd-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#webDiscovery .wd-provider-choices{grid-template-columns:repeat(3,minmax(0,1fr))}#webDiscovery .wd-provider-choices .wd-choice-name{font-size:10px;inset:auto 3px 3px;padding:4px}#webDiscovery .wd-choice-name{font-size:15px;inset:auto 9px 9px}#webDiscovery .wd-title{flex-basis:clamp(98px,29vw,152px)}#webDiscovery[data-style=prime] .wd-title{flex-basis:clamp(150px,46vw,220px)}#webDiscovery .wd-results{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}#webDiscovery[data-style=prime] .wd-results{grid-template-columns:repeat(2,minmax(0,1fr))}#webDiscovery .wd-title strong{font-size:12px}#webDiscovery .wd-title small{font-size:10px}#webDiscovery .wd-arrows{display:none}#webDiscovery .wd-controls button{min-height:40px;padding:8px 10px;font-size:12px}#webDiscovery .wd-note{font-size:12px}}
+
+
+/* v70: web discovery overflow and keyboard accessibility audit. */
+html.zsite-style.zstyle-preview.zs-independent-nav:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=browse] body.zorvi-browse-page>.topbar>.zs-experience-nav[data-zs-experience-nav=desktop]{min-width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;justify-content:safe center!important;scrollbar-width:none}
+html.zsite-style.zstyle-preview.zs-independent-nav:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=browse] body.zorvi-browse-page>.topbar>.zs-experience-nav[data-zs-experience-nav=desktop] .zs-experience-nav-item{flex:0 0 auto!important;white-space:nowrap}
+#webDiscovery .wd-provider-choices .wd-choice-art{object-fit:contain}
+#webDiscovery .wd-title-art.wd-poster-fallback img{object-fit:contain}
+#webDiscovery .wd-choice:not(.wd-has-art) .wd-choice-name{inset:50% 8px auto;transform:translateY(-50%);text-align:center}
+#webDiscovery .wd-title:focus-visible .wd-title-art,#webDiscovery .wd-choice:focus-visible{outline:3px solid #fff;outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--wd-accent)}
+#webDiscovery .wd-track{overscroll-behavior-inline:contain;scroll-padding-inline:3px}
+#webDiscovery .wd-title-art img{image-rendering:auto}
+body.zorvi-browse-page #catalogView.wd-mode{overflow:visible!important}
+@media(max-width:360px){#webDiscovery .wd-provider-choices{grid-template-columns:repeat(2,minmax(0,1fr))}#webDiscovery .wd-results{grid-template-columns:repeat(2,minmax(0,1fr))}#webDiscovery .wd-controls{gap:5px}#webDiscovery .wd-controls button{white-space:normal}}

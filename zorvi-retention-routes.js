@@ -243,7 +243,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
   // A user can only mark their own request notices as seen. An admin cannot
   // target somebody else's inbox through this endpoint.
   route('get','/api/notifications/requests',async(req,res)=>{
-    const includeEpisodes=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'&&req.query.episodes==='1';
+    const includeEpisodes=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase())&&req.query.episodes==='1';
     const [notifications,episodes]=await Promise.all([getRequestNotices(req.user.id),includeEpisodes?getNotices(req.user.id):Promise.resolve(null)]);
     res.set('Cache-Control','private, no-store').json({notifications,unread_count:notifications.filter(item=>item.unread).length,...(includeEpisodes?{episode_notifications:episodes}:{})});
   });

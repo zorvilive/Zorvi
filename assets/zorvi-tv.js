@@ -753,6 +753,61 @@ let currentEpisode = 1;
     });
     queueMicrotask(runArtTasks);
   }
+  const overviewCache=new Map();
+  function overviewRequest(path){
+    const cached=overviewCache.get(path);
+    if(cached&&Date.now()-cached.time<600000)return cached.promise;
+    if(overviewCache.size>=80)overviewCache.delete(overviewCache.keys().next().value);
+    const promise=api(path,deadlineSignal(15000)).catch(error=>{overviewCache.delete(path);throw error;});
+    overviewCache.set(path,{time:Date.now(),promise});return promise;
+  }
+  function renderDiscoveryOverview(page,job,provider,choice){
+    const filters=element('div','tv-discovery-filters');
+    const modes=[['overview','Overview'],...([['movies','All movies',1],['series','All series',2]].filter(row=>provider||choice[row[2]]))];
+    for(const [kind,label] of modes){const btn=discoveryButton(label,()=>{tvDiscoveryMedia=kind;tvDiscoveryPage=1;renderDiscovery();},'tv-discovery-filter');btn.setAttribute('aria-pressed',String(kind==='overview'));filters.append(btn);}
+    page.append(filters);
+    const region=preferences?.region||'US';
+    const note=element('p','tv-discovery-note',provider?'Subscription catalog in '+region+' · Weekly trends are TMDB rankings, not provider viewing counts.':'Weekly trends and ratings from TMDB.');
+    page.append(note);
+    const content=element('div','tv-discovery-overview');
+    const status=element('p','tv-status','Loading collections…');content.append(status);page.append(content);
+    const media=[['movies','movie',1],['series','tv',2]].filter(row=>provider||choice[row[2]]);
+    const weekly=new URLSearchParams(provider?{provider:choice[1],region}:{movieGenre:String(choice[1]||0),tvGenre:String(choice[2]||0)});
+    const valid=()=>job===tvDiscoveryJob&&discoveryView()&&page.isConnected;
+    const rows=[];
+    function addRow(title,items){
+      if(!valid()||!items.length)return;
+      const section=element('section','tv-discovery-collection');
+      const grid=element('div','tv-discovery-grid tv-discovery-titles tv-discovery-collection-grid');
+      section.append(element('h3','',title),grid);
+      const seen=new Set();
+      for(const item of items.filter(item=>item&&!seen.has(titleKey(item))&&seen.add(titleKey(item))).slice(0,6)){byTitle.set(titleKey(item),item);grid.append(makeCard(item));}
+      if(grid.children.length){rows.push(section);content.append(section);}
+    }
+    const normalize=(data,hint)=>(Array.isArray(data?.results)?data.results:[]).map(raw=>catalogTitle(raw,hint)).filter(Boolean);
+    const requests=[{title:provider?'Trending this week on '+choice[0]:'Trending this week',path:'/api/tv/discovery-week?'+weekly,hint:undefined}];
+    for(const [kind,hint,index] of media){
+      for(const [sort,label] of [['popular',kind==='movies'?'Popular movies':'Popular series'],['new',kind==='movies'?'Latest movie releases':'Recently premiered series'],['rating',kind==='movies'?'Highly rated movies':'Highly rated series']]){
+        const params=new URLSearchParams({page:'1',sort});
+        if(provider){params.set('provider',choice[1]);params.set('region',region);}else params.set('genre',String(choice[index]));
+        requests.push({title:label,path:'/api/browse/'+kind+'?'+params,hint});
+      }
+    }
+    // Limit simultaneous catalog calls while maintaining fixed shelf order.
+    queueMicrotask(async()=>{
+      let failed=0;
+      for(let i=0;i<requests.length&&valid();i+=3){
+        const batch=requests.slice(i,i+3);
+        const results=await Promise.allSettled(batch.map(row=>overviewRequest(row.path)));
+        if(!valid())return;
+        results.forEach((result,index)=>{if(result.status==='fulfilled')addRow(batch[index].title,normalize(result.value,batch[index].hint));else failed++;});
+      }
+      if(!valid())return;
+      status.hidden=rows.length>0;
+      if(!rows.length)status.textContent=failed?'Collections could not load. Select All movies or All series to retry.':'No matching titles are available right now.';
+      else if(failed){const warning=element('p','tv-discovery-note','Some collections are temporarily unavailable.');content.append(warning);}
+    });
+  }
   function renderDiscovery(){
     const job=++tvDiscoveryJob,provider=view==='subscriptions',heading=provider?'Subscriptions':'Genres';
     const page=element('section','tv-discovery-page');
@@ -765,13 +820,17 @@ let currentEpisode = 1;
       const grid=element('div','tv-discovery-grid tv-discovery-choices');
       const usedArtwork={paths:new Set(),titles:new Set()};
       for(const item of (provider?providerChoices:genreChoices)){
-        const button=discoveryButton(item[0],()=>{tvDiscoveryChoice=item;tvDiscoveryPage=1;tvDiscoveryMedia=provider||item[1]?'movies':'series';renderDiscovery();});
+        const button=discoveryButton(item[0],()=>{tvDiscoveryChoice=item;tvDiscoveryPage=1;tvDiscoveryMedia='overview';renderDiscovery();});
         grid.append(button);discoveryArt(button,item,provider,usedArtwork);
       }
       page.append(grid);shelves.replaceChildren(page);shelfViewport.scrollTop=0;grid.firstElementChild?.focus({preventScroll:true});return;
     }
     const choice=tvDiscoveryChoice;
+    if(tvDiscoveryMedia==='overview'){
+      renderDiscoveryOverview(page,job,provider,choice);shelves.replaceChildren(page);shelfViewport.scrollTop=0;bar.querySelector('button')?.focus({preventScroll:true});return;
+    }
     const filters=element('div','tv-discovery-filters');
+    filters.append(discoveryButton('Overview',()=>{tvDiscoveryMedia='overview';tvDiscoveryPage=1;renderDiscovery();},'tv-discovery-filter'));
     for(const [kind,label,index] of [['movies','Movies',1],['series','Series',2]]){
       if(!provider&&!choice[index])continue;
       const button=discoveryButton(label,()=>{tvDiscoveryMedia=kind;tvDiscoveryPage=1;renderDiscovery();},'tv-discovery-filter');button.setAttribute('aria-pressed',String(kind===tvDiscoveryMedia));filters.append(button);

@@ -116,4 +116,4 @@ html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zs
 }
 
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=viewing-profiles] body .vp-card{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
-html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=viewing-profiles] body .vp-editor{background:transparent!important;border:0!important;border-top:1px solid var(--zs-line)!important;border-radius:0!important;box-shadow:none!important;padding:20px 0!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=viewing-profiles] body .vp-editor{background:var(--zs-bg)!important;border:1px solid var(--zs-line)!important;border-radius:var(--zs-radius)!important;box-shadow:none!important;padding:20px!important}

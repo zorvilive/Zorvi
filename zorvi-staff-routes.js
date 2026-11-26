@@ -220,7 +220,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(staffHost(req)){
       policy.reliability=healthPreview.read(String(req.query.device||''));
     }
-    if(stageHost(req)&&!chosen){
+    if(staffHost(req)&&!chosen){
       // A recent, sustained playback signal is a provisional default, never an admin override.
       // Exclude attempts without matching selection + automatic start evidence, or with later failures.
       try{
@@ -229,16 +229,16 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
           SELECT provider,event,device,attempt_id,user_id,guest_id,at_ms
           FROM zorvi_playback_events
           WHERE media_type=$1 AND media_id=$2 AND season=$3 AND episode=$4
-            AND at_ms >= $5 AND event IN ('selected','confirmed_start','verified_progress','provider_error','reported_failure')
+            AND at_ms >= $5 AND event IN ('selected','confirmed_start',$7,'provider_error','reported_failure')
         ), verified AS (
           SELECT v.provider,v.device,v.at_ms FROM recent v
-          WHERE v.event='verified_progress' AND (v.user_id IS NOT NULL OR v.guest_id IS NOT NULL)
+          WHERE v.event=$7 AND (v.user_id IS NOT NULL OR v.guest_id IS NOT NULL)
             AND EXISTS (SELECT 1 FROM recent s WHERE s.provider=v.provider AND s.attempt_id=v.attempt_id AND s.device=v.device AND s.user_id IS NOT DISTINCT FROM v.user_id AND s.guest_id IS NOT DISTINCT FROM v.guest_id AND s.event='selected' AND s.at_ms<=v.at_ms-8000)
             AND EXISTS (SELECT 1 FROM recent s WHERE s.provider=v.provider AND s.attempt_id=v.attempt_id AND s.device=v.device AND s.user_id IS NOT DISTINCT FROM v.user_id AND s.guest_id IS NOT DISTINCT FROM v.guest_id AND s.event='confirmed_start' AND s.at_ms<=v.at_ms)
         )
         SELECT v.provider,MAX(v.at_ms) AS last_success,BOOL_OR(v.device=$6) AS same_device
         FROM verified v WHERE NOT EXISTS(SELECT 1 FROM recent f WHERE f.provider=v.provider AND f.device=$6 AND f.at_ms>=v.at_ms AND f.event IN ('provider_error','reported_failure'))
-        GROUP BY v.provider ORDER BY same_device DESC,last_success DESC LIMIT 20`,[type,id,season,episode,Date.now()-3*86400000,device]);
+        GROUP BY v.provider ORDER BY same_device DESC,last_success DESC LIMIT 20`,[type,id,season,episode,Date.now()-3*86400000,device,stageHost(req)?'verified_progress':'verified_progress_live']);
         policy.verified_provider=evidence.rows.find(r=>STREAM_PROVIDERS.has(r.provider)&&!blocked.includes(r.provider))?.provider||null;
       }catch(_){policy.verified_provider=null;}
     }

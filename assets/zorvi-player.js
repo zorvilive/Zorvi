@@ -658,6 +658,13 @@
   .zpv-overlay.zpv-mobile-viewport :is(.zpv-ambient,.zpv-header,.zpv-heading,.zpv-episode) {display:none!important}
   .zpv-overlay.zpv-mobile-viewport::before,.zpv-overlay.zpv-mobile-viewport::after {display:none!important}
 
+  .zpv-overlay.zpv-native-route-open{overflow:hidden;background:#08070b}
+  .zpv-overlay.zpv-native-route-open .zpv-shell,.zpv-overlay.zpv-native-route-open .zpv-cinema-wake{display:none!important}
+  .zpv-native-route{position:absolute;inset:0;display:flex;flex-direction:column;background:#08070b}
+  .zpv-native-route-bar{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:12px clamp(12px,3vw,28px);border-bottom:1px solid #ffffff16}
+  .zpv-native-route-title{min-width:0;flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .zpv-native-route-frame{display:block;flex:1;min-height:0;width:100%;border:0;background:#08070b}
+  @media(max-width:660px){.zpv-native-route-bar{padding:8px;gap:6px}.zpv-native-route-title{font-size:12px}.zpv-native-route-bar .zpv-btn{font-size:11px;padding:8px}}
   /* Cinema preview: the player owns its video rectangle and native controls. */
   .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) {background:#090811;overflow-x:hidden;overscroll-behavior:contain}
   .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport):before {background:linear-gradient(180deg,#100d1b,#080710 75%);opacity:.88}
@@ -1205,6 +1212,46 @@
     }
     return smartSourceOrder(accessible, effectivePreference)[0];
   }
+  // Staging-only routing for the first-party player. It never resolves third-party iframe media.
+  async function findNativeRoute(requested,requestedSeason,requestedEpisode){
+    if(!CINEMA_LAYOUT_PREVIEW)return null;
+    const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(requested||'');
+    if(!match)return null;
+    const type=match[1],id=match[2];
+    const path=type==='movie'?'/embed/movie/'+id:'/embed/tv/'+id+'/'+requestedSeason+'/'+requestedEpisode;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
+    try{
+      const params=new URLSearchParams({type,id,season:String(requestedSeason),episode:String(requestedEpisode)});
+      const response=await fetch('/api/player/native-route?'+params,{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+      if(!response.ok)return null;
+      const data=await response.json();
+      return data.configured===true&&data.path===path?path:null;
+    }catch{return null;}finally{clearTimeout(timer);}
+  }
+  function showNativeCinema(path,opening){
+    if(!CINEMA_LAYOUT_PREVIEW||overlay!==opening||!path||currentSource||blockedProviders.has('zorvi-native')||(staffDefaultProvider&&staffDefaultProvider!=='zorvi-native'))return false;
+    const shell=opening.querySelector('.zpv-shell');
+    if(!shell)return false;
+    const layer=make('div','zpv-native-route');
+    const bar=make('div','zpv-native-route-bar');
+    const back=make('button','zpv-btn','← Back');back.type='button';
+    back.setAttribute('aria-label','Return to title details');back.addEventListener('click',close);
+    const title=make('span','zpv-native-route-title',mediaTitle);
+    const alternate=make('button','zpv-btn','Other playback options');alternate.type='button';
+    const frame=make('iframe','zpv-native-route-frame');
+    frame.title='Zorvi Native Cinema';frame.allow='autoplay; fullscreen; picture-in-picture';frame.allowFullscreen=true;
+    frame.src=path+'?embedded=1';
+    alternate.addEventListener('click',()=>{
+      if(overlay!==opening)return;
+      frame.src='about:blank';layer.remove();shell.hidden=false;
+      opening.classList.remove('zpv-native-route-open');
+      opening.querySelector('.zpv-btn')?.focus({preventScroll:true});
+      loadPreferredServer();
+    });
+    bar.append(back,title,alternate);layer.append(bar,frame);
+    shell.hidden=true;opening.classList.add('zpv-native-route-open');opening.append(layer);
+    back.focus({preventScroll:true});return true;
+  }
   function loadPreferredServer(preferredProvider) {
     const source = initialSource(preferredProvider);
     if (source) {
@@ -1733,8 +1780,12 @@
     back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
-    void Promise.allSettled([checkPremiumSession(),refreshSourceBlocks()]).then(()=>{
-      if(overlay===opening&&!currentSource)loadPreferredServer();
+    const requestedKey=key();
+    const nativeLookup=CINEMA_LAYOUT_PREVIEW?findNativeRoute(mediaId,season,episode):Promise.resolve(null);
+    void Promise.allSettled([checkPremiumSession(),refreshSourceBlocks(),nativeLookup]).then(results=>{
+      if(overlay!==opening||key()!==requestedKey||currentSource)return;
+      const path=results[2]?.status==='fulfilled'?results[2].value:null;
+      if(!showNativeCinema(path,opening))loadPreferredServer();
     });
   }
 

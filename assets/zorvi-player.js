@@ -739,6 +739,13 @@
   .zpv-overlay.zpv-cinema-layout .zpv-state .zpv-dot{display:none}
   @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout .zpv-screen:empty::after{animation:none}}
 
+  /* Staging mobile: theme the unused space beneath the controls, never the video or fullscreen frame. */
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) {
+    background:var(--zui-deep,#21152f);
+  }
+  body .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport)[role="dialog"] {
+    background-color:var(--zui-deep,#21152f)!important;
+  }
   /* Staging touch controls: keep the fullscreen exit and the video surface intact. */
   .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-header{padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));gap:8px;flex-wrap:nowrap}
   .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-header .zpv-title{font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

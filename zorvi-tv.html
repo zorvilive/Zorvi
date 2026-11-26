@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/zorvi-tv-pairing.css?v=1">
-  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=mobile-tv-cinema-polish-20261126">
+  <link rel="stylesheet" href="/assets/zorvi-tv.css?v=tv-mobile-audit-20261126">
   <link rel="stylesheet" href="/assets/zorvi-tv-shortcut.css?v=2">
   <!-- Staging-only header collision fix; Fire TV production remains unchanged until approved. -->
   <script src="/assets/zorvi-tv-stability-preview.js?v=tv-recovery-20261123-1" defer></script>
@@ -33,7 +33,7 @@
   <script src="/assets/zorvi-tv-pairing.js?v=1" defer></script>
   <script src="/assets/zorvi-tv-pairing-preview.js?v=onrender-20261122-4" defer></script>
   <script src="/assets/zorvi-tv-pairing-live.js?v=production-20261122-1" defer></script>
-  <script src="/assets/zorvi-tv.js?v=mobile-tv-cinema-polish-20261126" defer></script>
+  <script src="/assets/zorvi-tv.js?v=tv-mobile-audit-20261126" defer></script>
   <script src="/assets/zorvi-player.js?v=automatic-playback-preview-20261125" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
@@ -92,6 +92,7 @@
         
         <a href="/support?view=tv" class="tv-donate-link" aria-label="Donate to support Zorvi">♡ Donate</a>
         <button type="button" class="tv-search-button" id="tvSearchToggle" data-tv-view="search" aria-label="Search" aria-controls="tvSearch" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
+        <button type="button" class="tv-appearance-button" id="tvAppearanceButton" aria-label="Appearance and TV settings" hidden>Appearance</button>
         <button type="button" class="tv-account" id="tvProfileButton" aria-label="Switch viewing profile"><span aria-hidden="true">Z</span></button>
       </div>
     </header>
@@ -162,6 +163,7 @@
       <p class="tv-locale-kicker">ZORVI · TV</p>
       <h2 id="tvLocaleTitle">Your language, your films</h2>
       <p>Choose your interface language, preferred movie audio and viewing region. You can change these later.</p>
+      <div class="tv-experience-field" hidden><label for="tvExperienceSelect">Website interface</label><select id="tvExperienceSelect"><option value="zorvi">Original Zorvi</option><option value="netflix">Netflix-inspired</option><option value="prime">Prime Video-inspired</option></select></div>
       <label for="tvUiLanguage">Interface and film language</label>
       <select id="tvUiLanguage" required></select>
       <label for="tvAudioLanguage">Preferred audio language</label>

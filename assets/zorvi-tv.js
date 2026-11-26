@@ -1544,6 +1544,7 @@ let currentEpisode = 1;
   window.zorviTvRestoreFocus = () => {
     if (window.ZorviTVPairing?.isLocked()) { window.ZorviTVPairing.focus(); return true; }
     if (overlay && !overlay.isConnected) updatePlayer();
+    if (overlay?.classList.contains('tv-controls-hidden')) return true;
     if (overlay) showControls();
     const active = document.activeElement;
     const usable = active && active !== document.body && active.isConnected &&
@@ -1572,18 +1573,33 @@ let currentEpisode = 1;
   // The video stays visible while the chrome fades out after five seconds.
   // Only actual viewer input (not provider play/time events) resets this clock.
   function tvMenuOpen(player){
-    return Boolean(player?.querySelector('#zpv-source-menu:not([hidden]),.zpv-picker:not([hidden]),.zpv-unavailable,.zpv-binge,.zpv-premium-unlock'))||Boolean(player?.classList.contains('tv-episodes-open')||player?.classList.contains('tv-options-open'));
+    if(!player)return false;
+    const visible=node=>Boolean(node&&!node.closest('[hidden],[inert]')&&node.getClientRects().length&&getComputedStyle(node).visibility==='visible'&&getComputedStyle(node).display!=='none');
+    if([...player.querySelectorAll('#zpv-source-menu,.zpv-picker,.zpv-unavailable,.zpv-binge,.zpv-premium-unlock')].some(visible))return true;
+    return (player.classList.contains('tv-episodes-open')&&visible(player.querySelector('.zpv-episode')))||
+      (player.classList.contains('tv-options-open')&&visible(player.querySelector('.zpv-controls')));
   }
-  function showControls() {
-    if (!overlay?.isConnected) return;
-    const player = overlay;
+  let lastControlsInput=0;
+  function scheduleControlsFade(player){
     clearTimeout(hideControlsTimer);
-    player.classList.remove('tv-controls-hidden');
-    hideControlsTimer = setTimeout(() => {
-      if (overlay !== player || !player.isConnected || document.hidden) return;
-      if(tvCinemaPolish&&tvMenuOpen(player)){showControls();return;}
+    hideControlsTimer=setTimeout(()=>{
+      if(overlay!==player||!player.isConnected||document.hidden)return;
+      if(!player.querySelector('.zpv-screen iframe,.zpv-screen video')||tvMenuOpen(player)){lastControlsInput=performance.now();scheduleControlsFade(player);return;}
+      const remaining=controlsIdleMs-(performance.now()-lastControlsInput);
+      if(remaining>15){scheduleControlsFade(player);return;}
+      const focused=document.activeElement;
+      if(focused&&player.contains(focused)&&focused!==activeMedia){
+        // Move focus off the chrome before hiding it; never move the video itself.
+        player.tabIndex=-1;player.focus({preventScroll:true});
+      }
       player.classList.add('tv-controls-hidden');
-    }, controlsIdleMs);
+    },Math.max(100,controlsIdleMs-(performance.now()-lastControlsInput)));
+  }
+  function showControls(){
+    if(!overlay?.isConnected)return;
+    lastControlsInput=performance.now();
+    overlay.classList.remove('tv-controls-hidden');
+    scheduleControlsFade(overlay);
   }
 
   function restoreHiddenControlsFocus() {
@@ -1598,12 +1614,21 @@ let currentEpisode = 1;
 
   // Mouse, touch and scrolling also count as TV interaction in Silk / browsers.
   // Native Fire OS D-pad input is covered by keydown via zorviTvRemoteKey.
+  let lastPointer=null;
   for (const type of ['pointermove','pointerdown','touchstart','wheel']) {
-    document.addEventListener(type, () => { if (overlay) showControls(); }, {passive:true, capture:true});
+    document.addEventListener(type,event=>{
+      if(!overlay||!event.isTrusted)return;
+      if(type==='pointermove'){
+        const point=[event.clientX,event.clientY];
+        if(lastPointer&&Math.abs(point[0]-lastPointer[0])+Math.abs(point[1]-lastPointer[1])<3)return;
+        lastPointer=point;
+      }
+      showControls();
+    },{passive:true,capture:true});
   }
-  document.addEventListener('focusin', event => {
-    if (overlay?.contains(event.target)) showControls();
-  }, true);
+  // Native/WebView focus recovery and provider updates are not viewer input.
+  // D-pad, click, touch, and explicit player actions own the inactivity clock.
+  document.addEventListener('click',event=>{if(overlay?.contains(event.target)&&event.isTrusted)showControls();},true);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && overlay) showControls();
     else if (document.hidden) clearTimeout(hideControlsTimer);
@@ -2401,7 +2426,7 @@ let currentEpisode = 1;
     if (window.ZorviTVPairing?.isLocked()) return;
     const key = tvCinemaPolish && event.key?.length === 1 && event.target.matches?.('input,textarea,[contenteditable=true]') ? event.key : ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
-    if (overlay && !event.repeat) showControls();
+    if (overlay && !event.repeat && !['Escape','BrowserBack','GoBack','Backspace'].includes(key)) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
     // Self-heal if the player element disappeared without a close notification.
     if ((overlay && !overlay.isConnected) ||

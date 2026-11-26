@@ -428,7 +428,37 @@ async function getMatchoraSports(){
   return footballFeed.pending;
 }
 
-module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
+// Independent existing schedule fallback. No media URLs or provider playback
+// claims are copied into fallback events. Keep stale live scores out of the UI.
+function scheduleFallback(feed,now=Date.now()){
+  const age=now-Date.parse(feed?.updatedAt||'');
+  if(!Number.isFinite(age)||age<0||age>15*60000)return {events:[],partial:true,fallback:true,unavailable:true,updatedAt:null};
+  const events=(Array.isArray(feed.events)?feed.events:[]).filter(e=>e&&typeof e.id==='string'&&e.title&&e.sport&&
+    ['scheduled','live'].includes(e.status)&&Number.isFinite(Date.parse(e.start))&&
+    (e.status==='scheduled'?Date.parse(e.start)>=now:!feed.stale&&age<=5*60000))
+    .slice(0,180).map(e=>({id:e.id,title:e.title,sport:matchoraSport(e.sport),league:e.league,start:e.start,status:e.status,
+      home:{name:e.home?.name||'',logo:e.home?.logo||''},away:{name:e.away?.name||'',logo:e.away?.logo||''},
+      source:'Schedule directory',channelCount:0,channels:[],embed:'',video:false}));
+  return {events,partial:true,fallback:true,unavailable:events.length===0,updatedAt:feed.updatedAt};
+}
+function createFixtureRecovery(primary,backup,clock=Date.now){
+  let retryAt=0,pending=null,failed=0;
+  return async function(){
+    if(pending)return pending;
+    pending=(async()=>{
+      if(clock()>=retryAt){
+        try{const data=await primary();failed=0;retryAt=0;return data;}
+        catch{failed=Math.min(5,failed+1);retryAt=clock()+Math.min(15*60000,60000*2**(failed-1));}
+      }
+      try{return scheduleFallback(await backup(),clock());}
+      catch{return {events:[],partial:true,fallback:true,unavailable:true,updatedAt:null};}
+    })().finally(()=>{pending=null;});
+    return pending;
+  };
+}
+module.exports=function installWebLiveRoutes(app, { userFromRequest,readSportsSchedule } = {}) {
+  const recovery=createFixtureRecovery(getMatchoraSports,()=>readSportsSchedule());
+  const fixtures=req=>String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'?recovery():getMatchoraSports();
   // This gate applies only to /api/web-live. Do not change /api/live, /tv,
   // native APK routes or the site's public login and account APIs.
   // No channel metadata or source URLs are returned to anonymous guest cookies.
@@ -479,13 +509,13 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest } = {}) {
   });
   app.get('/api/web-live/football/matchora',async(req,res)=>{
     if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.headers.host||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found.'});
-    try{const feed=await getMatchoraSports();return res.json({...feed,events:feed.events.filter(e=>e.sport==='Football')});}
+    try{const feed=await fixtures(req);return res.json({...feed,events:feed.events.filter(e=>e.sport==='Football')});}
     catch{return res.status(503).json({error:'Football fixture feed temporarily unavailable.'});}
   });
   // Shared sports feed for approved hosted TV domains.
   app.get('/api/web-live/sports/matchora',async(req,res)=>{
     if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.headers.host||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found.'});
-    try{return res.json(await getMatchoraSports());}
+    try{return res.json(await fixtures(req));}
     catch{return res.status(503).json({error:'Sports fixture feed temporarily unavailable.'});}
   });
   app.get('/api/web-live/countries',(_req,res)=>res.json({countries:[{code:'ALL',name:'International / all partner listings'},...countries]}));

@@ -128,7 +128,7 @@
   } else compact.addEventListener('change', handleCompactChange);
   // The browser back gesture should close an open More drawer instead of trapping touches.
   window.addEventListener('pageshow', () => {
-    if (!compact.matches && more.open) closeMore({restoreFocus:false});
+    if (more.open && (location.hostname.toLowerCase()==='zorvi.onrender.com'||!compact.matches)) closeMore({restoreFocus:false});
   });
 })();
 
@@ -166,6 +166,7 @@
   function setOpen(open) {
     const show = small.matches && !!open;
     panel.classList.toggle('is-open', show);
+    if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&small.matches&&!show&&panel.contains(document.activeElement))toggle.focus({preventScroll:true});
     toggle.setAttribute('aria-expanded', String(show));
     if (small.matches && !show) panel.setAttribute('inert', '');
     else panel.removeAttribute('inert');

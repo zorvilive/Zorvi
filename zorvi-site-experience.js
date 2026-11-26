@@ -10,7 +10,7 @@ const pages=Object.freeze({
  'zorvi-viewing-profiles.html':'viewing-profiles','zorvi-web-live.html':'live',
  'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
-const version='20261126-release-audit-v42';
+const version='20261126-interface-release-v43';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;
@@ -23,7 +23,7 @@ function install(app,root=__dirname){
  const cache=new Map();
  app.use((req,res,next)=>{
   const host=String(req.get('host')||'').toLowerCase().split(':')[0];
-  if(host!=='zorvi.onrender.com'||!['GET','HEAD'].includes(req.method))return next();
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(host)||!['GET','HEAD'].includes(req.method))return next();
   const sendFile=res.sendFile;
   res.sendFile=function(filename,...args){
    const kind=typeof filename==='string'&&path.isAbsolute(filename)?allowed.get(path.normalize(filename)):null;

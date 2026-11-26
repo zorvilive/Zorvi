@@ -624,19 +624,20 @@ let currentEpisode = 1;
       if(tvCinemaPolish&&activeCard){const cards=[...shelves.querySelectorAll('.tv-card')];const restored=cards.find(card=>card.dataset.titleKey===activeCard.key)||cards[0]||document.querySelector('[data-tv-view][aria-current=page]');restored?.focus({preventScroll:true});if(restored)reveal(restored);}
       return;
     }
-    if(tvCinemaPolish&&readTvStyle()==='prime'&&expandedTvHome){
+    if(tvCinemaPolish&&['prime','netflix'].includes(readTvStyle())&&expandedTvHome){
       const curated=catalog.curated.filter(row=>row.items.length&&(row.id!=='hindi-cinema'||preferences?.language==='hi'||preferences?.region==='IN'));
+      const isPrime=readTvStyle()==='prime';
       const prime=curated.find(row=>row.id==='network-prime');
-      const picks=(prime?.items?.length?prime.items:catalog.movies).slice(0,10);
+      const picks=(isPrime&&prime?.items?.length?prime.items:catalog.movies).slice(0,10);
+      const networkOrder=[isPrime?'network-prime':'network-netflix','network-hbo','network-apple','network-disney',isPrime?'network-netflix':'network-prime','network-hulu'];
+      const brands=networkOrder.map(id=>curated.find(row=>row.id===id)).filter(Boolean);
+      const optional=[{title:'Trending now',items:catalog.trending},{title:'TV shows',items:catalog.series},{title:'In your chosen language',items:catalog.languageTitles},{title:'Popular for your region',items:catalog.regional},...curated.filter(row=>!row.id.startsWith('network-'))].filter(row=>row.items?.length);
+      const extra=optional.length?optional[Math.floor(Date.now()/3600000)%optional.length]:null;
       const sections=[
-        ...(picks.length?[shelf(prime?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',picks,'',true)]:[]),
-        ...(prime?[shelf('From Prime Video',prime.items,'')]:[]),
-        shelf('Popular movies',catalog.movies,status),shelf('TV shows',catalog.series,status),
+        ...(picks.length?[shelf(isPrime&&prime?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',picks,'',isPrime)]:[]),
+        ...brands.map(row=>shelf(row.title,row.items,'')),
         ...(catalog.justReleased.length?[shelf('New releases',catalog.justReleased,'')]:[]),
-        shelf('Trending now',catalog.trending,status),
-        ...curated.filter(row=>row.id!=='network-prime').map(row=>shelf(row.title,row.items,'')),
-        shelf('Popular for your region',catalog.regional,status),
-        shelf('In your chosen language',catalog.languageTitles,status)
+        ...(extra?[shelf(extra.title,extra.items,'')]:[])
       ].filter(section=>section.querySelector('.tv-card'));
       shelves.replaceChildren(...(sections.length?sections:[shelf('Explore Zorvi',[],status)]));
     }else if (expandedTvHome) {

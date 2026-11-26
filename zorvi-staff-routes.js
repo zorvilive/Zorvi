@@ -237,7 +237,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
             AND EXISTS (SELECT 1 FROM recent s WHERE s.provider=v.provider AND s.attempt_id=v.attempt_id AND s.device=v.device AND s.user_id IS NOT DISTINCT FROM v.user_id AND s.guest_id IS NOT DISTINCT FROM v.guest_id AND s.event='confirmed_start' AND s.at_ms<=v.at_ms)
         )
         SELECT v.provider,MAX(v.at_ms) AS last_success,BOOL_OR(v.device=$6) AS same_device
-        FROM verified v WHERE NOT EXISTS(SELECT 1 FROM recent f WHERE f.provider=v.provider AND f.device=$6 AND f.at_ms>=v.at_ms AND f.event='provider_error')
+        FROM verified v WHERE NOT EXISTS(SELECT 1 FROM recent f WHERE f.provider=v.provider AND f.device=$6 AND f.at_ms>=v.at_ms AND f.event IN ('provider_error','reported_failure'))
         GROUP BY v.provider ORDER BY same_device DESC,last_success DESC LIMIT 20`,[type,id,season,episode,Date.now()-3*86400000,device]);
         policy.verified_provider=evidence.rows.find(r=>STREAM_PROVIDERS.has(r.provider)&&!blocked.includes(r.provider))?.provider||null;
       }catch(_){policy.verified_provider=null;}

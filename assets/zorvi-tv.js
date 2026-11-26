@@ -446,7 +446,7 @@ let currentEpisode = 1;
     wrap?.classList.toggle('tv-can-left', row.scrollLeft > 4);
     wrap?.classList.toggle('tv-can-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
   }
-  function shelf(title, items, status) {
+  function shelf(title, items, status, ranked=false) {
     const section = element('section', 'tv-shelf');
     section.dataset.shelfTitle = title;
     section.append(element('h2', '', title));
@@ -457,7 +457,7 @@ let currentEpisode = 1;
     } else {
       const row = element('div', 'tv-row');
       // Rescue mode limits DOM/poster creation for low-memory Fire TV devices.
-      row.append(...items.slice(0, lowResourceTv ? 10 : 20).map(makeCard));
+      row.append(...items.slice(0, ranked?10:lowResourceTv?10:20).map((item,index)=>{const card=makeCard(item);if(ranked){section.classList.add('tv-prime-ranked');card.dataset.rank=String(index+1);card.setAttribute('aria-label',`Number ${index+1}: ${item.name}`);}return card;}));
       row.addEventListener('scroll', () => updateArrows(row), { passive: true });
       const arrows = [['tv-prev', 'i-left', -1], ['tv-next', 'i-right', 1]].map(([name, glyph, step]) => {
         const arrow = element('span', 'tv-row-arrow ' + name);
@@ -624,7 +624,22 @@ let currentEpisode = 1;
       if(tvCinemaPolish&&activeCard){const cards=[...shelves.querySelectorAll('.tv-card')];const restored=cards.find(card=>card.dataset.titleKey===activeCard.key)||cards[0]||document.querySelector('[data-tv-view][aria-current=page]');restored?.focus({preventScroll:true});if(restored)reveal(restored);}
       return;
     }
-    if (expandedTvHome) {
+    if(tvCinemaPolish&&readTvStyle()==='prime'&&expandedTvHome){
+      const curated=catalog.curated.filter(row=>row.items.length&&(row.id!=='hindi-cinema'||preferences?.language==='hi'||preferences?.region==='IN'));
+      const prime=curated.find(row=>row.id==='network-prime');
+      const picks=(prime?.items?.length?prime.items:catalog.movies).slice(0,10);
+      const sections=[
+        ...(picks.length?[shelf(prime?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',picks,'',true)]:[]),
+        ...(prime?[shelf('From Prime Video',prime.items,'')]:[]),
+        shelf('Popular movies',catalog.movies,status),shelf('TV shows',catalog.series,status),
+        ...(catalog.justReleased.length?[shelf('New releases',catalog.justReleased,'')]:[]),
+        shelf('Trending now',catalog.trending,status),
+        ...curated.filter(row=>row.id!=='network-prime').map(row=>shelf(row.title,row.items,'')),
+        shelf('Popular for your region',catalog.regional,status),
+        shelf('In your chosen language',catalog.languageTitles,status)
+      ].filter(section=>section.querySelector('.tv-card'));
+      shelves.replaceChildren(...(sections.length?sections:[shelf('Explore Zorvi',[],status)]));
+    }else if (expandedTvHome) {
       if (languageSortPreview) {
         const title = selectedLanguageName();
         const curated = catalog.curated.filter(row => row.items.length);
@@ -880,7 +895,7 @@ let currentEpisode = 1;
     if(look&&trigger){
       trigger.hidden=false;look.parentElement.hidden=false;
       trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
-      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}}});
+      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}if(view==='home')renderView(true);}});
     }
   }
   localeForm.addEventListener('submit', event => {

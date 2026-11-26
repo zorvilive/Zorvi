@@ -267,6 +267,10 @@
       'Zorvi Native playback supports local resume, caption tracks and selectable audio/quality options when supplied by your approved stream.';
     addTracks(entry.subtitles);
     setStatus(entry.demo?'Loading Zorvi player demo…':'Loading Zorvi Native video…');
+    const playWhenReady=()=>{
+      const job=generation;const pending=video.play();
+      if(pending&&typeof pending.catch==='function')pending.catch(()=>{if(job===generation&&!failureSent){if(nativeOnly){cinemaLoading(false);cinemaReveal();}setStatus('Tap Play to start Zorvi video.');}});
+    };
     try {
       if(entry.format==='hls' && !video.canPlayType('application/vnd.apple.mpegurl')){
         const job=generation;const Hls=await loadHls();
@@ -274,14 +278,13 @@
         if(!Hls.isSupported())throw Error('HLS playback is unsupported in this browser');
         hls=new Hls({enableWorker:true,lowLatencyMode:false});
         hls.on(Hls.Events.MEDIA_ATTACHED,()=>{if(selected===entry)hls.loadSource(entry.url)});
-        hls.on(Hls.Events.MANIFEST_PARSED,()=>{populateQuality();populateAudio()});
+        hls.on(Hls.Events.MANIFEST_PARSED,()=>{if(selected!==entry||job!==generation)return;populateQuality();populateAudio();if(nativeOnly)playWhenReady();});
         if(Hls.Events.AUDIO_TRACKS_UPDATED)hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,populateAudio);
         hls.on(Hls.Events.ERROR,(_,data)=>{if(data?.fatal&&job===generation)nativeFailure('Video stream error.',data.type===Hls.ErrorTypes.NETWORK_ERROR)});
         hls.attachMedia(video);
       }else{video.src=entry.url;video.load()}
       // Selection is a user gesture; autoplay is attempted but never required.
-      const job=generation;const pending=video.play();
-      if(pending&&typeof pending.catch==='function')pending.catch(()=>{if(job===generation&&!failureSent){if(nativeOnly){cinemaLoading(false);cinemaReveal();}setStatus('Tap Play to start Zorvi video.');}});
+      if(!nativeOnly||!hls)playWhenReady();
     }catch(error){if(selected===entry&&!resetting)nativeFailure(error.message||'Unable to load this video.',false);}
   }
   function applyMetadata(data) {
@@ -361,6 +364,7 @@
   function wireCinema(){
     if(!nativeOnly)return;
     $('nativeSourcesPanel').hidden=true;
+    $('cinemaWake').hidden=false;
     $('nativeOptionsToggle').addEventListener('click',()=>{
       const panel=$('nativeSourcesPanel');panel.hidden=!panel.hidden;
       $('nativeOptionsToggle').setAttribute('aria-expanded',String(!panel.hidden));
@@ -478,6 +482,7 @@
     if(nativeOnly&&blocked.has('zorvi-native'))nativeOptions=[];
     renderSources();
     if(nativeOnly&&!nativeOptions.length){
+      $('title').textContent=demo?'Zorvi Native · Player Demo':metadata?String(metadata.title||metadata.name||'Zorvi Native'):'Zorvi Native';
       $('screenHeadline').textContent=demo?'The test clip is unavailable':'No native stream available';
       $('screenHint').textContent=demo?'Please try again later.':'No approved direct stream is configured for this exact title or episode.';
       $('tryDemo').hidden=demo;

@@ -72,3 +72,16 @@ html.vp-tv body{width:100%;height:100%;min-height:0;overflow:hidden;display:flex
 .vp-tv .vp-editor :is(button,input):focus{outline:2px solid #e8d5ff;outline-offset:2px}
 
 .vp-tv .vp-actions{display:flex;justify-content:center;align-items:center;gap:calc(.85 * var(--vu))}.vp-tv .vp-tv-signout{background:transparent;color:#d8c7ed}
+
+/* TV-only, remote-friendly profile creation. No picture download is required. */
+.vp-tv .vp-tv-keyboard{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:calc(.5 * var(--vu));margin:calc(.65 * var(--vu)) 0;max-width:100%}
+.vp-tv .vp-tv-key{min-height:calc(3.15 * var(--vu));padding:calc(.35 * var(--vu));min-width:0;background:#2a1d40;border:1px solid #bc96ff66;border-radius:calc(.5 * var(--vu));font-size:calc(1.1 * var(--vu));font-weight:700;color:#fff;white-space:nowrap}
+.vp-tv .vp-tv-key-wide{font-size:calc(.9 * var(--vu))}
+.vp-tv .vp-tv-key:focus{background:#ae87f3;color:#180d2c;outline:3px solid white;outline-offset:1px}
+.vp-tv #vpName[readonly]{color:#fff;cursor:default;min-height:calc(3.1 * var(--vu));font-size:calc(1.25 * var(--vu))}
+.vp-tv .vp-tv-picture-toggle{display:block;margin:calc(.65 * var(--vu)) auto 0}
+.vp-tv .vp-tv-pictures{margin-top:calc(.9 * var(--vu));padding-top:calc(.6 * var(--vu));border-top:1px solid #c5a8ff35}
+.vp-tv .vp-editor:has(.vp-tv-keyboard){width:min(calc(60 * var(--vu)),90vw);max-height:90vh}
+.vp-tv .vp-editor:has(.vp-tv-keyboard) .vp-editor-actions{justify-content:center;margin-top:calc(.6 * var(--vu))}
+.vp-tv .vp-editor:has(.vp-tv-keyboard) .vp-editor-actions button{min-width:calc(12 * var(--vu))}
+.vp-tv .vp-editor:has(.vp-tv-keyboard) .vp-error{margin:calc(.4 * var(--vu)) 0}

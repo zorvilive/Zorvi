@@ -5,8 +5,8 @@ if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
 const updateCinemaHeader=()=>document.documentElement.classList.toggle('zs-cinema-scrolled',window.scrollY>24);
 window.addEventListener('scroll',updateCinemaHeader,{passive:true});updateCinemaHeader();
 const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=String(value);return n;};
-function image(item,wide,api){
-  const wrap=el('span','zs-artwork'),placeholder=el('span','zs-art-placeholder',item.title);
+function appendArtwork(wrap,item,wide,api){
+  const placeholder=el('span','zs-art-placeholder',item.title);
   const im=el('img');im.alt='';im.loading='lazy';im.decoding='async';im.draggable=false;
   const sources=[...(wide?[item.backdrop,item.image]:[item.image,item.backdrop])].filter(url=>typeof url==='string'&&/^https:\/\/image\.tmdb\.org\/t\/p\//.test(url));
   const unique=[...new Set(sources)];let index=0;
@@ -14,12 +14,12 @@ function image(item,wide,api){
     if(index>=unique.length){im.hidden=true;placeholder.hidden=false;return;}
     const url=unique[index++];im.classList.toggle('zs-art-contain',wide?url===item.image:url===item.backdrop);im.src=api.image(url,wide?'w780':'w300');
   }
-  placeholder.hidden=true;im.addEventListener('error',next);wrap.append(im,placeholder);next();return wrap;
+  placeholder.hidden=true;im.addEventListener('error',next);wrap.append(im,placeholder);next();
 }
 function openButton(item,cls,api){const b=el('button',cls);b.type='button';b.dataset.id=item.id;b.setAttribute('aria-label','Open '+item.title+' details');b.addEventListener('click',()=>api.open(item));return b;}
 function cinemaTile(item,api,{portrait=false,rank=0}={}){
   const b=openButton(item,'poster-card cinema-title'+(portrait?'':' is-landscape'),api);
-  const art=el('span','poster-image');art.append(image(item,!portrait,api));
+  const art=el('span','poster-image');appendArtwork(art,item,!portrait,api);
   if(rank){const badge=el('span','cinema-rank','TOP '+rank);badge.setAttribute('aria-hidden','true');art.append(badge);}
   if(api.isUpcoming(item))art.append(el('span','cinema-release','Coming soon'));
   const caption=el('span','poster-caption cinema-caption'),copy=el('span','cinema-copy');
@@ -29,7 +29,7 @@ function cinemaTile(item,api,{portrait=false,rank=0}={}){
 }
 function primeTile(item,api,{portrait=false,featured=false}={}){
   const b=openButton(item,'poster-card prime-title'+(portrait?'':' is-landscape')+(featured?' prime-featured-title':''),api);
-  const art=el('span','poster-image');art.append(image(item,!portrait,api));
+  const art=el('span','poster-image');appendArtwork(art,item,!portrait,api);
   if(api.isUpcoming(item))art.append(el('span','prime-release','Coming soon'));
   const caption=el('span','poster-caption prime-caption');
   caption.append(el('span','poster-name',item.title));

@@ -957,7 +957,7 @@ html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app:focus
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
-  <script src="/assets/zorvi-browse-experiences.js?v=cinema-menu-final-20261126" defer></script>
+  <script src="/assets/zorvi-browse-experiences.js?v=live-tv-nav-20261126" defer></script>
   <script id="zorvi-main-app" src="/app.js?v=site-experience-20261126" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
@@ -1067,7 +1067,7 @@ if(header){
   function link(g,name,href){const a=make('a','zs-menu-item',name);a.href=href;a.addEventListener('click',()=>{menu.open=false;});g.append(a);}
   const browse=group('Discover');
   for(const [name,page] of [['Trending','trending'],['Coming soon','coming-soon'],['New releases','new'],['Categories','genres'],['For you','foryou'],['Collections','collections']])action(browse,name,()=>{if(typeof navigate==='function')navigate(page);else location.assign('/');});
-  link(browse,'Live TV','/livetv');link(browse,'Music','/music');link(browse,'Continue watching','/#continue-watching');link(browse,'Shared lists','/lists');
+  link(browse,'Music','/music');link(browse,'Continue watching','/#continue-watching');link(browse,'Shared lists','/lists');
   const account=group('Your account');
   link(account,'Profile & settings','/profile');link(account,'Switch profile','/viewing-profiles');link(account,'Friends & watch parties','/friends');
   action(account,'Change interface',()=>{expand(true,true);section.scrollIntoView({block:'nearest'});});

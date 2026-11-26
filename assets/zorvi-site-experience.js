@@ -3,7 +3,7 @@
 'use strict';
 if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
 const script=document.currentScript,kind=script?.dataset.zsitePage||'';
-const ua=navigator.userAgent||'',mobilePreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const ua=navigator.userAgent||'',mobilePreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
 const tvDevice=/Fire[ -]?TV|\bAFT[A-Z0-9]{3,}\b|Android[ -]?TV|GoogleTV|SHIELD Android TV|BRAVIA|SMART[ -]?TV|HbbTV|Tizen|webOS|Roku|Vega[ -]?OS/i.test(ua);
 const shortSide=Math.min(Number(window.screen?.width)||innerWidth,Number(window.screen?.height)||innerHeight);
 const phoneApp=mobilePreview&&/ZorviTV/i.test(ua)&&/Android/i.test(ua)&&!tvDevice&&((navigator.maxTouchPoints>0&&shortSide<=1050)||(/Mobile|Phone/i.test(ua)&&shortSide<=700));

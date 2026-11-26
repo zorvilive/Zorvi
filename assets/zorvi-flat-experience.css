@@ -1131,3 +1131,40 @@ html.zs-mobile-refinement.zsite-style.zstyle-preview.zs-independent-nav[data-zst
 html.zs-mobile-refinement.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=prime][data-zsite-style=prime][data-zsite-page=browse] body.zorvi-browse-page .zs-clean-menu-list{right:12px!important;width:min(340px,calc(100vw - 24px))!important;max-height:calc(100dvh - 76px)!important}
 html.zs-mobile-refinement.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=prime][data-zsite-style=prime][data-zsite-page=browse] body.zorvi-browse-page .zs-prime-icon-rail{max-width:100%!important;box-sizing:border-box!important}
 }
+
+/* Compact first-run chooser; a bounded panel, not three full-size homepage mockups. */
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .main-stage>.zstyle-switcher{box-sizing:border-box!important;width:100%!important;max-width:740px!important;margin:10px auto 18px!important;padding:0!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel:not([hidden]){box-sizing:border-box!important;width:100%!important;max-width:740px!important;margin:0 auto!important;padding:18px!important;border:1px solid #ffffff26!important;border-radius:14px!important;background:#19191e!important;color:white!important;box-shadow:0 12px 32px #0003!important;overflow:visible!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-heading{align-items:center!important;margin:0 0 12px!important;gap:8px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-heading h2{font:750 23px/1.15 system-ui,sans-serif!important;margin:0 0 4px!important;color:white!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-heading p{font:400 13px/1.4 system-ui,sans-serif!important;color:#bcbcc5!important;margin:0!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-welcome-kicker{display:none!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-close{min-width:36px!important;min-height:36px!important;border:0!important;background:transparent!important;font-size:24px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-options{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option{display:flex!important;flex-direction:column!important;min-width:0!important;width:100%!important;gap:0!important;border:1px solid #ffffff25!important;border-radius:8px!important;background:#24242b!important;color:white!important;text-align:left!important;overflow:hidden!important;padding:0!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option[aria-pressed=true]{border-color:#fff!important;box-shadow:0 0 0 1px #fff!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option:is(:hover,:focus-visible){border-color:#fff!important;outline:2px solid #ffffff80!important;outline-offset:2px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zorvi-interface-preview{width:100%!important;aspect-ratio:16/9!important;max-height:115px!important;min-width:0!important;flex:none!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option-copy{padding:9px 10px!important;gap:3px!important;min-width:0!important;flex:1!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option-copy strong{font:700 14px/1.2 system-ui,sans-serif!important;margin:0!important;overflow-wrap:anywhere}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option-copy small{font:400 11px/1.35 system-ui,sans-serif!important;color:#c2c2ca!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-choice-status{display:block!important;text-align:left!important;min-height:0!important;border:0!important;background:transparent!important;color:#ddd!important;padding:5px 0 0!important;font:650 11px/1.2 system-ui,sans-serif!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option[aria-pressed=true] .zstyle-choice-status{color:#fff!important;background:transparent!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-onboarding-note{margin:10px 0 0!important;padding:0!important;border:0!important;background:transparent!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-onboarding-note strong{display:none!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-onboarding-note p{font:400 12px/1.35 system-ui,sans-serif!important;margin:0!important;color:#bcbcc5!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-keep{min-height:36px!important;padding:6px 10px!important;margin:9px 0 0!important;font-size:12px!important;border-radius:6px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-foot{font-size:10px!important;margin:6px 0 0!important;color:#a6a6b0!important}
+@media(max-width:760px){
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .main-stage>.zstyle-switcher{max-width:440px!important;margin:6px auto 16px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel:not([hidden]){padding:12px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-heading h2{font-size:20px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-options{grid-template-columns:minmax(0,1fr)!important;gap:7px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option{display:grid!important;grid-template-columns:minmax(76px,31%) minmax(0,1fr)!important;align-items:center!important;min-height:67px!important;gap:0!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zorvi-interface-preview{width:100%!important;max-height:72px!important;aspect-ratio:16/10!important;border-radius:5px!important;margin:0!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option-copy{padding:6px 8px!important;gap:2px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option-copy strong{font-size:13px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-option-copy small{font-size:11px!important;line-height:1.3!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-choice-status{padding:2px 0 0!important;font-size:10px!important}
+html.zstyle-preview.zs-compact-chooser.zs-interface-chooser-open body.zorvi-browse-page .zstyle-panel .zstyle-keep{min-height:44px!important;width:100%!important;margin-top:7px!important}
+}

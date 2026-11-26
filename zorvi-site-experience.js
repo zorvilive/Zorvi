@@ -14,7 +14,7 @@ const version='20261126-all-appearances-v71';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;
- const profileVersion=page==='viewing-profiles'?'tv-minimal-profiles-v67':version;
+ const profileVersion=page==='viewing-profiles'?'tv-startup-profile-v75':version;
  const bootstrap='<script src="/assets/zorvi-site-experience.js?v='+version+'" data-zsite-page="'+page+'"></script>';
  const stylesheet='<link rel="stylesheet" href="/assets/zorvi-site-experience.css?v='+version+'"><link rel="stylesheet" href="/assets/zorvi-flat-experience.css?v='+version+'">';
  return html.replace(/\/assets\/(zorvi-appearance|zorvi-founder|zorvi-viewing-profiles|zorvi-progress|zorvi-mobile|zorvi-browse-experiences|zorvi-player)\.js\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.js?v='+(name==='zorvi-viewing-profiles'?profileVersion:version)).replace(/\/assets\/(zorvi-viewing-profiles|zorvi-browse-experiences)\.css\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.css?v='+(name==='zorvi-viewing-profiles'?profileVersion:version)).replace(/\/app\.js\?v=[^"']+/g,'/app.js?v='+version).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);

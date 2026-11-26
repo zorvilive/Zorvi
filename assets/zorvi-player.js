@@ -1616,6 +1616,12 @@
   // Only expose direct transport for a real, locally accessible HTML video.
   // Never infer iframe support or change provider selection.
   let themedTransportCleanup=null;
+  function primeTransportIcon(control,kind,label){
+  const paths={play:'<path d="M8 5v14l12-7z" fill="currentColor" stroke="none"/>',pause:'<path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor" stroke="none"/>',rewind:'<path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/><text x="12" y="15.5" text-anchor="middle" font-size="8" stroke="none" fill="currentColor" font-weight="700">10</text>',forward:'<path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/><text x="12" y="15.5" text-anchor="middle" font-size="8" stroke="none" fill="currentColor" font-weight="700">10</text>',volume:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',muted:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>',fullscreen:'<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>'};
+  if(!paths[kind])return;
+  if(control.dataset.primeIcon!==kind){control.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';control.dataset.primeIcon=kind;}
+  control.setAttribute('aria-label',label);control.title=label;
+}
   function installThemedTransport(media){
     const root=overlay;
     if(!root||!root.dataset.playerStyle||tvPlayback)return;
@@ -1644,8 +1650,11 @@
       timeline.max=String(ready?s.duration:1);timeline.value=String(ready?Math.min(current,s.duration):0);
       timeline.style.setProperty('--zpv-fill',(ready?Math.min(100,100*current/s.duration):0)+'%');
       timeline.setAttribute('aria-valuetext',format(current));clock.textContent=format(current)+' / '+(ready?format(s.duration):'–:––');
-      play.textContent=s.paused?'▶ Play':'Ⅱ Pause';play.setAttribute('aria-label',s.paused?'Play':'Pause');
-      mute.textContent=s.muted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(s.muted));
+      if(root.dataset.playerStyle==='prime'){
+        primeTransportIcon(play,s.paused?'play':'pause',s.paused?'Play':'Pause');
+        primeTransportIcon(mute,s.muted?'muted':'volume',s.muted?'Unmute':'Mute');
+      }else{play.textContent=s.paused?'▶ Play':'Ⅱ Pause';play.setAttribute('aria-label',s.paused?'Play':'Pause');mute.textContent=s.muted?'Unmute':'Mute';}
+      mute.setAttribute('aria-pressed',String(s.muted));
     }
     function queryState(){for(const command of ['getPaused','getMuted','getCurrentTime','getDuration'])send(command);}
     function onMessage(event){
@@ -1666,7 +1675,7 @@
       sync();
     }
     timeline.addEventListener('input',()=>seek(Number(timeline.value)));
-    row.append(play,rewind,forward,mute,clock);bar.append(timeline,row);toolbar.prepend(bar);
+    if(root.dataset.playerStyle==='prime'){primeTransportIcon(rewind,'rewind','Rewind 10 seconds');primeTransportIcon(forward,'forward','Forward 10 seconds');row.append(rewind,play,forward,mute,clock);}else row.append(play,rewind,forward,mute,clock);bar.append(timeline,row);toolbar.prepend(bar);
     const events=['loadedmetadata','durationchange','timeupdate','play','pause','ended','volumechange','emptied'];
     if(embedded){window.addEventListener('message',onMessage);media.addEventListener('load',queryState);queryState();}
     else events.forEach(name=>media.addEventListener(name,sync));
@@ -1865,7 +1874,7 @@
       if(mobileFullscreen){mobileFullscreen.toggle();return;}
       screen.requestFullscreen?.().catch(()=>status('Use the fullscreen control inside the player.'));
     });
-    if(overlay.dataset.playerStyle){fullscreenButton.dataset.cinemaFullscreen='1';fullscreenButton.textContent='⛶';fullscreenButton.setAttribute('aria-label','Fullscreen');fullscreenButton.title='Fullscreen';}
+    if(overlay.dataset.playerStyle){fullscreenButton.dataset.cinemaFullscreen='1';fullscreenButton.textContent='⛶';fullscreenButton.setAttribute('aria-label','Fullscreen');fullscreenButton.title='Fullscreen';if(overlay.dataset.playerStyle==='prime')primeTransportIcon(fullscreenButton,'fullscreen','Fullscreen');}
     actions.append(findSourceButton,retryButton,fullscreenButton);
     if(!overlay.dataset.playerStyle)actions.append(button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
     toolbar.append(state, actions);

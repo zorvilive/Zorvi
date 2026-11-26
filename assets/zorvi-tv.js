@@ -406,7 +406,9 @@ let currentEpisode = 1;
     const known=byTitle.get(titleKey(item));
     const backdrop = image(item.backdrop || known?.backdrop, 'w780');
     const poster = image(item.poster || known?.poster, 'w342');
-    const portrait=false; // TV experiences use landscape artwork, unlike mobile poster grids.
+    const netflixTile=redesignedCinema()&&readTvStyle()==='netflix'&&view!=='search'&&!item.resume&&!!poster;
+    const portrait=netflixTile;
+    if(netflixTile)button.classList.add('tv-netflix-expand');
     if(portrait)button.classList.add('tv-portrait-card');
     const source = portrait?(poster||backdrop):backdrop || poster;
     if (source && !backdrop) artwork.classList.add('tv-card-art--poster');
@@ -423,6 +425,7 @@ let currentEpisode = 1;
         });
       }else thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
       artwork.append(thumbnail);
+      if(netflixTile&&backdrop){const wide=element('img','tv-netflix-wide');wide.src=backdrop;wide.alt='';wide.loading='lazy';wide.addEventListener('error',()=>wide.remove(),{once:true});artwork.append(wide);}
     }else if(tvCinemaPolish)artwork.append(element('span','tv-art-placeholder',item.name));
     const info = element('span', 'tv-card-info');
     const sub = element('span', 'tv-card-sub');
@@ -441,7 +444,14 @@ let currentEpisode = 1;
       info.append(progress);
     }
     button.append(artwork, info);
-    button.addEventListener('focus', () => showTitle(item));
+    button.addEventListener('focus', () => {
+      if(redesignedCinema()&&readTvStyle()==='netflix'&&view!=='search'){
+        const section=button.closest('.tv-shelf');
+        const detail=section?.querySelector('.tv-netflix-row-detail');
+        if(detail){detail.replaceChildren(element('strong','',item.name),element('span','',subtitle(item)),element('p','',item.synopsis||known?.synopsis||''));}
+      }
+      if(!(redesignedCinema()&&readTvStyle()==='prime'&&view==='home'))showTitle(item);
+    });
     button.addEventListener('click', () => openTitle(item));
     return button;
   }
@@ -472,6 +482,7 @@ let currentEpisode = 1;
         return arrow;
       });
       section.append(arrows[0], row, arrows[1]);
+      if(redesignedCinema()&&readTvStyle()==='netflix'&&view!=='search')section.append(element('div','tv-netflix-row-detail'));
       requestAnimationFrame(() => updateArrows(row));
     }
     return section;
@@ -630,6 +641,29 @@ let currentEpisode = 1;
     for(let i=0;i<remaining.length&&rows.length<12;i+=14)add(i?'More to discover · '+(Math.floor(i/14)+1):isMovie?'More movies':'More series',remaining.slice(i,i+14));
     return rows.length?rows:[shelf(isMovie?'Movies':'Series',[],status)];
   }
+  let primeSpotlightIndex=0,primeSpotlightSignature='';
+  function updatePrimeSpotlight(){
+    const hero=$('tvHero');
+    let controls=hero.querySelector('.tv-prime-spotlight-nav');
+    if(!redesignedCinema()||readTvStyle()!=='prime'||view!=='home'){
+      if(controls)controls.hidden=true;return;
+    }
+    const candidates=[...new Map([...catalog.justReleased,...catalog.trending,...catalog.movies,...catalog.series].filter(item=>item.backdrop).map(item=>[titleKey(item),item])).values()].slice(0,5);
+    if(!controls){controls=element('div','tv-prime-spotlight-nav');controls.setAttribute('role','group');controls.setAttribute('aria-label','Featured titles');hero.append(controls);}
+    controls.hidden=candidates.length<2;
+    if(!candidates.length)return;
+    const signature=candidates.map(titleKey).join('|');
+    if(signature!==primeSpotlightSignature){primeSpotlightSignature=signature;primeSpotlightIndex=0;}
+    primeSpotlightIndex=Math.min(primeSpotlightIndex,candidates.length-1);
+    const focused=controls.contains(document.activeElement);
+    controls.replaceChildren(...candidates.map((item,index)=>{
+      const dot=element('button','tv-prime-spotlight-dot');dot.type='button';dot.setAttribute('aria-label','Featured title '+(index+1)+': '+item.name);dot.setAttribute('aria-pressed',String(index===primeSpotlightIndex));
+      dot.addEventListener('click',()=>{primeSpotlightIndex=index;showTitle(item);[...controls.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));});
+      return dot;
+    }));
+    showTitle(candidates[primeSpotlightIndex]);
+    if(focused&&!controls.hidden)controls.children[primeSpotlightIndex]?.focus({preventScroll:true});
+  }
   function renderView(preserveShelfFocus = false) {
     // Curated rows arrive after the first paint. Restore the focused card when
     // the catalogue expands so remote users don't lose their place.
@@ -646,7 +680,7 @@ let currentEpisode = 1;
     }
     activeShelf = null;
     shelves.style.transform = '';
-    if(tvRedesign){document.body.dataset.tvBrowseView=view;shelfViewport.scrollTop=0;}
+    if(tvRedesign){document.body.dataset.tvBrowseView=view;shelfViewport.scrollTop=0;updatePrimeSpotlight();}
     if (view === 'search') {
       shelves.replaceChildren(shelf('Search results', searchResults, searchStatus));
       if(activeCard&&liveSearchEnabled){
@@ -676,12 +710,20 @@ let currentEpisode = 1;
       const brands=networkOrder.map(id=>curated.find(row=>row.id===id)).filter(Boolean);
       const optional=[{title:'Trending now',items:catalog.trending},{title:'TV shows',items:catalog.series},{title:'In your chosen language',items:catalog.languageTitles},{title:'Popular for your region',items:catalog.regional},...curated.filter(row=>!row.id.startsWith('network-'))].filter(row=>row.items?.length);
       const extra=optional.length?optional[Math.floor(Date.now()/3600000)%optional.length]:null;
-      const sections=[
-        ...(picks.length?[shelf(isPrime&&prime?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',picks,'',isPrime)]:[]),
-        ...brands.map(row=>shelf(row.title,row.items,'')),
+      const rows=isPrime?[
         ...(catalog.justReleased.length?[shelf('New releases',catalog.justReleased,'')]:[]),
+        ...(picks.length?[shelf('Top '+picks.length+' picks',picks,'',true)]:[]),
+        ...brands.map(row=>shelf(row.title,row.items,'')),
         ...(extra?[shelf(extra.title,extra.items,'')]:[])
-      ].filter(section=>section.querySelector('.tv-card'));
+      ]:[
+        shelf('Trending now',catalog.trending,status),
+        shelf('Popular TV shows',catalog.series,status),
+        shelf('Top movies',catalog.movies,status),
+        ...(catalog.justReleased.length?[shelf('Recently added',catalog.justReleased,'')]:[]),
+        ...curated.filter(row=>!row.id.startsWith('network-')).slice(0,6).map(row=>shelf(row.title,row.items,'')),
+        ...brands.slice(0,3).map(row=>shelf(row.title,row.items,''))
+      ];
+      const sections=rows.filter(section=>section.querySelector('.tv-card'));
       shelves.replaceChildren(...(sections.length?sections:[shelf('Explore Zorvi',[],status)]));
     }else if (expandedTvHome) {
       if (languageSortPreview) {
@@ -1865,6 +1907,11 @@ let currentEpisode = 1;
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
+    if(redesignedCinema()&&readTvStyle()==='netflix'){
+      const current=event.target.closest('.tv-shelf');
+      for(const row of shelves.querySelectorAll('.tv-netflix-active-row'))if(row!==current)row.classList.remove('tv-netflix-active-row');
+      if(current&&event.target.classList.contains('tv-card'))current.classList.add('tv-netflix-active-row');
+    }
     if(redesignedCinema()){
       const lane=event.target.closest('.tv-nav,.tv-search');
       if(lane){const box=lane.getBoundingClientRect(),item=event.target.getBoundingClientRect();if(item.left<box.left)lane.scrollLeft+=item.left-box.left;else if(item.right>box.right)lane.scrollLeft+=item.right-box.right;if(item.top<box.top)lane.scrollTop+=item.top-box.top;else if(item.bottom>box.bottom)lane.scrollTop+=item.bottom-box.bottom;}
@@ -1917,10 +1964,11 @@ let currentEpisode = 1;
     }
     if (view === 'search') return searchDirection(focused, key, options);
     if (focused.closest('.tv-hero')) {
-      if (key === 'ArrowUp') return currentTab();
-      if (key === 'ArrowDown') return firstCard();
-      const i = heroItems.indexOf(focused);
-      return heroItems[i + (key === 'ArrowRight' ? 1 : -1)] || null;
+      if (key === 'ArrowUp') return focused.closest('.tv-prime-spotlight-nav')?heroButton()||currentTab():currentTab();
+      if (key === 'ArrowDown') return (!focused.closest('.tv-prime-spotlight-nav')&&readTvStyle()==='prime'&&options.find(node=>node.matches('.tv-prime-spotlight-dot[aria-pressed=true]')))||firstCard();
+      const group=focused.closest('.tv-prime-spotlight-nav')?heroItems.filter(node=>node.closest('.tv-prime-spotlight-nav')):heroItems.filter(node=>!node.closest('.tv-prime-spotlight-nav'));
+      const i = group.indexOf(focused);
+      return group[i + (key === 'ArrowRight' ? 1 : -1)] || null;
     }
     const section = focused.closest('.tv-shelf');
     if (section && focused.classList.contains('tv-card')) {

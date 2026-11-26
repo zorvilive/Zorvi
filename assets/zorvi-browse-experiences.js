@@ -74,6 +74,7 @@ function navLink(label,href){const a=el('a','zs-experience-nav-item',label);a.hr
 function cinemaNavigation(api){
   const nav=el('nav','zs-experience-nav cinema-navigation');nav.setAttribute('aria-label','Cinema navigation');
   for(const [label,page,ico] of [['Home','home','home'],['Movies','movies','film'],['Shows','series','tv'],['Anime','anime','sparkles'],['My List','list','layers']])nav.append(navButton(label,page,api,ico));
+  const live=navLink('Live TV','/livetv');nav.insertBefore(live,nav.lastElementChild);
   return nav;
 }
 function primeNavigation(api){

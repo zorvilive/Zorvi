@@ -253,7 +253,7 @@ app.get('/api/browse/:kind', async (req,res) => {
   // Staging TV provider browsing: metadata only, no entitlement or playback promises.
   const provider=String(req.query.provider||'');
   const region=String(req.query.region||'US').toUpperCase();
-  if(provider&&(req.hostname!=='zorvi.onrender.com'||!['8','9','337','15','350','1899','531','387'].includes(provider)||!['US','GB','ES','FR','DE','IT','BR','IN','JP','KR','SA','TR','NL','PL','CA','AU'].includes(region)||kind==='anime'))return res.status(400).json({error:'Invalid provider filters'});
+  if(provider&&(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname||'').toLowerCase())||!['8','9','337','15','350','1899','531','387'].includes(provider)||!['US','GB','ES','FR','DE','IT','BR','IN','JP','KR','SA','TR','NL','PL','CA','AU'].includes(region)||kind==='anime'))return res.status(400).json({error:'Invalid provider filters'});
   if (!Number.isSafeInteger(page) || page < 1 || page > 500 ||
       !Number.isSafeInteger(genre) || (genre && !browseGenres[kind].has(genre)) ||
       !Number.isSafeInteger(year) || (year && (year < 1900 || year > yearLimit)) ||

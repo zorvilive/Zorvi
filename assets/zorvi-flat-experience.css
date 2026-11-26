@@ -477,3 +477,9 @@ html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zs
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page] body .zpv-overlay:not(.zpv-mobile-viewport) .zpv-actions{min-width:0!important}
 }
 @media(max-width:340px){html.zsite-style.zstyle-preview.zs-independent-nav:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=browse] body.zorvi-browse-page > .topbar > .header-actions :is(.round-btn,.avatar-btn,.zs-cinema-get-app,.zs-clean-menu summary){width:40px!important;min-width:40px!important;flex-basis:40px!important}html.zsite-style.zstyle-preview.zs-independent-nav:is([data-zsite-style=netflix],[data-zsite-style=prime])[data-zsite-page=browse] body.zorvi-browse-page > .topbar > .header-actions .zs-clean-menu{flex-basis:40px!important}}
+
+/* Missing artwork remains a readable title card, not a broken image or fabricated poster. */
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body .poster-image{position:relative}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body .poster-image img.zs-art-contain{object-fit:contain!important;background:var(--zs-surface)!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body .poster-image img[hidden],html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body .zs-art-placeholder[hidden]{display:none!important}
+html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body .zs-art-placeholder:not([hidden]){position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12%;color:var(--zs-ink);background:linear-gradient(135deg,var(--zs-raised),var(--zs-bg));font:650 clamp(12px,1.35vw,22px)/1.3 system-ui,sans-serif;overflow-wrap:anywhere;overflow:hidden}

@@ -572,7 +572,7 @@ html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection :is(.genre-pills,.hero-description){display:none!important}
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-actions .btn{min-height:40px!important;border-radius:5px!important;padding:8px 12px!important;font-size:12px!important}
 html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-secondary-actions{display:none!important}
-html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail{position:fixed;left:8px;top:38vh;z-index:69;display:flex;flex-direction:column;gap:5px}
+html.zsite-style[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .zs-prime-icon-rail{position:fixed;left:8px;top:38vh;z-index:69;display:flex;flex-direction:column;gap:5px}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button{display:grid;place-items:center;width:44px;height:44px;background:transparent;color:#c0c8d3;border:0;border-radius:5px}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button:is(:hover,:focus-visible){background:#26313f;color:white;outline:2px solid white}
 html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button svg{width:20px;height:20px}

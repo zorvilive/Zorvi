@@ -1640,7 +1640,7 @@
   // Only Zorvi chrome is hidden. No iframe interaction or playback commands.
   function createCinemaIdle(root,wake,back,doc=document,clock=window){
     const idleClass='zpv-cinema-idle';
-    const blocked='.zpv-source-menu:not([hidden]),.zpv-picker:not([hidden]),.zpv-premium-unlock,.zpv-unavailable,.zpv-finder-strip:not([hidden]),.zpv-auto-help:not([hidden]),.zpv-binge';
+    const blocked='.zpv-source-menu:not([hidden]),.zpv-picker:not([hidden]),.zpv-premium-unlock,.zpv-unavailable,.zpv-finder-strip:not([hidden]),.zpv-auto-help:not([hidden]),.zpv-binge,.zpv-mobile-extra-actions:not([hidden])';
     let timer=null,disposed=false,keyboard=false,lastPlayback='';
     function clear(){if(timer!==null){clock.clearTimeout(timer);timer=null;}}
     function protectedUI(){
@@ -1883,6 +1883,7 @@
     overlay = pending||make('div', 'zpv-overlay');
     if(pending){pending.className='zpv-overlay';pending.replaceChildren();}
     if(mobileLandscapeRequested()||pending?.dataset.mobileLandscape==='1')overlay.classList.add('zpv-mobile-landscape-session');
+    const mobileCompact=location.hostname.toLowerCase()==='zorvi.onrender.com'&&overlay.classList.contains('zpv-mobile-landscape-session');if(mobileCompact)overlay.classList.add('zpv-mobile-compact-player');
     if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
@@ -1952,6 +1953,13 @@
     if(overlay.dataset.playerStyle){fullscreenButton.dataset.cinemaFullscreen='1';fullscreenButton.textContent='⛶';fullscreenButton.setAttribute('aria-label','Fullscreen');fullscreenButton.title='Fullscreen';if(overlay.dataset.playerStyle==='prime')primeTransportIcon(fullscreenButton,'fullscreen','Fullscreen');}
     actions.append(findSourceButton,retryButton,fullscreenButton);
     if(!overlay.dataset.playerStyle)actions.append(button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
+    if(mobileCompact){
+      const extras=make('div','zpv-mobile-extra-actions');extras.id='zpv-mobile-extra-actions';extras.hidden=true;
+      for(const item of [...actions.children])if(item!==fullscreenButton)extras.append(item);
+      const more=button('⋯',()=>{const open=extras.hidden;extras.hidden=!open;more.setAttribute('aria-expanded',String(open));if(!open)toggleSourceMenu(false);});more.classList.add('zpv-mobile-more');more.setAttribute('aria-label','Playback options');more.setAttribute('aria-controls',extras.id);more.setAttribute('aria-expanded','false');
+      fullscreenButton.textContent='⛶';fullscreenButton.setAttribute('aria-label','Fullscreen');fullscreenButton.classList.add('zpv-mobile-fullscreen');
+      actions.append(more,extras);
+    }
     toolbar.append(state, actions);
     frame.append(screen, toolbar);
     if(!overlay.dataset.playerStyle&&!overlay.classList.contains('zpv-mobile-landscape-session')&&mobileFullscreenPreview&&matchMedia('(pointer:coarse), (max-width:760px)').matches){
@@ -1998,7 +2006,7 @@
       document.body.classList.add('zpv-cinema-preview-open');
       const wake=make('button','zpv-btn zpv-cinema-wake','Show controls');
       wake.type='button';wake.setAttribute('aria-label','Show cinema controls');
-      if(overlay.dataset.playerStyle){wake.textContent='⋯';wake.title='Show playback controls';}
+      if(overlay.dataset.playerStyle||mobileCompact){wake.textContent='⋯';wake.title='Show playback controls';}
       overlay.append(wake);cinemaIdle=createCinemaIdle(overlay,wake,back);
     }
     reportWatchIdentity('zorvi:watch-page-opened');
@@ -2013,7 +2021,7 @@
     overlay.addEventListener('ended', event => {
       if (event.target?.tagName === 'VIDEO') reportPlaybackState('ended');
     }, true);
-    back.focus();
+    if(!mobileCompact)back.focus();
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
     const requestedKey=key();

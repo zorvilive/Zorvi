@@ -448,7 +448,23 @@ function renderRails(){
     head.querySelector('.prev').addEventListener('click',()=>scroll(-1));head.querySelector('.next').addEventListener('click',()=>scroll(1));
     section.append(head,track);rails.append(section);
   }}
-  if(currentUser&&recommendationState.hidden.size){
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+    document.querySelectorAll('[data-zs-restore-hidden]').forEach(node=>node.remove());
+    if(currentUser&&recommendationState.hidden.size){
+      const label='Restore hidden recommendations';
+      const targets=[
+        [document.querySelector('#navMore .nav-more-links'),'topnav-item'],
+        [document.querySelector('#zs-cinema-menu .zs-menu-group:nth-child(2)'),'zs-menu-item'],
+        [document.querySelector('.zorvi-mobile-more-links'),'']
+      ];
+      for(const [host,cls] of targets){
+        if(!host)continue;
+        const reset=document.createElement('a');reset.href='#';reset.className=cls;reset.dataset.zsRestoreHidden='1';reset.textContent=label;
+        reset.addEventListener('click',event=>{event.preventDefault();const menu=reset.closest('details');if(menu)menu.open=false;void resetHiddenSuggestions();});
+        host.append(reset);
+      }
+    }
+  }else if(currentUser&&recommendationState.hidden.size){
     const reset=document.createElement('button');reset.type='button';reset.className='zorvi-discovery-reset';
     reset.textContent=`Restore ${recommendationState.hidden.size} hidden title${recommendationState.hidden.size===1?'':'s'}`;
     reset.addEventListener('click',()=>void resetHiddenSuggestions());rails.append(reset);

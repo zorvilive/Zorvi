@@ -658,7 +658,7 @@ let currentEpisode = 1;
   function updatePrimeSpotlight(){
     const hero=$('tvHero'),style=readTvStyle();
     let controls=hero.querySelector('.tv-prime-spotlight-nav');
-    if(!spotlightActive()){if(controls)controls.hidden=true;spotlightStyle='';return;}
+    if(!spotlightActive()){if(controls)controls.hidden=true;return;}
     if(!controls){controls=element('div','tv-prime-spotlight-nav tv-auto-spotlight');controls.setAttribute('aria-hidden','true');hero.append(controls);}
     controls.hidden=true;
     loadSpotlightPool();
@@ -668,7 +668,7 @@ let currentEpisode = 1;
     if(!pool.length)return;
     const change=spotlightHour!==hour||spotlightStyle!==style||!spotlightItems.length;
     if(change){
-      const previous=new Set(spotlightItems.map(titleKey)),offset=(hour*5+(style==='netflix'?0:3))%pool.length;
+      const previous=new Set(spotlightHour!==hour&&spotlightStyle===style?spotlightItems.map(titleKey):[]),offset=(hour*count+(style==='netflix'?0:3))%pool.length;
       const rotated=[...pool.slice(offset),...pool.slice(0,offset)];
       spotlightItems=[...rotated.filter(item=>!previous.has(titleKey(item))),...rotated.filter(item=>previous.has(titleKey(item)))].slice(0,count);
       spotlightHour=hour;spotlightStyle=style;spotlightIndex=0;spotlightLast=Date.now();

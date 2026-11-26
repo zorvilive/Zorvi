@@ -1038,6 +1038,7 @@ let chosen=valid(root.dataset.zstyle)?root.dataset.zstyle:'';
 const launchKey='zorvi:interface-intro:v1',previewMode=new URLSearchParams(location.search).get('preview');
 const seenIntro=()=>{try{return localStorage.getItem(launchKey)==='1';}catch{return false;}};
 const markIntro=()=>{if(previewMode)return;try{localStorage.setItem(launchKey,'1');}catch{}};
+if(['interfaces','interface-announcement'].includes(previewMode)){const url=new URL(location.href);url.searchParams.delete('preview');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}
 const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
 const section=make('section','zstyle-switcher');section.setAttribute('aria-label','Browsing style');
 const toolbar=make('div','zstyle-toolbar'),toggle=make('button','zstyle-toggle');toggle.type='button';toggle.setAttribute('aria-controls','zorvi-style-panel');
@@ -1068,7 +1069,7 @@ const explore=make('button','zstyle-launch-action','Explore interfaces');explore
 const dismiss=make('button','zstyle-launch-dismiss','×');dismiss.type='button';dismiss.setAttribute('aria-label','Dismiss interface announcement');
 announcement.append(annCopy,explore,dismiss);section.after(announcement);
 function hideAnnouncement(){announcement.hidden=true;root.classList.remove('zs-interface-announcement-open');}
-function showAnnouncement(){announcement.hidden=false;root.classList.add('zs-interface-announcement-open');}
+function showAnnouncement(){if(!previewMode){try{localStorage.setItem(launchKey,'1');}catch{}}announcement.hidden=false;root.classList.add('zs-interface-announcement-open');}
 explore.addEventListener('click',()=>{markIntro();hideAnnouncement();expand(true,true);section.scrollIntoView({block:'nearest'});});
 dismiss.addEventListener('click',()=>{markIntro();hideAnnouncement();});
 const header=document.querySelector('.topbar .header-actions');

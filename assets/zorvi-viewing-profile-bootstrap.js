@@ -14,12 +14,12 @@
   let redirecting=false;
   const redirect=()=>{if(!redirecting){redirecting=true;location.replace(chooser())}};
   let sessionJob=null,sessionCache=null;
-  function sessionCheck(){
+  function sessionCheck(fresh=false){
     if(sessionJob)return sessionJob;
-    if(sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
+    if(!fresh&&sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
     sessionJob=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async res=>{
-      if(!res.ok)throw Error('Session unavailable');
+      if(!res.ok)throw Object.assign(Error('Session unavailable'),{status:res.status});
       const data=await res.json();
       if(!data||!Object.prototype.hasOwnProperty.call(data,'user'))throw Error('Session response incomplete');
       sessionCache={time:Date.now(),data};return data;
@@ -86,6 +86,7 @@
       }
     }
     const response=await rawFetch(input,init);
+    if(response.ok&&url.pathname==='/api/tv/device/poll')sessionCache=null;
     if(response.ok&&/^\/api\/auth\/(logout|login|register)$/.test(url.pathname)){
       sessionCache=null;verified=false;retryAt=0;clear();
       if(!auth&&url.pathname!=='/api/auth/logout'&&shouldChoose)redirect();

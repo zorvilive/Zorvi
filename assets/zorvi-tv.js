@@ -1913,7 +1913,7 @@ let currentEpisode = 1;
       if(current&&event.target.classList.contains('tv-card'))current.classList.add('tv-netflix-active-row');
     }
     if(redesignedCinema()){
-      const lane=event.target.closest('.tv-nav,.tv-search');
+      const lane=event.target.closest('.tv-nav,.tv-tools,.tv-search');
       if(lane){const box=lane.getBoundingClientRect(),item=event.target.getBoundingClientRect();if(item.left<box.left)lane.scrollLeft+=item.left-box.left;else if(item.right>box.right)lane.scrollLeft+=item.right-box.right;if(item.top<box.top)lane.scrollTop+=item.top-box.top;else if(item.bottom>box.bottom)lane.scrollTop+=item.bottom-box.bottom;}
     }
     reveal(event.target);

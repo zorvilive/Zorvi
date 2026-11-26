@@ -108,6 +108,13 @@ function paintAvailability(item,result){
   control.disabled=future;
   const party=$('watchTogether');
   if(party){if(future&&!party.disabled){party.disabled=true;party.dataset.releaseGate='1';}else if(!future&&party.dataset.releaseGate==='1'){party.disabled=false;delete party.dataset.releaseGate;}}
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+    control.innerHTML=icon(future?'info':'play')+(future?' Coming soon':' Play');
+    control.title=future?'This title is not yet released':'Open player';
+    note.replaceChildren();
+    note.textContent=future?'Coming soon'+(result?.release_date?' · '+result.release_date:''):'Playback availability is not confirmed.';
+    return;
+  }
   control.innerHTML=icon('info')+(future?' Coming soon':result?' Try playback':' Checking availability…');
   control.title=future?'This title is not yet listed for streaming':'Playback on Zorvi is not verified';
   note.replaceChildren();

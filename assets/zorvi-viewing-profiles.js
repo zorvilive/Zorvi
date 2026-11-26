@@ -7,7 +7,7 @@
  try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:$|index\.html$|movies\/?$|series(?:\/|$)|anime\/?$|discover\/?$|my-list\/?$|trending\/?$|coming-soon\/?$|watch\/|movie\/|profile(?:\/|$)|tv(?:\/|$)|firetv(?:\/|$)|cinema\/?$|zorvi-tv\.html$)/.test(u.pathname)&&u.pathname!=='/viewing-profiles')target=u.pathname+u.search+u.hash}catch{}
  const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
  if(tv)document.documentElement.classList.add('vp-tv');
- const tvProfileEditor=tv&&location.hostname.toLowerCase()==='zorvi.onrender.com';
+ const tvProfileEditor=tv&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
  // Branding is decorative and must not bypass profile selection.
  // Warm public metadata and the actual destination's static assets. Do not
  // initialize a hidden logged-in homepage or fetch anyone's private history.

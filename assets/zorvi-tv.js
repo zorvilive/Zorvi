@@ -406,9 +406,9 @@ let currentEpisode = 1;
     const known=byTitle.get(titleKey(item));
     const backdrop = image(item.backdrop || known?.backdrop, 'w780');
     const poster = image(item.poster || known?.poster, 'w342');
-    const portrait=redesignedCinema()&&readTvStyle()==='netflix'&&!item.resume&&view!=='search'&&!!poster;
+    const portrait=redesignedCinema()&&readTvStyle()==='netflix'&&!item.resume&&view!=='search';
     if(portrait)button.classList.add('tv-portrait-card');
-    const source = portrait?poster:backdrop || poster;
+    const source = portrait?(poster||backdrop):backdrop || poster;
     if (source && !backdrop) artwork.classList.add('tv-card-art--poster');
     if (source) {
       const thumbnail = element('img');
@@ -416,7 +416,7 @@ let currentEpisode = 1;
       thumbnail.alt = '';
       thumbnail.loading = 'lazy';
       if(tvCinemaPolish){
-        let triedPoster=portrait||!backdrop;
+        let triedPoster=(portrait&&!!poster)||!backdrop;
         thumbnail.addEventListener('error',()=>{
           if(!triedPoster&&poster&&thumbnail.src!==poster){triedPoster=true;artwork.classList.add('tv-card-art--poster');thumbnail.src=poster;return;}
           thumbnail.remove();artwork.append(element('span','tv-art-placeholder',item.name));
@@ -483,7 +483,10 @@ let currentEpisode = 1;
   function syncTrack() {
     shelves.style.transform = '';
     if (activeShelf?.isConnected && view !== 'search') {
-      shelfViewport.scrollTop = activeShelf.offsetTop;
+      if(redesignedCinema()){
+        const box=shelfViewport.getBoundingClientRect(),row=activeShelf.getBoundingClientRect();
+        if(row.top<box.top||row.bottom>box.bottom)shelfViewport.scrollTop+=row.top-box.top;
+      }else shelfViewport.scrollTop = activeShelf.offsetTop;
     }
   }
   function reveal(node) {
@@ -492,12 +495,18 @@ let currentEpisode = 1;
     if (section && view !== 'search') { activeShelf = section; syncTrack(); }
     const row = node.closest('.tv-row');
     if (row && node.classList.contains('tv-card')) {
-      const left = node.offsetLeft - row.firstElementChild.offsetLeft;
-      const visibleLeft = row.scrollLeft;
-      const visibleRight = visibleLeft + row.clientWidth - 2;
-      if (left < visibleLeft) row.scrollLeft = left;
-      else if (left + node.offsetWidth > visibleRight)
-        row.scrollLeft = left + node.offsetWidth - row.clientWidth + 24;
+      if(redesignedCinema()){
+        const lane=row.getBoundingClientRect(),card=node.getBoundingClientRect();
+        const padding=getComputedStyle(row),left=parseFloat(padding.paddingLeft)||0,right=parseFloat(padding.paddingRight)||0;
+        if(card.left<lane.left+left)row.scrollLeft+=card.left-lane.left-left;
+        else if(card.right>lane.right-right)row.scrollLeft+=card.right-lane.right+right;
+      }else{
+        const left = node.offsetLeft - row.firstElementChild.offsetLeft;
+        const visibleLeft = row.scrollLeft;
+        const visibleRight = visibleLeft + row.clientWidth - 2;
+        if (left < visibleLeft) row.scrollLeft = left;
+        else if (left + node.offsetWidth > visibleRight) row.scrollLeft = left + node.offsetWidth - row.clientWidth + 24;
+      }
     }
     if (view === 'search') {
       const rect = node.getBoundingClientRect();
@@ -940,7 +949,7 @@ let currentEpisode = 1;
         for(const [id,label,description] of [['zorvi','Original Zorvi','The original galaxy-inspired experience'],['netflix','Netflix-inspired','Black cinema layout and red accents'],['prime','Prime-inspired','Deep navy and cinematic artwork']]){
           const b=element('button','tv-appearance-choice');b.type='button';b.dataset.look=id;
           b.append(element('strong','',label),element('span','',description));
-          b.addEventListener('click',()=>{if(!appearanceMode)return;try{localStorage.setItem(tvStyleKey,id);localStorage.setItem('zorvi:interface-intro:v1','1');}catch{}paintTvStyle(id);closeAppearance();setView('home');trigger.focus({preventScroll:true});});
+          b.addEventListener('click',()=>{if(!appearanceMode)return;try{localStorage.setItem(tvStyleKey,id);localStorage.setItem('zorvi:interface-intro:v1','1');}catch{}paintTvStyle(id);closeAppearance();selected=null;setView('home');trigger.focus({preventScroll:true});});
           choices.push(b);options.append(b);
         }
         const dismiss=element('button','tv-appearance-cancel','Cancel');dismiss.type='button';dismiss.addEventListener('click',()=>closeAppearance());panel.append(options,dismiss);localeForm.append(panel);
@@ -1854,6 +1863,10 @@ let currentEpisode = 1;
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
+    if(redesignedCinema()){
+      const lane=event.target.closest('.tv-nav,.tv-search');
+      if(lane){const box=lane.getBoundingClientRect(),item=event.target.getBoundingClientRect();if(item.left<box.left)lane.scrollLeft+=item.left-box.left;else if(item.right>box.right)lane.scrollLeft+=item.right-box.right;if(item.top<box.top)lane.scrollTop+=item.top-box.top;else if(item.bottom>box.bottom)lane.scrollTop+=item.bottom-box.bottom;}
+    }
     reveal(event.target);
   });
   new MutationObserver(updatePlayer).observe(document.body, { childList: true, subtree: true });
@@ -1940,6 +1953,7 @@ let currentEpisode = 1;
     if (focused === searchInput) {
       if (key === 'ArrowUp') return document.getElementById('tvSearchToggle');
       if (key === 'ArrowDown') return letters[0] || actions[0];
+      if(key==='ArrowLeft'&&redesignedCinema()&&readTvStyle()==='netflix')return document.getElementById('tvSearchToggle');
       return null;
     }
     const letterIndex = letters.indexOf(focused);
@@ -1959,7 +1973,7 @@ let currentEpisode = 1;
     }
     const resultIndex = results.indexOf(focused);
     if (resultIndex >= 0) {
-      if (step) return Math.floor((resultIndex + step) / 2) === Math.floor(resultIndex / 2) ? results[resultIndex + step] || null : null;
+      if (step) return Math.floor((resultIndex + step) / 2) === Math.floor(resultIndex / 2) ? results[resultIndex + step] || null : (step===-1&&redesignedCinema()?actions[actions.length-1]||searchInput:null);
       if (key === 'ArrowUp') return results[resultIndex - 2] || actions[Math.min(actions.length - 1, resultIndex % 2)];
       return results[resultIndex + 2] || null;
     }

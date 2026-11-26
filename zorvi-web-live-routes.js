@@ -569,7 +569,7 @@ module.exports=function installWebLiveRoutes(app, { userFromRequest,readSportsSc
       const c=data.channels.find(x=>x.id===req.params.id);
       if(!c)return res.status(404).json({error:'Channel unavailable'});
       return res.json({id:c.id,name:c.name,sources:c.sources.map(({priority,verified,...rest})=>({...rest,verified})),
-        providerUrl:c.providerUrl||null,providers:c.providers});
+        providerUrl:c.providerUrl||null,providers:c.providers,stale:Boolean(data.stale||data.failed)});
     }catch{return res.status(503).json({error:'Channel sources temporarily unavailable'});}
   });
 };

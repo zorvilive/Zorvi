@@ -397,7 +397,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     await query(`INSERT INTO zorvi_user_activity
       (user_id,last_seen_at,last_page,last_device_label,last_media_title,last_media_type,
        last_media_id,last_season_number,last_episode_number,last_playback_state,last_ui,ui_seen_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11::text IS NOT NULL THEN $2 ELSE NULL END)
+      VALUES($1,$2::bigint,$3,$4,$5,$6,$7,$8,$9,$10,$11::text,$12::bigint)
       ON CONFLICT(user_id) DO UPDATE SET
         last_seen_at=EXCLUDED.last_seen_at,
         last_page=EXCLUDED.last_page,
@@ -411,7 +411,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         last_ui=COALESCE(EXCLUDED.last_ui,zorvi_user_activity.last_ui),
         ui_seen_at=COALESCE(EXCLUDED.ui_seen_at,zorvi_user_activity.ui_seen_at)
       WHERE zorvi_user_activity.last_seen_at <= EXCLUDED.last_seen_at`,
-      [req.user.id, now, page, device.label,title,mediaType,mediaId,season,episode,playbackState,ui]);
+      [req.user.id, now, page, device.label,title,mediaType,mediaId,season,episode,playbackState,ui,ui?now:null]);
     await query(`INSERT INTO zorvi_user_device_presence
       (user_id,device_key,device_label,last_page,last_seen_at)
       VALUES($1,$2,$3,$4,$5)

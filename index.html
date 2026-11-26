@@ -205,7 +205,7 @@ body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #featurePanel:not([
 body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose{top:10px;right:10px}
 }
 </style>
-<script>if(location.hostname.toLowerCase()==='zorvi.onrender.com')document.documentElement.classList.add('z-mobile-cinema-polish');</script>
+<script>if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))document.documentElement.classList.add('z-mobile-cinema-polish');</script>
 <style id="mobile-cinema-polish">
 /* Staging-only touch layout: bottom-sheet behavior in portrait, safe viewport in landscape. */
 @media(max-width:760px),(max-width:1000px) and (max-height:560px) and (pointer:coarse){
@@ -233,7 +233,7 @@ html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detai
 }
 </style>
 <script id="zorvi-style-preview-bootstrap">
-(()=>{if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;const root=document.documentElement;root.classList.add('zstyle-preview');try{const value=localStorage.getItem('zorvi:browse-style:v1');if(['zorvi','netflix','prime'].includes(value))root.dataset.zstyle=value;}catch{};})();
+(()=>{if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;const root=document.documentElement;root.classList.add('zstyle-preview');try{const value=localStorage.getItem('zorvi:browse-style:v1');if(['zorvi','netflix','prime'].includes(value))root.dataset.zstyle=value;}catch{};})();
 </script>
 <style id="zorvi-style-preview-css">
 /* Browser-only staged presentation. Existing artwork, data, and event handlers are reused. */
@@ -1025,7 +1025,7 @@ html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app:focus
 (()=>{
 'use strict';
 const root=document.documentElement;
-if(!root.classList.contains('zstyle-preview')||location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+if(!root.classList.contains('zstyle-preview')||!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
 const host=document.getElementById('mainContent');if(!host)return;
 const key='zorvi:browse-style:v1';
 const presets=[
@@ -1107,7 +1107,7 @@ toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventLis
 panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});
 window.addEventListener('storage',event=>{if(event.key===key||event.key===null){chosen=valid(event.newValue)?event.newValue:'zorvi';root.dataset.zstyle=chosen;window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false);}});
 window.addEventListener('zorvi:site-style-changed',event=>{const value=event.detail?.style;if(valid(value)&&chosen!==value){chosen=value;sync();expand(false);}});
-sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const requestedChooser=new URLSearchParams(location.search).get('interface')==='choose';const showChooser=previewMode==='interfaces'||requestedChooser||(!chosen&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(requestedChooser){const url=new URL(location.href);url.searchParams.delete('interface');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
+sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const requestedChooser=new URLSearchParams(location.search).get('interface')==='choose';const showChooser=previewMode==='interfaces'||requestedChooser||(!chosen&&!seenIntro()&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(showChooser&&!previewMode&&!requestedChooser)markIntro();if(requestedChooser){const url=new URL(location.href);url.searchParams.delete('interface');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
 })();
 </script>
 </body>

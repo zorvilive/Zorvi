@@ -721,7 +721,7 @@ html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .zs-scrol
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #rails .zs-scroll-rail .rail-arrow{width:32px!important;height:32px!important;min-height:32px!important}
 }
 </style>
-<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=prime-home-composition-20261126">
+<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=ui-audit-20261126">
 <style id="zorvi-cinema-app-shortcut">
 .zs-cinema-get-app{display:none!important}
 html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;gap:7px;min-height:36px;box-sizing:border-box;padding:7px 12px;margin-inline:4px;color:#FFFFFF;background:#ffffff0d;border:1px solid #ffffff38;border-radius:7px;font:650 12px/1.2 'DM Sans',system-ui,sans-serif;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
@@ -956,14 +956,14 @@ html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app:focus
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
-  <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
+  <script src="/assets/zorvi-header-fit.js?v=ui-audit-20261126" defer></script>
   <script src="/assets/zorvi-browse-experiences.js?v=prime-home-search-20261126" defer></script>
-  <script id="zorvi-main-app" src="/app.js?v=prime-home-search-20261126" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=ui-audit-20261126" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
   <script src="/assets/zorvi-retention.js?v=maintenance-notices-live-20261126" defer></script>
   <script src="/assets/zorvi-player.js?v=mobile-tv-cinema-polish-20261126" defer></script>
-  <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
+  <script src="/assets/zorvi-routes.js?v=ui-audit-20261126" defer></script>
   <script src="/assets/zorvi-progress.js?v=styled-continue-art-20261126" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
@@ -1087,7 +1087,8 @@ if(header){
 }
 toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventListener('click',()=>{if(!chosen)choose('zorvi');else expand(false,true);});
 panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});
-window.addEventListener('storage',event=>{if(event.key===key&&valid(event.newValue)){chosen=event.newValue;root.dataset.zstyle=chosen;window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false);}});
+window.addEventListener('storage',event=>{if(event.key===key||event.key===null){chosen=valid(event.newValue)?event.newValue:'zorvi';root.dataset.zstyle=chosen;window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false);}});
+window.addEventListener('zorvi:site-style-changed',event=>{const value=event.detail?.style;if(valid(value)&&chosen!==value){chosen=value;sync();expand(false);}});
 sync();expand(!chosen&& !/^\/(watch|movie|series)\//.test(location.pathname));
 })();
 </script>

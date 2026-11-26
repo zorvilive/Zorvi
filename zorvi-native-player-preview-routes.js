@@ -59,6 +59,8 @@ function install(app) {
     res.sendFile(require('node:path').join(__dirname,'zorvi-native-player-preview.html'));
   };
   app.get('/player/preview',renderPlayer);
+  // Native cinema is staging-only and uses the same strict authorized-stream registry.
+  app.get('/player/native',renderPlayer);
   app.get('/embed/movie/:id',(req,res) => valid('movie',req.params.id,'1','1') ? renderPlayer(req,res) : res.status(404).end());
   app.get('/embed/tv/:id/:season/:episode',(req,res) =>
     valid('tv',req.params.id,req.params.season,req.params.episode) ? renderPlayer(req,res) : res.status(404).end());

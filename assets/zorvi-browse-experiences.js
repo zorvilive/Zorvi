@@ -20,7 +20,7 @@ function openButton(item,cls,api){const b=el('button',cls);b.type='button';b.dat
 function cinemaTile(item,api,{portrait=false,rank=0}={}){
   const b=openButton(item,'poster-card cinema-title'+(portrait?'':' is-landscape'),api);
   const art=el('span','poster-image');appendArtwork(art,item,!portrait,api);
-  if(rank){const badge=el('span','cinema-rank','TOP '+rank);badge.setAttribute('aria-hidden','true');art.append(badge);}
+  if(rank){b.classList.add('cinema-numbered');const number=el('span','cinema-rank-number',String(rank));number.setAttribute('aria-hidden','true');b.setAttribute('aria-label',`Number ${rank}: ${item.title}. Open details`);b.append(number);}
   if(api.isUpcoming(item))art.append(el('span','cinema-release',item.upcomingDate?'Coming '+item.upcomingDate:'Coming soon'));
   const caption=el('span','poster-caption cinema-caption'),copy=el('span','cinema-copy');
   copy.append(el('span','poster-name',item.title),el('span','poster-sub',[item.year,item.type].filter(Boolean).join(' · ')));
@@ -55,8 +55,19 @@ function cinemaShelf(row,items,api,ranked=false){
   for(const [cls,label] of [['prev','left'],['next','right']]){const b=el('button','rail-arrow '+cls);b.type='button';b.setAttribute('aria-label','Scroll '+row.title+' '+label);b.innerHTML=api.icon('chevron');arrows.append(b);}
   head.append(title,arrows);
   const track=el('div','rail-track');const portrait=ranked;if(portrait)s.classList.add('zs-tall-rail');if(row.id.startsWith('network-'))s.classList.add('cinema-network-shelf');
-  items.slice(0,ranked?10:20).forEach((item,i)=>track.append(cinemaTile(item,api,{portrait:row.id==='network-netflix'?i!==0:portrait,rank:ranked?i+1:0})));
-  s.append(head,track);api.host.append(s);api.wire(s,track,head);
+  const featured=row.id==='network-netflix';
+  const shown=items.slice(0,ranked?10:20);
+  let info=null;
+  if(featured){info=el('div','cinema-feature-info');const meta=el('div','cinema-feature-meta'),desc=el('p','cinema-feature-description');info.append(meta,desc);}
+  function showInfo(item){if(!info)return;info.children[0].textContent=[item.title,item.year!=='TBA'?item.year:'',item.type,item.genres==='Entertainment'?'':item.genres].filter(Boolean).join('  ·  ');info.children[1].textContent=item.description==='Description unavailable.'?'':item.description||'';}
+  shown.forEach((item,i)=>{
+    const card=cinemaTile(item,api,{portrait:featured?i!==0:portrait,rank:ranked?i+1:0});
+    if(featured&&i===0){card.classList.add('cinema-network-feature');const name=el('span','cinema-feature-name',item.title);card.querySelector('.poster-image').append(name);}
+    if(!ranked&&!featured){card.querySelector('.poster-image').append(el('span','cinema-art-title',item.title));}
+    if(info){card.addEventListener('focus',()=>showInfo(item));card.addEventListener('pointerenter',()=>showInfo(item));}
+    track.append(card);
+  });
+  s.append(head,track);if(info){s.append(info);showInfo(shown[0]);}api.host.append(s);api.wire(s,track,head);
 }
 function primeShelf(row,items,api,featured=false){
   const s=el('section','rail prime-shelf'+(featured?' prime-feature-shelf zs-feature-rail':''));s.id='rail-'+row.id;s.dataset.rail=row.id;
@@ -77,7 +88,7 @@ function cinemaHome(rows,api){
   for(const id of [...ordered,...rows.map(r=>r.id).filter(id=>!ordered.includes(id))]){
     const row=map.get(id);if(!row)continue;
     // Rankings come from the movie catalog's popularity ordering, not invented Zorvi viewing statistics.
-    const items=id==='popular'?row.items.filter(item=>!api.hidden(item.id)).slice(0,10):api.itemsFor(row);
+    const items=id==='popular'?row.items.filter(item=>!api.hidden(item.id)&&!api.isUpcoming(item)).slice(0,10):api.itemsFor(row);
     if(items.length)cinemaShelf({...row,title:labels[id]||row.title},items,api,id==='popular');
   }
 }

@@ -42,6 +42,8 @@
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
   const AUTO_PLAYBACK_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  // Presentation-only preview; preserve the independent Fire TV layout.
+  const CINEMA_LAYOUT_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv');
   const WEBSITE_RELIABILITY=!tvPlayback&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let healthScores={};
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
@@ -654,6 +656,64 @@
   }
   .zpv-overlay.zpv-mobile-viewport :is(.zpv-ambient,.zpv-header,.zpv-heading,.zpv-episode) {display:none!important}
   .zpv-overlay.zpv-mobile-viewport::before,.zpv-overlay.zpv-mobile-viewport::after {display:none!important}
+
+  /* Cinema preview: the player owns its video rectangle and native controls. */
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) {background:#090811;overflow-x:hidden;overscroll-behavior:contain}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport):before {background:linear-gradient(180deg,#100d1b,#080710 75%);opacity:.88}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport):after {display:none}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-ambient {opacity:.16;filter:blur(15px)}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport).zpv-no-ambient .zpv-ambient {opacity:0}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) > .zpv-shell {width:100%;max-width:none;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:0;padding:0;margin:0;animation:zpv-cinema-arrive .22s ease-out both}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-header {display:flex;align-items:center;justify-content:flex-start;gap:16px;margin:0;padding:12px clamp(16px,3vw,40px);box-sizing:border-box;flex:none;background:#0b0913e8;border-bottom:1px solid #ffffff14;min-width:0}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-heading {min-width:0;flex:1;margin:0;gap:4px}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-kicker {display:none}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-title {font-size:clamp(17px,2vw,27px);font-weight:700;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-episode-caption {font-size:12px;color:#bfb4d1}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-brand {font-size:12px;letter-spacing:.16em;text-shadow:none;white-space:nowrap}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-utilities {margin-left:auto;flex:none}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-theater {flex:1;display:flex;flex-direction:column;min-width:0;width:100%;max-width:none;margin:0}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) {flex:1;display:flex;flex-direction:column;width:100%;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;background:#000;min-width:0}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) > .zpv-screen {width:100%;aspect-ratio:16/9;border-radius:0;background:#000;box-sizing:border-box}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-screen > :is(video,iframe) {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-controls {position:relative;flex:none;box-sizing:border-box;background:#0d0b16;border-top:1px solid #ffffff16;gap:8px 18px;padding:9px clamp(16px,3vw,40px);border-radius:0;min-width:0}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-actions {gap:6px;min-width:0;justify-content:flex-end}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-state {flex:1 1 160px;max-width:none;color:#bdb4cb;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-btn {min-height:40px;padding:8px 12px;background:#ffffff08;border:1px solid #ffffff1c;border-radius:8px;font-weight:600;backdrop-filter:none;white-space:normal}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-btn:hover {background:#aa79e32b;border-color:#d3a1ff75}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-btn:focus-visible {outline:2px solid #e0baff;outline-offset:2px}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-source-menu {left:auto;right:0;max-width:calc(100vw - 32px)}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-episode {position:relative;flex:none;justify-content:center;gap:8px;margin:0;padding:8px 16px;box-sizing:border-box;background:#0d0b16;border-top:1px solid #ffffff12}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-picker:not([hidden]) {position:absolute;z-index:15;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(560px,calc(100% - 24px));max-height:min(60vh,460px);overflow-y:auto;background:#151021;border:1px solid #a486ca65;box-shadow:0 12px 45px #000a}
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-picker-list {max-height:min(42vh,330px)}
+  @media(min-width:761px) and (min-height:480px){
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) > .zpv-shell {height:100%;min-height:480px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-theater,.zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) {min-height:0}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) > .zpv-screen {flex:1 1 0;min-height:0;aspect-ratio:auto;height:auto}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-header {min-height:64px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-controls,.zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-episode {min-height:56px}
+  }
+  @keyframes zpv-cinema-arrive {from{opacity:.65}to{opacity:1}}
+  @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-shell{animation:none!important}}
+  @media(max-width:760px){
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-header {gap:10px;padding:10px 12px;flex-wrap:wrap}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-brand {display:none}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-heading {flex:1 1 130px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-title {font-size:17px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-episode-caption {font-size:11px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-utilities {margin-left:0}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-header .zpv-btn {min-height:44px;padding:7px 10px;font-size:12px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) > .zpv-screen {flex:none;width:100%;height:auto;aspect-ratio:16/9}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-controls {padding:12px;gap:10px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-state {flex:1 0 100%;font-size:12px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-actions {width:100%;justify-content:flex-start;gap:7px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-btn {min-height:44px;font-size:12px}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-menu-anchor {position:static}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-source-menu {left:12px;right:12px;bottom:calc(100% + 6px);width:auto;max-width:none;max-height:50vh}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-episode {padding:9px 12px;justify-content:flex-start}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-picker:not([hidden]) {position:relative;bottom:auto;left:auto;transform:none;width:100%;max-width:none;max-height:55vh}
+    .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-picker-list {max-height:38vh}
+  }
+  .zpv-overlay.zpv-cinema-layout:not(.zpv-mobile-viewport) .zpv-screen:fullscreen {width:100vw!important;height:100vh!important;aspect-ratio:auto!important}
   `;
   const style = make('style');
   style.textContent = css;
@@ -1145,7 +1205,7 @@
     let mode = '';
     let ticket = 0;
     let browsingSeason = season;
-    const toggle = button('Seasons ▾', () => {
+    const toggle = button(CINEMA_LAYOUT_PREVIEW?'Episodes ▾':'Seasons ▾', () => {
       if (mode === 'seasons') {
         mode = '';
         ticket++;
@@ -1482,6 +1542,7 @@
 
     overlay = make('div', 'zpv-overlay');
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
+    if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', `Watch ${mediaTitle}`);
@@ -1575,7 +1636,12 @@
       controls.append(picker);
       theater.append(controls);
     }
-    shell.append(header, heading, theater);
+    if(CINEMA_LAYOUT_PREVIEW){
+      back.setAttribute('aria-label','Back to title details');
+      header.prepend(back);
+      header.insertBefore(heading,brand);
+      shell.append(header,theater);
+    }else shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
     reportWatchIdentity('zorvi:watch-page-opened');

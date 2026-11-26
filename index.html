@@ -484,6 +484,9 @@ html.zstyle-preview[data-zstyle=netflix] .zstyle-toggle strong{font-size:11px}
 }
 </style>
 <style id="zorvi-reference-led-layouts">
+/* Seasonal artwork is available in the collection row; only original Zorvi shows the promotional banner. */
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #seasonFeature{display:none!important}
+
 /* Reference-led browsing composition; scoped to explicit alternate web presets. */
 html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .main-stage{--zs-rail-gap:7px}
 html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .zs-ranked-rail .rail-track{gap:12px!important;padding:3px 4px 10px;align-items:flex-end}

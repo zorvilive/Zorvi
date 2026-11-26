@@ -905,7 +905,7 @@ let currentEpisode = 1;
   }
   localeForm.addEventListener('submit', event => {
     event.preventDefault();
-    if(tvCinemaPolish){const look=document.getElementById('tvExperienceSelect');if(look){const value=tvStyleValid(look.value);try{localStorage.setItem(tvStyleKey,value);}catch{}paintTvStyle(value);const old=selected;if(old){selected=null;showTitle(old);}}}
+    if(tvCinemaPolish){const look=document.getElementById('tvExperienceSelect');if(look){const value=tvStyleValid(look.value),changed=value!==readTvStyle();try{localStorage.setItem(tvStyleKey,value);}catch{}paintTvStyle(value);if(changed)setView('home');const old=selected;if(old){selected=null;showTitle(old);}}}
     preferences = { language: languageSelect.value, audio: audioSelect.value, region: regionSelect.value };
     try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch {}
     document.documentElement.lang = preferences.language;
@@ -1815,8 +1815,8 @@ let currentEpisode = 1;
   function transportDirection(focused, key, options) {
     const center = focused.closest('.tv-transport-center');
     const footer = focused.closest('.tv-transport-footer');
-    const onTimeline = focused === transport.timeline && transport.timeline?.nodeType === 1;
-    if (!center && !footer && !onTimeline) return undefined;
+    const onTimeline = focused === transport?.timeline && transport?.timeline?.nodeType === 1;
+    if (!transport||(!center && !footer && !onTimeline)) return undefined;
     const serverControl=overlay?.querySelector('#tvServerButton');
     const more=serverControl&&!serverControl.hidden?serverControl:options.find(node=>node.closest('.tv-transport-footer'));
     const timeline = transport.timeline.disabled ? null : transport.timeline;

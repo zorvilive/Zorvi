@@ -643,7 +643,7 @@ async function refreshStagingHomepage(){
   if(!homepageRefreshSafe()||catalogRefreshRunning)return;
   const now=Date.now(),hour=Math.floor(now/3600000);
   if(homepageSnapshot&&homepageSnapshot.hour!==hour)homepageSnapshot=null;
-  if(!homepageSnapshot&&now-lastCatalogRefresh>=CATALOG_REFRESH_MS&&now-homepageAttemptAt>=120000){
+  if(!homepageSnapshot&&(now-lastCatalogRefresh>=CATALOG_REFRESH_MS||homepageRenderedHour!==hour)&&now-homepageAttemptAt>=120000){
     catalogRefreshRunning=true;homepageAttemptAt=now;
     try{
       const names=['trending','movies','series','anime','collections','just-released'];
@@ -657,7 +657,7 @@ async function refreshStagingHomepage(){
           if(rows.length)changes.curated=rows;
         }else if(name==='just-released'){
           if(Array.isArray(data.movies)||Array.isArray(data.series)){
-            const rows=[...(data.movies||[]).map(x=>normalize(x,'movies')),...(data.series||[]).map(x=>normalize(x,'series'))].filter(Boolean);
+            const rows=[...(Array.isArray(data.movies)?data.movies:[]).map(x=>normalize(x,'movies')),...(Array.isArray(data.series)?data.series:[]).map(x=>normalize(x,'series'))].filter(Boolean);
             if(rows.length)changes.justReleased=[...new Map(rows.map(x=>[x.id,x])).values()];
           }
         }else if(Array.isArray(data.results)){
@@ -677,8 +677,9 @@ async function refreshStagingHomepage(){
     homepageSnapshot=null;lastCatalogRefresh=Date.now();
   }
   if(snapshot||homepageRenderedHour!==freshHour){
-    renderRails();homepageRenderedHour=freshHour;refreshFeaturedFilm();
+    renderRails();homepageRenderedHour=freshHour;
   }
+  refreshFeaturedFilm();
 }
 function installHomepageCycle(){
   const activity=()=>{homepageLastActivity=Date.now();};
@@ -699,7 +700,7 @@ async function refreshNewReleases(){
   } catch (err) { console.warn('New releases temporarily unavailable:', err.message); }
 }
 async function refreshAutomaticCatalog(){
-  if(homepageCycleEnabled())return refreshStagingHomepage();
+  if(homepageCycleEnabled()){if(page==='coming-soon'&&!detailMode&&!document.hidden)void loadComingSoon();return refreshStagingHomepage();}
   if (catalogRefreshRunning || document.hidden || Date.now()-lastCatalogRefresh < CATALOG_REFRESH_MS) return;
   catalogRefreshRunning = true;
   try {

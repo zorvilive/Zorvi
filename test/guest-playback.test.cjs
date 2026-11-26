@@ -20,7 +20,7 @@ function setup() {
   async function run(method,path,{user=null,body={}}={}) {
     const route=routes.find(x=>x.method===method&&x.path===path);
     assert(route,'Missing '+method+' '+path);
-    const req={body,user},res={statusCode:200,ended:false,
+    const req={body,user,get(name){return name.toLowerCase()==='host'?'zorvi.onrender.com':undefined;}},res={statusCode:200,ended:false,
       set(){return this},status(n){this.statusCode=n;return this},
       json(data){this.body=data;this.ended=true;return this},
       end(){this.ended=true;return this}};

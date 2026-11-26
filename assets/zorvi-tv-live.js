@@ -546,7 +546,7 @@
   function allowSportsFrame(src,row,hostname){
     return sportsTvHost(hostname)&&row?.sportsEvent===true&&src?.provider==='Matchora'&&src?.type==='iframe'&&sportsSources(row.event).some(x=>x.url===src.url);
   }
-  const fixturePreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const fixturePreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   function sportsEvent(raw){
     if(!raw||!raw.title||!raw.sport||!['live','scheduled'].includes(raw.status)||!Number.isFinite(Date.parse(raw.start)))return null;
     const id=String(raw.id||'');

@@ -47,6 +47,8 @@
       <a href="/movies">Movies</a>
       <a href="/series">Series</a>
       <a href="/anime">Anime</a>
+      <a href="/?browse=genres">Genres</a>
+      <a href="/?browse=subscriptions">Subscriptions</a>
       <a href="/trending">Trending</a>
       <a href="/coming-soon">Coming Soon</a>
       <a href="/#continue-watching">Continue Watching</a>

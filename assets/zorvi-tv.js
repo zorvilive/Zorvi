@@ -494,7 +494,10 @@ let currentEpisode = 1;
   function syncTrack() {
     shelves.style.transform = '';
     if (activeShelf?.isConnected && view !== 'search') {
-      if(redesignedCinema()){
+      if(netflixFlow()){
+        const canvas=homeCanvas(),box=canvas.getBoundingClientRect(),row=activeShelf.getBoundingClientRect();
+        if(row.top<box.top+8||row.bottom>box.bottom-8)canvas.scrollTop+=row.top-box.top-8;
+      }else if(redesignedCinema()){
         const box=shelfViewport.getBoundingClientRect(),row=activeShelf.getBoundingClientRect();
         if(row.top<box.top||row.bottom>box.bottom)shelfViewport.scrollTop+=row.top-box.top;
       }else shelfViewport.scrollTop = activeShelf.offsetTop;
@@ -646,7 +649,7 @@ let currentEpisode = 1;
   const spotlightDuration=5000;
   const hourSlot=()=>Math.floor(Date.now()/3600000);
   const spotlightActive=()=>redesignedCinema()&&view==='home';
-  function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions,.tv-netflix-feature-strip');}
+  function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions')||(netflixFlow()&&homeCanvas().scrollTop>12);}
   function loadSpotlightPool(){
     const hour=hourSlot();
     if(!spotlightActive()||spotlightJob||spotlightFetchedHour===hour||Date.now()<spotlightRetryAt)return;
@@ -656,28 +659,18 @@ let currentEpisode = 1;
       else spotlightRetryAt=Date.now()+60000;
     }).finally(()=>{spotlightJob=null;});
   }
+  // Netflix has one continuous scrolling home canvas. Keep the background
+  // in the featured section itself, not behind the independently scrolling rows.
+  const netflixFlow=()=>tvRedesign&&readTvStyle()==='netflix'&&view==='home';
+  const homeCanvas=()=>tvShell.querySelector('.tv-content');
   function paintNetflixFeature(hero,style){
-    let strip=hero.querySelector('.tv-netflix-feature-strip');
-    const active=style==='netflix'&&spotlightActive()&&spotlightItems.length>0&&spotlightStyle==='netflix';
-    document.body.classList.toggle('tv-netflix-feature-ready',active);
-    if(!active){if(strip)strip.hidden=true;return;}
-    if(!strip){strip=element('div','tv-netflix-feature-strip');strip.setAttribute('role','group');strip.setAttribute('aria-label','Featured movies');hero.prepend(strip);}
-    strip.hidden=false;
-    const signature=spotlightItems.map(titleKey).join('|');
-    if(strip.dataset.signature!==signature){
-      strip.dataset.signature=signature;
-      strip.replaceChildren(...spotlightItems.map((item,index)=>{
-        const button=element('button','tv-netflix-feature-card');button.type='button';button.dataset.featureIndex=String(index);button.setAttribute('aria-label','Watch '+item.name);
-        const art=element('img');art.alt='';art.decoding='async';art.src=image(item.backdrop,'w780')||image(item.poster,'w500');
-        art.addEventListener('error',()=>{const fallback=image(item.poster,'w500');if(fallback&&art.src!==fallback)art.src=fallback;else art.remove();});
-        const poster=element('img','tv-netflix-feature-poster');poster.alt='';poster.decoding='async';poster.src=image(item.poster,'w500')||art.src;
-        poster.addEventListener('error',()=>poster.remove(),{once:true});
-        button.append(art,poster,element('span','tv-netflix-feature-name',item.name));
-        button.addEventListener('focus',()=>{if(spotlightStyle!=='netflix'||spotlightItems[index]!==item)return;spotlightIndex=index;spotlightElapsed=0;showTitle(item);paintNetflixFeature(hero,'netflix');const dots=hero.querySelectorAll('.tv-prime-spotlight-dot');dots.forEach((dot,i)=>{dot.classList.toggle('is-active',i===index);dot.style.setProperty('--tv-spotlight-progress','0');});});
-        button.addEventListener('click',()=>openTitle(item));return button;
-      }));
-    }
-    [...strip.children].forEach((button,index)=>{button.classList.toggle('is-feature-active',index===spotlightIndex);});
+    const active=netflixFlow(),layer=background.closest('.tv-backdrop-layer');
+    document.body.classList.toggle('tv-netflix-flow',active);
+    document.body.classList.remove('tv-netflix-feature-ready');
+    hero.querySelector('.tv-netflix-feature-strip')?.remove();
+    if(!layer)return;
+    if(active&&layer.parentElement!==hero)hero.prepend(layer);
+    else if(!active&&layer.parentElement!==tvShell)tvShell.prepend(layer);
   }
   function updatePrimeSpotlight(){
     const hero=$('tvHero'),style=readTvStyle();
@@ -909,7 +902,7 @@ let currentEpisode = 1;
     }
     activeShelf = null;
     shelves.style.transform = '';
-    if(tvRedesign){document.body.dataset.tvBrowseView=view;shelfViewport.scrollTop=0;updatePrimeSpotlight();}
+    if(tvRedesign){document.body.dataset.tvBrowseView=view;shelfViewport.scrollTop=0;if(!preserveShelfFocus||!netflixFlow())homeCanvas().scrollTop=0;paintNetflixFeature($('tvHero'),readTvStyle());updatePrimeSpotlight();}
     if(discoveryView()){renderDiscovery();return;}
     if (view === 'search') {
       shelves.replaceChildren(shelf('Search results', searchResults, searchStatus));
@@ -2143,6 +2136,7 @@ let currentEpisode = 1;
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
+    if(netflixFlow()&&event.target.closest('.tv-hero'))homeCanvas().scrollTop=0;
     if(discoveryView()&&shelves.contains(event.target)){
       const lane=event.target.closest('.tv-discovery-collection-grid');
       if(lane){
@@ -2212,6 +2206,7 @@ let currentEpisode = 1;
         const i = headerItems.indexOf(focused);
         return headerItems[i + (key === 'ArrowRight' ? 1 : -1)] || null;
       }
+      if(netflixFlow())homeCanvas().scrollTop=0;
       return view === 'search' ? searchInput : (heroButton() || firstCard());
     }
     if(discoveryView()&&shelves.contains(focused)){

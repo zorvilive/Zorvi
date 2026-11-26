@@ -1802,6 +1802,8 @@
 
   // Optional status updates, only if the currently loaded iframe sends them.
   window.addEventListener('message', event => {
+    const nativeFrame=overlay?.querySelector('.zpv-native-route-frame');
+    if(nativeFrame&&event.source===nativeFrame.contentWindow&&event.origin===location.origin&&event.data?.type==='zorvi:native-close'){close();return;}
     const iframe = overlay?.querySelector('.zpv-screen iframe');
     if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
     const expectedOrigin = new URL(currentSource.url).origin;

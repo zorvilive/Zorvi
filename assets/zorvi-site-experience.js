@@ -65,7 +65,7 @@ function mountAppearance(host){
   const b=make('button','zsite-look');b.type='button';b.dataset.look=id;
   const visual=createInterfacePreview(id);
   const label=make('span','zsite-look-copy');const top=make('span','zsite-look-top');top.append(make('strong','',styleNames[id]),make('span','zsite-look-check','Selected'));label.append(top,make('small','',info[id][1]));
-  b.append(visual,label);b.addEventListener('click',()=>setStyle(id));buttons.push(b);cards.append(b);
+  b.append(visual,label);b.addEventListener('click',()=>{setStyle(id);location.assign('/');});buttons.push(b);cards.append(b);
  }
  const note=make('p','zsite-appearance-note');note.setAttribute('role','status');
  section.append(heading,cards,note);host.prepend(section);void loadInterfacePreviews();

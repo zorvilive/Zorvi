@@ -888,3 +888,10 @@ html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-description{displ
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card{border-radius:calc(.6 * var(--u))!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card-art::after{background:linear-gradient(0deg,#00050dc0,transparent 70%)!important}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-remote-guide{background:#151c26!important;border-color:#ffffff30!important}
+
+/* TV theme audit: keep controls and status indicators readable in both alternate experiences. */
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay :is(.zpv-picker-item,.zpv-cinema-wake){background:var(--tv-control)!important;color:#fff!important;border-color:#ffffff30!important;box-shadow:none!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .zpv-picker-item[aria-current=true]{background:#fff!important;color:var(--tv-bg)!important;border-color:#fff!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .zpv-dot{background:var(--tv-accent)!important;box-shadow:none!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay :is(.zpv-status,.zpv-state,.zpv-episode-caption){color:var(--tv-muted)!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-card-art--poster img{object-fit:contain!important;background:var(--tv-panel)!important}

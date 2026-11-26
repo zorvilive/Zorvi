@@ -725,3 +725,8 @@ html.zstyle-preview .zstyle-panel .zstyle-option[aria-pressed=true] .zstyle-choi
 html.zstyle-preview .zstyle-panel .zstyle-option:not([aria-pressed=true]):is(:hover,:focus-visible){border-color:white!important}
 html.zsite-style[data-zsite-page=profile] .zsite-look .zorvi-interface-preview{aspect-ratio:16/10}
 @media(max-width:760px){html.zstyle-preview .zstyle-panel{max-width:460px!important}html.zstyle-preview .zstyle-panel .zstyle-options{grid-template-columns:minmax(0,1fr)!important}html.zstyle-preview .zstyle-panel .zstyle-option{display:flex!important}html.zsite-style[data-zsite-page=profile] .zsite-appearance-options .zsite-look{display:flex!important;flex-direction:column;align-items:stretch}}
+
+/* Keep interface switching in the menu or settings for all three experiences. */
+html.zstyle-preview body.zorvi-browse-page .zstyle-switcher .zstyle-toolbar{display:none!important}
+html.zstyle-preview body.zorvi-browse-page .zstyle-switcher:has(>.zstyle-panel[hidden]){display:none!important}
+html.zstyle-preview:not(.zs-interface-chooser-open) body.zorvi-browse-page .zstyle-switcher{display:none!important}

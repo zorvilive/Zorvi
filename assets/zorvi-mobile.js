@@ -76,6 +76,31 @@
   if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){const link=document.createElement('a');link.href='/?interface=choose';link.textContent='Change interface';more.querySelector('.zorvi-mobile-more-links')?.append(link);}
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
+  // Staging: language belongs in the mobile More menu, not over the content.
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+    const link=document.createElement('a');
+    link.href='/profile/settings#language';
+    link.textContent='Language';
+    link.setAttribute('aria-label','Change language');
+    more.querySelector('.zorvi-mobile-more-links')?.append(link);
+    link.addEventListener('click',event=>{
+      const trigger=document.getElementById('zSiteLangButton');
+      if(!trigger)return;
+      event.preventDefault();closeMore({restoreFocus:false});
+      requestAnimationFrame(()=>{if(trigger.getAttribute('aria-expanded')!=='true')trigger.click();});
+    });
+    const style=document.createElement('style');
+    style.textContent=`@media(max-width:760px){
+      html body.zorvi-mobile-ready .zlang-control:not(.zlang-tv){position:fixed!important;inset:auto 0 0 0!important;width:100%!important;height:0!important;margin:0!important;pointer-events:none!important;z-index:2147483600!important}
+      html body.zorvi-mobile-ready .zlang-control:not(.zlang-tv)>.zlang-trigger{display:none!important}
+      html body.zorvi-mobile-ready .zlang-control:not(.zlang-tv)>.zlang-panel:not([hidden]){position:fixed!important;inset:auto 0 0!important;box-sizing:border-box!important;width:100%!important;max-width:480px!important;max-height:calc(100dvh - 20px)!important;overflow:auto!important;margin:0 auto!important;padding:22px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;border:1px solid #ffffff24!important;border-bottom:0!important;border-radius:22px 22px 0 0!important;background:#17171c!important;box-shadow:0 -12px 55px #000a!important;pointer-events:auto!important}
+      html body.zorvi-mobile-ready .zlang-panel label{font:650 20px/1.25 system-ui,sans-serif!important;margin-bottom:16px!important;color:#fff!important}
+      html body.zorvi-mobile-ready .zlang-panel select{background:#25252d!important;border:1px solid #ffffff40!important;color:#fff!important}
+      html body.zorvi-mobile-ready .zlang-panel p{color:#bdbdc5!important}
+      html body.zorvi-mobile-ready .zlang-confirm{background:#fff!important;color:#15151a!important;border:0!important;min-height:46px!important}
+      }`;
+    document.head.append(style);
+  }
   function openMore() {
     if (!compact.matches || more.open) return;
     try {

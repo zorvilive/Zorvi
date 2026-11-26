@@ -1614,3 +1614,15 @@ html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.
 html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-netflix-flow[data-tv-browse-view=home] .tv-netflix-row-detail{min-height:0!important}
 @media(max-height:540px){html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-netflix-flow[data-tv-browse-view=home] .tv-shell>.tv-content>.tv-hero{height:clamp(176px,50vh,270px)!important;padding-bottom:22px!important}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-netflix-flow[data-tv-browse-view=home] .tv-hero #tvDescription{display:none!important}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body.tv-netflix-flow[data-tv-browse-view=home] .tv-hero .tv-hero-copy{width:68%!important;max-width:68%!important}}
 @media(max-width:900px){html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign{--tv-utility-size:clamp(21px,2.9vw,28px);--tv-utility-gap:3px}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign:is([data-tv-experience=netflix],[data-tv-experience=prime],[data-tv-experience=zorvi]) body>.tv-shell>.tv-header{gap:3px!important;padding-inline:2.5vw!important}html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=prime] body>.tv-shell>.tv-header{grid-template-columns:minmax(60px,12%) minmax(0,1fr) var(--tv-utility-lane)!important}}
+
+/* v77: final idle state wins across all three TV player appearances. */
+html.zorvi-tv body .zpv-overlay.tv-controls-hidden :is(.tv-player-transport,.zpv-header,.zpv-heading,.zpv-utilities,.zpv-controls,.zpv-episode,#zpv-source-menu){
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+ transition:opacity .35s ease,visibility 0s linear .35s!important;
+}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime],[data-tv-experience=zorvi]) body .zpv-overlay.tv-controls-hidden :is(.tv-player-transport,.zpv-header,.zpv-heading,.zpv-utilities,.zpv-controls,.zpv-episode,#zpv-source-menu){
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+ transition:opacity .35s ease,visibility 0s linear .35s!important;
+}
+html.zorvi-tv body .zpv-overlay:focus{outline:none!important}
+@media(prefers-reduced-motion:reduce){html.zorvi-tv body .zpv-overlay.tv-controls-hidden :is(.tv-player-transport,.zpv-header,.zpv-heading,.zpv-utilities,.zpv-controls,.zpv-episode,#zpv-source-menu){transition:none!important}}

@@ -47,6 +47,7 @@
   const NATIVE_ROUTING_PREVIEW=CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com';
   const WEBSITE_RELIABILITY=!tvPlayback&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let healthScores={};
+  let sharedVerifiedProvider=null;
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
   // Auth is checked against the existing first-party session endpoint, not localStorage.
   let premiumSignedIn = false;
@@ -191,7 +192,7 @@
     const randomId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
       : (Date.now().toString(16).padStart(12,'0') + (++attemptsCounter).toString(16).padStart(4,'0'));
     activeAttempt = {id:randomId,provider:source.provider, since:performance.now(),
-      confirmed:false, failed:false, buffering:false, lastPosition:null, pendingFailure:null, stopped:false, autoplayBlocked:false};
+      confirmed:false, failed:false, buffering:false, lastPosition:null, progressEvidence:0, sharedEvidenceSent:false, pendingFailure:null, stopped:false, autoplayBlocked:false};
     telemetry('selected',source);
   }
   function verifiedStart(source, manuallyConfirmed=false) {
@@ -303,6 +304,7 @@
     if(!AUTO_PLAYBACK_PREVIEW||!currentAttemptMatches(activeAttempt,source,media)||!Number.isFinite(position)||position<0)return;
     const previous=activeAttempt.lastPosition;activeAttempt.lastPosition=position;
     if(previous!==null&&position>previous+.15&&position-previous<15&&(!activeAttempt.confirmed||activeAttempt.pendingFailure)){clearRecoveryError();markSourceStarted(source);}
+    if(!source.demo&&activeAttempt.confirmed&&!activeAttempt.sharedEvidenceSent&&previous!==null&&position>previous&&position-previous<=3){activeAttempt.progressEvidence+=position-previous;if(activeAttempt.progressEvidence>=10&&performance.now()-activeAttempt.since>=10000){activeAttempt.sharedEvidenceSent=true;telemetry('verified_progress',source);}}
   }
   function autoRecoverFailedSource(reason, viewerReported=false, verifiedFailure=false) {
     if (!overlay || !currentSource) return;
@@ -862,7 +864,7 @@
     const selected=mediaId,selectedSeason=season,selectedEpisode=episode;
     blockedProviders=new Set();
     staffDefaultProvider=null;
-    healthScores={};
+    healthScores={};sharedVerifiedProvider=null;
     const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(selected||'');
     if(!match)return;
     const params=new URLSearchParams({
@@ -881,6 +883,7 @@
          season!==selectedSeason||episode!==selectedEpisode)return;
       blockedProviders=new Set(Array.isArray(data.blocked)?data.blocked.filter(p=>typeof p==='string'):[]);
       if((AUTO_PLAYBACK_PREVIEW||WEBSITE_RELIABILITY)&&data.reliability&&typeof data.reliability==='object')healthScores=data.reliability;
+      if(AUTO_PLAYBACK_PREVIEW&&typeof data.verified_provider==='string'&&!blockedProviders.has(data.verified_provider))sharedVerifiedProvider=data.verified_provider;
       staffDefaultProvider=typeof data.default_provider==='string' &&
         !blockedProviders.has(data.default_provider) ? data.default_provider : null;
     }catch(_){/* A diagnostics endpoint outage must never blank a player's source menu. */}
@@ -1290,7 +1293,7 @@
     // If unavailable on this device or recently reported failing, fall back safely.
     const staffChoice=accessible.find(item=>item.provider===staffDefaultProvider);
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
-    if(AUTO_PLAYBACK_PREVIEW)return smartSourceOrder(accessible,preferredProvider||DEFAULT_WEBSITE_PROVIDER)[0];
+    if(AUTO_PLAYBACK_PREVIEW){const shared=accessible.find(item=>item.provider===sharedVerifiedProvider&&!item.demo&&!recentlyFailed(item));if(shared)return shared;return smartSourceOrder(accessible,preferredProvider||DEFAULT_WEBSITE_PROVIDER)[0];}
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback
       ? (tvPreference || 'cinesrc')
@@ -1796,7 +1799,7 @@
     return location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!root.classList.contains('zorvi-tv')&&['netflix','prime'].includes(look);
   }
   const cinemaFullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
-  function mobileLandscapeRequested(){return location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')&&matchMedia('(pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:600px)').matches;}
+  function mobileLandscapeRequested(){return location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')&&(/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent||'')||(navigator.maxTouchPoints>0&&matchMedia('(max-width:1024px), (max-height:600px)').matches)||matchMedia('(pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:600px)').matches);}
   function unlockCinemaOrientation(session){if(!session?.orientationLocked)return;session.orientationLocked=false;try{window.screen?.orientation?.unlock?.();}catch{}}
   function lockCinemaOrientation(session){
     if(!session?.mobile||session.cancelled||session.orientationRequested||cinemaFullscreenElement()!==session.target)return;
@@ -1835,6 +1838,7 @@
     cinemaOpening=true;
     const pending=make('div','zpv-fullscreen-pending','Opening player…');
     pending.setAttribute('role','status');
+    if(mobileLandscapeRequested())pending.dataset.mobileLandscape='1';
     document.body.append(pending);
     if(event.isTrusted||navigator.userActivation?.isActive)requestCinemaFullscreen(pending);
     try{await open(pending);}finally{cinemaOpening=false;if(overlay!==pending){if(cinemaFullscreenSession?.target===pending)releaseCinemaFullscreen();pending.remove();}}
@@ -1878,7 +1882,7 @@
 
     overlay = pending||make('div', 'zpv-overlay');
     if(pending){pending.className='zpv-overlay';pending.replaceChildren();}
-    if(mobileLandscapeRequested())overlay.classList.add('zpv-mobile-landscape-session');
+    if(mobileLandscapeRequested()||pending?.dataset.mobileLandscape==='1')overlay.classList.add('zpv-mobile-landscape-session');
     if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
@@ -1989,7 +1993,7 @@
     overlay.append(shell);
     if(!overlay.isConnected)document.body.append(overlay);
     if(overlay.dataset.playerStyle){document.body.classList.add('zpv-themed-open');syncCinemaFullscreen();}
-    if(overlay.classList.contains('zpv-mobile-landscape-session')){const hint=make('p','zpv-rotate-hint','Rotate your phone for the best viewing experience');hint.setAttribute('role','status');overlay.append(hint);if(!fullscreenButton.hasAttribute('data-cinema-fullscreen'))fullscreenButton.dataset.cinemaFullscreen='1';syncCinemaFullscreen();}
+    if(overlay.classList.contains('zpv-mobile-landscape-session')){if(!fullscreenButton.hasAttribute('data-cinema-fullscreen'))fullscreenButton.dataset.cinemaFullscreen='1';syncCinemaFullscreen();}
     if(CINEMA_LAYOUT_PREVIEW){
       document.body.classList.add('zpv-cinema-preview-open');
       const wake=make('button','zpv-btn zpv-cinema-wake','Show controls');

@@ -908,3 +908,20 @@ html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-prime-ranked .tv-
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-prime-ranked .tv-card[data-rank] .tv-card-info{left:27%}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-prime-ranked .tv-card[data-rank]:focus::before{color:white}
 html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-hero .tv-description{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Real TV transport, themed without changing control order, source commands or D-pad behavior. */
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay{--tv-player-accent:#e50914;--tv-player-surface:#141414}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .zpv-overlay{--tv-player-accent:#22bde8;--tv-player-surface:#101923}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-player-transport{background:linear-gradient(180deg,transparent,rgba(0,0,0,.92) 28%,#000) !important;border:0!important;box-shadow:none!important;border-radius:0!important;inset:auto 0 0 0!important;padding:18px 4vw 3vh!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-player-transport .zpv-btn{background:transparent!important;color:white!important;border:1px solid transparent!important;box-shadow:none!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-player-transport .tv-player-primary{background:white!important;color:#111!important;border-color:white!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-player-transport :is(button,input):focus,html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay #zpv-source-menu button:focus,html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .zpv-episode button:focus{outline:3px solid white!important;outline-offset:3px!important;background:#ffffff24!important;color:white!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-player-transport .tv-player-primary:focus{background:white!important;color:#111!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-timeline{background:linear-gradient(to right,var(--tv-player-accent) 0 var(--tv-fill,0%),#fff5 var(--tv-fill,0%) 100%)!important;accent-color:var(--tv-player-accent)}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-timeline::-webkit-slider-thumb{background:var(--tv-player-accent);border:1px solid white}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay :is(#zpv-source-menu,.zpv-picker,.zpv-episode,.zpv-binge,.zpv-unavailable){background:var(--tv-player-surface)!important;border-color:#ffffff35!important;color:white!important;box-shadow:none!important}
+html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-transport-status{color:#d2d7df!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .zpv-overlay .tv-player-transport{background:linear-gradient(180deg,transparent,#00050de8 30%,#00050d)!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .zpv-overlay .tv-player-transport .tv-player-primary{border-radius:999px!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .zpv-overlay .tv-transport-footer .zpv-btn{background:#ffffff12!important;border-color:#ffffff20!important}
+@media(max-height:600px){html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zpv-overlay .tv-player-transport{padding:8px 3vw 2vh!important}}

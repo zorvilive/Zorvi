@@ -43,7 +43,8 @@
   const tvPlayback = document.documentElement.classList.contains('zorvi-tv') ? window.zorviTvPlayback : null;
   const AUTO_PLAYBACK_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com';
   // Presentation-only preview; preserve the independent Fire TV layout.
-  const CINEMA_LAYOUT_PREVIEW=location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv');
+  const CINEMA_LAYOUT_PREVIEW=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv');
+  const NATIVE_ROUTING_PREVIEW=CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com';
   const WEBSITE_RELIABILITY=!tvPlayback&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let healthScores={};
   // This gate applies to the website and mobile web only. TV behavior is unchanged.
@@ -398,7 +399,7 @@
     screen.append(strip);
   }
   function scheduleIframeHelp(source, frame) {
-    if(AUTO_PLAYBACK_PREVIEW)return;
+    if(AUTO_PLAYBACK_PREVIEW||CINEMA_LAYOUT_PREVIEW)return;
     // Visible immediately, no 20-second wait; does not interrupt the iframe.
     showFinderControls(source, frame);
   }
@@ -827,10 +828,11 @@
   }
   function status(message) {
     if(!overlay)return;
-    if(AUTO_PLAYBACK_PREVIEW){
+    if(AUTO_PLAYBACK_PREVIEW||CINEMA_LAYOUT_PREVIEW){
       if(/reports playback started|Now playing configured media/i.test(message))message='Playing';
       else if(/Opening |Switching to|Trying |Retrying |Connecting to|Selecting a server|Loading configured media/i.test(message))message='Preparing playback…';
       else if(/CineSrc opened/i.test(message))message='Press Play to begin.';
+      else if(CINEMA_LAYOUT_PREVIEW&&/selected\. Use the player controls to start\.$/i.test(message))message='Ready when playback begins';
       else if(/Buffering…/i.test(message))message='Buffering…';
     }
     overlay.querySelector('.zpv-status').textContent=CINEMA_LAYOUT_PREVIEW?quietCinemaStatus(message):message;
@@ -1214,7 +1216,7 @@
   }
   // Staging-only routing for the first-party player. It never resolves third-party iframe media.
   async function findNativeRoute(requested,requestedSeason,requestedEpisode){
-    if(!CINEMA_LAYOUT_PREVIEW)return null;
+    if(!NATIVE_ROUTING_PREVIEW)return null;
     const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(requested||'');
     if(!match)return null;
     const type=match[1],id=match[2];
@@ -1229,7 +1231,7 @@
     }catch{return null;}finally{clearTimeout(timer);}
   }
   function showNativeCinema(path,opening){
-    if(!CINEMA_LAYOUT_PREVIEW||overlay!==opening||!path||currentSource||blockedProviders.has('zorvi-native')||(staffDefaultProvider&&staffDefaultProvider!=='zorvi-native'))return false;
+    if(!NATIVE_ROUTING_PREVIEW||overlay!==opening||!path||currentSource||blockedProviders.has('zorvi-native')||(staffDefaultProvider&&staffDefaultProvider!=='zorvi-native'))return false;
     const shell=opening.querySelector('.zpv-shell');
     if(!shell)return false;
     const layer=make('div','zpv-native-route');
@@ -1781,7 +1783,7 @@
     const opening = overlay;
     // Give direct episode links time to set their season and episode fields.
     const requestedKey=key();
-    const nativeLookup=CINEMA_LAYOUT_PREVIEW?findNativeRoute(mediaId,season,episode):Promise.resolve(null);
+    const nativeLookup=NATIVE_ROUTING_PREVIEW?findNativeRoute(mediaId,season,episode):Promise.resolve(null);
     void Promise.allSettled([checkPremiumSession(),refreshSourceBlocks(),nativeLookup]).then(results=>{
       if(overlay!==opening||key()!==requestedKey||currentSource)return;
       const path=results[2]?.status==='fulfilled'?results[2].value:null;

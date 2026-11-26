@@ -872,3 +872,6 @@ html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experi
 html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) #zorvi-announcement strong{color:var(--tv-muted)!important}
 html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) #zorvi-announcement .zann-close{background:var(--tv-control)!important;color:white!important}
 @media(prefers-reduced-motion:reduce){html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-backdrop,html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experience=prime]) .tv-card{transition:none!important}}
+
+html.zorvi-tv.z-tv-cinema-polish .tv-art-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10%;color:#fff;font:650 calc(1.25 * var(--u))/1.3 system-ui,sans-serif;overflow:hidden;overflow-wrap:anywhere;background:var(--tv-panel,#20182e)}
+html.zorvi-tv.z-tv-cinema-polish .tv-backdrop.tv-backdrop-poster{object-fit:contain;object-position:80% center}

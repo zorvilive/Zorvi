@@ -10,7 +10,7 @@ const pages=Object.freeze({
  'zorvi-viewing-profiles.html':'viewing-profiles','zorvi-web-live.html':'live',
  'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
-const version='20261126-flat-layouts-v4';
+const version='20261126-profile-refinement-v5';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;

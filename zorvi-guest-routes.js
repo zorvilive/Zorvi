@@ -163,12 +163,18 @@ module.exports = function installGuestPresence({ app, query, transaction, userFr
         [row.id,now,page,device,title,mediaType,mediaId,season,episode,playback]);
       }
       if(ui)await client.query(`UPDATE zorvi_guests SET last_ui=$2,ui_seen_at=$3 WHERE id=$1 AND converted_user_id IS NULL AND (ui_seen_at IS NULL OR ui_seen_at <= $3)`,[row.id,ui,now]);
-      if(ui)await client.query(`INSERT INTO zorvi_guest_ui_daily(guest_id,day,ui,device)
-        VALUES($1,(now() AT TIME ZONE 'America/Los_Angeles')::date,$2,$3) ON CONFLICT DO NOTHING`,[row.id,ui,device]);
-      await client.query(`INSERT INTO zorvi_guest_daily(guest_id,day)
-        VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [row.id]);
-      await client.query(`INSERT INTO zorvi_guest_pacific_daily(guest_id,day)
-        VALUES($1,(now() AT TIME ZONE 'America/Los_Angeles')::date) ON CONFLICT DO NOTHING`, [row.id]);
+      // Keep all three day records in the existing guest transaction.
+      await client.query(`WITH ui_day AS (
+        INSERT INTO zorvi_guest_ui_daily(guest_id,day,ui,device)
+        SELECT $1::text,(now() AT TIME ZONE 'America/Los_Angeles')::date,$2::text,$3::text
+        WHERE $2::text IS NOT NULL ON CONFLICT DO NOTHING
+      ), utc_day AS (
+        INSERT INTO zorvi_guest_daily(guest_id,day)
+        VALUES($1::text,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING
+      )
+      INSERT INTO zorvi_guest_pacific_daily(guest_id,day)
+        VALUES($1::text,(now() AT TIME ZONE 'America/Los_Angeles')::date) ON CONFLICT DO NOTHING`,
+        [row.id,ui,device]);
       return row;
     });
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge: COOKIE_AGE });

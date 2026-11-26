@@ -191,7 +191,7 @@
     const randomId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
       : (Date.now().toString(16).padStart(12,'0') + (++attemptsCounter).toString(16).padStart(4,'0'));
     activeAttempt = {id:randomId,provider:source.provider, since:performance.now(),
-      confirmed:false, failed:false, buffering:false};
+      confirmed:false, failed:false, buffering:false, lastPosition:null, pendingFailure:null, stopped:false, autoplayBlocked:false};
     telemetry('selected',source);
   }
   function verifiedStart(source, manuallyConfirmed=false) {
@@ -275,18 +275,45 @@
     });
     return scored.sort((a, b) => b.score - a.score).map(item => item.source);
   }
-  // Switch on a confirmed error, never on a timer or an iframe's load event.
-  function autoRecoverFailedSource(reason, viewerReported=false) {
+  // Staging: distinguish explicit failure, observed playback and unknown iframe state.
+  // Never infer that a cross-origin player failed solely from its silence.
+  const RECOVERY_START_GRACE_MS=8000,RECOVERY_PLAYING_GRACE_MS=20000,RECOVERY_STARTUP_MS=45000;
+  let recoveryErrorTimer=null;
+  function clearRecoveryError(){if(recoveryErrorTimer!==null)clearTimeout(recoveryErrorTimer);recoveryErrorTimer=null;if(activeAttempt)activeAttempt.pendingFailure=null;}
+  function currentAttemptMatches(attempt,source,media){return Boolean(overlay&&attempt&&activeAttempt===attempt&&!attempt.stopped&&!attempt.failed&&currentSource===source&&media?.isConnected&&overlay.querySelector('.zpv-screen video,.zpv-screen iframe')===media);}
+  function recoveryNetworkReady(){return document.visibilityState!=='hidden'&&navigator.onLine!==false;}
+  function queueRecoveryFailure(source,media,reason){
+    if(!AUTO_PLAYBACK_PREVIEW){autoRecoverFailedSource(reason);return;}
+    const attempt=activeAttempt;
+    if(!currentAttemptMatches(attempt,source,media)||source.demo||attempt.pendingFailure)return;
+    attempt.pendingFailure=reason;
+    const wait=attempt.confirmed?RECOVERY_PLAYING_GRACE_MS:RECOVERY_START_GRACE_MS;
+    function check(){
+      recoveryErrorTimer=null;
+      if(!currentAttemptMatches(attempt,source,media)||!attempt.pendingFailure)return;
+      if(!recoveryNetworkReady()){recoveryErrorTimer=setTimeout(check,5000);return;}
+      const failure=attempt.pendingFailure;
+      attempt.pendingFailure=null;
+      autoRecoverFailedSource(failure,false,true);
+    }
+    recoveryErrorTimer=setTimeout(check,wait);
+  }
+  function observeRecoveryProgress(source,media,position){
+    if(!AUTO_PLAYBACK_PREVIEW||!currentAttemptMatches(activeAttempt,source,media)||!Number.isFinite(position)||position<0)return;
+    const previous=activeAttempt.lastPosition;activeAttempt.lastPosition=position;
+    if(previous!==null&&position>previous+.15&&position-previous<15){clearRecoveryError();markSourceStarted(source);}
+  }
+  function autoRecoverFailedSource(reason, viewerReported=false, verifiedFailure=false) {
     if (!overlay || !currentSource) return;
     const failed = currentSource;
-    if(AUTO_PLAYBACK_PREVIEW && activeAttempt?.failed)return;
+    if(AUTO_PLAYBACK_PREVIEW && (activeAttempt?.failed||activeAttempt?.stopped||(!viewerReported&&!verifiedFailure)))return;
     rememberSource(failed, false);
     automaticRecoveryTried.add(failed.provider);
     recordPlaybackFailure(failed, viewerReported?'reported_failure':'provider_error');
     rememberGlobalOutcome(failed, false);
     const options = smartSourceOrder(configuredForCurrent().filter(item =>
       !item.demo && !premiumLocked(item) && !automaticRecoveryTried.has(item.provider)),AUTO_PLAYBACK_PREVIEW?DEFAULT_WEBSITE_PROVIDER:undefined);
-    if (!options.length || (AUTO_PLAYBACK_PREVIEW && activeAttempt?.confirmed)) {
+    if (!options.length || (AUTO_PLAYBACK_PREVIEW && activeAttempt?.confirmed&&!verifiedFailure&&!viewerReported)) {
       showSourceUnavailable();
       return;
     }
@@ -315,6 +342,7 @@
   }
   function startSourceFinder() {
     if (!overlay) return;
+    if(AUTO_PLAYBACK_PREVIEW&&currentSource){clearRecoveryError();autoRecoverFailedSource('Viewer requested another source.',true);return;}
     sourceFinderDismissed = false; // Explicit request from the toolbar reopens the helper.
     sourceFinderActive = true;
     sourceFinderTried = new Set(currentSource ? [currentSource.provider] : []);
@@ -413,6 +441,7 @@
   function markSourceStarted(source, manuallyConfirmed = false) {
     const alternate=overlay?.querySelector('.zpv-recovery-next');
     if(alternate)alternate.remove();
+    if(AUTO_PLAYBACK_PREVIEW&&currentSource===source&&activeAttempt&&!activeAttempt.stopped){clearRecoveryError();}
     verifiedStart(source, manuallyConfirmed);
     if (activeAttempt && activeAttempt.provider === source?.provider && !activeAttempt.savedSuccess) {
       activeAttempt.savedSuccess = true;
@@ -438,7 +467,33 @@
     status(`${reason} Trying ${next.name || next.provider}…`);
     play(next, true);
   }
+  function showSlowStartupHelp(source,media,attempt){
+    if(!currentAttemptMatches(attempt,source,media)||attempt.confirmed||overlay.querySelector('.zpv-slow-start'))return;
+    const panel=make('div','zpv-auto-help zpv-slow-start');panel.setAttribute('role','group');panel.setAttribute('aria-label','Playback assistance');
+    const label=make('span','','Still waiting for playback? You can keep waiting or try another source.');
+    const keep=button('Keep waiting',()=>{panel.remove();});
+    const next=button('Try another source',()=>{if(currentAttemptMatches(attempt,source,media)&&!attempt.confirmed){clearRecoveryError();autoRecoverFailedSource('Viewer requested another source.',true);}});
+    next.hidden=!configuredForCurrent().some(item=>!item.demo&&!premiumLocked(item)&&item.provider!==source.provider&&!automaticRecoveryTried.has(item.provider));
+    panel.append(label,keep,next);overlay.querySelector('.zpv-screen').append(panel);
+    if(tvPlayback)status('Still loading. Press Play or choose playback assistance.');
+  }
   function scheduleSourceCheck(source, media) {
+    if(AUTO_PLAYBACK_PREVIEW&&!source.demo){
+      cancelSourceTimer();const attempt=activeAttempt;
+      const check=()=>{
+        autoSourceTimer=null;
+        if(!currentAttemptMatches(attempt,source,media)||attempt.confirmed)return;
+        if(!recoveryNetworkReady()){autoSourceTimer=setTimeout(check,5000);return;}
+        // Native loading can be inspected. A paused or autoplay-blocked video is not a failure.
+        if(media.tagName==='VIDEO'&&!media.paused&&!attempt.autoplayBlocked&&media.readyState<2&&media.networkState===2){
+          queueRecoveryFailure(source,media,'Video startup stalled.');return;
+        }
+        // An iframe may be playing without emitting events, or waiting for a user gesture.
+        // Offer help without interrupting an unobservable player.
+        showSlowStartupHelp(source,media,attempt);
+      };
+      autoSourceTimer=setTimeout(check,RECOVERY_STARTUP_MS);return;
+    }
     if (!tvPlayback || !autoSourceActive || source.demo) return;
     cancelSourceTimer();
     // Cross-origin iframe providers are not required to send playback events.
@@ -915,6 +970,7 @@
     if (nextEpisodeCountdown) { clearInterval(nextEpisodeCountdown); nextEpisodeCountdown = null; }
   }
   function stopMedia() {
+    if(AUTO_PLAYBACK_PREVIEW&&activeAttempt){activeAttempt.stopped=true;clearRecoveryError();}
     themedTransportCleanup?.();themedTransportCleanup=null;
     hideUnconfirmedHelp();
     cancelSourceTimer();
@@ -1077,7 +1133,7 @@
       if (source.provider === 'stellar') initializeStellar(frame, source);
       overlay.dispatchEvent(new Event('zorvi:embed-opened', { bubbles: true }));
       const name = source.name || PROVIDERS.find(provider => provider.id === source.provider)?.name || source.provider;
-      frame.addEventListener('error', () => { if (currentSource === source&&frame.isConnected&&overlay?.querySelector('.zpv-screen iframe')===frame) autoRecoverFailedSource('Player reported an error.'); }, { once: true });
+      frame.addEventListener('error', () => { if (currentSource === source&&frame.isConnected&&overlay?.querySelector('.zpv-screen iframe')===frame) queueRecoveryFailure(source,frame,'Player reported an error.'); }, { once: true });
       frame.addEventListener('load', () => {
         if (currentSource === source && frame.isConnected &&
             frame.src === frameUrl) {
@@ -1116,6 +1172,7 @@
       } catch (_) {}
     }, { once: true });
     video.addEventListener('timeupdate', () => {
+      if(AUTO_PLAYBACK_PREVIEW){if(!currentAttemptMatches(activeAttempt,source,video))return;observeRecoveryProgress(source,video,video.currentTime);}
       if (Date.now() - lastProgressTime < 10000) return;
       lastProgressTime = Date.now();
       persistProgress(video, source);
@@ -1123,6 +1180,7 @@
     video.addEventListener('pause', () => persistProgress(video, source));
     video.addEventListener('ended', () => {
       if (!source.demo) try { localStorage.removeItem(progressKey(source)); } catch (_) {}
+      if(AUTO_PLAYBACK_PREVIEW){if(!currentAttemptMatches(activeAttempt,source,video))return;clearRecoveryError();cancelSourceTimer();}
       if (mediaId?.startsWith('tv-')) onEpisodeCompleted(source);
       else status('Playback ended.');
     });
@@ -1133,8 +1191,9 @@
       }
       status('Buffering… You can retry or switch to another configured source.');
     });
-    video.addEventListener('playing', () => { markSourceStarted(source); status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'); });
+    video.addEventListener('playing', () => { if(AUTO_PLAYBACK_PREVIEW&&!currentAttemptMatches(activeAttempt,source,video))return;markSourceStarted(source); status(source.demo ? 'Public-domain demo clip, NOT the selected movie or episode.' : 'Now playing configured media. Progress is stored on this browser only.'); });
     video.addEventListener('error', () => {
+      if(AUTO_PLAYBACK_PREVIEW){if(video.error?.code!==1)queueRecoveryFailure(source,video,'Video failed.');return;}
       if (autoSourceActive) nextSource('Video failed.');
       else autoRecoverFailedSource('Video failed.');
     });
@@ -1142,7 +1201,7 @@
     currentActiveVideo = video;
     installThemedTransport(video);
     if (!source.demo) installSkipIntro(video);
-    video.play().catch(() => { /* user can press play manually */ });
+    const startingAttempt=activeAttempt;video.play().catch(error => {if(AUTO_PLAYBACK_PREVIEW&&activeAttempt===startingAttempt&&error?.name==='NotAllowedError')startingAttempt.autoplayBlocked=true;});
     status(source.demo ? 'This is a CC0 demo video, NOT the selected title.' : 'Loading configured media source…');
     video.focus();
     scheduleSourceCheck(source, video);
@@ -1216,6 +1275,7 @@
             else storeUserPreferredProvider(source.provider);
           }
           if (currentSource && currentSource.provider !== source.provider) telemetry('switch', currentSource);
+          if(AUTO_PLAYBACK_PREVIEW)automaticRecoveryTried=new Set();
           play(source);
         });
         host.append(option);
@@ -1976,7 +2036,7 @@
     const nativeFrame=overlay?.querySelector('.zpv-native-route-frame');
     if(nativeFrame&&event.source===nativeFrame.contentWindow&&event.origin===location.origin&&event.data?.type==='zorvi:native-close'){close();return;}
     const iframe = overlay?.querySelector('.zpv-screen iframe');
-    if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented) return;
+    if (!iframe || event.source !== iframe.contentWindow || !currentSource?.documented||(AUTO_PLAYBACK_PREVIEW&&!currentAttemptMatches(activeAttempt,currentSource,iframe))) return;
     const expectedOrigin = new URL(currentSource.url).origin;
     if (event.origin !== expectedOrigin || !event.data || typeof event.data !== 'object') return;
     const data = event.data;
@@ -1993,6 +2053,7 @@
       markSourceStarted(currentSource);
       reportPlaybackState('playing');
     }
+    if(AUTO_PLAYBACK_PREVIEW&&['cinesrc:ended','vidcore:ended','ended'].includes(playbackEvent)){clearRecoveryError();cancelSourceTimer();}
     if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'vidcore:error', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
       reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :
@@ -2008,6 +2069,7 @@
       const duration = Number(timeline?.duration);
       if (Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0 &&
           duration <= 86400 && seconds >= 0 && seconds <= duration + 2) {
+        if(!/ended$/.test(eventType))observeRecoveryProgress(currentSource,iframe,seconds);
         overlay?.dispatchEvent(new CustomEvent('zorvi:provider-progress', { bubbles: true,
           detail: { position_seconds: Math.min(seconds,duration),duration_seconds: duration,
             source_id:currentSource.provider,completed:/ended$/.test(eventType) } }));
@@ -2017,24 +2079,24 @@
       if (stellarEvent === 'play') status('Stellar reports playback started.');
       if (stellarEvent === 'ended') onEpisodeCompleted(currentSource);
       // Only act on an explicit error, not a loading timeout or iframe load.
-      if (stellarEvent === 'error') autoRecoverFailedSource('Stellar reported an error.');
+      if (stellarEvent === 'error') queueRecoveryFailure(currentSource,iframe,'Stellar reported an error.');
     }
     if (currentSource.provider === 'cinesrc') {
       if (event.data.type === 'cinesrc:play') status('CineSrc reports playback started.');
       if (event.data.type === 'cinesrc:error') {
-        autoRecoverFailedSource('CineSrc reported an error.');
+        queueRecoveryFailure(currentSource,iframe,'CineSrc reported an error.');
       }
       if (event.data.type === 'cinesrc:ended') onEpisodeCompleted(currentSource);
     }
     if (currentSource.provider === 'vidcore') {
       if (event.data.type === 'vidcore:play') status('VidCore reports playback started.');
       if (event.data.type === 'vidcore:ended') onEpisodeCompleted(currentSource);
-      if(AUTO_PLAYBACK_PREVIEW&&event.data.type==='vidcore:error')autoRecoverFailedSource('Playback error.');
+      if(AUTO_PLAYBACK_PREVIEW&&event.data.type==='vidcore:error')queueRecoveryFailure(currentSource,iframe,'Playback error.');
     }
     if (currentSource.provider === 'vixsrc' && event.data.type === 'PLAYER_EVENT') {
       if (event.data.data?.event === 'play') status('VixSrc reports playback started.');
       if (event.data.data?.event === 'error') {
-        autoRecoverFailedSource('Provider reported an error.');
+        queueRecoveryFailure(currentSource,iframe,'Provider reported an error.');
       }
       if (event.data.data?.event === 'ended') onEpisodeCompleted(currentSource);
     }

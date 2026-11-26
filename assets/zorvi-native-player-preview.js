@@ -6,6 +6,8 @@
   const input = new URL(location.href);
   const nativeOnly=input.pathname.replace(/\/$/,'')==='/player/native'||/^\/embed\/(?:movie|tv)\//.test(input.pathname);
   if(nativeOnly)document.documentElement.classList.add('zorvi-native-cinema');
+  const embedded=nativeOnly&&input.searchParams.get('embedded')==='1'&&window.parent!==window;
+  if(embedded)document.documentElement.classList.add('zorvi-native-embedded');
   const routeMovie = /^\/embed\/movie\/([1-9]\d{0,9})\/?$/.exec(input.pathname);
   const routeTV = /^\/embed\/tv\/([1-9]\d{0,9})\/([1-9]\d{0,2})\/([1-9]\d{0,2})\/?$/.exec(input.pathname);
   const demo = input.searchParams.get('demo') === '1' && !routeMovie && !routeTV;
@@ -334,7 +336,7 @@
   }
   function episodeUrl(nextSeason,nextEpisode){
     if(!Number.isInteger(nextSeason)||!Number.isInteger(nextEpisode)||nextSeason<1||nextEpisode<1||nextSeason>999||nextEpisode>999)return null;
-    return (nativeOnly?'/player/native':'/player/preview')+'?type=tv&id='+encodeURIComponent(id)+'&season='+nextSeason+'&episode='+nextEpisode;
+    return (nativeOnly?'/player/native':'/player/preview')+'?type=tv&id='+encodeURIComponent(id)+'&season='+nextSeason+'&episode='+nextEpisode+(embedded?'&embedded=1':'');
   }
   function changeEpisode(s,e){const target=episodeUrl(s,e);if(target)location.assign(target)}
   function episodeStep(dir){
@@ -437,6 +439,7 @@
     });
     video.addEventListener('click',()=>{if(!video.hidden)video.paused?video.play().catch(()=>{}):video.pause()});
     document.addEventListener('keydown',event=>{
+      if(embedded&&event.key==='Escape'&&!document.fullscreenElement){event.preventDefault();window.parent.postMessage({type:'zorvi:native-close'},location.origin);return;}
       if(!selected?.native||video.hidden||event.target?.closest?.('input,select,button,a'))return;
       if(event.key===' '){event.preventDefault();video.paused?video.play().catch(()=>{}):video.pause()}
       if(event.key==='ArrowRight'){event.preventDefault();video.currentTime=Math.min(video.duration||video.currentTime+10,video.currentTime+10)}
@@ -485,7 +488,7 @@
       $('title').textContent=demo?'Zorvi Native · Player Demo':metadata?String(metadata.title||metadata.name||'Zorvi Native'):'Zorvi Native';
       $('screenHeadline').textContent=demo?'The test clip is unavailable':'No native stream available';
       $('screenHint').textContent=demo?'Please try again later.':'No approved direct stream is configured for this exact title or episode.';
-      $('tryDemo').hidden=demo;
+      $('tryDemo').hidden=demo||embedded;
       setStatus('');return;
     }
     let stored='';

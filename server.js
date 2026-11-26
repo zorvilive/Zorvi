@@ -964,7 +964,10 @@ if (!process.env.DATABASE_URL) {
   app.get(['/support', '/donate'], (req, res) => res.sendFile(page('zorvi-support.html')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));
   // Fire TV startup routes: serve the dedicated remote-friendly interface.
-  app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema'], (req, res) => res.sendFile(page('zorvi-tv.html')));
+  app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema', '/cinema/', '/assets/zorvi-tv.html'], (req, res) => {
+    res.set('Cache-Control','private, no-store, max-age=0');
+    return res.sendFile(page('zorvi-tv.html'),{cacheControl:false,lastModified:false});
+  });
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));

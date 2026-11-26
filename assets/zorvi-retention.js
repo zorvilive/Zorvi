@@ -131,7 +131,7 @@
   let requestNotices = [];
   let notifyPreferences = {email_weekly:false,email_available:false};
   let version = 0;
-  const maintenancePreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const maintenancePreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let pendingFollow = false;
   let unavailable = 0;
   const currentId = () => /^tv-(\d+)$/.exec(typeof currentDetail === 'string' ? currentDetail : '')?.[1];

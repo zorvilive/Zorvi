@@ -141,6 +141,8 @@ let currentEpisode = 1;
   let searchStatus = '';
   let searchRequest;
   let liveSearchTimer;
+  let completedSearchQuery='',completedSearchAt=0;
+  const qualityPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
   const liveSearchEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let progressRevision = 0;
   let catalogLoading = true;
@@ -162,6 +164,11 @@ let currentEpisode = 1;
     return node;
   }
 
+  // Older Fire OS WebViews may have AbortController without AbortSignal.timeout.
+  function deadlineSignal(ms){
+    if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+    const controller=new AbortController();setTimeout(()=>controller.abort(),ms);return controller.signal;
+  }
   function api(path, signal) {
     return fetch(path, { cache: 'no-store', credentials: 'same-origin', signal }).then(response => {
       if (!response.ok) {
@@ -524,7 +531,7 @@ let currentEpisode = 1;
   async function refreshViewingList(){
     if(!separateProfile||profileListBusy)return;
     try{
-      const data=await api('/api/watchlist',AbortSignal.timeout(8000));
+      const data=await api('/api/watchlist',deadlineSignal(8000));
       if(profileListBusy)return;
       const art=(url,kind)=>typeof url==='string'&&/^https:\/\/image\.tmdb\.org\/t\/p\/[\w]+\/[\w.-]+$/.test(url)?url.slice(url.lastIndexOf('/')):'';
       myList=(data.results||[]).map(row=>{const id=/^(movie|tv)-([1-9]\d{0,9})$/.exec(row.id||'');return id?{type:id[1],id:Number(id[2]),name:row.title,poster:art(row.image),backdrop:art(row.backdrop),year:row.year,synopsis:row.description}:null}).filter(validEntry).slice(0,60);
@@ -537,7 +544,7 @@ let currentEpisode = 1;
     if(separateProfile){
       const item=selected,key=titleKey(item),exists=inMyList(item);profileListBusy=true;listToggle.disabled=true;
       try{
-        const response=await fetch('/api/watchlist'+(exists?'/'+encodeURIComponent(key):''),{method:exists?'DELETE':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},...(exists?{}:{body:JSON.stringify({id:key})}),signal:AbortSignal.timeout(10000)});
+        const response=await fetch('/api/watchlist'+(exists?'/'+encodeURIComponent(key):''),{method:exists?'DELETE':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},...(exists?{}:{body:JSON.stringify({id:key})}),signal:deadlineSignal(10000)});
         if(!response.ok)throw Error('Could not update watchlist');
         if(exists)myList=myList.filter(other=>titleKey(other)!==key);else myList=[item,...myList].slice(0,60);
         try{localStorage.setItem(myListKey,JSON.stringify(myList))}catch{}
@@ -672,6 +679,12 @@ let currentEpisode = 1;
     searchToggle.setAttribute('aria-expanded', String(searching));
     if (searching) {
       searchStatus ||= t('searchHint', 'Enter a title to search.');
+      if(qualityPreview&&liveSearchEnabled){
+        const query=searchInput.value.trim();
+        const fresh=query===completedSearchQuery&&Date.now()-completedSearchAt<60000;
+        if(!fresh){searchResults=localTitleMatches(query);searchStatus=query.length>=2?t('searching','Searching…'):query?t('noMatches','No matching movies or series.'):t('searchHint','Enter a title to search.');}
+        if(query.length>=2&&!fresh)liveSearchTimer=setTimeout(()=>void runLiveSearch(query),450);
+      }
     } else if (next === 'mylist') showTitle(myList[0] || selected);
     else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
     else showTitle((languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
@@ -696,7 +709,7 @@ let currentEpisode = 1;
     const request=++suggestionRequest;
     if(!ordered.length){viewingSuggestions=[];suggestionSignature=signature;if(view==='home')renderView(true);return;}
     const seeds=ordered.slice(0,6);
-    const results=await Promise.allSettled(seeds.map(row=>api('/api/media/'+row.media_type+'/'+row.media_id,AbortSignal.timeout(9000))));
+    const results=await Promise.allSettled(seeds.map(row=>api('/api/media/'+row.media_type+'/'+row.media_id,deadlineSignal(9000))));
     if(request!==suggestionRequest)return;
     const candidates=new Map();
     results.forEach((result,index)=>{
@@ -726,7 +739,7 @@ let currentEpisode = 1;
     const revision = recentChanged;
     try {
       await pendingAccountSave;
-      const session = await api('/api/auth/me', AbortSignal.timeout(8000));
+      const session = await api('/api/auth/me', deadlineSignal(8000));
       if (request !== syncRequest || document.querySelector('.zpv-overlay')) return;
       const user = session.user?.id || null;
       const signIn = document.querySelector('.tv-sync-link:not([data-viewing-profile-switch])');
@@ -736,7 +749,7 @@ let currentEpisode = 1;
         restoreRecent();
       }
       if (!user) return;
-      const progress = await api('/api/progress', AbortSignal.timeout(8000));
+      const progress = await api('/api/progress', deadlineSignal(8000));
       if (request !== syncRequest || syncUser !== user || revision !== recentChanged || document.querySelector('.zpv-overlay')) return;
       void refreshProfileSuggestions(progress.results||[]);
       const seen = new Set();
@@ -854,9 +867,9 @@ let currentEpisode = 1;
     // The core TV catalogue is already visible. Optional editorial API calls
     // run independently, so one unavailable collection never hides other rows.
     const [collections, released, anime] = await Promise.allSettled([
-      api('/api/collections', AbortSignal.timeout(12000)),
-      api('/api/just-released', AbortSignal.timeout(12000)),
-      api('/api/anime', AbortSignal.timeout(12000))
+      api('/api/collections', deadlineSignal(12000)),
+      api('/api/just-released', deadlineSignal(12000)),
+      api('/api/anime', deadlineSignal(12000))
     ]);
     if (revision !== catalogRevision) return;
     const normalized = (rows, hint) => preferContentTitles((Array.isArray(rows) ? rows : [])
@@ -984,6 +997,7 @@ let currentEpisode = 1;
     clearTimeout(liveSearchTimer);searchRequest?.abort();
     if(view!=='search'||!query)return;
     const request=new AbortController();searchRequest=request;
+    let timedOut=false;const deadline=setTimeout(()=>{timedOut=true;request.abort();},15000);
     if(manual&&!searchResults.length){searchStatus=t('searching','Searching…');renderView(true);}
     try{
       const params=new URLSearchParams({q:query});
@@ -996,10 +1010,12 @@ let currentEpisode = 1;
       searchResults=[...unique.values()];
       if(languageSortPreview)searchResults.sort((a,b)=>Number(matchesContentLanguage(b))-Number(matchesContentLanguage(a)));
       searchStatus=t('noMatches','No matching movies or series.');
+      completedSearchQuery=query;completedSearchAt=Date.now();
     }catch{
-      if(request.signal.aborted||request!==searchRequest||view!=='search'||searchInput.value.trim()!==query)return;
+      if((request.signal.aborted&&!timedOut)||request!==searchRequest||view!=='search'||searchInput.value.trim()!==query)return;
+      completedSearchQuery='';completedSearchAt=0;
       searchResults=localTitleMatches(query);searchStatus=t('searchFailed','Search is unavailable right now. Try again.');
-    }
+    }finally{clearTimeout(deadline);}
     if(overlay)return;
     renderView(true);
     // Live updates never take focus from the on-screen keyboard. Manual Search retains existing focus behavior.
@@ -1008,6 +1024,7 @@ let currentEpisode = 1;
   if(liveSearchEnabled){
     searchInput.addEventListener('input',()=>{
       clearTimeout(liveSearchTimer);searchRequest?.abort();
+      completedSearchQuery='';completedSearchAt=0;
       const query=searchInput.value.trim();
       searchResults=localTitleMatches(query);
       searchStatus=query.length>=2?t('searching','Searching…'):query?t('noMatches','No matching movies or series.'):t('searchHint','Enter a title to search.');
@@ -1320,7 +1337,7 @@ let currentEpisode = 1;
         (entry.type === 'movie' || (positive(position.season) && positive(position.episode)))) {
       lastAccountSave = Date.now();
       pendingAccountSave = fetch('/api/progress', {
-        method:'PUT', credentials:'same-origin', keepalive:true, signal:AbortSignal.timeout(8000), headers:{'Content-Type':'application/json'},
+        method:'PUT', credentials:'same-origin', keepalive:true, signal:deadlineSignal(8000), headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ media_type:entry.type, media_id:entry.id, season_number:position.season,
           episode_number:position.episode, title:entry.name, episode_title:entry.episodeName || '',
           poster_path:entry.poster || '', position_seconds:position.time, duration_seconds:position.duration })

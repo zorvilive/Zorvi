@@ -723,6 +723,13 @@
   .zpv-overlay.zpv-cinema-layout .zpv-cinema-wake {display:none}
   .zpv-overlay.zpv-cinema-layout.zpv-cinema-idle:not(.zpv-mobile-viewport) > .zpv-cinema-wake {display:inline-flex;position:fixed;z-index:12;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:8px 12px;align-items:center;background:#100e19;color:#d4c9e2;border:1px solid #ffffff26;border-radius:8px;font-size:12px;box-shadow:none}
   @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout :is(.zpv-header,.zpv-controls,.zpv-episode){transition:none!important}}
+
+  /* Only show a loader while the host screen is empty; never cover provider controls. */
+  .zpv-overlay.zpv-cinema-layout .zpv-screen:empty::after{content:'';display:block;width:30px;height:30px;box-sizing:border-box;border:2px solid #ffffff24;border-top-color:#d5b6ff;border-radius:50%;animation:zpv-quiet-spin .85s linear infinite;pointer-events:none}
+  @keyframes zpv-quiet-spin{to{transform:rotate(360deg)}}
+  .zpv-overlay.zpv-cinema-layout .zpv-state:has(.zpv-status:empty){visibility:hidden}
+  .zpv-overlay.zpv-cinema-layout .zpv-state .zpv-dot{display:none}
+  @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout .zpv-screen:empty::after{animation:none}}
   `;
   const style = make('style');
   style.textContent = css;
@@ -805,6 +812,12 @@
     }
     return tvPlayback?.rank ? result.sort((a, b) => tvPlayback.rank(a) - tvPlayback.rank(b)) : result;
   }
+  // Presentation only: suppress routine provider-selection narration in cinema preview.
+  function quietCinemaStatus(message) {
+    const text=String(message||'').trim();
+    if(/^(Preparing playback…|Selecting a server…|Playing|Ready when playback begins|Press Play to begin\.)$/i.test(text))return '';
+    return text;
+  }
   function status(message) {
     if(!overlay)return;
     if(AUTO_PLAYBACK_PREVIEW){
@@ -813,7 +826,7 @@
       else if(/CineSrc opened/i.test(message))message='Press Play to begin.';
       else if(/Buffering…/i.test(message))message='Buffering…';
     }
-    overlay.querySelector('.zpv-status').textContent=message;
+    overlay.querySelector('.zpv-status').textContent=CINEMA_LAYOUT_PREVIEW?quietCinemaStatus(message):message;
     // Recovery dialogs are handled by the idle observer; status polling must not reset inactivity.
   }
   // Iframes cannot be inspected for a provider's on-screen errors because of
@@ -1633,7 +1646,8 @@
     const screen = make('div', 'zpv-screen');
     const toolbar = make('div', 'zpv-controls');
     const state = make('div', 'zpv-state');
-    state.append(make('i', 'zpv-dot'), make('span', 'zpv-status', AUTO_PLAYBACK_PREVIEW?'Preparing playback…':'Selecting a server…'));
+    state.append(make('i', 'zpv-dot'), make('span', 'zpv-status', CINEMA_LAYOUT_PREVIEW?'':AUTO_PLAYBACK_PREVIEW?'Preparing playback…':'Selecting a server…'));
+    if(CINEMA_LAYOUT_PREVIEW)state.setAttribute('role','status');
     const actions = make('div', 'zpv-right zpv-actions');
     const sourceAnchor = make('div', 'zpv-menu-anchor');
     const sourceButton = button(AUTO_PLAYBACK_PREVIEW?'Playback options':'⇄ Change Source', () => toggleSourceMenu());

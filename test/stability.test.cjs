@@ -55,3 +55,27 @@ test('startup/exception telemetry sends bounded, categorical reports only',()=>{
  assert.equal(sent.length,6);assert.equal(sent[0][1].duration_ms,1200);assert.equal(sent[0][1].recovered,true);
  assert.ok(sent.every(([url,payload])=>url==='/api/client-health'&&!JSON.stringify(payload).includes('private text')));
 });
+
+test('member heartbeat timestamp query works against PostgreSQL', {skip:!process.env.TEST_DATABASE_URL},async()=>{
+ const {Client}=require('pg');
+ const client=new Client({connectionString:process.env.TEST_DATABASE_URL});
+ await client.connect();
+ try{
+  await client.query(`CREATE TEMP TABLE zorvi_user_activity(
+    user_id bigint PRIMARY KEY,last_seen_at bigint,last_page text,last_device_label text,
+    last_media_title text,last_media_type text,last_media_id bigint,last_season_number integer,
+    last_episode_number integer,last_playback_state text,last_ui text,ui_seen_at bigint)`);
+  const source=read('zorvi-admin-routes.js');
+  const start=source.indexOf("app.post('/api/activity/ping'");
+  const match=source.slice(start).match(/await query\(`(INSERT INTO zorvi_user_activity[\s\S]*?)`,/);
+  assert.ok(start>=0&&match);
+  const args=[1,1000,'home','Desktop',null,null,null,null,null,null,'prime',1000];
+  await client.query(match[1],args);
+  await client.query(match[1],[1,2000,'home','Desktop',null,null,null,null,null,null,null,null]);
+  const row=(await client.query('SELECT last_seen_at,last_ui,ui_seen_at FROM zorvi_user_activity')).rows[0];
+  assert.equal(row.last_seen_at,'2000');assert.equal(row.last_ui,'prime');assert.equal(row.ui_seen_at,'1000');
+  await client.query(match[1],[1,3000,'home','Desktop',null,null,null,null,null,null,'netflix',3000]);
+  const changed=(await client.query('SELECT last_ui,ui_seen_at FROM zorvi_user_activity')).rows[0];
+  assert.equal(changed.last_ui,'netflix');assert.equal(changed.ui_seen_at,'3000');
+ }finally{await client.end();}
+});

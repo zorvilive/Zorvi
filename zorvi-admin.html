@@ -122,6 +122,24 @@
 <article class="stat-card"><div class="stat-top"><span>TOTAL MEMBERS</span><span class="stat-symbol purple">♙</span></div><div class="stat-number" id="registeredUsers">—</div><p><span id="registeredBreakdown">—</span> registered · <span id="guestBreakdown">—</span> guests</p><p><span id="newRegistrations">—</span> new accounts in 7 days</p><span class="stat-line purple-line"></span></article>
 <article class="stat-card"><div class="stat-top"><span>TIME ON WATCH PAGES</span><span class="stat-symbol cyan">◷</span></div><div class="stat-number" id="watchTime">—</div><p>Visible movie and episode pages</p><span class="stat-line cyan-line"></span></article>
 <article class="stat-card"><div class="stat-top"><span>ACTIVE TODAY</span><span class="stat-symbol gold">✦</span></div><div class="stat-number" id="activeToday">—</div><p>Registered and guest visitors · Los Angeles time</p><span class="stat-line gold-line"></span></article></div>
+<section class="panel" id="interfaceUsage" aria-label="Interface usage" style="margin-top:16px">
+<style>
+#interfaceUsage .ui-usage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+#interfaceUsage .ui-usage-card{min-width:0;border:1px solid var(--border);border-radius:13px;padding:15px;background:#ffffff05}
+#interfaceUsage .ui-usage-label{font-size:13px;font-weight:700;color:#e4dcef}
+#interfaceUsage .ui-usage-total{display:block;font:750 31px/1.3 Outfit,system-ui,sans-serif;margin:8px 0}
+#interfaceUsage .ui-usage-track{height:6px;border-radius:9px;background:#ffffff12;overflow:hidden;margin:10px 0}
+#interfaceUsage .ui-usage-track i{display:block;height:100%;width:0;background:var(--ui-accent);border-radius:9px;transition:width .25s ease}
+#interfaceUsage .ui-usage-meta,#interfaceUsage .ui-usage-note{font-size:12px;line-height:1.6;color:var(--muted2,#aba3bf)}
+#interfaceUsage .ui-usage-note{margin:12px 0 0}
+@media(max-width:650px){#interfaceUsage .ui-usage-grid{grid-template-columns:1fr}}
+</style>
+<div class="panel-heading"><div><div class="small-kicker">APPEARANCE ANALYTICS</div><h2>Interface usage</h2><p>Unique accounts and guest identities · most recently reported appearance</p></div></div>
+<div class="ui-usage-grid">
+<article class="ui-usage-card" data-ui-usage="zorvi" style="--ui-accent:#ad8bff"><span class="ui-usage-label">Original Zorvi</span><strong class="ui-usage-total" data-ui-total>—</strong><div class="ui-usage-track" aria-hidden="true"><i></i></div><div class="ui-usage-meta" data-ui-meta>Waiting for data</div><div class="ui-usage-meta" data-ui-active></div></article>
+<article class="ui-usage-card" data-ui-usage="netflix" style="--ui-accent:#e50914"><span class="ui-usage-label">Netflix</span><strong class="ui-usage-total" data-ui-total>—</strong><div class="ui-usage-track" aria-hidden="true"><i></i></div><div class="ui-usage-meta" data-ui-meta>Waiting for data</div><div class="ui-usage-meta" data-ui-active></div></article>
+<article class="ui-usage-card" data-ui-usage="prime" style="--ui-accent:#00a8e1"><span class="ui-usage-label">Prime Video</span><strong class="ui-usage-total" data-ui-total>—</strong><div class="ui-usage-track" aria-hidden="true"><i></i></div><div class="ui-usage-meta" data-ui-meta>Waiting for data</div><div class="ui-usage-meta" data-ui-active></div></article>
+</div><p class="ui-usage-note" id="interfaceUsageNote" role="status">Appearance counts start when the updated tracker is loaded.</p></section>
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active accounts and guests across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active accounts and guests</span><span class="muted">New account counts below each day</span></div></section>
 <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
 <section class="panel top-content" id="systemHealthPanel" hidden aria-label="System health">
@@ -380,6 +398,18 @@
   function clearError(){ $('error').textContent=''; $('error').hidden=true; }
   function renderOverview(data){
     const c=data.counts||{};
+    const appearances=Array.isArray(data.appearances)?data.appearances:null;
+    const known=appearances?appearances.filter(row=>['zorvi','netflix','prime'].includes(row.ui)).reduce((sum,row)=>sum+Number(row.total||0),0):0;
+    const unknown=appearances?Number(appearances.find(row=>row.ui==='unknown')?.total||0):0;
+    for(const card of document.querySelectorAll('[data-ui-usage]')){
+      const row=appearances?.find(item=>item.ui===card.dataset.uiUsage);
+      const total=Number(row?.total||0),share=known?Math.round(total/known*100):0;
+      card.querySelector('[data-ui-total]').textContent=appearances?integer(total):'—';
+      card.querySelector('.ui-usage-track i').style.width=(appearances?share:0)+'%';
+      card.querySelector('[data-ui-meta]').textContent=appearances?integer(row?.members||0)+' registered · '+integer(row?.guests||0)+' guests':'Statistics unavailable';
+      card.querySelector('[data-ui-active]').textContent=appearances?integer(row?.active_now||0)+' active in the last 5 min · '+share+'% of reported':'';
+    }
+    $('interfaceUsageNote').textContent=appearances?integer(known)+' identities reported · '+integer(unknown)+' not yet reported. Each identity is counted once under its latest reported design. Older accounts appear as they return.':'Interface data is temporarily unavailable.';
     $('activeNow').textContent=integer(c.active_users);
     $('registeredUsers').textContent=integer(c.total_members);
     $('registeredBreakdown').textContent=integer(c.registered_users);

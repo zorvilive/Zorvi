@@ -145,6 +145,7 @@ let currentEpisode = 1;
   let resumeStatus = 'Loading…';
   let selected = null;
   let view = 'home';
+  let searchReturnView='home', settingsOpener=null;
   let searchResults = [];
   let searchStatus = '';
   let searchRequest;
@@ -714,6 +715,7 @@ let currentEpisode = 1;
   function setView(next) {
     clearTimeout(liveSearchTimer);
     searchRequest?.abort();
+    if(tvCinemaPolish&&next==='search'&&view!=='search')searchReturnView=view;
     view = next;
     const searching = next === 'search';
     document.body.classList.toggle('tv-searching', searching);
@@ -728,13 +730,13 @@ let currentEpisode = 1;
         if(!fresh){searchResults=localTitleMatches(query);searchStatus=query.length>=2?t('searching','Searching…'):query?t('noMatches','No matching movies or series.'):t('searchHint','Enter a title to search.');}
         if(query.length>=2&&!fresh)liveSearchTimer=setTimeout(()=>void runLiveSearch(query),450);
       }
-    } else if (next === 'mylist') showTitle(myList[0] || selected);
-    else if (next !== 'home') showTitle(catalog[next]?.[0] || selected);
+    } else if (next === 'mylist') showTitle(myList[0] || (tvCinemaPolish?null:selected));
+    else if (next !== 'home') showTitle(catalog[next]?.[0] || (tvCinemaPolish?null:selected));
     else showTitle((languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
       catalog.regional[0] || catalog.trending[0] || catalog.movies[0] || catalog.series[0]);
     renderView();
     window.scrollTo(0, 0);
-    if (searching) keyboard.firstElementChild.focus();
+    if (searching) (keyboard.firstElementChild||searchInput)?.focus();
   }
 
   let viewingSuggestions=[],suggestionSignature='',suggestionRequest=0;
@@ -830,6 +832,7 @@ let currentEpisode = 1;
     }
   }
   function openLanguageSettings(initial = false) {
+    if(tvCinemaPolish){settingsOpener=document.activeElement;const cancel=document.getElementById('tvSettingsCancel');if(cancel)cancel.hidden=initial||!preferences;}
     let chosen = preferences?.language || 'en';
     if (initial && languageSortPreview) {
       try {
@@ -895,6 +898,7 @@ let currentEpisode = 1;
     const look=document.getElementById('tvExperienceSelect'),trigger=document.getElementById('tvAppearanceButton');
     if(look&&trigger){
       trigger.hidden=false;look.parentElement.hidden=false;
+      const cancel=element('button','tv-list-toggle','Cancel');cancel.type='button';cancel.id='tvSettingsCancel';cancel.hidden=true;cancel.addEventListener('click',()=>closeView());localeForm.querySelector('.tv-locale-actions')?.append(cancel);
       trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
       window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}if(view==='home')renderView(true);}});
     }
@@ -1147,7 +1151,7 @@ let currentEpisode = 1;
       // Back cancels Language & Region (unsaved). On first run a choice is required, so keep it open.
       if (preferences) {
         modal.hidden = true;
-        $('tvProfileButton').focus({ preventScroll: true });
+        const opener=tvCinemaPolish&&settingsOpener?.isConnected&&settingsOpener.getClientRects().length&&!settingsOpener.closest('[hidden],[inert]')?settingsOpener:$('tvProfileButton');opener?.focus({preventScroll:true});settingsOpener=null;
       } else if (!modal.contains(document.activeElement)) {
         languageSelect.focus({ preventScroll: true });
       }
@@ -1191,8 +1195,8 @@ let currentEpisode = 1;
       return true;
     }
     if (!searchForm.hidden) {
-      setView('home');
-      searchToggle.focus();
+      const previous=tvCinemaPolish?searchReturnView:'home';setView(previous);
+      (tvCinemaPolish?document.querySelector('[data-tv-view][aria-current=page]')||searchToggle:searchToggle)?.focus({preventScroll:true});
       return true;
     }
     if (view !== 'home') {
@@ -2000,7 +2004,7 @@ let currentEpisode = 1;
 
   document.addEventListener('keydown', event => {
     if (window.ZorviTVPairing?.isLocked()) return;
-    const key = tvCinemaPolish && event.key?.length === 1 ? event.key : ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    const key = tvCinemaPolish && event.key?.length === 1 && event.target.matches?.('input,textarea,[contenteditable=true]') ? event.key : ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
@@ -2022,6 +2026,7 @@ let currentEpisode = 1;
       const fields = [...modal.querySelectorAll('select,button')]
         .filter(el => el.getClientRects().length && !el.disabled && !el.closest('[hidden],[inert]'));
       const index = fields.indexOf(document.activeElement);
+      if(tvCinemaPolish&&key==='Enter'&&document.activeElement.matches('select')){event.preventDefault();const next=fields[index+1]||fields.find(node=>node.type==='submit');next?.focus({preventScroll:true});next?.scrollIntoView({block:'nearest',inline:'nearest'});return;}
       if (key === 'ArrowUp' || key === 'ArrowDown') {
         event.preventDefault();
         const next = fields[index<0?0:Math.max(0,Math.min(fields.length-1,index+(key==='ArrowDown'?1:-1)))];

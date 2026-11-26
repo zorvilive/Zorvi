@@ -337,9 +337,11 @@ let currentEpisode = 1;
         if (extra && selected === item) renderFacts(item, extra);
       }), 300);
       const backdrop = image(item.backdrop || known?.backdrop, 'w1280');
+      if(tvCinemaPolish){background.dataset.posterFallback=image(item.poster||known?.poster,'w500');background.classList.remove('tv-backdrop-poster');}
       background.classList.remove('tv-loaded');
       background.hidden = !backdrop;
       if (backdrop) background.src = backdrop;
+      else if(tvCinemaPolish&&background.dataset.posterFallback){background.hidden=false;background.classList.add('tv-backdrop-poster');background.src=background.dataset.posterFallback;delete background.dataset.posterFallback;}
       else background.removeAttribute('src');
       const poster = image(item.poster, 'w500');
       if (poster) $('heroPoster').src = poster;
@@ -352,7 +354,11 @@ let currentEpisode = 1;
     syncHeroActions();
   }
   background.addEventListener('load', () => background.classList.add('tv-loaded'));
-  background.addEventListener('error', () => { background.hidden = true; });
+  background.addEventListener('error', () => {
+    const alternate=tvCinemaPolish&&background.dataset.posterFallback;
+    if(alternate&&background.src!==alternate){delete background.dataset.posterFallback;background.classList.add('tv-backdrop-poster');background.src=alternate;return;}
+    background.hidden=true;
+  });
 
   function openTitle(item) {
     showTitle(item);
@@ -391,17 +397,25 @@ let currentEpisode = 1;
     const episode = item.type === 'tv' && item.resume && item.season ? `S${item.season} · E${item.episode}` : '';
     button.setAttribute('aria-label', `${item.resume ? t('resume', 'Resume') : t('play', 'Play')} ${item.name}${episode ? ', ' + t('season', 'Season') + ' ' + item.season + ' · ' + t('episodes', 'Episodes') + ' ' + item.episode : ''}`);
     const artwork = element('span', 'tv-card-art');
-    const backdrop = image(item.backdrop || byTitle.get(titleKey(item))?.backdrop, 'w780');
-    const source = backdrop || image(item.poster, 'w342');
+    const known=byTitle.get(titleKey(item));
+    const backdrop = image(item.backdrop || known?.backdrop, 'w780');
+    const poster = image(item.poster || known?.poster, 'w342');
+    const source = backdrop || poster;
     if (source && !backdrop) artwork.classList.add('tv-card-art--poster');
     if (source) {
       const thumbnail = element('img');
       thumbnail.src = source;
       thumbnail.alt = '';
       thumbnail.loading = 'lazy';
-      thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
+      if(tvCinemaPolish){
+        let triedPoster=!backdrop;
+        thumbnail.addEventListener('error',()=>{
+          if(!triedPoster&&poster&&thumbnail.src!==poster){triedPoster=true;artwork.classList.add('tv-card-art--poster');thumbnail.src=poster;return;}
+          thumbnail.remove();artwork.append(element('span','tv-art-placeholder',item.name));
+        });
+      }else thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
       artwork.append(thumbnail);
-    }
+    }else if(tvCinemaPolish)artwork.append(element('span','tv-art-placeholder',item.name));
     const info = element('span', 'tv-card-info');
     const sub = element('span', 'tv-card-sub');
     if (episode) {

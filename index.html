@@ -1055,7 +1055,7 @@ const close=make('button','zstyle-close','×');close.type='button';close.setAttr
 const options=make('div','zstyle-options');const controls=[];
 function mini(id){return window.ZorviSiteExperience?.createInterfacePreview(id)||make('span','zorvi-interface-preview','Preview unavailable');}
 function sync(){label.textContent=chosen?'Style: '+presets.find(p=>p.id===chosen).name:'Choose your style';for(const b of controls){const active=b.dataset.style===chosen;b.setAttribute('aria-pressed',String(active));b.querySelector('.zstyle-choice-status').textContent=active?'Selected':'Choose this interface';}keep.textContent=chosen?'Keep my current interface':'Continue with Original Zorvi';}
-function expand(open,focus=false){panel.hidden=!open;root.classList.toggle('zs-interface-chooser-open',open);if(open)void window.ZorviSiteExperience?.loadInterfacePreviews();toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(['netflix','prime'].includes(chosen)&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
+function expand(open,focus=false){panel.hidden=!open;root.classList.toggle('zs-interface-chooser-open',open);if(open)void window.ZorviSiteExperience?.loadInterfacePreviews();toggle.setAttribute('aria-expanded',String(open));if(focus){const target=open?controls[0]:['netflix','prime'].includes(chosen)?menuSummary:originalMenu?.querySelector('summary');const fallback=document.querySelector('#zorvi-mobile-dock button, .zorvi-mobile-dock button')||document.getElementById('openAccount');(target?.getClientRects().length?target:fallback)?.focus({preventScroll:true});}}
 function choose(id){if(!valid(id))return;chosen=id;root.dataset.zstyle=id;try{localStorage.setItem(key,id);}catch{}markIntro();hideAnnouncement();window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false,true);}
 for(const p of [presets[2],presets[0],presets[1]]){const button=make('button','zstyle-option');button.type='button';button.dataset.style=p.id;const copy=make('span','zstyle-option-copy');copy.append(make('strong','',p.name),make('small','',p.desc),make('span','zstyle-choice-status','Choose this interface'));button.append(mini(p.id),copy);button.addEventListener('click',()=>choose(p.id));controls.push(button);options.append(button);}
 const instructions=make('div','zstyle-onboarding-note');const noteCopy=make('div');noteCopy.append(make('strong','','Change your mind anytime'),make('p','','Go to Profile → Settings → Appearance, or use Change interface in the site menu. Your account, saved titles and viewing progress stay the same.'));instructions.append(noteCopy);
@@ -1072,6 +1072,9 @@ function showAnnouncement(){announcement.hidden=false;root.classList.add('zs-int
 explore.addEventListener('click',()=>{markIntro();hideAnnouncement();expand(true,true);section.scrollIntoView({block:'nearest'});});
 dismiss.addEventListener('click',()=>{markIntro();hideAnnouncement();});
 const header=document.querySelector('.topbar .header-actions');
+const originalMenu=document.getElementById('navMore');
+const originalLinks=originalMenu?.querySelector('.nav-more-links');
+if(originalLinks){const entry=make('button','topnav-item','Change interface');entry.type='button';entry.addEventListener('click',()=>{originalMenu.open=false;expand(true,true);section.scrollIntoView({block:'nearest'});});originalLinks.append(entry);}
 let menuSummary=null;
 if(header){
   const menu=make('details','zs-clean-menu'),summary=make('summary','');menuSummary=summary;summary.setAttribute('aria-label','Open site menu');summary.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
@@ -1103,7 +1106,7 @@ toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventLis
 panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});
 window.addEventListener('storage',event=>{if(event.key===key||event.key===null){chosen=valid(event.newValue)?event.newValue:'zorvi';root.dataset.zstyle=chosen;window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false);}});
 window.addEventListener('zorvi:site-style-changed',event=>{const value=event.detail?.style;if(valid(value)&&chosen!==value){chosen=value;sync();expand(false);}});
-sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const showChooser=previewMode==='interfaces'||(!chosen&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
+sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const requestedChooser=new URLSearchParams(location.search).get('interface')==='choose';const showChooser=previewMode==='interfaces'||requestedChooser||(!chosen&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(requestedChooser){const url=new URL(location.href);url.searchParams.delete('interface');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
 })();
 </script>
 </body>

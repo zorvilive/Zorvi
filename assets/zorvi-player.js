@@ -1469,6 +1469,7 @@
   function close() {
     if (!overlay) return;
     cinemaIdle?.dispose();cinemaIdle=null;
+    if(overlay.dataset.playerStyle)releaseCinemaFullscreen();
     document.body.classList.remove('zpv-cinema-preview-open');
     mobileFullscreen?.dispose();mobileFullscreen=null;
     sourcePolicyTicket++;
@@ -1635,7 +1636,7 @@
     const play=button('Play',()=>{const s=snapshot();if(!s.ready||!s.pausedKnown)return;if(embedded)send(s.paused?'play':'pause');else if(s.paused)media.play().catch(()=>status('Press Play to resume.'));else media.pause();});play.classList.add('zpv-themed-play');
     const forward=button('10 ↷',()=>seek(snapshot().time+10));forward.setAttribute('aria-label','Forward 10 seconds');
     const mute=button('Mute',()=>{const s=snapshot();if(!s.ready||!s.mutedKnown)return;if(embedded)send('setMuted',[!s.muted]);else media.muted=!s.muted;});
-    const format=n=>{n=Math.max(0,Math.floor(Number(n)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
+    const format=n=>{n=Math.max(0,Math.floor(Number(n)||0));const h=Math.floor(n/3600),m=Math.floor(n/60)%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(n%60).padStart(2,'0');};
     function sync(){
       const s=snapshot(),ready=s.ready&&Number.isFinite(s.duration)&&s.duration>0,current=Math.max(0,Number(s.time)||0);
       timeline.disabled=rewind.disabled=forward.disabled=!ready;
@@ -1665,7 +1666,7 @@
       sync();
     }
     timeline.addEventListener('input',()=>seek(Number(timeline.value)));
-    row.append(rewind,play,forward,mute,clock);bar.append(timeline,row);toolbar.prepend(bar);
+    row.append(play,rewind,forward,mute,clock);bar.append(timeline,row);toolbar.prepend(bar);
     const events=['loadedmetadata','durationchange','timeupdate','play','pause','ended','volumechange','emptied'];
     if(embedded){window.addEventListener('message',onMessage);media.addEventListener('load',queryState);queryState();}
     else events.forEach(name=>media.addEventListener(name,sync));
@@ -1717,6 +1718,45 @@
   }
 
   let availabilityOpenTicket=0;
+  // Fullscreen must be requested in the initiating click, before awaiting availability.
+  // Fullscreen the document, not the video, so Zorvi's controls stay accessible.
+  let cinemaFullscreenSession=null,cinemaOpening=false;
+  function themedCinemaRequested(){
+    const root=document.documentElement,look=root.dataset.zsiteStyle||root.dataset.zstyle;
+    return location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!root.classList.contains('zorvi-tv')&&['netflix','prime'].includes(look);
+  }
+  const cinemaFullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+  function releaseCinemaFullscreen(session=cinemaFullscreenSession){
+    if(!session)return;
+    session.cancelled=true;
+    if(cinemaFullscreenSession===session)cinemaFullscreenSession=null;
+    if(session.owned&&cinemaFullscreenElement()===document.documentElement){
+      try{const result=(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);result?.catch?.(()=>{});}catch{}
+    }
+  }
+  function requestCinemaFullscreen(){
+    if(cinemaFullscreenElement()||cinemaFullscreenSession)return;
+    const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;
+    if(typeof request!=='function')return;
+    const session={owned:false,cancelled:false};cinemaFullscreenSession=session;
+    function settle(){session.owned=cinemaFullscreenElement()===root;if(session.cancelled){if(session.owned)releaseCinemaFullscreen(session);return;}if(!session.owned&&cinemaFullscreenSession===session)cinemaFullscreenSession=null;}
+    try{const result=request.call(root);if(result&&typeof result.then==='function')result.then(settle,settle);else{settle();if(!session.owned){cinemaFullscreenSession=session;setTimeout(settle,450);}}}catch{settle();}
+  }
+  function syncCinemaFullscreen(){
+    const active=Boolean(cinemaFullscreenElement());
+    if(cinemaFullscreenSession?.owned&&!active)cinemaFullscreenSession=null;
+    const control=overlay?.querySelector('[data-cinema-fullscreen]');
+    if(control){control.setAttribute('aria-pressed',String(active));control.setAttribute('aria-label',active?'Exit fullscreen':'Fullscreen');control.title=active?'Exit fullscreen':'Fullscreen';}
+  }
+  document.addEventListener('fullscreenchange',syncCinemaFullscreen);
+  document.addEventListener('webkitfullscreenchange',syncCinemaFullscreen);
+  async function openFromWatch(event){
+    if(!themedCinemaRequested()){void open();return;}
+    if(overlay||cinemaOpening||!getCurrentId())return;
+    cinemaOpening=true;
+    if(event.isTrusted||navigator.userActivation?.isActive)requestCinemaFullscreen();
+    try{await open();}finally{cinemaOpening=false;if(!overlay)releaseCinemaFullscreen();}
+  }
   async function open() {
     if (overlay) return;
     const requested=getCurrentId();
@@ -1816,14 +1856,16 @@
     if(AUTO_PLAYBACK_PREVIEW&&!tvPlayback)actions.append(button('Playback help',()=>{sourceAnchor.hidden=!sourceAnchor.hidden;if(!sourceAnchor.hidden)sourceButton.focus();else toggleSourceMenu(false)}));
     const retryButton=button('↻ Retry',retryCurrentSource);retryButton.id='zpv-retry';
     const fullscreenButton=button('▣ Fullscreen',()=>{
+      if(overlay?.dataset.playerStyle){if(cinemaFullscreenElement()){try{const result=(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);result?.catch?.(()=>{});}catch{}}else requestCinemaFullscreen();return;}
       if(mobileFullscreen){mobileFullscreen.toggle();return;}
       screen.requestFullscreen?.().catch(()=>status('Use the fullscreen control inside the player.'));
     });
+    if(overlay.dataset.playerStyle){fullscreenButton.dataset.cinemaFullscreen='1';fullscreenButton.textContent='⛶';fullscreenButton.setAttribute('aria-label','Fullscreen');fullscreenButton.title='Fullscreen';}
     actions.append(findSourceButton,retryButton,fullscreenButton);
     if(!overlay.dataset.playerStyle)actions.append(button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
     toolbar.append(state, actions);
     frame.append(screen, toolbar);
-    if(mobileFullscreenPreview&&matchMedia('(pointer:coarse), (max-width:760px)').matches){
+    if(!overlay.dataset.playerStyle&&mobileFullscreenPreview&&matchMedia('(pointer:coarse), (max-width:760px)').matches){
       const exit=button('×',()=>mobileFullscreen?.leave());
       exit.setAttribute('aria-label','Exit fullscreen');exit.title='Exit fullscreen';
       exit.classList.add('zpv-fullscreen-exit');exit.hidden=true;
@@ -1861,6 +1903,7 @@
     }else shell.append(header, heading, theater);
     overlay.append(shell);
     document.body.append(overlay);
+    if(overlay.dataset.playerStyle)syncCinemaFullscreen();
     if(CINEMA_LAYOUT_PREVIEW){
       document.body.classList.add('zpv-cinema-preview-open');
       const wake=make('button','zpv-btn zpv-cinema-wake','Show controls');
@@ -1977,7 +2020,7 @@
     const card = event.target.closest?.('.poster-card');
     if (card?.dataset?.id) lastCardId = card.dataset.id;
     if (!event.target.closest?.('#detailWatch')) return;
-    event.preventDefault(); event.stopImmediatePropagation(); open();
+    event.preventDefault(); event.stopImmediatePropagation(); void openFromWatch(event);
   }, true);
   document.addEventListener('keydown', event => {
     if (!overlay) return;

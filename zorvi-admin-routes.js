@@ -420,13 +420,18 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         last_page=COALESCE(EXCLUDED.last_page,zorvi_user_device_presence.last_page),
         last_seen_at=GREATEST(zorvi_user_device_presence.last_seen_at,EXCLUDED.last_seen_at)`,
       [req.user.id,device.key,device.label,page,now]);
-    if(ui)await query(`INSERT INTO zorvi_member_ui_daily(user_id,day,ui,device)
-      VALUES($1,(now() AT TIME ZONE 'America/Los_Angeles')::date,$2,$3) ON CONFLICT DO NOTHING`,[req.user.id,ui,device.key]);
-    // Retain UTC legacy rows for compatibility, but track authoritative Pacific days separately.
-    await query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
-      VALUES($1, (now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
-    await query(`INSERT INTO zorvi_user_activity_pacific_daily(user_id,day)
-      VALUES($1, (now() AT TIME ZONE 'America/Los_Angeles')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
+    // Batch independent daily presence records into one database round trip.
+    await query(`WITH ui_day AS (
+      INSERT INTO zorvi_member_ui_daily(user_id,day,ui,device)
+      SELECT $1::bigint,(now() AT TIME ZONE 'America/Los_Angeles')::date,$2::text,$3::text
+      WHERE $2::text IS NOT NULL ON CONFLICT DO NOTHING
+    ), utc_day AS (
+      INSERT INTO zorvi_user_activity_daily(user_id,day)
+      VALUES($1::bigint,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING
+    )
+    INSERT INTO zorvi_user_activity_pacific_daily(user_id,day)
+      VALUES($1::bigint,(now() AT TIME ZONE 'America/Los_Angeles')::date) ON CONFLICT DO NOTHING`,
+      [req.user.id,ui,device.key]);
     res.status(204).end();
   }));
 

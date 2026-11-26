@@ -3,6 +3,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   if (!$('zwltApp')) return;
+  const liveRetryPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
   const quick = [
     ['US','🇺🇸','United States'],['GB','🇬🇧','United Kingdom'],['CA','🇨🇦','Canada'],['AU','🇦🇺','Australia'],
     ['IN','🇮🇳','India'],['FR','🇫🇷','France'],['DE','🇩🇪','Germany'],['MX','🇲🇽','Mexico']
@@ -169,6 +170,7 @@
     const label=Array.isArray(row.providers)?row.providers[0]:'Live TV';
     copy.append(el('span','zwlt-cell-meta',[row.browseCategory||row.category,label,row.country==='INT'?'Region not confirmed':''].filter(Boolean).join(' · ')));
     copy.append(el('span','zwlt-channel-summary',describeChannel(row)));
+    if(liveRetryPreview&&Number(row.sourceCount)===0)copy.append(el('span','zwlt-cell-meta','Channel listing · No playback source currently available'));
     if(row.is247)copy.append(el('span','zwlt-247-badge','24/7 STREAM'));
     open.append(copy);open.addEventListener('click',()=>void selectChannel(row));
     const fav=el('button','zwlt-favorite',isFavorite(row)?'★':'☆');fav.type='button';
@@ -326,6 +328,7 @@
     $('zwltChannelInfo').textContent=[row.browseCategory||row.category,row.country==='INT'?'Region unconfirmed':state.name,...(row.providers||[])].join(' · ');
     $('zwltChannelDescription').textContent=describeChannel(row);
     detailGuide(row);const choose=$('zwltSource');choose.replaceChildren(opt('','Checking sources…'));
+    if(liveRetryPreview){choose.disabled=true;$('zwltRetry').disabled=true;}
     $('zwltExternal').hidden=true;status('Loading available streaming sources…');
     $('zwltViewer').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
     const job=state.streamJob,country=state.country;
@@ -340,10 +343,11 @@
       const provider=safeHref(data.providerUrl);
       if(provider){const a=$('zwltExternal');a.href=provider;a.hidden=false;}
       if(sources.length)void playSource(0);
-      else status(provider?'No approved in-page stream. Open the provider to watch independently.':'No approved playback source for this channel yet.');
-    }catch(error){if(state.streamJob===job)status(error.message||'Could not load the channel.');}
+      else {if(liveRetryPreview)choose.add(opt('','No playback source'));status(liveRetryPreview&&data.stale?'Channel directory is temporarily unavailable. Try again shortly.':provider?'No approved in-page stream. Open the provider to watch independently.':'No approved playback source for this channel yet.');}
+    }catch(error){if(state.streamJob===job){if(liveRetryPreview)choose.replaceChildren(opt('','Could not check sources'));status(error.message||'Could not load the channel.');}}
+    finally{if(liveRetryPreview&&state.channel?.id===row.id&&state.country===country)$('zwltRetry').disabled=false;}
   }
-  function closePlayer() {resetPlayer();state.channel=null;state.sources=[];$('zwltViewer').hidden=true;}
+  function closePlayer() {resetPlayer();state.channel=null;state.sources=[];if(liveRetryPreview)$('zwltRetry').disabled=false;$('zwltViewer').hidden=true;}
   async function chooseCountry(code,name) {
     if(!state.member || !/^(?:ALL|[A-Z]{2})$/.test(code))return;
     state.country=code;state.name=name||code;state.page=1;state.query='';state.category='';state.filter='all';
@@ -439,7 +443,7 @@
   $('zwltMore').addEventListener('click',()=>{if(state.hasMore){state.page++;void loadChannels(true);}});
   $('zwltClosePlayer').addEventListener('click',closePlayer);
   $('zwltSource').addEventListener('change',()=>{const value=Number($('zwltSource').value);if(Number.isInteger(value))void playSource(value);});
-  $('zwltRetry').addEventListener('click',()=>{if(state.sources.length)void playSource(state.sourceIndex);});
+  $('zwltRetry').addEventListener('click',()=>{if(liveRetryPreview&&state.channel&&!state.channel.football){void selectChannel(state.channel);return;}if(state.sources.length)void playSource(state.sourceIndex);});
   const video=$('zwltVideo');video.addEventListener('error',()=>{
     if(!state.channel || !state.sources.length)return;
     const next=state.sourceIndex+1;

@@ -243,8 +243,9 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
   // A user can only mark their own request notices as seen. An admin cannot
   // target somebody else's inbox through this endpoint.
   route('get','/api/notifications/requests',async(req,res)=>{
-    const notifications=await getRequestNotices(req.user.id);
-    res.json({notifications,unread_count:notifications.filter(item=>item.unread).length});
+    const includeEpisodes=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'&&req.query.episodes==='1';
+    const [notifications,episodes]=await Promise.all([getRequestNotices(req.user.id),includeEpisodes?getNotices(req.user.id):Promise.resolve(null)]);
+    res.set('Cache-Control','private, no-store').json({notifications,unread_count:notifications.filter(item=>item.unread).length,...(includeEpisodes?{episode_notifications:episodes}:{})});
   });
 
   route('post','/api/notifications/request-read',async(req,res)=>{
@@ -318,17 +319,25 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
       }
     }finally{sweeping=false;}
   }
+  // Persist the cursor across deploys. Every cycle walks all follower accounts,
+  // with a bounded batch and concurrency rather than a permanent first-500 cap.
   let sweepingReleases=false;
   async function scheduledSweep(){
     if(sweepingReleases)return;
     sweepingReleases=true;
     try{
-      const {rows}=await query('SELECT DISTINCT user_id FROM zorvi_follows ORDER BY user_id LIMIT 500');
-      for(let i=0;i<rows.length;i+=4){
-        await Promise.all(rows.slice(i,i+4).map(row=>syncUserReleases(row.user_id).catch(error=>{
-          console.warn('Zorvi release refresh failed:',error.message);
+      const now=Date.now();
+      const state=(await query('SELECT cursor_id,next_at FROM zorvi_release_sweep_state WHERE singleton=TRUE')).rows[0];
+      if(!state||Number(state.next_at)>now)return;
+      const {rows}=await query('SELECT DISTINCT user_id FROM zorvi_follows WHERE user_id>$1 ORDER BY user_id LIMIT 50',[state.cursor_id]);
+      for(let i=0;i<rows.length;i+=2){
+        await Promise.all(rows.slice(i,i+2).map(row=>syncUserReleases(row.user_id).catch(()=>{
+          console.error(JSON.stringify({level:'error',event:'episode_refresh_failed'}));
         })));
       }
+      const completed=rows.length<50;
+      await query('UPDATE zorvi_release_sweep_state SET cursor_id=$1,next_at=$2 WHERE singleton=TRUE',
+        [completed?0:rows[rows.length-1].user_id,Date.now()+(completed?6*60*60000:60000)]);
       await sendWeeklyDigests();
     }finally{sweepingReleases=false;}
   }
@@ -438,10 +447,12 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
 
     await query('CREATE TABLE IF NOT EXISTS zorvi_shared_lists (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, items JSONB NOT NULL, created_at BIGINT NOT NULL)');
     await query('CREATE TABLE IF NOT EXISTS zorvi_saved_lists (user_id BIGINT REFERENCES users(id) ON DELETE CASCADE, list_id TEXT REFERENCES zorvi_shared_lists(id) ON DELETE CASCADE, PRIMARY KEY(user_id,list_id))');
+    await query('CREATE TABLE IF NOT EXISTS zorvi_release_sweep_state (singleton BOOLEAN PRIMARY KEY CHECK(singleton),cursor_id BIGINT NOT NULL DEFAULT 0,next_at BIGINT NOT NULL DEFAULT 0)');
+    await query('INSERT INTO zorvi_release_sweep_state(singleton) VALUES(TRUE) ON CONFLICT DO NOTHING');
     // This timer supplements, but does not replace, a proper always-on scheduler.
     const startSweep=setTimeout(()=>scheduledSweep().catch(error=>console.warn('Zorvi release sweep:',error.message)),90000);
     startSweep.unref?.();
-    const recurring=setInterval(()=>scheduledSweep().catch(error=>console.warn('Zorvi release sweep:',error.message)),6*60*60*1000);
+    const recurring=setInterval(()=>scheduledSweep().catch(()=>console.error(JSON.stringify({level:'error',event:'episode_sweep_failed'}))),60000);
     recurring.unref?.();
   };
 };

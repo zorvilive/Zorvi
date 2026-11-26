@@ -232,6 +232,126 @@ html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detai
 html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media,html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{height:calc(clamp(92px,30vh,150px) + 55px)}
 }
 </style>
+<script id="zorvi-style-preview-bootstrap">
+(()=>{if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;const root=document.documentElement;root.classList.add('zstyle-preview');try{const value=localStorage.getItem('zorvi:browse-style:v1');if(['zorvi','netflix','prime'].includes(value))root.dataset.zstyle=value;}catch{};})();
+</script>
+<style id="zorvi-style-preview-css">
+/* Browser-only staged presentation. Existing artwork, data, and event handlers are reused. */
+html.zstyle-preview .zstyle-switcher{position:relative;z-index:3;margin:0 0 15px;font:500 14px/1.5 'DM Sans',system-ui,sans-serif;color:#f8f5ff}
+html.zstyle-preview .zstyle-switcher [hidden]{display:none!important}
+html.zstyle-preview .zstyle-switcher button{font:inherit;cursor:pointer}
+html.zstyle-preview .zstyle-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+html.zstyle-preview .zstyle-toggle{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:7px 13px;border:1px solid #ffffff30;border-radius:9px;background:#16121ec9;color:#f6f4fa}
+html.zstyle-preview .zstyle-toggle strong{font-size:13px}
+html.zstyle-preview .zstyle-panel{background:#13111b;border:1px solid #ffffff24;border-radius:18px;padding:clamp(15px,2.6vw,30px);margin-top:9px;box-shadow:0 18px 50px #0004}
+html.zstyle-preview .zstyle-heading{display:flex;align-items:start;justify-content:space-between;gap:16px;margin-bottom:18px}
+html.zstyle-preview .zstyle-heading h2{font:700 clamp(21px,3vw,31px)/1.15 Outfit,system-ui;margin:0 0 6px;letter-spacing:-.025em;color:#fff}
+html.zstyle-preview .zstyle-heading p{font-size:13px;color:#c1bacb;margin:0;max-width:60ch}
+html.zstyle-preview .zstyle-close{min-width:44px;min-height:44px;background:transparent;border:1px solid #ffffff24;border-radius:9px;color:#fff;font-size:23px}
+html.zstyle-preview .zstyle-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+html.zstyle-preview .zstyle-option{display:flex;flex-direction:column;min-width:0;text-align:left;padding:0;overflow:hidden;border:1px solid #ffffff24;border-radius:12px;background:#1b1924;color:#fff;transition:border-color .16s,background .16s}
+html.zstyle-preview .zstyle-option:is(:hover,:focus-visible){border-color:#d3b6ff;background:#272133}
+html.zstyle-preview .zstyle-option[aria-pressed=true]{border-color:#d0b0ff;box-shadow:0 0 0 1px #d0b0ff}
+html.zstyle-preview .zstyle-option-copy{display:block;padding:12px 14px 15px}
+html.zstyle-preview .zstyle-option-copy strong{display:block;font:700 16px/1.4 Outfit,system-ui;margin-bottom:4px}
+html.zstyle-preview .zstyle-option-copy small{display:block;font-size:12px;line-height:1.4;color:#c8c1d2}
+html.zstyle-preview .zstyle-mini{display:block;aspect-ratio:16/9;position:relative;overflow:hidden;background:var(--mini-bg);border-bottom:1px solid #ffffff15;padding:8px;box-sizing:border-box}
+html.zstyle-preview .zstyle-mini[data-look=netflix]{--mini-bg:#141414;--mini-accent:#e5484d;--mini-art:#873737;--mini-radius:2px}
+html.zstyle-preview .zstyle-mini[data-look=prime]{--mini-bg:#071721;--mini-accent:#40bdf3;--mini-art:#19617e;--mini-radius:7px}
+html.zstyle-preview .zstyle-mini[data-look=zorvi]{--mini-bg:#160d28;--mini-accent:#c29aff;--mini-art:#69428c;--mini-radius:8px}
+html.zstyle-preview .zstyle-mini-nav{height:8%;display:flex;align-items:center;gap:5%;margin:0 0 6px}
+html.zstyle-preview .zstyle-mini-nav i{display:block;width:13%;height:3px;background:#ffffff53;border-radius:3px}
+html.zstyle-preview .zstyle-mini-nav i:first-child{width:18%;height:5px;background:var(--mini-accent)}
+html.zstyle-preview .zstyle-mini-hero{height:52%;position:relative;overflow:hidden;border-radius:var(--mini-radius);background:linear-gradient(90deg,var(--mini-bg),transparent 85%),radial-gradient(ellipse at 72% 32%,var(--mini-art),var(--mini-bg) 75%)}
+html.zstyle-preview .zstyle-mini[data-look=prime] .zstyle-mini-hero{background:linear-gradient(90deg,var(--mini-bg) 0 42%,transparent 70%),linear-gradient(135deg,#204e67,var(--mini-art),#0a2638)}
+html.zstyle-preview .zstyle-mini[data-look=zorvi] .zstyle-mini-hero{background:radial-gradient(ellipse at 80% 25%,#ae70d8,transparent 50%),linear-gradient(100deg,#1d1031,#57327b)}
+html.zstyle-preview .zstyle-mini-hero i{display:block;position:absolute;left:8%;width:38%;height:7%;top:32%;border-radius:4px;background:#ffffffde}
+html.zstyle-preview .zstyle-mini-hero i:nth-child(2){top:48%;width:29%;height:4%;opacity:.45}
+html.zstyle-preview .zstyle-mini-hero i:nth-child(3){top:67%;width:21%;height:14%;background:var(--mini-accent)}
+html.zstyle-preview .zstyle-mini-rows{height:24%;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:9px}
+html.zstyle-preview .zstyle-mini[data-look=prime] .zstyle-mini-rows{grid-template-columns:repeat(3,1fr)}
+html.zstyle-preview .zstyle-mini[data-look=prime] .zstyle-mini-rows i:nth-child(n+4){display:none}
+html.zstyle-preview .zstyle-mini[data-look=zorvi] .zstyle-mini-rows{grid-template-columns:repeat(4,1fr)}
+html.zstyle-preview .zstyle-mini[data-look=zorvi] .zstyle-mini-rows i:last-child{display:none}
+html.zstyle-preview .zstyle-mini-rows i{border-radius:var(--mini-radius);background:linear-gradient(140deg,var(--mini-art),#ffffff12);border:1px solid #ffffff15}
+html.zstyle-preview .zstyle-mini-rows i:nth-child(even){filter:hue-rotate(35deg)}
+html.zstyle-preview .zstyle-foot{font-size:12px;color:#b9b0c3;margin:12px 0 0}
+html.zstyle-preview .zstyle-switcher button:focus-visible{outline:2px solid #e5d4ff;outline-offset:3px}
+/* Alternative presets share the original Zorvi identity and avoid styling player overlays. */
+html.zstyle-preview[data-zstyle=netflix]{--zs-bg:#141414;--zs-panel:#202020;--zs-ink:#f5f5f5;--zs-muted:#b5b5b5;--zs-accent:#e5484d;--zs-line:#ffffff20;--zs-radius:4px}
+html.zstyle-preview[data-zstyle=prime]{--zs-bg:#081521;--zs-panel:#152638;--zs-ink:#f4f8fc;--zs-muted:#b0c3d2;--zs-accent:#58c5f5;--zs-line:#aecce725;--zs-radius:10px}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page{background:var(--zs-bg)!important;color:var(--zs-ink);font-family:'DM Sans',system-ui,sans-serif}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page > :is(.galaxy-atmosphere,.zambient-atmosphere){display:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page > .topbar{background:var(--zs-bg)!important;box-shadow:none;border-radius:0}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .topbar :is(.topnav,.header-actions){background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .topbar .topnav-item{color:var(--zs-muted);border-radius:var(--zs-radius);font-weight:600}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .topbar .topnav-item.is-active{color:#fff;background:var(--zs-panel)!important;border-color:transparent!important;box-shadow:inset 0 -2px var(--zs-accent)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .topbar .nav-more-links{background:var(--zs-panel)!important;border-color:var(--zs-line)!important;box-shadow:0 12px 36px #0008}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection:not([hidden]){background:var(--zs-bg)!important;border:0!important;box-shadow:none!important;isolation:isolate}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection :is(.hero-galaxy,.hero-counter),html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection::before,html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection::after{display:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection .hero-title{font-family:Outfit,system-ui,sans-serif!important;letter-spacing:-.035em!important;font-weight:800!important;color:var(--zs-ink)!important;text-transform:none;text-shadow:0 3px 20px #0008}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection .hero-title em{color:inherit!important;background:none!important;-webkit-text-fill-color:currentColor!important;font:inherit}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection .hero-eyebrow{color:var(--zs-accent)!important;letter-spacing:.1em}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection .hero-tagline{color:var(--zs-muted)}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection .hero-actions .btn{background:var(--zs-panel)!important;color:#fff!important;border:1px solid var(--zs-line)!important;border-radius:var(--zs-radius)!important;box-shadow:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage > #heroSection #detailWatch{background:#f7f7f8!important;color:#111!important;border-color:transparent!important;font-weight:800}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage :is(.rail-title,.catalog-heading h1,.section-intro h2,.zorvi-continue-heading h2){color:var(--zs-ink)!important;font-family:Outfit,system-ui,sans-serif!important;letter-spacing:-.015em!important;text-transform:none}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage :is(.rail-description,.catalog-heading p,.section-intro .kicker,.view-tools-note){color:var(--zs-muted)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage .section-intro h2 em{color:inherit!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage :is(.quick-genres button,.filter-bar,.rail-arrow,.view-tools-link){background:var(--zs-panel)!important;color:var(--zs-ink)!important;border-color:var(--zs-line)!important;box-shadow:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage :is(.rail-track,.catalog-grid) .poster-card{background:var(--zs-panel)!important;border:1px solid var(--zs-line)!important;border-radius:var(--zs-radius)!important;box-shadow:none!important;color:var(--zs-ink)}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage :is(.rail-track,.catalog-grid) .poster-card:hover{border-color:var(--zs-accent)!important;box-shadow:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage .poster-caption{color:var(--zs-ink)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage .poster-sub{color:var(--zs-muted)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage .poster-badge{background:#15171de0!important;color:#f7f7f7!important;border-radius:var(--zs-radius)!important;border:0}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage .poster-rating{color:var(--zs-muted)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .main-stage .rail-title{font-size:clamp(18px,2vw,25px)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) :is(.zorvi-mobile-dock,.zorvi-mobile-more,.mobile-categories){background:var(--zs-bg)!important;border-color:var(--zs-line)!important;box-shadow:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .mobile-categories [aria-current=page]{color:var(--zs-accent)!important;box-shadow:inset 0 -2px var(--zs-accent)!important}
+html.zstyle-preview[data-zstyle=netflix] .main-stage > #heroSection{border-radius:0!important}
+html.zstyle-preview[data-zstyle=netflix] .main-stage > #heroSection #heroPosterButton{display:none!important}
+html.zstyle-preview[data-zstyle=netflix] .main-stage > #heroSection .hero-shade{background:linear-gradient(90deg,#141414f5 0%,#141414a8 35%,transparent 78%),linear-gradient(0deg,#141414 0%,transparent 48%)!important}
+html.zstyle-preview[data-zstyle=netflix][data-zorvi-layout=cinematic] #rails .rail-track{gap:8px!important}
+html.zstyle-preview[data-zstyle=netflix][data-zorvi-layout=cinematic] #rails .poster-card.is-landscape{width:clamp(170px,17vw,255px)!important;flex:0 0 clamp(170px,17vw,255px)!important}
+html.zstyle-preview[data-zstyle=netflix] #rails .poster-card.is-landscape .poster-caption{padding:8px 9px!important;min-height:43px!important}
+html.zstyle-preview[data-zstyle=netflix] #rails .rail{margin-block:14px 23px}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection{border-radius:12px!important}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection .hero-shade{background:linear-gradient(90deg,#081521 0%,#081521f5 27%,#08152175 54%,transparent 85%),linear-gradient(0deg,#081521 0%,transparent 35%)!important}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection #heroPosterButton{display:none!important}
+html.zstyle-preview[data-zstyle=prime][data-zorvi-layout=cinematic] #rails .rail-track{gap:14px!important}
+html.zstyle-preview[data-zstyle=prime][data-zorvi-layout=cinematic] #rails .poster-card.is-landscape{width:clamp(235px,24vw,360px)!important;flex:0 0 clamp(235px,24vw,360px)!important}
+html.zstyle-preview[data-zstyle=prime] #rails .poster-card.is-landscape .poster-caption{padding:12px!important;min-height:57px!important}
+html.zstyle-preview[data-zstyle=prime] #rails .rail{margin-block:24px 35px}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection #detailWatch{background:#58c5f5!important;color:#071521!important}
+@media(min-width:761px){
+html.zstyle-preview[data-zstyle=netflix] .main-stage{width:calc(100% - 64px)!important;max-width:1780px}
+html.zstyle-preview[data-zstyle=netflix] .main-stage > #heroSection{min-height:clamp(460px,67vh,700px)!important;display:flex;align-items:flex-end}
+html.zstyle-preview[data-zstyle=netflix] .main-stage > #heroSection .hero-content{padding:48px 0 54px clamp(24px,4vw,70px)!important;max-width:58%;width:100%}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection{min-height:clamp(390px,52vh,560px)!important;display:flex;align-items:center}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection .hero-media{inset:0 0 0 35%!important;width:auto!important}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection .hero-content{padding:36px 0 36px clamp(22px,3vw,52px)!important;max-width:54%;width:100%}
+html.zstyle-preview[data-zstyle=prime] .main-stage > #heroSection .hero-title{font-size:clamp(34px,4vw,62px)!important}
+}
+@media(max-width:760px){
+html.zstyle-preview .zstyle-panel{padding:13px;border-radius:12px}
+html.zstyle-preview .zstyle-options{grid-template-columns:1fr;gap:9px}
+html.zstyle-preview .zstyle-option{display:grid;grid-template-columns:minmax(96px,34%) 1fr;align-items:center}
+html.zstyle-preview .zstyle-mini{width:100%;border-bottom:0;border-right:1px solid #ffffff15;aspect-ratio:1.45}
+html.zstyle-preview .zstyle-option-copy{padding:10px 12px}
+html.zstyle-preview .zstyle-option-copy strong{font-size:15px}
+html.zstyle-preview .zstyle-heading{margin-bottom:12px}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page .main-stage > #heroSection{min-height:0!important;height:auto!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .main-stage > #heroSection{--art-size:clamp(220px,64vw,370px)}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page .main-stage > #heroSection{--art-size:clamp(170px,47vw,285px)}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page .main-stage > #heroSection .hero-media{inset:0 0 auto!important;height:calc(var(--art-size) + 24px)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page .main-stage > #heroSection .hero-shade{inset:0 0 auto!important;height:calc(var(--art-size) + 24px)!important;background:linear-gradient(0deg,var(--zs-bg),transparent 75%)!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page .main-stage > #heroSection .hero-content{padding:calc(var(--art-size) - 18px) 12px 15px!important;max-width:100%!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page .main-stage > #heroSection .hero-title{font-size:clamp(28px,8vw,44px)!important}
+html.zstyle-preview[data-zstyle=netflix][data-zorvi-layout=cinematic] #rails .poster-card.is-landscape{width:clamp(150px,43vw,210px)!important;flex:0 0 clamp(150px,43vw,210px)!important}
+html.zstyle-preview[data-zstyle=prime][data-zorvi-layout=cinematic] #rails .poster-card.is-landscape{width:clamp(220px,69vw,310px)!important;flex:0 0 clamp(220px,69vw,310px)!important}
+}
+@media(prefers-reduced-motion:reduce){html.zstyle-preview .zstyle-option{transition:none}}
+</style>
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -521,5 +641,41 @@ html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detai
   </dialog>
   <script src="/assets/zorvi-android-mobile-onboarding-preview.js?v=mobile-android-live-20261123-1"></script>
   <script src="/assets/zorvi-welcome.js?v=1" defer></script>
+<script id="zorvi-style-preview-controller">
+(()=>{
+'use strict';
+const root=document.documentElement;
+if(!root.classList.contains('zstyle-preview')||location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+const host=document.getElementById('mainContent');if(!host)return;
+const key='zorvi:browse-style:v1';
+const presets=[
+  {id:'netflix',name:'Netflix-inspired',desc:'Immersive black cinema, full-width featured artwork and compact movie rows.'},
+  {id:'prime',name:'Prime Video-inspired',desc:'Deep navy, cool blue accents, larger widescreen cards and a shorter featured banner.'},
+  {id:'zorvi',name:'Original Zorvi',desc:'Your familiar purple galaxy, signature artwork and existing appearance preferences.'}
+];
+const valid=id=>presets.some(p=>p.id===id);
+let chosen=valid(root.dataset.zstyle)?root.dataset.zstyle:'';
+const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
+const section=make('section','zstyle-switcher');section.setAttribute('aria-label','Browsing style');
+const toolbar=make('div','zstyle-toolbar'),toggle=make('button','zstyle-toggle');toggle.type='button';toggle.setAttribute('aria-controls','zorvi-style-panel');
+const label=make('strong','','Choose your style');toggle.append(make('span','','▤'),label);toolbar.append(toggle);
+const panel=make('div','zstyle-panel');panel.id='zorvi-style-panel';
+const heading=make('div','zstyle-heading'),headingCopy=make('div');
+headingCopy.append(make('h2','','Make Zorvi yours'),make('p','','Choose the way you like to browse. Same movies, shows and features, a different look.'));
+const close=make('button','zstyle-close','×');close.type='button';close.setAttribute('aria-label','Close style choices');heading.append(headingCopy,close);
+const options=make('div','zstyle-options');const controls=[];
+function mini(id){const visual=make('span','zstyle-mini');visual.dataset.look=id;visual.setAttribute('aria-hidden','true');for(const [cls,count] of [['zstyle-mini-nav',4],['zstyle-mini-hero',3],['zstyle-mini-rows',5]]){const part=make('span',cls);for(let i=0;i<count;i++)part.append(make('i'));visual.append(part);}return visual;}
+function sync(){label.textContent=chosen?'Style: '+presets.find(p=>p.id===chosen).name:'Choose your style';for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.style===chosen));}
+function expand(open,focus=false){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:toggle)?.focus({preventScroll:true});}
+function choose(id){if(!valid(id))return;chosen=id;root.dataset.zstyle=id;try{localStorage.setItem(key,id);}catch{}sync();expand(false,true);}
+for(const p of presets){const button=make('button','zstyle-option');button.type='button';button.dataset.style=p.id;const copy=make('span','zstyle-option-copy');copy.append(make('strong','',p.name),make('small','',p.desc));button.append(mini(p.id),copy);button.addEventListener('click',()=>choose(p.id));controls.push(button);options.append(button);}
+panel.append(heading,options,make('p','zstyle-foot','Saved on this browser. Change your style whenever you like. Zorvi is independent of Netflix and Amazon.'));
+section.append(toolbar,panel);host.prepend(section);
+toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventListener('click',()=>{if(!chosen)choose('zorvi');else expand(false,true);});
+panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});
+window.addEventListener('storage',event=>{if(event.key===key&&valid(event.newValue)){chosen=event.newValue;root.dataset.zstyle=chosen;sync();expand(false);}});
+sync();expand(!chosen&& !/^\/(watch|movie|series)\//.test(location.pathname));
+})();
+</script>
 </body>
 </html>

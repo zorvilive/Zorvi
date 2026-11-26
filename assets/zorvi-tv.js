@@ -315,7 +315,8 @@ let currentEpisode = 1;
     const title = $('detailTitle');
     const words = name.trim().split(/\s+/);
     title.replaceChildren();
-    if (words.length > 1) {
+    if(tvCinemaPolish&&readTvStyle()!=='zorvi')title.textContent=name;
+    else if (words.length > 1) {
       // Last word in the Zorvi gradient; short titles put it on its own line.
       title.append(document.createTextNode(words.slice(0, -1).join(' ') + ' '));
       const accent = element('span', 'tv-title-accent', words[words.length - 1]);
@@ -349,6 +350,7 @@ let currentEpisode = 1;
     } else {
       $('tvMeta').hidden = $('tvGenres').hidden = true;
       background.hidden = true;
+      if(tvCinemaPolish)delete background.dataset.posterFallback;
       background.removeAttribute('src');
     }
     syncHeroActions();
@@ -893,7 +895,8 @@ let currentEpisode = 1;
     }
     searchStatus = '';
     modal.hidden = true;
-    $('tvProfileButton').focus({preventScroll:true});
+    if(tvCinemaPolish&&selected){const title=$('detailTitle');if(readTvStyle()!=='zorvi')title.textContent=selected.name;else{const item=selected;selected=null;showTitle(item);}}
+    (tvCinemaPolish&&document.getElementById('tvAppearanceButton')?.getClientRects().length?document.getElementById('tvAppearanceButton'):$('tvProfileButton')).focus({preventScroll:true});
     void loadCatalog();
   });
   async function loadExpandedHome(revision) {
@@ -2003,7 +2006,7 @@ let currentEpisode = 1;
       if (key === 'ArrowUp' || key === 'ArrowDown') {
         event.preventDefault();
         const next = fields[index<0?0:Math.max(0,Math.min(fields.length-1,index+(key==='ArrowDown'?1:-1)))];
-        next?.focus({preventScroll:true});
+        next?.focus({preventScroll:true});if(tvCinemaPolish)next?.scrollIntoView({block:'nearest',inline:'nearest'});
       } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && document.activeElement.matches('select')) {
         event.preventDefault();
         const select = document.activeElement;

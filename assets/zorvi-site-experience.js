@@ -1,7 +1,7 @@
 /* Shared preference bootstrap, loaded before the page paints. */
 (function(){
 'use strict';
-if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
 const script=document.currentScript,kind=script?.dataset.zsitePage||'';
 if(!kind||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent))return;
 if(kind==='viewing-profiles'){
@@ -15,7 +15,7 @@ function apply(value){const style=valid(value)?value:'zorvi';root.dataset.zsiteS
 root.classList.add('zsite-style');root.dataset.zsitePage=kind;apply(read());
 const styleNames={zorvi:'Original Zorvi',netflix:'Netflix-inspired',prime:'Prime Video-inspired'};
 function setStyle(value){
- const style=apply(value);try{localStorage.setItem(key,style);}catch{}
+ const style=apply(value);try{localStorage.setItem(key,style);localStorage.setItem('zorvi:interface-intro:v1','1');}catch{}
  if(kind==='browse'){root.dataset.zstyle=style;window.dispatchEvent(new Event('zorvi:browse-style-changed'));}
  window.dispatchEvent(new CustomEvent('zorvi:site-style-changed',{detail:{style}}));
  return style;

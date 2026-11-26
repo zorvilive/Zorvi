@@ -37,6 +37,7 @@
   }
   function fit() {
     frame = 0;
+    if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(document.documentElement.dataset.zstyle)){restore();return;}
     if (window.innerWidth <= 1120) { restore(); return; }
     // In-place rearrangement maintains event listeners and exact destinations.
     restore();
@@ -51,6 +52,7 @@
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(fit); }
   window.addEventListener('resize', schedule, {passive:true});
+  window.addEventListener('zorvi:browse-style-changed',schedule);
   window.addEventListener('orientationchange', schedule, {passive:true});
   if (typeof ResizeObserver !== 'undefined') {
     const observer = new ResizeObserver(schedule);

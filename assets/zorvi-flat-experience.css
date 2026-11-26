@@ -1202,3 +1202,22 @@ html.zsite-style[data-zsite-page] body .zpv-overlay.zpv-mobile-landscape-session
 @media(orientation:portrait){
 html.zsite-style[data-zsite-page] body .zpv-overlay.zpv-mobile-landscape-session.zpv-mobile-compact-player.zpv-mobile-compact-player.zpv-mobile-compact-player.zpv-mobile-compact-player > .zpv-shell{position:absolute!important;left:50%!important;top:50%!important;inset:auto!important;left:50%!important;top:50%!important;width:100dvh!important;height:100dvw!important;transform:translate(-50%,-50%) rotate(90deg)!important}
 }
+
+
+/* Production card-fit hotfix: focus treatment stays inside the artwork. */
+html.zsite-style.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page=home] body.zorvi-browse-page .main-stage #discoverView #rails :is(.cinema-shelf,.prime-shelf) .rail-track{max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-padding-inline:6px}
+html.zsite-style.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page=home] body.zorvi-browse-page .main-stage #discoverView #rails :is(.cinema-shelf,.prime-shelf) :is(.cinema-title,.prime-title):is(:hover,:focus,:focus-visible){transform:none!important;outline:none!important;box-shadow:none!important}
+html.zsite-style.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page=home] body.zorvi-browse-page .main-stage #discoverView #rails :is(.cinema-shelf,.prime-shelf) :is(.cinema-title,.prime-title):is(:hover,:focus,:focus-visible) .poster-image{outline:2px solid white!important;outline-offset:-3px!important;transform:none!important;box-shadow:none!important}
+html.zsite-style.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page=home] body.zorvi-browse-page .main-stage #discoverView #rails :is(.cinema-shelf,.prime-shelf) .poster-image{max-width:100%!important;box-sizing:border-box!important}
+html.zsite-style.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page=home] body.zorvi-browse-page .main-stage #discoverView #rails :is(.cinema-art-title,.cinema-feature-name,.prime-art-title){max-width:100%!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;box-sizing:border-box}
+@media(min-width:761px){
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix{--cinema-feature-height:clamp(132px,min(18vw,32vh),280px)}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title{width:calc(var(--cinema-feature-height)*.6667)!important;flex:0 0 calc(var(--cinema-feature-height)*.6667)!important;max-width:100%!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title.cinema-network-feature{width:calc(var(--cinema-feature-height)*1.7778)!important;flex:0 0 calc(var(--cinema-feature-height)*1.7778)!important;max-width:calc(100% - 12px)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title .poster-image{height:var(--cinema-feature-height)!important;max-height:var(--cinema-feature-height)!important}
+html.zsite-style.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-feature-name{font-size:clamp(16px,2.45vw,36px)!important;padding:12% 5% 5%!important}
+}
+@media(max-width:760px){
+html.zs-mobile-refinement.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zsite-style=netflix][data-zsite-page=browse][data-zstyle-page=home] body.zorvi-browse-page #rails #rail-network-netflix .cinema-title:not(.cinema-numbered) .poster-image{height:auto!important;max-height:none!important;aspect-ratio:2/3!important}
+html.zsite-style.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page=home] body.zorvi-browse-page .main-stage #discoverView #rails :is(.cinema-art-title,.cinema-feature-name,.prime-art-title){font-size:clamp(11px,3.1vw,17px)!important}
+}

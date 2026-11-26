@@ -469,7 +469,7 @@
   const activeMatch=x=>x.status==='live'||(x.status==='scheduled'&&Date.parse(x.start)>=Date.now());
   const matchDate=x=>new Date(x.start).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function validPartnerEmbed(value,kind,id){
-    try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&/^\d{1,20}$/.test(id)?u.href:'';}catch{return '';}
+    try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.st','matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&/^\d{1,20}$/.test(id)?u.href:'';}catch{return '';}
   }
   const footballEnabledHost=hostname=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(hostname||'').toLowerCase());
   function allowUnsandboxedMatchora(src,url,channel,hostname){

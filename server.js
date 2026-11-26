@@ -878,7 +878,7 @@ if (!process.env.DATABASE_URL) {
   sportsSchedule=require('./zorvi-sports-routes')(app);
 
   const admin = require('./zorvi-admin-routes')({
-    app, query, requireUser, userFromRequest, asyncHandler
+    app, query, requireUser, userFromRequest, asyncHandler, clientHealthLimiter:limit('client-health',30,60000)
   });
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
@@ -1016,6 +1016,9 @@ if (!process.env.DATABASE_URL) {
       }
       await query('DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM sessions WHERE expires_at<=$1 LIMIT 500)',[Date.now()]);
       await query('DELETE FROM zorvi_playback_events WHERE id IN (SELECT id FROM zorvi_playback_events WHERE at_ms<$1 LIMIT 1000)',[Date.now()-30*86400000]);
+      await query("DELETE FROM zorvi_member_ui_daily WHERE day < (now() AT TIME ZONE 'America/Los_Angeles')::date - 89");
+      await query("DELETE FROM zorvi_guest_ui_daily WHERE day < (now() AT TIME ZONE 'America/Los_Angeles')::date - 89");
+      await query("DELETE FROM zorvi_client_health_daily WHERE day < (now() AT TIME ZONE 'America/Los_Angeles')::date - 29");
       maintenanceState.last_run=Date.now();maintenanceState.last_error=false;
     }catch(err){maintenanceState.last_error=true;console.warn('Backend maintenance:',err.message);}
     finally{maintenanceState.running=false;}

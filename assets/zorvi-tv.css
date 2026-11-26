@@ -875,3 +875,16 @@ html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experi
 
 html.zorvi-tv.z-tv-cinema-polish .tv-art-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10%;color:#fff;font:650 calc(1.25 * var(--u))/1.3 system-ui,sans-serif;overflow:hidden;overflow-wrap:anywhere;background:var(--tv-panel,#20182e)}
 html.zorvi-tv.z-tv-cinema-polish .tv-backdrop.tv-backdrop-poster{object-fit:contain;object-position:80% center}
+
+/* Prime reference on TV: preserve native D-pad order, compact the home hero and rows. */
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-backdrop{width:100%!important;object-position:center 28%!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-backdrop-layer::after{background:linear-gradient(90deg,#00050de6,#00050d80 28%,transparent 65%),linear-gradient(0deg,#00050d 0%,#00050d 24%,#00050da8 38%,transparent 70%),linear-gradient(180deg,#00050db3,transparent 20%)!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-header{background:linear-gradient(180deg,#00050db3,transparent)!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-header .tv-nav button{padding-inline:calc(.95 * var(--u));border-radius:calc(.35 * var(--u))!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-kicker::before{display:none}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-hero h1 .tv-prime-title-logo{display:block;width:auto;max-width:calc(32 * var(--u));max-height:calc(10 * var(--u));object-fit:contain;object-position:left center}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-hero h1{font-size:calc(3 * var(--u));margin-bottom:calc(.7 * var(--u))}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-description{display:none!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card{border-radius:calc(.6 * var(--u))!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-card-art::after{background:linear-gradient(0deg,#00050dc0,transparent 70%)!important}
+html.zorvi-tv.z-tv-cinema-polish[data-tv-experience=prime] .tv-remote-guide{background:#151c26!important;border-color:#ffffff30!important}

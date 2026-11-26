@@ -73,7 +73,7 @@
     }
   }
 
-  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){const link=document.createElement('a');link.href='/?interface=choose';link.textContent='Change interface';more.querySelector('.zorvi-mobile-more-links')?.append(link);}
+  if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){const link=document.createElement('a');link.href='/?interface=choose';link.textContent='Change interface';more.querySelector('.zorvi-mobile-more-links')?.append(link);}
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
   function openMore() {
@@ -119,7 +119,7 @@
   const handleCompactChange = () => {
     if (!compact.matches && more.open) closeMore({restoreFocus:false});
   };
-  if (location.hostname.toLowerCase()==='zorvi.onrender.com') {
+  if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
     if (compact.addEventListener) compact.addEventListener('change', handleCompactChange);
     else compact.addListener?.(handleCompactChange);
     more.querySelector('.zorvi-mobile-more-heading')?.addEventListener('submit', event => {
@@ -128,7 +128,7 @@
   } else compact.addEventListener('change', handleCompactChange);
   // The browser back gesture should close an open More drawer instead of trapping touches.
   window.addEventListener('pageshow', () => {
-    if (more.open && (location.hostname.toLowerCase()==='zorvi.onrender.com'||!compact.matches)) closeMore({restoreFocus:false});
+    if (more.open && (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())||!compact.matches)) closeMore({restoreFocus:false});
   });
 })();
 
@@ -166,7 +166,7 @@
   function setOpen(open) {
     const show = small.matches && !!open;
     panel.classList.toggle('is-open', show);
-    if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&small.matches&&!show&&panel.contains(document.activeElement))toggle.focus({preventScroll:true});
+    if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&small.matches&&!show&&panel.contains(document.activeElement))toggle.focus({preventScroll:true});
     toggle.setAttribute('aria-expanded', String(show));
     if (small.matches && !show) panel.setAttribute('inert', '');
     else panel.removeAttribute('inert');

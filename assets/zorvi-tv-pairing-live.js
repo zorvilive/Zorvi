@@ -21,7 +21,7 @@
   const pollMs = 4000;
   let locked = true, version = 0, secret = '', expires = 0;
   let timer = null, rotateTimer = null, countdownTimer = null;
-  let unlockHandlers = [], mode = 'phone';
+  let unlockHandlers = [], mode = 'phone', checking=false, startupCheck=true, connectionFailures=0;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -104,7 +104,7 @@
     timer = rotateTimer = countdownTimer = null;
   }
   function focus() {
-    if (!locked) return;
+    if (!locked || dialog.hidden) return;
     if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
         !document.activeElement.hidden) return;
     const target = mode === 'phone' ? signin : email;
@@ -112,7 +112,7 @@
   }
   function lock() {
     locked = true;
-    dialog.hidden = false;
+    dialog.hidden = startupCheck;
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
   }
@@ -135,11 +135,13 @@
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined
     });
     const data = await response.json().catch(()=>({}));
-    if (!response.ok && response.status !== 202) throw Error(data.error || 'Connection failed. Try again.');
+    if (!response.ok && response.status !== 202) throw Object.assign(Error(data.error || 'Connection failed. Try again.'),{status:response.status});
+    if(path==='/api/auth/me'&&(!data||!Object.prototype.hasOwnProperty.call(data,'user')))throw Error('Session response incomplete');
     return data;
   }
 
@@ -193,6 +195,7 @@
       if (current !== version || !locked) return;
       if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(data.code || '') ||
           !/^[a-f0-9]{64}$/.test(data.deviceSecret || '')) throw Error('No valid code was returned.');
+      connectionFailures=0;
       secret = data.deviceSecret;
       expires = Date.now() + Math.min(300, Number(data.expiresIn) || 300) * 1000;
       code.textContent = data.code;
@@ -204,9 +207,10 @@
       schedulePoll(current);
     } catch (error) {
       if (current !== version || !locked) return;
-      if (mode === 'phone') message((error.message || 'Connection error') + ' Retrying automatically…');
+      connectionFailures++;
+      if (mode === 'phone') message(connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
       code.textContent = 'CONNECTING…';
-      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, 15000);
+      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, Math.min(15000,2000*connectionFailures));
     }
   }
   async function poll(current) {
@@ -266,15 +270,36 @@
   }
 
   async function check() {
-    try {
-      const data = await json('/api/auth/me');
-      if (!locked) return;
-      if (data.user?.id) { unlock(); return; }
-    } catch (_) { /* Keep a functional pairing/signup screen when session check fails. */ }
-    if (!locked) return;
-    switchMode('phone');
-    void start();
-    focus();
+    if(checking||!locked)return;
+    checking=true;
+    const current=version;
+    let resolved=false;
+    try{
+      for(let attempt=0;attempt<3&&locked&&version===current;attempt++){
+        try{
+          window.ZorviTVStartup?.stage(attempt?'Reconnecting to Zorvi…':'Checking your account…');
+          const data=await json('/api/auth/me');
+          if(!locked||version!==current)return;
+          resolved=true;startupCheck=false;
+          if(data.user?.id){window.ZorviTVStartup?.stage('Preparing your home…');unlock();return;}
+          break;
+        }catch(error){
+          if(error.status===401){resolved=true;startupCheck=false;break;}
+          if(attempt<2)await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
+        }
+      }
+      if(!locked||version!==current)return;
+      startupCheck=false;dialog.hidden=false;
+      window.ZorviTVStartup?.finish();
+      switchMode('phone');
+      if(resolved)void start();
+      else {
+        message('Still connecting to Zorvi. We will retry automatically.');
+        code.textContent='CONNECTING…';
+        rotateTimer=setTimeout(()=>{if(locked&&version===current)void check();},5000);
+      }
+      focus();
+    }finally{checking=false;}
   }
   async function signOut() {
     version++;
@@ -298,6 +323,7 @@
   }
   function handleRemote(event) {
     if (!locked) return;
+    if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
     const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
       23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
@@ -342,7 +368,7 @@
     if (locked && !dialog.contains(document.activeElement)) requestAnimationFrame(focus);
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && locked && !secret) void start();
+    if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
   window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, onUnlock:fn=>{
     if (!locked) fn(); else unlockHandlers.push(fn);

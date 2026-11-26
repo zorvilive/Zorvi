@@ -3,7 +3,11 @@
 'use strict';
 if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
 const script=document.currentScript,kind=script?.dataset.zsitePage||'';
-if(!kind||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent))return;
+const ua=navigator.userAgent||'',mobilePreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+const tvDevice=/Fire[ -]?TV|\bAFT[A-Z0-9]{3,}\b|Android[ -]?TV|GoogleTV|SHIELD Android TV|BRAVIA|SMART[ -]?TV|HbbTV|Tizen|webOS|Roku|Vega[ -]?OS/i.test(ua);
+const shortSide=Math.min(Number(window.screen?.width)||innerWidth,Number(window.screen?.height)||innerHeight);
+const phoneApp=mobilePreview&&/ZorviTV/i.test(ua)&&/Android/i.test(ua)&&!tvDevice&&((navigator.maxTouchPoints>0&&shortSide<=1050)||(/Mobile|Phone/i.test(ua)&&shortSide<=700));
+if(!kind||tvDevice||(/ZorviTV/i.test(ua)&&!phoneApp))return;
 if(kind==='viewing-profiles'){
  const target=new URLSearchParams(location.search).get('return')||new URLSearchParams(location.search).get('next')||'';
  if(/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target))return;
@@ -12,7 +16,7 @@ const root=document.documentElement,key='zorvi:browse-style:v1',choices=[['zorvi
 const valid=v=>choices.some(([id])=>id===v);
 function read(){try{const s=localStorage.getItem(key);return valid(s)?s:'zorvi';}catch{return 'zorvi';}}
 function apply(value){const style=valid(value)?value:'zorvi';root.dataset.zsiteStyle=style;return style;}
-root.classList.add('zsite-style');root.dataset.zsitePage=kind;apply(read());
+root.classList.add('zsite-style');if(mobilePreview)root.classList.add('zs-mobile-refinement');root.dataset.zsitePage=kind;apply(read());
 const styleNames={zorvi:'Original Zorvi',netflix:'Netflix-inspired',prime:'Prime Video-inspired'};
 function setStyle(value){
  const style=apply(value);try{localStorage.setItem(key,style);localStorage.setItem('zorvi:interface-intro:v1','1');}catch{}

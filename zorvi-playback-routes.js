@@ -121,6 +121,21 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
         COUNT(*) FILTER (WHERE event='retry')::integer AS retries
         FROM zorvi_playback_events WHERE at_ms >= $1`,[since])
     ]);
+    // Classify selected attempts once; a loaded iframe alone is not success.
+    const reliability=await query(`WITH attempts AS (
+      SELECT provider,device,COALESCE('m:'||user_id::text,'g:'||guest_id,'unknown') AS actor,attempt_id,
+        BOOL_OR(event='selected') AS selected,BOOL_OR(event='confirmed_start') AS started,
+        BOOL_OR(event IN ('provider_error','reported_failure')) AS failed
+      FROM zorvi_playback_events WHERE at_ms >= $1
+      GROUP BY provider,device,actor,attempt_id
+    ) SELECT provider,device,COUNT(*) FILTER(WHERE selected)::integer AS observed_attempts,
+      COUNT(*) FILTER(WHERE selected AND started)::integer AS confirmed_attempts,
+      COUNT(*) FILTER(WHERE selected AND NOT started AND failed)::integer AS failed_attempts,
+      COUNT(*) FILTER(WHERE selected AND NOT started AND NOT failed)::integer AS unverified_attempts,
+      COUNT(*) FILTER(WHERE selected AND started AND failed)::integer AS errors_after_start
+    FROM attempts GROUP BY provider,device`,[since]);
+    const reliabilityByKey=new Map(reliability.rows.map(row=>[row.provider+'|'+row.device,row]));
+    const providerRows=byProvider.rows.map(row=>({...row,...(reliabilityByKey.get(row.provider+'|'+row.device)||{})}));
     let nativeIssues;
     if(String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'){
       const result=await query(`SELECT media_type,media_id,season,episode,
@@ -133,7 +148,7 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
       nativeIssues=result.rows;
     }
     res.json({ ...(nativeIssues?{native_issues:nativeIssues}:{}),as_of: Date.now(),days, coverage: 'Member and guest playback events; external players without verified playback messages remain unverified',
-      totals: totals.rows[0], devices: byDevice.rows, providers: byProvider.rows });
+      totals: totals.rows[0], devices: byDevice.rows, providers: providerRows });
   }));
   return {initialize};
 }

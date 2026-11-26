@@ -127,7 +127,7 @@ test('Live hostname starts the authenticated Staff Center',async()=>{
   }finally{dom.window.close()}
 });
 test('Member report page reads only the authenticated report inbox',async()=>{
-  const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  const code=Array.from(reportHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]).find(code=>code.includes("$('reportForm').addEventListener('submit'"));
   assert.ok(code);
   const {dom,w,calls}=mockPage(reportHtml,'https://zorvi.onrender.com/report-issue',code);
   try{
@@ -192,7 +192,7 @@ test('Content staff can set and reset a title-specific source without pausing th
   }finally{dom.window.close()}
 });
 test('Player-origin report attaches film, series and episode metadata',async()=>{
-  const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  const code=Array.from(reportHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]).find(code=>code.includes("$('reportForm').addEventListener('submit'"));
   assert.ok(code);
   const {dom,w,calls}=mockPage(reportHtml,
     'https://zorvi.live/report-issue?type=playback&media_type=tv&media_id=12345&season=2&episode=4&title=Playback%20issue',code);
@@ -253,7 +253,7 @@ test('A player error identifies the anime, exact episode, and failing server',as
 });
 
 test('General Help users can search for an anime instead of supplying a TMDB ID',async()=>{
-  const code=reportHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  const code=Array.from(reportHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]).find(code=>code.includes("$('reportForm').addEventListener('submit'"));
   assert.ok(code);
   const {dom,w,calls}=mockPage(reportHtml,'https://zorvi.live/report-issue',code);
   try{

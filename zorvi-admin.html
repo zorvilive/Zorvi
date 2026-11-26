@@ -96,7 +96,7 @@
 <script src="/assets/zorvi-invites.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-responsive.css?v=maintenance-dialogs-20261126"><style>
 .playback-panel{padding:24px}.playback-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.playback-tools label{color:#aaa1bf;font-size:12px}.playback-tools select{min-height:40px;background:#282039;border:1px solid #9b84bf70;color:#fff;border-radius:10px;padding:8px 12px;font:inherit}.playback-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}.playback-summary>div{border:1px solid #af96dd33;border-radius:13px;padding:15px 17px;background:linear-gradient(140deg,#28204080,#13172a)}.playback-summary small{display:block;color:#b9aaca;font-size:11px}.playback-summary strong{display:block;font-size:26px;margin-top:4px;color:#f4eeff;font-weight:800}.playback-updated{color:#a7e9d9;font-size:12px;margin:10px 0}.playback-note{color:#b6aacc;font-size:12px;line-height:1.6;margin-top:19px}.playback-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}.playback-table th,.playback-table td{text-align:left;padding:12px 13px;border-bottom:1px solid #ffffff16}.playback-table th{color:#d0bfff;font-size:10px;letter-spacing:.02em}.playback-table td{color:#e5dcef}.playback-table tr:hover td{background:#8d6cc113}@media(max-width:850px){.playback-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.playback-panel{padding:15px}}@media(max-width:480px){.playback-summary{gap:7px}.playback-summary>div{padding:12px}.playback-summary strong{font-size:21px}}
-</style><script src="/assets/zorvi-playback-admin.js?v=la-time-20261122" defer></script><link rel="stylesheet" href="/assets/zorvi-founder.css?v=founder-live-v1-20261122">
+</style><script src="/assets/zorvi-playback-admin.js?v=stability-audit-v79" defer></script><link rel="stylesheet" href="/assets/zorvi-founder.css?v=founder-live-v1-20261122">
 <link rel="stylesheet" href="/assets/zorvi-founder-menus.css?v=seamless-all-pages-20261122-1">
 <script src="/assets/zorvi-founder.js?v=founder-live-v1-20261122" defer></script>
 
@@ -140,6 +140,28 @@
 <article class="ui-usage-card" data-ui-usage="netflix" style="--ui-accent:#e50914"><span class="ui-usage-label">Netflix</span><strong class="ui-usage-total" data-ui-total>—</strong><div class="ui-usage-track" aria-hidden="true"><i></i></div><div class="ui-usage-meta" data-ui-meta>Waiting for data</div><div class="ui-usage-meta" data-ui-active></div></article>
 <article class="ui-usage-card" data-ui-usage="prime" style="--ui-accent:#00a8e1"><span class="ui-usage-label">Prime Video</span><strong class="ui-usage-total" data-ui-total>—</strong><div class="ui-usage-track" aria-hidden="true"><i></i></div><div class="ui-usage-meta" data-ui-meta>Waiting for data</div><div class="ui-usage-meta" data-ui-active></div></article>
 </div><p class="ui-usage-note" id="interfaceUsageNote" role="status">Appearance counts start when the updated tracker is loaded.</p></section>
+<section class="panel top-content" id="interfaceHistory" aria-label="Appearance history and device usage">
+<style>
+#interfaceHistory .stability-grid,#clientHealth .stability-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:15px}
+#interfaceHistory .stability-table,#clientHealth .stability-table{width:100%;border-collapse:collapse;font-size:13px}
+#interfaceHistory .stability-table :is(th,td),#clientHealth .stability-table :is(th,td){text-align:right;padding:10px 5px;border-bottom:1px solid var(--border);white-space:nowrap;font-variant-numeric:tabular-nums}
+#interfaceHistory .stability-table :is(th,td):first-child,#clientHealth .stability-table :is(th,td):first-child{text-align:left;white-space:normal}
+#interfaceHistory .stability-table th,#clientHealth .stability-table th{color:var(--muted2);font-size:11px}
+#interfaceHistory .stability-table-wrap,#clientHealth .stability-table-wrap{min-width:0;overflow-x:auto}
+#interfaceHistory h3,#clientHealth h3{font-size:14px;margin:0 0 8px}
+@media(max-width:800px){#interfaceHistory .stability-grid,#clientHealth .stability-grid{grid-template-columns:1fr}}
+</style>
+<div class="panel-heading"><div><div class="small-kicker">USAGE HISTORY</div><h2>Appearance and device trends</h2><p>Unique reported accounts and guests. One person may use more than one appearance or device category.</p></div></div>
+<div class="stability-grid"><div class="stability-table-wrap"><h3>Appearance popularity</h3><table class="stability-table"><thead><tr><th>Appearance</th><th>7 days</th><th>30 days</th><th>90 days</th></tr></thead><tbody id="uiHistoryRows"></tbody></table></div>
+<div class="stability-table-wrap"><h3>Device usage</h3><table class="stability-table"><thead><tr><th>Device</th><th>7 days</th><th>30 days</th><th>90 days</th></tr></thead><tbody id="deviceHistoryRows"></tbody></table></div></div>
+<p class="muted" id="interfaceHistoryNote" style="font-size:12px;margin:12px 0 0">History begins with this update; older activity is not estimated.</p>
+</section>
+<section class="panel top-content" id="clientHealth" aria-label="Client startup and errors">
+<div class="panel-heading"><div><div class="small-kicker">CLIENT RELIABILITY</div><h2>Startup and application health</h2><p>Last 7 Pacific calendar days · reported website startup, not native APK launch time.</p></div></div>
+<div class="stability-grid"><div class="stability-table-wrap"><h3>Startup by device</h3><table class="stability-table"><thead><tr><th>Device</th><th>Ready / setup</th><th>Avg. ready</th><th>Retries</th><th>Not ready</th></tr></thead><tbody id="clientStartupRows"></tbody></table></div>
+<div class="stability-table-wrap"><h3>Client error reports</h3><table class="stability-table"><thead><tr><th>Device</th><th>Script errors</th><th>Async errors</th></tr></thead><tbody id="clientErrorRows"></tbody></table></div></div>
+<p class="muted" id="clientHealthNote" style="font-size:12px;margin:12px 0 0">Counts are reported observations, not a census of every app launch. No private error strings, URLs or identifiers are stored.</p>
+</section>
 <div class="content-grid"><section class="panel chart-panel"><div class="panel-heading"><div><div class="small-kicker">YOUR AUDIENCE</div><h2>Engagement overview</h2><p>Daily active accounts and guests across the last 7 days</p></div><span class="tiny-pill">7 DAYS</span></div><div class="chart" id="activityChart" role="img" aria-label="Activity by day"></div><div class="chart-legend"><span><i></i> Active accounts and guests</span><span class="muted">New account counts below each day</span></div></section>
 <section class="panel breakdown-panel"><div class="panel-heading"><div><div class="small-kicker">CONTENT ACTIVITY</div><h2>Viewing summary</h2><p>Page time measures how long signed-in members keep their watch page visible.</p></div></div><div class="breakdown"><div class="metric-row"><span class="metric-icon">▣</span><span class="metric-desc"><strong id="completedMovies">—</strong><small>Completed movies</small></span></div><div class="metric-row"><span class="metric-icon">▤</span><span class="metric-desc"><strong id="completedEpisodes">—</strong><small>Completed episodes</small></span></div><div class="metric-row"><span class="metric-icon">♡</span><span class="metric-desc"><strong id="savedTitles">—</strong><small>Titles saved to My List</small></span></div><div class="metric-row"><span class="metric-icon">◴</span><span class="metric-desc"><strong id="trackedViewers">—</strong><small>Members with watch-page time</small></span></div></div></section></div>
 <section class="panel top-content" id="systemHealthPanel" hidden aria-label="System health">
@@ -410,6 +432,27 @@
       card.querySelector('[data-ui-active]').textContent=appearances?integer(row?.active_now||0)+' active in the last 5 min · '+share+'% of reported':'';
     }
     $('interfaceUsageNote').textContent=appearances?integer(known)+' identities reported · '+integer(unknown)+' not yet reported. Each identity is counted once under its latest reported design. Older accounts appear as they return.':'Interface data is temporarily unavailable.';
+    const renderMetricRows=(id,rows,columns,empty)=>{
+      const host=$(id);host.replaceChildren();
+      if(!rows.length){const tr=el('tr'),td=el('td','',empty);td.colSpan=columns;tr.append(td);host.append(tr);return;}
+      for(const values of rows){const tr=el('tr');for(const value of values)tr.append(el('td','',String(value)));host.append(tr);}
+    };
+    const history=Array.isArray(data.interface_history)?data.interface_history:null;
+    const uiNames={zorvi:'Original Zorvi',netflix:'Netflix',prime:'Prime Video'};
+    const countsFor=row=>[integer(row?.users_7d||0),integer(row?.users_30d||0),integer(row?.users_90d||0)];
+    renderMetricRows('uiHistoryRows',history?Object.entries(uiNames).map(([key,label])=>[label,...countsFor(history.find(row=>row.ui===key&&row.device==null))]):[],4,'History unavailable');
+    renderMetricRows('deviceHistoryRows',history?history.filter(row=>row.ui==null&&row.device).map(row=>[row.device,...countsFor(row)]):[],4,history?'No device reports yet':'Device history unavailable');
+    const health=Array.isArray(data.client_health)?data.client_health:null;
+    const devices=[['tv','TV'],['mobile','Mobile'],['desktop','Desktop']];
+    const sum=(rows,key)=>rows.reduce((total,row)=>total+Number(row[key]||0),0);
+    renderMetricRows('clientStartupRows',health?devices.map(([key,label])=>{
+      const all=health.filter(row=>row.device===key&&row.kind==='startup');
+      const ready=all.filter(row=>row.outcome==='ready'),success=all.filter(row=>['ready','setup'].includes(row.outcome));
+      const n=sum(ready,'reports'),total=sum(all,'reports'),notReady=total-sum(success,'reports');
+      const avg=n?Math.round(ready.reduce((v,row)=>v+Number(row.average_ms||0)*Number(row.reports||0),0)/n):null;
+      return [label,integer(sum(success,'reports')),avg==null?'—':(avg/1000).toFixed(1)+'s',integer(sum(all,'connection_retries')),total?integer(notReady)+' ('+Math.round(notReady/total*100)+'%)':'—'];
+    }):[],5,'Startup metrics unavailable');
+    renderMetricRows('clientErrorRows',health?devices.map(([key,label])=>[label,integer(sum(health.filter(row=>row.device===key&&row.kind==='script_error'),'reports')),integer(sum(health.filter(row=>row.device===key&&row.kind==='promise_error'),'reports'))]):[],3,'Client error metrics unavailable');
     $('activeNow').textContent=integer(c.active_users);
     $('registeredUsers').textContent=integer(c.total_members);
     $('registeredBreakdown').textContent=integer(c.registered_users);
@@ -792,7 +835,7 @@
 </script><link rel="stylesheet" href="/assets/zorvi-homepage-admin.css?v=phase3-1">
 <script src="/assets/zorvi-homepage-admin.js?v=phase3-1" defer></script>
 <script src="/assets/zorvi-announcement.js?v=owner-only-20261122" defer></script>
-<script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
+<script src="/assets/zorvi-activity.js?v=stability-audit-v79" defer></script>
 <script>
 if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
   document.getElementById('zscStaffLink').hidden=false;

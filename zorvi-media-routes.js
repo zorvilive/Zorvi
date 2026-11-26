@@ -323,7 +323,7 @@ app.get('/api/browse/:kind', async (req,res) => {
         const trending=recent.flatMap(result=>result.status==='fulfilled'&&Array.isArray(result.value?.results)?result.value.results:[]);
         let eligible;
         if(provider){
-          const available=await Promise.allSettled([1,2,3].map(page=>get('/discover/'+type,{page,sort_by:'popularity.desc',include_adult:'false',with_watch_providers:provider,watch_region:region,with_watch_monetization_types:'flatrate'})));
+          const available=await Promise.allSettled([1,2,3,4,5,6].map(page=>get('/discover/'+type,{page,sort_by:'popularity.desc',include_adult:'false',with_watch_providers:provider,watch_region:region,with_watch_monetization_types:'flatrate'})));
           if(!available.some(result=>result.status==='fulfilled'))throw new Error('Provider catalog unavailable');
           const ids=new Set(available.flatMap(result=>result.status==='fulfilled'&&Array.isArray(result.value?.results)?result.value.results:[]).map(row=>row.id));
           eligible=trending.filter(row=>ids.has(row.id));
@@ -333,7 +333,7 @@ app.get('/api/browse/:kind', async (req,res) => {
       }));
       if(!responses.some(result=>result.status==='fulfilled'))throw new Error('Weekly discovery unavailable');
       res.set('Cache-Control','public, max-age=300');
-      res.json({source:'TMDB weekly trending',providerCatalog:Boolean(provider),region:provider?region:null,results:responses.flatMap(result=>result.status==='fulfilled'?result.value:[])});
+      res.json({source:'TMDB weekly trending',providerCatalog:Boolean(provider),region:provider?region:null,partial:responses.some(result=>result.status==='rejected'),results:responses.flatMap(result=>result.status==='fulfilled'?result.value:[])});
     }catch(err){error(res,err);}
   });
 

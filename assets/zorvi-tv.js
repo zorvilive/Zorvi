@@ -246,7 +246,8 @@ let currentEpisode = 1;
   function titleDetails(item) {
     const key = titleKey(item);
     if (!details.has(key)) {
-      details.set(key, api(`/api/media/${item.type}/${item.id}`).then(data => {
+      if(details.size>=160)details.delete(details.keys().next().value);
+      details.set(key, api(`/api/media/${item.type}/${item.id}`,deadlineSignal(10000)).then(data => {
         const region = preferences?.region || 'US';
         let certification = '';
         if (item.type === 'tv') {
@@ -647,9 +648,12 @@ let currentEpisode = 1;
   // Worldwide popularity is independent of the viewer's language/region shelves.
   let spotlightHour=-1,spotlightPool=[],spotlightItems=[],spotlightIndex=0,spotlightStyle='',spotlightJob=null,spotlightFetchedHour=-1,spotlightRetryAt=0,spotlightElapsed=0,spotlightTick=0;
   const spotlightDuration=5000;
+  let lastSpotlightInteraction=0;
+  let spotlightArtwork=null,spotlightArtworkKey='';
+  function warmSpotlightArtwork(item){const src=image(item?.backdrop,'w1280');if(!src||src===spotlightArtworkKey)return;spotlightArtworkKey=src;spotlightArtwork=new Image();spotlightArtwork.decoding='async';spotlightArtwork.src=src;}
   const hourSlot=()=>Math.floor(Date.now()/3600000);
   const spotlightActive=()=>redesignedCinema()&&view==='home';
-  function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions')||(netflixFlow()&&homeCanvas().scrollTop>12);}
+  function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||(document.activeElement?.closest('.tv-hero-actions')&&performance.now()-lastSpotlightInteraction<8000)||(netflixFlow()&&homeCanvas().scrollTop>12);}
   function loadSpotlightPool(){
     const hour=hourSlot();
     if(!spotlightActive()||spotlightJob||spotlightFetchedHour===hour||Date.now()<spotlightRetryAt)return;
@@ -699,6 +703,7 @@ let currentEpisode = 1;
     paintNetflixFeature(hero,style);
     const next=spotlightItems[spotlightIndex];
     if(selected!==next){showTitle(next);hero.classList.remove('tv-spotlight-arrive');void hero.offsetWidth;hero.classList.add('tv-spotlight-arrive');}
+    warmSpotlightArtwork(spotlightItems[(spotlightIndex+1)%spotlightItems.length]);
   }
   // The timer never changes the actionable title while a viewer is on Play/My List.
   window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},100);
@@ -719,7 +724,7 @@ let currentEpisode = 1;
   function discoveryButton(label,fn,cls='tv-discovery-option'){const button=element('button',cls,label);button.type='button';button.addEventListener('click',fn);return button;}
   const discoveryArtCache=new Map();
   const artTasks=[];let artRunning=0;
-  function runArtTasks(){while(artRunning<3&&artTasks.length){const task=artTasks.shift();artRunning++;Promise.resolve().then(task).finally(()=>{artRunning--;runArtTasks();});}}
+  function runArtTasks(){while(artRunning<3&&artTasks.length){const task=artTasks.shift();artRunning++;Promise.resolve().then(task).catch(()=>{}).finally(()=>{artRunning--;runArtTasks();});}}
   let providerLogoJob=null;
   function providerLogo(button,item){
     button.classList.add('tv-provider-tile');button.dataset.providerId=item[1];
@@ -729,7 +734,7 @@ let currentEpisode = 1;
     mark.append(element('span','tv-provider-fallback',item[0]));
     if(!providerLogoJob)providerLogoJob=api('/api/tv/provider-logos',deadlineSignal(12000)).catch(()=>{providerLogoJob=null;return null;});
     providerLogoJob.then(data=>{
-      const logoPath=data?.logos?.[item[1]],url=image(logoPath,'original');
+      const logoPath=data?.logos?.[item[1]],url=image(logoPath,innerWidth>=1600?'original':'w500');
       if(!url||!button.isConnected)return;
       const img=element('img','tv-provider-logo');img.alt='';img.decoding='async';
       img.addEventListener('load',()=>{if(button.isConnected){mark.replaceChildren(img);button.classList.add('tv-provider-has-logo');}},{once:true});
@@ -741,7 +746,7 @@ let currentEpisode = 1;
     if(provider){button.setAttribute('aria-label',item[0]);providerLogo(button,item);return;}
     button.classList.add('tv-genre-tile');button.replaceChildren(element('span','tv-genre-tile-label',item[0]));
     const key='genre:'+item[0];
-    const pool=[...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>row.items)].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
+    const pool=[...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>Array.isArray(row?.items)?row.items:[])].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
     function choose(candidates){
       if(!button.isConnected)return false;
       const title=candidates.find(row=>row&&image(row.backdrop,'w780')&&!used.paths.has(row.backdrop)&&!used.titles.has(titleKey(row)));
@@ -756,14 +761,14 @@ let currentEpisode = 1;
     artTasks.push(async()=>{
       if(!button.isConnected)return;
       const cached=discoveryArtCache.get(key)||[];
-      if(choose([...pool,...cached]))return;
+      if(choose([...cached,...pool]))return;
       const media=item[1]?'movies':'series';
       for(let page=1;page<=3&&button.isConnected;page++){
         const params=new URLSearchParams({page:String(page),sort:'popular',genre:String(item[1]||item[2])});
         try{
           const data=await api('/api/browse/'+media+'?'+params,deadlineSignal(10000));
           const candidates=(data.results||[]).map(raw=>catalogTitle(raw,media==='movies'?'movie':'tv')).filter(Boolean);
-          discoveryArtCache.set(key,[...(discoveryArtCache.get(key)||[]),...candidates].slice(0,60));
+          discoveryArtCache.set(key,[...new Map([...(discoveryArtCache.get(key)||[]),...candidates].map(x=>[titleKey(x),x])).values()].slice(0,60));
           if(choose(candidates))return;
           if(page>=Number(data.total_pages||0))break;
         }catch{break;}
@@ -1358,7 +1363,7 @@ let currentEpisode = 1;
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search'&&!discoveryView()) renderView();
-    window.ZorviTVStartup?.finish();
+    window.ZorviTVStartup?.finish(catalog.movies.length||catalog.series.length||catalog.trending.length?'ready':'connection');
     if (expandedTvHome) void loadExpandedHome(revision);
   }
 
@@ -2161,6 +2166,7 @@ let currentEpisode = 1;
   }
   tvShell.addEventListener('focusin', event => {
     browseFocus = event.target;
+    if(event.target.closest('.tv-hero-actions'))lastSpotlightInteraction=performance.now();
     if(netflixFlow()&&event.target.closest('.tv-hero'))homeCanvas().scrollTop=0;
     if(discoveryView()&&shelves.contains(event.target)){
       const lane=event.target.closest('.tv-discovery-collection-grid');
@@ -2425,6 +2431,7 @@ let currentEpisode = 1;
   document.addEventListener('keydown', event => {
     if (window.ZorviTVPairing?.isLocked()) return;
     const key = tvCinemaPolish && event.key?.length === 1 && event.target.matches?.('input,textarea,[contenteditable=true]') ? event.key : ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack',415:'MediaPlay',19:'MediaPause',10252:'MediaPlayPause',412:'MediaRewind',417:'MediaFastForward',85:'MediaPlayPause',126:'MediaPlay',127:'MediaPause',89:'MediaRewind',90:'MediaFastForward'}[event.keyCode] || event.key);
+    if(document.activeElement?.closest('.tv-hero-actions'))lastSpotlightInteraction=performance.now();
     const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
     if (overlay && !event.repeat && !['Escape','BrowserBack','GoBack','Backspace'].includes(key)) showControls();
     if (event.repeat && ['Enter','GoBack','BrowserBack','Escape'].includes(key)) { event.preventDefault(); return; }
@@ -2542,7 +2549,7 @@ let currentEpisode = 1;
     void refreshAccountRecent();
     // The original TV setup still runs on a first launch, but an existing
     // account is never forced into the new website language welcome.
-    if (!preferences) {openLanguageSettings(true);window.ZorviTVStartup?.finish();}
+    if (!preferences) {openLanguageSettings(true);window.ZorviTVStartup?.finish('setup');}
     else {
       void loadCatalog();
       document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });

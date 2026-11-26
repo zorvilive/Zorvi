@@ -701,19 +701,39 @@ let currentEpisode = 1;
   const discoveryArtCache=new Map();
   const artTasks=[];let artRunning=0;
   function runArtTasks(){while(artRunning<3&&artTasks.length){const task=artTasks.shift();artRunning++;Promise.resolve().then(task).finally(()=>{artRunning--;runArtTasks();});}}
+  let providerLogoJob=null;
+  function providerLogo(button,item){
+    button.classList.add('tv-provider-tile');button.dataset.providerId=item[1];
+    const mark=element('span','tv-provider-logo-wrap');
+    const label=element('span','tv-provider-name',item[0]);
+    button.replaceChildren(mark,label);
+    mark.append(element('span','tv-provider-fallback',item[0]));
+    if(!providerLogoJob)providerLogoJob=api('/api/tv/provider-logos',deadlineSignal(12000)).catch(()=>{providerLogoJob=null;return null;});
+    providerLogoJob.then(data=>{
+      const url=image(data?.logos?.[item[1]],'w185');
+      if(!url||!button.isConnected)return;
+      const img=element('img','tv-provider-logo');img.alt='';img.decoding='async';
+      img.addEventListener('load',()=>{if(button.isConnected)mark.replaceChildren(img);},{once:true});
+      img.src=url;
+    });
+  }
   function discoveryArt(button,item,provider){
-    const region=preferences?.region||'US',key=provider?'provider:'+region+':'+item[1]:'genre:'+item[0];
-    const pool=provider?catalog.curated.find(row=>row.id===({'8':'network-netflix','9':'network-prime','337':'network-disney','15':'network-hulu','350':'network-apple','1899':'network-hbo'}[item[1]]))?.items||[]:
-      [...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>row.items)].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
-    const paint=path=>{const url=image(path,'w780');if(url&&button.isConnected){button.style.setProperty('--tv-discovery-art','url("'+url+'")');button.classList.add('tv-has-art');}};
+    if(provider){providerLogo(button,item);return;}
+    button.classList.add('tv-genre-tile');button.replaceChildren(element('span','tv-genre-tile-label',item[0]));
+    const key='genre:'+item[0];
+    const pool=[...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>row.items)].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
+    const paint=path=>{const url=image(path,'w780');if(url&&button.isConnected){
+      const img=element('img','tv-genre-tile-art');img.alt='';img.decoding='async';
+      img.addEventListener('load',()=>{if(button.isConnected){button.prepend(img);button.classList.add('tv-has-art');}},{once:true});
+      img.src=url;
+    }};
     const local=pool.find(title=>image(title.backdrop,'w780'));
     if(local){queueMicrotask(()=>paint(local.backdrop));return;}
     if(discoveryArtCache.has(key)){queueMicrotask(()=>paint(discoveryArtCache.get(key)));return;}
     artTasks.push(async()=>{
       if(!button.isConnected)return;
-      const params=new URLSearchParams({page:'1',sort:'popular'});
-      if(provider){params.set('provider',item[1]);params.set('region',region);}else params.set('genre',String(item[1]||item[2]));
-      try{const data=await api('/api/browse/'+(provider||item[1]?'movies':'series')+'?'+params,deadlineSignal(10000));
+      const params=new URLSearchParams({page:'1',sort:'popular',genre:String(item[1]||item[2])});
+      try{const data=await api('/api/browse/'+(item[1]?'movies':'series')+'?'+params,deadlineSignal(10000));
         const path=(data.results||[]).find(raw=>image(raw.backdrop_path,'w780'))?.backdrop_path;
         if(path){discoveryArtCache.set(key,path);paint(path);}
       }catch{}

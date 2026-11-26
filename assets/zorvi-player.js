@@ -1883,7 +1883,7 @@
     overlay = pending||make('div', 'zpv-overlay');
     if(pending){pending.className='zpv-overlay';pending.replaceChildren();}
     if(mobileLandscapeRequested()||pending?.dataset.mobileLandscape==='1')overlay.classList.add('zpv-mobile-landscape-session');
-    const mobileCompact=location.hostname.toLowerCase()==='zorvi.onrender.com'&&overlay.classList.contains('zpv-mobile-landscape-session');if(mobileCompact)overlay.classList.add('zpv-mobile-compact-player');
+    const mobileCompact=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&overlay.classList.contains('zpv-mobile-landscape-session');if(mobileCompact)overlay.classList.add('zpv-mobile-compact-player');
     if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');

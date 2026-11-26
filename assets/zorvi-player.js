@@ -192,7 +192,7 @@
     const randomId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
       : (Date.now().toString(16).padStart(12,'0') + (++attemptsCounter).toString(16).padStart(4,'0'));
     activeAttempt = {id:randomId,provider:source.provider, since:performance.now(),
-      confirmed:false, failed:false, buffering:false, lastPosition:null, progressEvidence:0, sharedEvidenceSent:false, pendingFailure:null, stopped:false, autoplayBlocked:false};
+      confirmed:false, failed:false, buffering:false, lastPosition:null, lastProgressAt:null, progressEvidence:0, sharedEvidenceSent:false, pendingFailure:null, stopped:false, autoplayBlocked:false};
     telemetry('selected',source);
   }
   function verifiedStart(source, manuallyConfirmed=false) {
@@ -302,9 +302,9 @@
   }
   function observeRecoveryProgress(source,media,position){
     if(!AUTO_PLAYBACK_PREVIEW||!currentAttemptMatches(activeAttempt,source,media)||!Number.isFinite(position)||position<0)return;
-    const previous=activeAttempt.lastPosition;activeAttempt.lastPosition=position;
+    const previous=activeAttempt.lastPosition,now=performance.now(),elapsed=activeAttempt.lastProgressAt===null?0:Math.max(0,(now-activeAttempt.lastProgressAt)/1000);activeAttempt.lastPosition=position;activeAttempt.lastProgressAt=now;
     if(previous!==null&&position>previous+.15&&position-previous<15&&(!activeAttempt.confirmed||activeAttempt.pendingFailure)){clearRecoveryError();markSourceStarted(source);}
-    if(!source.demo&&activeAttempt.confirmed&&!activeAttempt.sharedEvidenceSent&&previous!==null&&position>previous&&position-previous<=3){activeAttempt.progressEvidence+=position-previous;if(activeAttempt.progressEvidence>=10&&performance.now()-activeAttempt.since>=10000){activeAttempt.sharedEvidenceSent=true;telemetry('verified_progress',source);}}
+    if(!source.demo&&activeAttempt.confirmed&&!activeAttempt.sharedEvidenceSent&&previous!==null&&position>previous&&position-previous<=Math.max(1.25,Math.min(4,elapsed*1.5))&&elapsed>0){activeAttempt.progressEvidence+=Math.min(position-previous,elapsed);if(activeAttempt.progressEvidence>=10&&performance.now()-activeAttempt.since>=10000){activeAttempt.sharedEvidenceSent=true;telemetry('verified_progress',source);}}
   }
   function autoRecoverFailedSource(reason, viewerReported=false, verifiedFailure=false) {
     if (!overlay || !currentSource) return;
@@ -478,7 +478,7 @@
     const next=button('Try another source',()=>{if(currentAttemptMatches(attempt,source,media)&&!attempt.confirmed){clearRecoveryError();autoRecoverFailedSource('Viewer requested another source.',true);}});
     next.hidden=!configuredForCurrent().some(item=>!item.demo&&!premiumLocked(item)&&item.provider!==source.provider&&!automaticRecoveryTried.has(item.provider));
     panel.append(label,keep,next);overlay.querySelector('.zpv-screen').append(panel);
-    if(tvPlayback)status('Still loading. Press Play or choose playback assistance.');
+    if(tvPlayback){status('Still loading. Press Play or choose playback assistance.');panel.querySelector('button')?.focus({preventScroll:true});}
   }
   function scheduleSourceCheck(source, media) {
     if(AUTO_PLAYBACK_PREVIEW&&!source.demo){
@@ -1181,7 +1181,7 @@
       lastProgressTime = Date.now();
       persistProgress(video, source);
     });
-    video.addEventListener('pause', () => persistProgress(video, source));
+    video.addEventListener('pause', () => {if(AUTO_PLAYBACK_PREVIEW&&currentAttemptMatches(activeAttempt,source,video)&&!video.error){clearRecoveryError();activeAttempt.lastPosition=null;activeAttempt.lastProgressAt=null;}persistProgress(video, source);});
     video.addEventListener('ended', () => {
       if (!source.demo) try { localStorage.removeItem(progressKey(source)); } catch (_) {}
       if(AUTO_PLAYBACK_PREVIEW){if(!currentAttemptMatches(activeAttempt,source,video))return;clearRecoveryError();cancelSourceTimer();}
@@ -2059,6 +2059,7 @@
       reportPlaybackState('playing');
     }
     if(AUTO_PLAYBACK_PREVIEW&&['cinesrc:ended','vidcore:ended','ended'].includes(playbackEvent)){clearRecoveryError();cancelSourceTimer();}
+    if(AUTO_PLAYBACK_PREVIEW&&['cinesrc:pause','vidcore:pause','pause'].includes(playbackEvent)&&activeAttempt){activeAttempt.lastPosition=null;activeAttempt.lastProgressAt=null;}
     if (['cinesrc:pause', 'cinesrc:ended', 'cinesrc:error', 'vidcore:pause', 'vidcore:ended', 'vidcore:error', 'pause', 'ended', 'error'].includes(playbackEvent)) {
       iframe.dataset.zorviPlayback = 'idle';
       reportPlaybackState(['cinesrc:pause', 'vidcore:pause', 'pause'].includes(playbackEvent) ? 'paused' :

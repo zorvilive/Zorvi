@@ -127,12 +127,22 @@ async function rotatingCollection(id,title,description,type,endpoint,params,refr
   }
   return {id,title,description,type,results};
 }
+// Network collections reflect original network metadata, not current exclusivity or streaming rights.
+const networkSpecs=[
+ ['network-netflix','From Netflix','213'],
+ ['network-hbo','From HBO','49'],
+ ['network-prime','From Prime Video','1024'],
+ ['network-disney','From Disney+','2739'],
+ ['network-apple','From Apple TV','2552'],
+ ['network-hulu','From Hulu','453']
+];
 async function buildCollections(refreshDates=false,repair=false,hour=null) {
   const results = await Promise.allSettled([
     christmasCollection(),
     requestedAnimationCollection(repair),
     ...collectionSpecs.map(([id,title,description,type,endpoint,params]) =>
-      rotatingCollection(id,title,description,type,endpoint,params,refreshDates,hour))
+      rotatingCollection(id,title,description,type,endpoint,params,refreshDates,hour)),
+    ...(Number.isSafeInteger(hour)?networkSpecs.map(([id,title,network])=>rotatingCollection(id,title,'Series associated with this original network. Availability varies by region.','tv','/discover/tv',{with_networks:network,sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax()},true,hour)):[])
   ]);
   return { collections: results.flatMap((r,i) => r.status==='fulfilled' && r.value.results.length
     ? [r.value] : ((r.status==='rejected'?console.error(JSON.stringify({level:'error',event:'collection_failed',collection_index:i})):console.info(JSON.stringify({level:'info',event:'collection_empty',collection_index:i}))), [])),
@@ -178,9 +188,9 @@ async function applyHomepageLayout(base){
 }
 app.get('/api/collections', async (req, res) => {
   try {
-    if(metadataPreviewEnabled()){
+    const rotating=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+    if(metadataPreviewEnabled()||rotating){
       const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
-      const rotating=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
       const hour=rotating?Math.floor(Date.now()/3600000):null;
       const key=JSON.stringify([metadataLocale(),releaseMax(),repair,hour]);
       const data=await previewCollections.get(key,async()=>{

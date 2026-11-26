@@ -1,7 +1,7 @@
 /* Independent browser presentation adapters. No new playback, account or catalog APIs. */
 (function(){
 'use strict';
-if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))return;
 const updateCinemaHeader=()=>document.documentElement.classList.toggle('zs-cinema-scrolled',window.scrollY>24);
 window.addEventListener('scroll',updateCinemaHeader,{passive:true});updateCinemaHeader();
 const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=String(value);return n;};

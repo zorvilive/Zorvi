@@ -915,6 +915,7 @@
     if (nextEpisodeCountdown) { clearInterval(nextEpisodeCountdown); nextEpisodeCountdown = null; }
   }
   function stopMedia() {
+    themedTransportCleanup?.();themedTransportCleanup=null;
     hideUnconfirmedHelp();
     cancelSourceTimer();
     clearNextEpisodeTimers();
@@ -1136,6 +1137,7 @@
     });
     screen.append(video);
     currentActiveVideo = video;
+    installThemedTransport(video);
     if (!source.demo) installSkipIntro(video);
     video.play().catch(() => { /* user can press play manually */ });
     status(source.demo ? 'This is a CC0 demo video, NOT the selected title.' : 'Loading configured media source…');
@@ -1605,6 +1607,43 @@
     }};
   }
 
+  // Only expose direct transport for a real, locally accessible HTML video.
+  // Never infer iframe support or change provider selection.
+  let themedTransportCleanup=null;
+  function installThemedTransport(video){
+    const root=overlay;
+    if(!root||!root.dataset.playerStyle||tvPlayback)return;
+    const toolbar=root.querySelector('.zpv-controls');
+    if(!toolbar)return;
+    themedTransportCleanup?.();
+    const bar=make('div','zpv-themed-transport');
+    bar.setAttribute('role','group');bar.setAttribute('aria-label','Playback controls');
+    const row=make('div','zpv-themed-controls'),timeline=make('input','zpv-themed-timeline'),clock=make('span','zpv-themed-clock');
+    timeline.type='range';timeline.min='0';timeline.max='1';timeline.step='0.1';timeline.disabled=true;timeline.setAttribute('aria-label','Playback position');
+    const rewind=button('−10s',()=>seek(video.currentTime-10));rewind.setAttribute('aria-label','Rewind 10 seconds');
+    const play=button('Play',()=>{if(video.paused||video.ended)video.play().catch(()=>status('Press Play to resume.'));else video.pause();});play.classList.add('zpv-themed-play');
+    const forward=button('+10s',()=>seek(video.currentTime+10));forward.setAttribute('aria-label','Forward 10 seconds');
+    const mute=button('Mute',()=>{video.muted=!video.muted;});
+    const format=n=>{n=Math.max(0,Math.floor(Number(n)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
+    function seek(n){if(Number.isFinite(video.duration)&&video.duration>0){try{video.currentTime=Math.max(0,Math.min(video.duration,n));}catch{}}}
+    function sync(){
+      const ready=Number.isFinite(video.duration)&&video.duration>0;
+      const current=Number(video.currentTime)||0;
+      timeline.disabled=rewind.disabled=forward.disabled=!ready;
+      timeline.max=String(ready?video.duration:1);timeline.value=String(ready?Math.min(current,video.duration):0);
+      timeline.style.setProperty('--zpv-fill',(ready?Math.min(100,100*current/video.duration):0)+'%');
+      timeline.setAttribute('aria-valuetext',format(current));clock.textContent=format(current)+' / '+(ready?format(video.duration):'–:––');
+      const paused=video.paused||video.ended;play.textContent=paused?'▶ Play':'Ⅱ Pause';play.setAttribute('aria-label',paused?'Play':'Pause');
+      mute.textContent=video.muted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(video.muted));
+    }
+    timeline.addEventListener('input',()=>seek(Number(timeline.value)));
+    row.append(rewind,play,forward,mute,clock);bar.append(timeline,row);toolbar.prepend(bar);
+    const events=['loadedmetadata','durationchange','timeupdate','play','pause','ended','volumechange','emptied'];
+    events.forEach(name=>video.addEventListener(name,sync));sync();
+    // Preserve the browser's native controls for audio, subtitles and fullscreen.
+    themedTransportCleanup=()=>{events.forEach(name=>video.removeEventListener(name,sync));bar.remove();};
+  }
+
   function button(label, action) {
     const control = make('button', 'zpv-btn', label);
     control.type = 'button';
@@ -1686,6 +1725,7 @@
     document.body.classList.add('modal-open');
 
     overlay = make('div', 'zpv-overlay');
+    if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
     if(CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)').matches)overlay.classList.add('zpv-touch-polish');
@@ -1709,11 +1749,11 @@
     const brand = make('a', 'zpv-brand', 'ZORVI');
     brand.href = '/';
     brand.setAttribute('aria-label', 'Zorvi home');
-    brand.append(make('span', '', '✦'));
+    if(!overlay.dataset.playerStyle)brand.append(make('span', '', '✦'));
     const utilities = make('div', 'zpv-utilities');
     const back = button('← Back', close);
     utilities.append(back);
-    if (!tvPlayback) utilities.append(button('◯ Profile', openProfile));
+    if (!tvPlayback&&!overlay.dataset.playerStyle) utilities.append(button('◯ Profile', openProfile));
     header.append(brand, utilities);
 
     const heading = make('div', 'zpv-heading');
@@ -1749,8 +1789,8 @@
       if(mobileFullscreen){mobileFullscreen.toggle();return;}
       screen.requestFullscreen?.().catch(()=>status('Use the fullscreen control inside the player.'));
     });
-    actions.append(findSourceButton,retryButton,fullscreenButton,
-      button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
+    actions.append(findSourceButton,retryButton,fullscreenButton);
+    if(!overlay.dataset.playerStyle)actions.append(button('✧ Ambient', () => overlay?.classList.toggle('zpv-no-ambient')));
     toolbar.append(state, actions);
     frame.append(screen, toolbar);
     if(mobileFullscreenPreview&&matchMedia('(pointer:coarse), (max-width:760px)').matches){

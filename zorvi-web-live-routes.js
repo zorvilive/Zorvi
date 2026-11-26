@@ -360,12 +360,12 @@ function matchoraBadge(value){
   const url=safeHttps(value);
   if(!url)return '';
   const u=new URL(url);
-  return ['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/img'?url:'';
+  return ['matchora.st','matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/img'?url:'';
 }
 function matchoraEmbed(value,kind,id){
   const url=safeHttps(value);if(!url||!['match','channel'].includes(kind)||!/^\d{1,20}$/.test(id))return '';
   const u=new URL(url);
-  return ['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&!u.search&&!u.hash?url:'';
+  return ['matchora.st','matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&u.pathname==='/embed/'+kind+'/'+id&&!u.search&&!u.hash?url:'';
 }
 function matchoraSport(value){
   const name=clean(value,70);
@@ -403,12 +403,12 @@ async function getMatchoraSports(){
   if(footballFeed.pending)return footballFeed.pending;
   footballFeed.pending=(async()=>{
     const responses=await Promise.allSettled(['/api/v1/schedule?watchable=1','/api/v1/live'].map(async endpoint=>{
-      let url=new URL('https://matchora.to'+endpoint),response;
+      let url=new URL('https://matchora.st'+endpoint),response;
       for(let i=0;i<3;i++){
         response=await fetch(url,{headers:{Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(9000)});
         if(![301,302,303,307,308].includes(response.status))break;
         const next=new URL(response.headers.get('location')||'',url);
-        if(next.protocol!=='https:'||!['matchora.to','matchora.pro','es.matchora.pro'].includes(next.hostname)||next.pathname!==url.pathname||next.search!==url.search||next.username||next.password||next.port)throw Error('Unexpected provider redirect');
+        if(next.protocol!=='https:'||!['matchora.st','matchora.to','matchora.pro','es.matchora.pro'].includes(next.hostname)||next.pathname!==url.pathname||next.search!==url.search||next.username||next.password||next.port)throw Error('Unexpected provider redirect');
         url=next;
       }
       if(!response.ok)throw Error('Provider unavailable');

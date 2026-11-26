@@ -54,8 +54,8 @@ function cinemaShelf(row,items,api,ranked=false){
   const head=el('div','rail-head cinema-shelf-heading'),title=el('h3','rail-title',row.title),arrows=el('div','rail-arrows');
   for(const [cls,label] of [['prev','left'],['next','right']]){const b=el('button','rail-arrow '+cls);b.type='button';b.setAttribute('aria-label','Scroll '+row.title+' '+label);b.innerHTML=api.icon('chevron');arrows.append(b);}
   head.append(title,arrows);
-  const track=el('div','rail-track');const portrait=api.mobile&&ranked;if(portrait)s.classList.add('zs-tall-rail');
-  items.slice(0,ranked?10:20).forEach((item,i)=>track.append(cinemaTile(item,api,{portrait,rank:ranked?i+1:0})));
+  const track=el('div','rail-track');const portrait=ranked;if(portrait)s.classList.add('zs-tall-rail');if(row.id.startsWith('network-'))s.classList.add('cinema-network-shelf');
+  items.slice(0,ranked?10:20).forEach((item,i)=>track.append(cinemaTile(item,api,{portrait:row.id==='network-netflix'?i!==0:portrait,rank:ranked?i+1:0})));
   s.append(head,track);api.host.append(s);api.wire(s,track,head);
 }
 function primeShelf(row,items,api,featured=false){
@@ -71,7 +71,7 @@ function primeShelf(row,items,api,featured=false){
 }
 function cinemaHome(rows,api){
   api.host.replaceChildren();api.host.dataset.experience='cinema';
-  const ordered=['popular','trending','because-watched','series','just-released','hidden-gems','anime'];
+  const ordered=['popular','network-netflix','trending','network-hbo','series','network-prime','just-released','network-disney','because-watched','network-apple','network-hulu','hidden-gems','anime'];
   const labels={popular:'Top 10 popular movies',trending:'Trending this week',series:'Popular TV shows','just-released':'Recently added','because-watched':'Because you watched','hidden-gems':'Hidden gems',anime:'Anime',christmas:'Christmas movies',space:'Science fiction',thrillers:'Thrillers',comedy:'Comedies',family:'Family movies',action:'Action movies',acclaimed:'Critically acclaimed',fantasy:'Fantasy movies',drama:'Drama series',classics:'Classic movies'};
   const map=new Map(rows.map(row=>[row.id,row]));
   for(const id of [...ordered,...rows.map(r=>r.id).filter(id=>!ordered.includes(id))]){

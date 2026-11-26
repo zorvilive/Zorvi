@@ -10,7 +10,7 @@ const pages=Object.freeze({
  'zorvi-viewing-profiles.html':'viewing-profiles','zorvi-web-live.html':'live',
  'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
-const version='20261126-cinematic-player-v31';
+const version='20261126-themed-transport-v32';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;

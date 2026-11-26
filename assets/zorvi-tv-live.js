@@ -539,7 +539,7 @@
 
   function eventTime(value){return new Date(value).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
   function sportsFrame(value,kind,id){
-    try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&/^\d{1,20}$/.test(String(id))&&u.pathname==='/embed/'+kind+'/'+id?u.href:'';}catch{return '';}
+    try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['matchora.st','matchora.to','matchora.pro','es.matchora.pro'].includes(u.hostname)&&/^\d{1,20}$/.test(String(id))&&u.pathname==='/embed/'+kind+'/'+id?u.href:'';}catch{return '';}
   }
   function sportsSources(event){
     if(!event||!/^matchora:\d{1,20}$/.test(String(event.id)))return [];

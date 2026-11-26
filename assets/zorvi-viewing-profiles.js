@@ -23,7 +23,7 @@
    const helper=window.ZorviProfileWarmup;if(!helper)return;
    const connection=navigator.connection;
    if(connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType))return;
-   for(const src of (tv?["/assets/zorvi-tv.js?v=tv-stable-navigation-v67","/assets/zorvi-tv.css?v=tv-stable-navigation-v67","/assets/zorvi-tv-pairing.js?v=1","/assets/zorvi-site-language.js?v=tv-no-language-button-20261125"]:["/app.js?v=live-search-all-20261125","/styles.css?v=desktop-more-live-20261122-1","/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124","/assets/zorvi-progress.css?v=continue-scroll-arrows-20261124","/assets/zorvi-site-language.js?v=global-profile-pictures-20261125","/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1"])){
+   for(const src of (tv?["/assets/zorvi-tv.js?v=tv-startup-profile-v75","/assets/zorvi-tv.css?v=tv-startup-profile-v75","/assets/zorvi-tv-pairing.js?v=1","/assets/zorvi-site-language.js?v=tv-no-language-button-20261125"]:["/app.js?v=live-search-all-20261125","/styles.css?v=desktop-more-live-20261122-1","/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124","/assets/zorvi-progress.css?v=continue-scroll-arrows-20261124","/assets/zorvi-site-language.js?v=global-profile-pictures-20261125","/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1"])){
      const link=document.createElement('link');link.rel='prefetch';link.href=src;link.as=src.includes('.css?')?'style':'script';document.head.append(link);
    }
    let urls=[];try{urls=helper.requests(tv,location.hostname.toLowerCase(),localStorage)}catch{}
@@ -48,7 +48,7 @@
  const categories=[['movies','Movies · cast photos'],['television','TV characters'],['anime','Anime characters']];
  const galleries=new Map();let category='movies',galleryRequest=0;
  function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
- function tile(name){const t=node('span','vp-tile');if(name==='plus'){t.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20v60M20 50h60" stroke="#d0b6ff" stroke-width="10" stroke-linecap="round"/></svg>';return t}const p=catalog.parse(name)||catalog.parse('nova');t.dataset.avatar=p.shape;const colors=catalog.colors[p.color];t.style.setProperty('--light',colors[0]);t.style.setProperty('--dark',colors[1]);t.innerHTML=catalog.svg(p.value);return t}
+ function tile(name){const t=node('span','vp-tile');if(name==='plus'){t.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20v60M20 50h60" stroke="#d0b6ff" stroke-width="10" stroke-linecap="round"/></svg>';return t}const p=catalog.parse(name)||catalog.parse('nova');t.dataset.avatar=p.shape;const colors=catalog.colors[p.color];t.style.setProperty('--light',colors[0]);t.style.setProperty('--dark',colors[1]);t.innerHTML=catalog.svg(p.value);if(t.querySelector('.zvp-photo'))t.classList.add('vp-photo-tile');return t}
  async function api(path,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
   let res;try{res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{'Content-Type':'application/json',...(options.headers||{})},signal:controller.signal});}finally{clearTimeout(timer);}

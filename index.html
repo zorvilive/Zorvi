@@ -722,6 +722,15 @@ html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-bro
 }
 </style>
 <link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=cinema-menu-final-20261126">
+<style id="zorvi-cinema-app-shortcut">
+.zs-cinema-get-app{display:none!important}
+html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;gap:7px;min-height:36px;box-sizing:border-box;padding:7px 12px;margin-inline:4px;color:#f5f5f5;background:#ffffff0d;border:1px solid #ffffff38;border-radius:7px;font:650 12px/1.2 'DM Sans',system-ui,sans-serif;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
+html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app svg{flex:none;color:currentColor}
+html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#ffffff20;border-color:#ffffff80}
+html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app:focus-visible{outline:2px solid #eee;outline-offset:3px}
+@media(max-width:760px){html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{padding:7px 9px;margin-inline:1px;gap:5px}}
+@media(max-width:360px){html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{padding:7px;width:36px}html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+</style>
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -1068,7 +1077,9 @@ if(header){
   action(support,'Request a title',()=>{const b=document.querySelector('[data-zrequest-open]');if(b)b.click();else location.assign('/?request=1');});
   link(support,'Get the app','/get-app');link(support,'Help center','/help');link(support,'Donate','/support');
   action(support,'Christmas mode',()=>{document.querySelector('.zchristmas-toggle')?.click();});
-  menu.append(summary,list);header.append(menu);root.classList.add('zs-clean-ready');
+  const getApp=make('a','zs-cinema-get-app');getApp.href='/get-app';getApp.setAttribute('aria-label','Get Zorvi app');getApp.title='Get Zorvi app';
+  getApp.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Get App</span>';
+  menu.append(summary,list);header.append(getApp,menu);root.classList.add('zs-clean-ready');
   menu.addEventListener('toggle',()=>summary.setAttribute('aria-expanded',String(menu.open)));
   menu.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.open=false;summary.focus();}});
   document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});

@@ -69,3 +69,18 @@ test('only approved public metadata endpoints are eligible',()=>{
   for(const p of ['/movie/123','/tv/123/season/2','/search/multi','/discover/movie','/trending/all/week','/movie/popular'])assert.ok(metadataPolicy(p));
   for(const p of ['/api/auth/me','/api/progress','/api/watchlist','/api/payments','/api/party/1','/movie/123/playback'])assert.equal(metadataPolicy(p),null);
 });
+
+test('idle cleanup frees only fully expired metadata, preserving fallback and active entries',async()=>{
+ let clock=0;
+ const cache=createMetadataCache({now:()=>clock});
+ await cache.get('expired',async()=>({id:1}),{ttl:1000,stale:1000});
+ await cache.get('fallback',async()=>({id:2}),{ttl:1000,stale:120000});
+ await cache.get('fresh',async()=>({id:3}),{ttl:120000,stale:0});
+ const before=cache.snapshot().bytes;
+ clock=60000;cache.pruneExpired();
+ assert.equal(cache.snapshot().entries,2);
+ assert.ok(cache.snapshot().bytes<before);
+ assert.equal((await cache.get('fallback',async()=>{throw statusError(503)},{ttl:1000,stale:120000})).id,2);
+ assert.equal((await cache.get('fresh',async()=>{throw Error('unexpected refresh')},{ttl:120000,stale:0})).id,3);
+ assert.equal((await cache.get('expired',async()=>({id:4}),{ttl:1000,stale:1000})).id,4);
+});

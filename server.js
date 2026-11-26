@@ -55,6 +55,8 @@ if (!process.env.DATABASE_URL) {
   const healthPreviewHost=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0]);
   const {createMetadataCache,metadataPolicy,metadataKey}=require('./zorvi-metadata-cache');
   const metadataCache=createMetadataCache();
+  // Idle cache cleanup does not evict usable or stale-fallback metadata.
+  setInterval(()=>metadataCache.pruneExpired(),60000).unref();
   const metadataPreviewEnabled=()=>metadataPreviewContext.getStore()===true;
   app.use((req, res, next) => {
     const domain = String(req.get('host') || '').toLowerCase().split(':')[0];

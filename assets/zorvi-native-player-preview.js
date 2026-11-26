@@ -4,7 +4,7 @@
   if (location.hostname !== 'zorvi.onrender.com') return;
   const $ = id => document.getElementById(id);
   const input = new URL(location.href);
-  const nativeOnly=input.pathname.replace(/\/$/,'')==='/player/native';
+  const nativeOnly=input.pathname.replace(/\/$/,'')==='/player/native'||/^\/embed\/(?:movie|tv)\//.test(input.pathname);
   if(nativeOnly)document.documentElement.classList.add('zorvi-native-cinema');
   const routeMovie = /^\/embed\/movie\/([1-9]\d{0,9})\/?$/.exec(input.pathname);
   const routeTV = /^\/embed\/tv\/([1-9]\d{0,9})\/([1-9]\d{0,2})\/([1-9]\d{0,2})\/?$/.exec(input.pathname);

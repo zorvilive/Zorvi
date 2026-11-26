@@ -121,13 +121,13 @@ function navButton(label,page,api,iconName){const b=el('button','zs-experience-n
 function navLink(label,href){const a=el('a','zs-experience-nav-item',label);a.href=href;return a;}
 function cinemaNavigation(api){
   const nav=el('nav','zs-experience-nav cinema-navigation');nav.setAttribute('aria-label','Cinema navigation');
-  for(const [label,page,ico] of [['Home','home','home'],['Movies','movies','film'],['Shows','series','tv'],['Genres','genres','grid'],['Anime','anime','sparkles'],['My List','list','layers']])nav.append(navButton(label,page,api,ico));
+  for(const [label,page,ico] of [['Home','home','home'],['Movies','movies','film'],['Shows','series','tv'],['Genres','genres','grid'],['Subscriptions','subscriptions','layers'],['Anime','anime','sparkles'],['My List','list','layers']])nav.append(navButton(label,page,api,ico));
   const live=navLink('Live TV','/livetv');nav.insertBefore(live,nav.lastElementChild);
   return nav;
 }
 function primeNavigation(api){
   const nav=el('nav','zs-experience-nav prime-navigation');nav.setAttribute('aria-label','Prime-inspired navigation');
-  for(const [label,page] of [['Home','home'],['Movies','movies'],['TV shows','series'],['Subscriptions','subscriptions'],['Anime','anime']])nav.append(navButton(label,page,api));
+  for(const [label,page] of [['Home','home'],['Movies','movies'],['TV shows','series'],['Genres','genres'],['Subscriptions','subscriptions'],['Anime','anime']])nav.append(navButton(label,page,api));
   nav.append(navLink('Live TV','/livetv'),navButton('My stuff','list',api));
   return nav;
 }

@@ -16,9 +16,17 @@
   // Check ownership before any profile-scoped requests from the current page.
   async function verify(allowRedirect){
     try{
-      const res=await rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
-      if(!res.ok)throw Error('Session unavailable');
-      const data=await res.json();
+      let data;
+      const attempts=tv?3:1;
+      for(let attempt=0;attempt<attempts;attempt++){
+        try{
+          const res=await rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
+          if(!res.ok)throw Error('Session unavailable');
+          data=await res.json();
+          if(!data||!Object.prototype.hasOwnProperty.call(data,'user'))throw Error('Session response incomplete');
+          break;
+        }catch(error){if(attempt===attempts-1)throw error;await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));}
+      }
       const account=data.user?.id==null?null:String(data.user.id);
       if(!account){const wasSelected=Boolean(selected);clear();if(wasSelected&&allowRedirect){redirecting=true;location.reload();return false;}return true;}
       if(selected?.account!==account)clear();

@@ -286,12 +286,13 @@
           break;
         }catch(error){
           if(error.status===401){resolved=true;startupCheck=false;break;}
+          window.ZorviClientHealth?.connectionRetry();
           if(attempt<2)await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
         }
       }
       if(!locked||version!==current)return;
       startupCheck=false;dialog.hidden=false;
-      window.ZorviTVStartup?.finish();
+      window.ZorviTVStartup?.finish(resolved?'setup':'connection');
       if(mode!=='phone')return;
       switchMode('phone');
       if(resolved)void start();

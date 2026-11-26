@@ -1075,7 +1075,7 @@ let chosen='';try{const stored=localStorage.getItem(key);if(valid(stored))chosen
 const launchKey='zorvi:interface-intro:v1',previewMode=new URLSearchParams(location.search).get('preview');
 const compactChooser=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());if(compactChooser)root.classList.add('zs-compact-chooser');
 const mobileChooserFix=compactChooser&&(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia('(max-width:760px)').matches);if(mobileChooserFix)root.classList.add('zs-mobile-refinement');
-const mobileSheet=location.hostname.toLowerCase()==='zorvi.onrender.com'&&matchMedia('(max-width:760px)').matches&&typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function';if(mobileSheet)root.classList.add('zs-mobile-sheet');
+const mobileSheet=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&matchMedia('(max-width:760px)').matches&&typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function';if(mobileSheet)root.classList.add('zs-mobile-sheet');
 const seenIntro=()=>{try{return localStorage.getItem(launchKey)==='1';}catch{return false;}};
 const markIntro=()=>{if(previewMode)return;try{localStorage.setItem(launchKey,'1');}catch{}};
 if(['interfaces','interface-announcement'].includes(previewMode)){const url=new URL(location.href);url.searchParams.delete('preview');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}

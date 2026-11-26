@@ -167,3 +167,12 @@ html.zfl-tv[data-tv-experience=prime] .zfl-channel:focus{background:#1e354b!impo
 html.zfl-tv[data-tv-experience=prime] .zfl-controls button:first-child{background:#fff!important;color:#07121e!important;border-radius:8px!important}
 html.zfl-tv[data-tv-experience=prime] .zfl-dialog-options button{border-radius:8px!important}
 @media(max-height:540px){html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-description{display:none}html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-footer{display:none}html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-info-title{gap:6px}html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-info-copy p{margin-top:2px}html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-playback-status{margin:2px 0;min-height:0}html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-empty-mark{display:none}}
+
+
+/* v63: distinguish currently playing channel from the remote's focused channel. */
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-app .zfl-channel[aria-selected=true]:not(:focus){outline:none!important;box-shadow:inset 3px 0 var(--active)!important;border-color:transparent!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-app .zfl-channel:focus{position:relative!important;outline:none!important;box-shadow:none!important;border-color:transparent!important;z-index:3!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-app .zfl-channel:focus::after{content:'';position:absolute;inset:0;z-index:8;border:clamp(3px,.3vw,5px) solid white;border-radius:inherit;box-sizing:border-box;pointer-events:none}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .zfl-app .zfl-channel:focus .zfl-channel-text strong{color:#fff;font-weight:850}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.zfl-header-actions,.zfl-controls,.zfl-dialog-options,.zfl-search-actions,.zfl-keyboard) button:focus{outline:3px solid white!important;outline-offset:-3px!important;background:white!important;color:#111!important;box-shadow:inset 0 0 0 1px #111!important}
+html.zfl-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.zfl-header-actions,.zfl-controls,.zfl-dialog-options) button:focus :is(span,b,small){color:inherit!important}

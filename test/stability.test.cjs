@@ -79,3 +79,25 @@ test('member heartbeat timestamp query works against PostgreSQL', {skip:!process
   assert.equal(changed.last_ui,'netflix');assert.equal(changed.ui_seen_at,'3000');
  }finally{await client.end();}
 });
+
+test('batched member and guest daily presence preserves identity, UI, device and both date records', {skip:!process.env.TEST_DATABASE_URL},async()=>{
+ const {Client}=require('pg');
+ const client=new Client({connectionString:process.env.TEST_DATABASE_URL});
+ await client.connect();
+ try{
+  for(const config of [
+   {file:'zorvi-admin-routes.js',ui:'zorvi_member_ui_daily',utc:'zorvi_user_activity_daily',pacific:'zorvi_user_activity_pacific_daily',column:'user_id',type:'bigint',id:17},
+   {file:'zorvi-guest-routes.js',ui:'zorvi_guest_ui_daily',utc:'zorvi_guest_daily',pacific:'zorvi_guest_pacific_daily',column:'guest_id',type:'text',id:'guest-test'}
+  ]){
+   const {file,ui,utc,pacific,column,type,id}=config;
+   await client.query(`CREATE TEMP TABLE ${ui}(${column} ${type},day date,ui text,device text,PRIMARY KEY(${column},day,ui,device))`);
+   for(const name of [utc,pacific])await client.query(`CREATE TEMP TABLE ${name}(${column} ${type},day date,PRIMARY KEY(${column},day))`);
+   const match=read(file).match(/(?:client\.)?query\(`(WITH ui_day AS \([\s\S]*?ON CONFLICT DO NOTHING)`,/);
+   assert.ok(match,file);
+   for(const appearance of [null,'prime','prime','netflix'])await client.query(match[1],[id,appearance,'desktop']);
+   assert.deepEqual((await client.query(`SELECT ui,device FROM ${ui} ORDER BY ui`)).rows,[{ui:'netflix',device:'desktop'},{ui:'prime',device:'desktop'}]);
+   assert.equal((await client.query(`SELECT count(*)::int AS n FROM ${utc} WHERE day=(now() AT TIME ZONE 'UTC')::date`)).rows[0].n,1);
+   assert.equal((await client.query(`SELECT count(*)::int AS n FROM ${pacific} WHERE day=(now() AT TIME ZONE 'America/Los_Angeles')::date`)).rows[0].n,1);
+  }
+ }finally{await client.end();}
+});

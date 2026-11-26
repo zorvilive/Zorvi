@@ -1281,8 +1281,9 @@ let currentEpisode = 1;
     if (!catalogLoading&&(view==='home'||(redesignedCinema()&&['movies','series'].includes(view)))) renderView(true);
   }
 
-  async function loadCatalog() {
+  async function loadCatalog(retry=0) {
     const revision = ++catalogRevision;
+    window.ZorviTVStartup?.stage(retry?'Reconnecting to Zorvi…':'Preparing your home…');
     // Do not show stale categories when the user switches language/region.
     if (expandedTvHome) {
       catalog.curated = [];
@@ -1297,7 +1298,7 @@ let currentEpisode = 1;
         params.set('languageSort', '1');
         params.set('contentLanguage', prefs.audio || prefs.language);
       }
-      const data = await api('/api/tv/catalog?' + params);
+      const data = await api('/api/tv/catalog?' + params,deadlineSignal(9000));
       if (revision !== catalogRevision) return;
       for (const [name, hint] of [['movies','movie'],['series','tv'],['trending',''],['regional','movie'],['languageTitles','movie'],['languageSeries','tv']]) {
         catalog[name] = preferContentTitles((Array.isArray(data[name]) ? data[name] : [])
@@ -1308,7 +1309,7 @@ let currentEpisode = 1;
       // Older backend fallback. Regional shelves remain empty until its catalog route is deployed.
       await Promise.all(['trending','movies','series'].map(async name => {
         try {
-          const data = await api('/api/' + name);
+          const data = await api('/api/' + name,deadlineSignal(6000));
           if (revision !== catalogRevision) return;
           const hint = name === 'movies' ? 'movie' : name === 'series' ? 'tv' : '';
           catalog[name] = preferContentTitles((Array.isArray(data.results) ? data.results : [])
@@ -1323,7 +1324,7 @@ let currentEpisode = 1;
     catalog.hindiCinema = [];
     if (preferences?.language==='hi' || preferences?.region==='IN') {
       try {
-        const hindi=await api('/api/browse/movies?language=hi&page=1&sort=popular');
+        const hindi=await api('/api/browse/movies?language=hi&page=1&sort=popular',deadlineSignal(6000));
         if(revision !== catalogRevision) return;
         catalog.hindiCinema=(Array.isArray(hindi.results)?hindi.results:[])
           .filter(row=>row.original_language==='hi')
@@ -1332,6 +1333,7 @@ let currentEpisode = 1;
       }catch(err){console.warn('Hindi cinema discovery unavailable:',err.message);}
     }
     if (revision !== catalogRevision) return;
+    if(!catalog.movies.length&&!catalog.series.length&&!catalog.trending.length&&retry<1){await new Promise(resolve=>setTimeout(resolve,900));if(revision===catalogRevision)return loadCatalog(retry+1);return;}
     catalogLoading = false;
     if (!spotlightActive()&&(!tvShell.contains(document.activeElement) || !shelves.contains(document.activeElement))) {
       showTitle(view === 'home' ? (languageSortPreview ? catalog.languageTitles[0] || catalog.languageSeries[0] : recent[0]) ||
@@ -1339,6 +1341,7 @@ let currentEpisode = 1;
         : view === 'mylist' ? myList[0] || selected : catalog[view]?.[0] || selected);
     }
     if (view !== 'search'&&!discoveryView()) renderView();
+    window.ZorviTVStartup?.finish();
     if (expandedTvHome) void loadExpandedHome(revision);
   }
 
@@ -2490,7 +2493,7 @@ let currentEpisode = 1;
     void refreshAccountRecent();
     // The original TV setup still runs on a first launch, but an existing
     // account is never forced into the new website language welcome.
-    if (!preferences) openLanguageSettings(true);
+    if (!preferences) {openLanguageSettings(true);window.ZorviTVStartup?.finish();}
     else {
       void loadCatalog();
       document.querySelector('[data-tv-view=home]').focus({ preventScroll: true });

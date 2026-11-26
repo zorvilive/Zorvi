@@ -302,3 +302,36 @@ html.zstyle-preview[data-zstyle=prime][data-zstyle-page=home] body.zorvi-browse-
 html.zstyle-preview[data-zstyle=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf .prime-title:not(.is-landscape){width:clamp(112px,30vw,150px)!important;flex:0 0 clamp(112px,30vw,150px)!important}
 }
 @media(max-width:380px){html.zstyle-preview[data-zstyle=prime][data-zstyle-page=home]{--prime-inset:12px}html.zstyle-preview[data-zstyle=prime][data-zstyle-page=home] body.zorvi-browse-page .topbar .header-actions{gap:1px!important}html.zstyle-preview[data-zstyle=prime][data-zstyle-page=home] body.zorvi-browse-page .topbar .brand .zpv-name{font-size:20px!important}}
+
+/* UI audit: alternate navigation belongs to the page, never floats over shelves. */
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page .topbar,
+html.zstyle-preview[data-zstyle=prime][data-zstyle-page] body.zorvi-browse-page .topbar{
+ position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;
+ transform:none!important;backdrop-filter:none!important;box-shadow:none!important;
+ z-index:65!important;overflow:visible!important;
+}
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page:has(.zstyle-panel[hidden]) .topbar,
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page .topbar{background:#141414!important}
+html.zstyle-preview[data-zstyle=prime][data-zstyle-page] body.zorvi-browse-page .topbar{background:#00050D!important}
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page=home] body.zorvi-browse-page .main-stage:has(> .zstyle-switcher .zstyle-panel[hidden]){margin-top:0!important}
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page .main-stage{min-width:0!important;box-sizing:border-box!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .topbar .zs-experience-nav[data-zs-experience-nav=desktop]{min-width:0!important;flex:0 1 auto!important;overflow-x:auto!important;scrollbar-width:none}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .zs-experience-nav-item{flex:0 0 auto;white-space:nowrap}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .topbar .header-actions{margin-left:auto!important;min-width:0!important;flex:0 0 auto!important}
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page .topbar .zs-experience-nav .zs-experience-nav-item:focus-visible,
+html.zstyle-preview[data-zstyle=prime][data-zstyle-page] body.zorvi-browse-page .topbar .zs-experience-nav .zs-experience-nav-item:focus-visible{outline:2px solid #fff!important;outline-offset:-2px}
+@media(max-width:1100px){
+html.zstyle-preview[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page .topbar .zs-experience-nav[data-zs-experience-nav=desktop],
+html.zstyle-preview[data-zstyle=prime][data-zstyle-page] body.zorvi-browse-page .topbar .zs-experience-nav[data-zs-experience-nav=desktop]{display:none!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .zs-experience-nav[data-zs-experience-nav=mobile]{position:relative!important;top:auto!important;display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;min-width:0!important;scrollbar-width:none}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .topbar .header-actions :is(#openSearch,#openAccount){display:inline-grid!important}
+}
+@media(max-width:760px){
+html.zstyle-preview[data-zstyle=netflix].zs-clean-ready[data-zstyle-page] body.zorvi-browse-page .topbar .zs-clean-menu-list,
+html.zstyle-preview[data-zstyle=prime].zs-clean-ready[data-zstyle-page] body.zorvi-browse-page .topbar .zs-clean-menu-list{position:absolute!important;top:calc(100% + 8px)!important;right:0!important;left:auto!important;max-height:calc(100dvh - 90px)!important}
+}
+@media(max-width:360px){
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .topbar .header-actions{gap:1px!important}
+html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime])[data-zstyle-page] body.zorvi-browse-page .topbar .header-actions :is(.round-btn,.avatar-btn){min-width:30px!important;width:30px!important}
+}

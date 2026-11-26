@@ -13,6 +13,20 @@
   const chooser=()=>'/viewing-profiles?return='+encodeURIComponent(location.pathname+location.search+location.hash);
   let redirecting=false;
   const redirect=()=>{if(!redirecting){redirecting=true;location.replace(chooser())}};
+  let sessionJob=null,sessionCache=null;
+  function sessionCheck(){
+    if(sessionJob)return sessionJob;
+    if(sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    sessionJob=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async res=>{
+      if(!res.ok)throw Error('Session unavailable');
+      const data=await res.json();
+      if(!data||!Object.prototype.hasOwnProperty.call(data,'user'))throw Error('Session response incomplete');
+      sessionCache={time:Date.now(),data};return data;
+    }).finally(()=>{clearTimeout(timer);sessionJob=null;});
+    return sessionJob;
+  }
+  window.ZorviSessionCheck=sessionCheck;
   // Check ownership before any profile-scoped requests from the current page.
   async function verify(allowRedirect){
     try{
@@ -20,10 +34,7 @@
       const attempts=tv?3:1;
       for(let attempt=0;attempt<attempts;attempt++){
         try{
-          const res=await rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
-          if(!res.ok)throw Error('Session unavailable');
-          data=await res.json();
-          if(!data||!Object.prototype.hasOwnProperty.call(data,'user'))throw Error('Session response incomplete');
+          data=await sessionCheck();
           break;
         }catch(error){if(attempt===attempts-1)throw error;await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));}
       }
@@ -40,7 +51,18 @@
     const style=document.createElement('style');style.textContent='html.zvp-checking body{visibility:hidden}html.zvp-checking{background:#090714}html.zvp-checking body #tvStartup:not([hidden]){visibility:visible!important}';
     document.head.append(style);
   }
-  let ready=auth?Promise.resolve(true):verify(shouldChoose).finally(()=>{if(!redirecting)document.documentElement.classList.remove('zvp-checking')});
+  let verified=auth,verification=null,retryAt=0;
+  function ensureVerified(){
+    if(redirecting)return Promise.resolve(false);
+    if(verified)return Promise.resolve(true);
+    if(verification)return verification;
+    if(Date.now()<retryAt)return Promise.resolve(false);
+    verification=verify(shouldChoose).then(ok=>{verified=ok;if(!ok)retryAt=Date.now()+1000;return ok;}).finally(()=>{verification=null;if(!redirecting)document.documentElement.classList.remove('zvp-checking');});
+    return verification;
+  }
+  let ready=ensureVerified();
+  window.addEventListener('online',()=>{if(!verified)ready=ensureVerified();});
+  window.addEventListener('focus',()=>{if(!verified)ready=ensureVerified();});
   window.fetch=async function(input,init){
     let url;
     try{url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href)}catch{return rawFetch(input,init)}
@@ -52,7 +74,7 @@
       if(path){try{const cached=warm.take(sessionStorage,path);if(cached!==null)return new Response(cached,{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})}catch{}}
     }
     if(/^\/api\/(watchlist(?:\/|$)|progress(?:\/|$)|discovery\/feedback(?:\/|$)|profile\/settings$)/.test(url.pathname)){
-      if(!await ready||redirecting)throw Error('Choose a viewing profile first');
+      if(!await ensureVerified()||redirecting)throw Error(redirecting?'Choose a viewing profile first':'Account connection unavailable. Please retry.');
       if(selected){
         const headers=new Headers(init?.headers||(input instanceof Request?input.headers:undefined));
         headers.set('X-Zorvi-Viewing-Profile',selected.id);
@@ -65,14 +87,14 @@
     }
     const response=await rawFetch(input,init);
     if(response.ok&&/^\/api\/auth\/(logout|login|register)$/.test(url.pathname)){
-      clear();
+      sessionCache=null;verified=false;retryAt=0;clear();
       if(!auth&&url.pathname!=='/api/auth/logout'&&shouldChoose)redirect();
     }
     return response;
   };
   document.addEventListener('DOMContentLoaded',()=>{
     if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
-      window.ZorviTVPairing.onUnlock(()=>{ready=verify(true)});
+      window.ZorviTVPairing.onUnlock(()=>{sessionCache=null;verified=false;retryAt=0;ready=ensureVerified()});
     }
     const update=()=>{
       if(!selected){for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}

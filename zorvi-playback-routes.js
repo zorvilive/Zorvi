@@ -56,12 +56,15 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
     guestEventLimiter || ((req,res,next)=>next()), asyncHandler(async(req,res) => {
     const event=validateEvent(req.body);
     if(!event)return res.status(400).json({error:'Invalid playback event'});
-    if(event.event==='verified_progress'&&(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com'||event.provider==='zorvi-native'||(event.media_type==='tv'&&(!event.season||!event.episode))))return res.status(400).json({error:'Invalid shared playback evidence'});
+    const sharedEvidence=event.event==='verified_progress';
+    const host=String(req.get('host')||'').split(':')[0].toLowerCase();
+    if(sharedEvidence&&(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(host)||event.provider==='zorvi-native'||(event.media_type==='tv'&&(!event.season||!event.episode))))return res.status(400).json({error:'Invalid shared playback evidence'});
+    if(sharedEvidence&&host!=='zorvi.onrender.com')event.event='verified_progress_live';
     if(event.provider==='zorvi-native'&&(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com'||!require('./zorvi-native-player-preview-routes').hasAuthorizedSource(event.media_type,event.media_id,event.season,event.episode,req.body.native_source)))return res.status(400).json({error:'Unverified native source'});
     const user=await userFromRequest(req);
     const guestId=user?null:await ensureGuest(req,res);
     const actorColumn=user?'user_id':'guest_id',actorId=user?user.id:guestId;
-    if(event.event==='verified_progress'&&!actorId)return res.status(400).json({error:'Missing playback identity'});
+    if(sharedEvidence&&!actorId)return res.status(400).json({error:'Missing playback identity'});
     if(Date.now()-lastPruneAt>86400000){
       await query('DELETE FROM zorvi_playback_events WHERE at_ms < $1',[Date.now()-30*86400000]);
       lastPruneAt=Date.now();
@@ -69,13 +72,13 @@ function installPlaybackRoutes({app,query,requireUser,userFromRequest,ensureGues
     const recent=await query(`SELECT COUNT(*)::integer AS n FROM zorvi_playback_events
       WHERE ${actorColumn}=$1 AND at_ms>$2`,[actorId,Date.now()-60000]);
     if((recent.rows[0]?.n||0)>=50)return res.status(429).json({error:'Playback diagnostics rate limit'});
-    if(['selected','confirmed_start','user_confirmed','reported_failure','provider_error','verified_progress'].includes(event.event)){
+    if(['selected','confirmed_start','user_confirmed','reported_failure','provider_error','verified_progress','verified_progress_live'].includes(event.event)){
       const exists=await query(`SELECT 1 FROM zorvi_playback_events
         WHERE ${actorColumn}=$1 AND attempt_id=$2 AND event=$3 LIMIT 1`,
         [actorId,event.attempt_id,event.event]);
       if(exists.rowCount)return res.status(204).end();
     }
-    if(event.event==='verified_progress'){
+    if(sharedEvidence){
       const proof=await query(`SELECT COUNT(DISTINCT event)::integer AS n FROM zorvi_playback_events
         WHERE ${actorColumn}=$1 AND attempt_id=$2 AND provider=$3 AND device=$4 AND media_type=$5 AND media_id=$6 AND season=$7 AND episode=$8
           AND ((event='selected' AND at_ms<=$9) OR event='confirmed_start') AND at_ms >= $10`,

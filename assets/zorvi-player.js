@@ -1470,7 +1470,7 @@
     if (!overlay) return;
     cinemaIdle?.dispose();cinemaIdle=null;
     if(overlay.dataset.playerStyle)releaseCinemaFullscreen();
-    document.body.classList.remove('zpv-cinema-preview-open');
+    document.body.classList.remove('zpv-cinema-preview-open','zpv-themed-open');
     mobileFullscreen?.dispose();mobileFullscreen=null;
     sourcePolicyTicket++;
     blockedProviders=new Set();staffDefaultProvider=null;
@@ -1730,21 +1730,21 @@
     if(!session)return;
     session.cancelled=true;
     if(cinemaFullscreenSession===session)cinemaFullscreenSession=null;
-    if(session.owned&&cinemaFullscreenElement()===document.documentElement){
+    if(cinemaFullscreenElement()===session.target){
       try{const result=(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);result?.catch?.(()=>{});}catch{}
     }
   }
-  function requestCinemaFullscreen(){
-    if(cinemaFullscreenElement()||cinemaFullscreenSession)return;
-    const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;
+  function requestCinemaFullscreen(target=overlay){
+    if(!target?.isConnected||cinemaFullscreenElement()||cinemaFullscreenSession)return;
+    const request=target.requestFullscreen||target.webkitRequestFullscreen||target.webkitRequestFullScreen;
     if(typeof request!=='function')return;
-    const session={owned:false,cancelled:false};cinemaFullscreenSession=session;
-    function settle(){session.owned=cinemaFullscreenElement()===root;if(session.cancelled){if(session.owned)releaseCinemaFullscreen(session);return;}if(!session.owned&&cinemaFullscreenSession===session)cinemaFullscreenSession=null;}
-    try{const result=request.call(root);if(result&&typeof result.then==='function')result.then(settle,settle);else{settle();if(!session.owned){cinemaFullscreenSession=session;setTimeout(settle,450);}}}catch{settle();}
+    const session={target,owned:false,cancelled:false};cinemaFullscreenSession=session;
+    function settle(){session.owned=cinemaFullscreenElement()===target;if(session.cancelled){if(session.owned)releaseCinemaFullscreen(session);return;}if(!session.owned&&cinemaFullscreenSession===session)cinemaFullscreenSession=null;syncCinemaFullscreen();}
+    try{const result=request.call(target);if(result&&typeof result.then==='function')result.then(settle,settle);else if(cinemaFullscreenElement()===target)settle();else setTimeout(settle,450);}catch{settle();}
   }
   function syncCinemaFullscreen(){
     const active=Boolean(cinemaFullscreenElement());
-    if(cinemaFullscreenSession?.owned&&!active)cinemaFullscreenSession=null;
+    if(cinemaFullscreenSession){if(cinemaFullscreenElement()===cinemaFullscreenSession.target)cinemaFullscreenSession.owned=true;else if(cinemaFullscreenSession.owned)cinemaFullscreenSession=null;}
     const control=overlay?.querySelector('[data-cinema-fullscreen]');
     if(control){control.setAttribute('aria-pressed',String(active));control.setAttribute('aria-label',active?'Exit fullscreen':'Fullscreen');control.title=active?'Exit fullscreen':'Fullscreen';}
   }
@@ -1754,10 +1754,13 @@
     if(!themedCinemaRequested()){void open();return;}
     if(overlay||cinemaOpening||!getCurrentId())return;
     cinemaOpening=true;
-    if(event.isTrusted||navigator.userActivation?.isActive)requestCinemaFullscreen();
-    try{await open();}finally{cinemaOpening=false;if(!overlay)releaseCinemaFullscreen();}
+    const pending=make('div','zpv-fullscreen-pending','Opening player…');
+    pending.setAttribute('role','status');
+    document.body.append(pending);
+    if(event.isTrusted||navigator.userActivation?.isActive)requestCinemaFullscreen(pending);
+    try{await open(pending);}finally{cinemaOpening=false;if(overlay!==pending){if(cinemaFullscreenSession?.target===pending)releaseCinemaFullscreen();pending.remove();}}
   }
-  async function open() {
+  async function open(pending=null) {
     if (overlay) return;
     const requested=getCurrentId();
     if(!requested)return;
@@ -1794,12 +1797,14 @@
     if (detail) detail.hidden = true;
     document.body.classList.add('modal-open');
 
-    overlay = make('div', 'zpv-overlay');
+    overlay = pending||make('div', 'zpv-overlay');
+    if(pending){pending.className='zpv-overlay';pending.replaceChildren();}
     if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback&&!document.documentElement.classList.contains('zorvi-tv')){const look=document.documentElement.dataset.zsiteStyle||document.documentElement.dataset.zstyle;if(['netflix','prime'].includes(look))overlay.dataset.playerStyle=look;}
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
     if(CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)').matches)overlay.classList.add('zpv-touch-polish');
     overlay.setAttribute('role', 'dialog');
+    overlay.removeAttribute('aria-live');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', `Watch ${mediaTitle}`);
     const backdrop = make('div', 'zpv-ambient');
@@ -1902,12 +1907,13 @@
       shell.append(header,theater);
     }else shell.append(header, heading, theater);
     overlay.append(shell);
-    document.body.append(overlay);
-    if(overlay.dataset.playerStyle)syncCinemaFullscreen();
+    if(!overlay.isConnected)document.body.append(overlay);
+    if(overlay.dataset.playerStyle){document.body.classList.add('zpv-themed-open');syncCinemaFullscreen();}
     if(CINEMA_LAYOUT_PREVIEW){
       document.body.classList.add('zpv-cinema-preview-open');
       const wake=make('button','zpv-btn zpv-cinema-wake','Show controls');
       wake.type='button';wake.setAttribute('aria-label','Show cinema controls');
+      if(overlay.dataset.playerStyle){wake.textContent='⋯';wake.title='Show playback controls';}
       overlay.append(wake);cinemaIdle=createCinemaIdle(overlay,wake,back);
     }
     reportWatchIdentity('zorvi:watch-page-opened');

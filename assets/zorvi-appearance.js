@@ -55,10 +55,11 @@
   function paint(prefs,{fromServer=false,force=false}={}){
     const next=normalize(prefs),root=document.documentElement;
     active=next;
-    const nativeLook=sameAsDefault(next);
+    const alternate=location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(root.dataset.zsiteStyle||root.dataset.zstyle);
+    const nativeLook=alternate||sameAsDefault(next);
     root.classList.toggle('zui-active',!nativeLook);
-    root.classList.toggle('zui-density-compact',next.density==='compact');
-    root.classList.toggle('zui-surface-midnight',next.surface==='midnight');
+    root.classList.toggle('zui-density-compact',!alternate&&next.density==='compact');
+    root.classList.toggle('zui-surface-midnight',!alternate&&next.surface==='midnight');
     const palette=safeColor(next.color);
     const props={
       '--zui-accent':palette.accent,'--zui-pale':palette.pale,'--zui-soft':palette.soft,
@@ -77,7 +78,7 @@
       safeStorage.set(layoutCacheKey(accountId),next.layout);
       safeStorage.set(`zorvi_appearance_v1_${accountId}`,JSON.stringify(next));
     }
-    root.dataset.zorviLayout=next.layout;
+    root.dataset.zorviLayout=alternate?'cinematic':next.layout;
     const label=document.getElementById('layoutCurrent');
     if(label)label.textContent=LAYOUTS.find(l=>l.id===next.layout)?.name || 'Cinematic';
     if(typeof window.applyLayout==='function' && accountId!==null){
@@ -239,6 +240,12 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void sync(),{once:true});
   else void sync();
   window.addEventListener('pageshow',event=>{if(event.persisted)void sync();});
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+    const reapply=()=>paint(active,{fromServer:true});
+    window.addEventListener('zorvi:site-style-changed',reapply);
+    window.addEventListener('zorvi:browse-style-changed',reapply);
+    window.addEventListener('storage',event=>{if(event.key==='zorvi:browse-style:v1'||event.key===null)reapply();});
+  }
   window.addEventListener('storage',event=>{
     if(accountId!==null && event.key===`zorvi_appearance_v1_${accountId}` && event.newValue){
       try{paint(JSON.parse(event.newValue),{fromServer:true})}catch{}

@@ -538,3 +538,50 @@ html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body.zo
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body.zorvi-browse-page :is(#catalogMoreCaption,#catalogMoreStatus,#catalogCount,#catalogPageLabel){color:var(--zs-muted)!important;font-family:system-ui,sans-serif!important}
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body.zorvi-browse-page #loadMore{background:var(--zs-action)!important;color:var(--zs-action-ink)!important;border:1px solid var(--zs-line)!important;border-radius:var(--zs-radius)!important;box-shadow:none!important}
 html.zsite-style:is([data-zsite-style=netflix],[data-zsite-style=prime]) body.zorvi-browse-page #loadMore .catalog-spinner{border-color:#00000030!important;border-top-color:var(--zs-action-ink)!important}
+
+/* Prime reference: compact cinematic browsing, distinct from Netflix. Staging only. */
+html.zsite-style[data-zsite-style=prime] body{background:#00050d!important;color:#fff!important}
+html.zsite-style[data-zsite-style=prime] body :is(.toast,.zcontinue-options,.zorvi-mobile-more,.zorvi-profile-menu-body,.zorvi-profile-menu-toggle,.nav-more-links,.zs-clean-menu-list){background:#151c26!important;color:#fff!important;border-color:#ffffff30!important;box-shadow:none!important;text-shadow:none!important}
+html.zsite-style[data-zsite-style=prime] body :is(.zorvi-continue-card,.zcontinue-card-wrap){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html.zsite-style[data-zsite-style=prime] body :is(.zcontinue-title,.zcontinue-trigger){color:#fff!important;text-shadow:none!important}
+html.zsite-style[data-zsite-style=prime] body .zcontinue-trigger{background:#262a31!important;border-color:#ffffff30!important;box-shadow:none!important}
+html.zsite-style[data-zsite-style=prime] body :is(.zcontinue-episode,.zcontinue-resume){color:#b1bbc8!important}
+html.zsite-style[data-zsite-style=prime] body :is(.zcontinue-info progress,.zcontinue-progress){accent-color:#1375ec!important;background:#26313f!important}
+html.zsite-style[data-zsite-style=prime] body .zcontinue-info progress::-webkit-progress-value{background:#1375ec!important}
+html.zsite-style[data-zsite-style=prime] body .zcontinue-info progress::-moz-progress-bar{background:#1375ec!important}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page #heroSection .hero-galaxy{display:none!important}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail{display:none}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection:not([hidden]) .hero-title{color:#fff!important;background:none!important;-webkit-text-fill-color:currentColor!important;font:750 clamp(28px,3.1vw,52px)/1.05 system-ui,sans-serif!important;letter-spacing:-.035em!important;margin:0 0 12px!important}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-title-logo{display:block!important;width:auto!important;max-width:min(100%,420px)!important;max-height:clamp(70px,12vw,155px)!important;object-fit:contain;object-position:left center}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf.prime-feature-shelf .prime-title.is-landscape{width:var(--prime-tile)!important;flex-basis:var(--prime-tile)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf .prime-title .poster-image{border-radius:5px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf .rail-head{margin:0 0 5px!important;min-height:24px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf{margin-bottom:16px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf .rail-title{font-size:clamp(16px,1.25vw,21px)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #discoverView #rails .prime-shelf .prime-caption{padding:5px 0 0!important;gap:2px!important}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .prime-shelf-description{display:none!important}
+@media(min-width:1024px){
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home]{--prime-inset:clamp(64px,6vw,94px);--prime-tile:clamp(170px,calc((100vw - var(--prime-inset) - 70px)/5.35),310px)}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home]:not(.zs-inline-search-open) body.zorvi-browse-page > .topbar{position:sticky!important;top:0!important;z-index:70!important;min-height:54px!important;padding:7px 24px 7px var(--prime-inset)!important;background:linear-gradient(180deg,#00050ded,#00050d00)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home].zs-cinema-scrolled body.zorvi-browse-page > .topbar{background:#00050d!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home]:not(.zs-inline-search-open) body.zorvi-browse-page .main-stage{margin-top:-54px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home]:not(.zs-inline-search-open) body.zorvi-browse-page .main-stage > #heroSection:not([hidden]){min-height:clamp(330px,58vh,590px)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-media img{mask-image:none!important;object-position:center 32%!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-shade{background:linear-gradient(90deg,#00050df5 0%,#00050dbb 18%,#00050d55 42%,transparent 72%),linear-gradient(0deg,#00050d 0%,#00050dcc 9%,transparent 44%),linear-gradient(180deg,#00050d99,transparent 25%)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-content{align-self:flex-end!important;width:min(50%,680px)!important;padding:80px 0 36px var(--prime-inset)!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection :is(.genre-pills,.hero-description){display:none!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-actions .btn{min-height:40px!important;border-radius:5px!important;padding:8px 12px!important;font-size:12px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-secondary-actions{display:none!important}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail{position:fixed;left:8px;top:38vh;z-index:69;display:flex;flex-direction:column;gap:5px}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button{display:grid;place-items:center;width:44px;height:44px;background:transparent;color:#c0c8d3;border:0;border-radius:5px}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button:is(:hover,:focus-visible){background:#26313f;color:white;outline:2px solid white}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail button svg{width:20px;height:20px}
+html.zsite-style.zs-inline-search-open[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-icon-rail{display:none}
+}
+@media(max-width:760px){
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home]{--prime-tile:clamp(145px,44vw,230px)}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-content{padding-bottom:16px!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection :is(.genre-pills,.hero-secondary-actions){display:none!important}
+html.zsite-style.zstyle-preview.zs-independent-nav[data-zsite-style=prime][data-zstyle-page=home] body.zorvi-browse-page .main-stage > #heroSection .hero-description{-webkit-line-clamp:2!important;margin-bottom:12px!important}
+html.zsite-style[data-zsite-style=prime] body.zorvi-browse-page .zs-prime-title-logo{max-height:88px!important;max-width:75%!important}
+}

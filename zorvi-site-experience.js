@@ -8,7 +8,7 @@ const pages=Object.freeze({
  'zorvi-music.html':'music','zorvi-sports.html':'sports','zorvi-help.html':'help',
  'zorvi-support.html':'support','zorvi-preview-get-app.html':'install',
  'zorvi-viewing-profiles.html':'viewing-profiles','zorvi-web-live.html':'live',
- 'zorvi-native-player-preview.html':'player','zorvi-security.html':'security'
+ 'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
 const version='20261126-site-experience-v1';
 function decorate(html,page){

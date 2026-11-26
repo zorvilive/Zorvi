@@ -1487,7 +1487,7 @@ let currentEpisode = 1;
     transport.primary.setAttribute('aria-label', external
       ? t('sourceControls', 'Open Source Controls') : isPlaying()
         ? t('pause', 'Pause') : t('play', 'Play'));
-    if(tvCinemaPolish&&readTvStyle()==='prime'&&!external){primeTransportIcon(transport.primary,isPlaying()?'pause':'play',tEnglish(label));}
+    if(tvCinemaPolish&&['netflix','prime'].includes(readTvStyle())&&!external){primeTransportIcon(transport.primary,isPlaying()?'pause':'play',tEnglish(label));}
     else{delete transport.primary.dataset.primeIcon;transport.primary.textContent = isPlaying() ? 'Ⅱ ' + t('pause', 'Pause') : external ? t('sourceControls', 'Source Controls') : '▶ ' + t('play', 'Play');}
   }
 
@@ -1679,7 +1679,7 @@ let currentEpisode = 1;
     primary.id = 'tvPlayerControls';
     primary.classList.add('tv-player-primary');
     const forward = control(center, t('forward', 'Forward 10 seconds'), () => mediaAction('forward'), '+10s');
-    if(tvCinemaPolish&&readTvStyle()==='prime'){primeTransportIcon(rewind,'rewind',t('rewind','Rewind 10 seconds'));primeTransportIcon(forward,'forward',t('forward','Forward 10 seconds'));}
+    if(tvCinemaPolish&&['netflix','prime'].includes(readTvStyle())){primeTransportIcon(rewind,'rewind',t('rewind','Rewind 10 seconds'));primeTransportIcon(forward,'forward',t('forward','Forward 10 seconds'));}
     const servers = control(footer, 'Choose server', () => {
       overlay.classList.remove('tv-episodes-open', 'tv-provider-active');
       const menu = overlay.querySelector('#zpv-source-menu');

@@ -31,6 +31,13 @@ function acceptedSource(row) {
     url,format:row.format,subtitles
   };
 }
+// Exact-title resolver: only operator-approved registry rows, never a search of external embeds.
+function resolveAuthorizedSources(type,id,season=1,episode=1){
+  if(!kindSet.has(type)||!safeInt(id)||(type==='tv'&&(!safeInt(season)||!safeInt(episode)||Number(season)>999||Number(episode)>999)))return [];
+  const key=type==='movie'?'movie-'+id:'tv-'+id+'-s'+Number(season)+'-e'+Number(episode);
+  const rows=Object.hasOwn(registry,key)&&Array.isArray(registry[key])?registry[key]:[];
+  return rows.slice(0,8).map(acceptedSource).filter(row=>row&&row.id!=='zorvi-demo'&&row.url!==SAMPLE);
+}
 function install(app) {
   const preview = req => String(req.get('host') || '').split(':')[0].toLowerCase() === 'zorvi.onrender.com';
   const valid = (kind,id,season,episode) => kindSet.has(kind) && safeInt(id) &&
@@ -44,10 +51,18 @@ function install(app) {
     const kind = String(req.query.type || ''),id = String(req.query.id || '');
     const season = String(req.query.season || '1'),episode = String(req.query.episode || '1');
     if (!valid(kind,id,season,episode)) return res.status(400).json({error:'Invalid media details'});
-    const key = kind === 'movie' ? 'movie-'+id : 'tv-'+id+'-s'+Number(season)+'-e'+Number(episode);
-    const collection = Object.hasOwn(registry, key) && Array.isArray(registry[key]) ? registry[key] : [];
-    const sources=collection.slice(0,8).map(acceptedSource).filter(Boolean);
+    const sources=resolveAuthorizedSources(kind,id,season,episode);
     return res.json({demo:false,availability:sources.length?'configured_unverified':'unverified',sources});
+  });
+  app.get('/api/player/native-route',(req,res)=>{
+    if(!preview(req))return res.status(404).json({error:'Preview unavailable'});
+    res.set('Cache-Control','no-store');
+    const type=String(req.query.type||''),id=String(req.query.id||''),season=String(req.query.season||'1'),episode=String(req.query.episode||'1');
+    if(!valid(type,id,season,episode))return res.status(400).json({error:'Invalid media details'});
+    const sources=resolveAuthorizedSources(type,id,season,episode);
+    const path=type==='movie'?'/embed/movie/'+id:'/embed/tv/'+id+'/'+Number(season)+'/'+Number(episode);
+    // Routing does not expose stream URLs, and configured is not confirmed playback.
+    return res.json({configured:sources.length>0,path:sources.length?path:null});
   });
   const renderPlayer = (req,res) => {
     if (!preview(req)) return res.status(404).end();
@@ -67,8 +82,6 @@ function install(app) {
 }
 module.exports=install;
 module.exports.hasAuthorizedSource=function(type,id,season,episode,sourceId){
-  const key=type==='movie'?'movie-'+id:'tv-'+id+'-s'+season+'-e'+episode;
-  const rows=Object.hasOwn(registry,key)&&Array.isArray(registry[key])?registry[key]:[];
-  return rows.slice(0,8).map(acceptedSource).filter(Boolean).some(row=>row.id===sourceId);
+  return resolveAuthorizedSources(type,id,season,episode).some(row=>row.id===sourceId);
 };
 module.exports._test={sourceUrl,acceptedSource};

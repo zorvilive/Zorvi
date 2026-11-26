@@ -52,9 +52,9 @@
   // Stability release: replace the oldest highlight, preserving five visible updates.
   entries[0].featured = false;
   entries.unshift({
-    icon:'◉',symbol:'personalize',tone:'violet',featured:true,badge:'EXPERIENCE UPDATE',date:'NOV 26',
-    title:'A smoother Zorvi experience',
-    desc:'Make Zorvi yours with three distinct interfaces: Original Zorvi, Netflix-inspired and Prime-inspired. This update also improves browsing, profile loading and Fire TV navigation, with refreshed home collections and easier access to your favorite titles.',
+    icon:'◉',symbol:'personalize',tone:'violet',featured:true,badge:'STABILITY UPDATE',date:'NOV 26',
+    title:'Major Performance & Stability Update',
+    desc:'A major behind-the-scenes update improves session recovery, profile loading, Fire TV navigation, browsing and playback reliability across Zorvi. Choose your preferred interface and enjoy a more consistent experience across your devices.',
     action:'Explore your appearance options',href:'/profile/settings#appearance'
   });
   entries.splice(MAX_VISIBLE_UPDATES);

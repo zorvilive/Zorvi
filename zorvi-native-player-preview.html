@@ -11,7 +11,41 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/zorvi-native-player-preview.css?v=1">
-<script src="/assets/zorvi-native-player-preview.js?v=smart-20261125" defer></script>
+<script src="/assets/zorvi-native-player-preview.js?v=native-cinema-20261126" defer></script>
+<style id="native-cinema-styles">
+  [hidden]{display:none!important}
+  .zorvi-native-cinema{background:#08070b;color-scheme:dark}
+  .zorvi-native-cinema body{background:#08070b;min-height:100dvh}
+  .zorvi-native-cinema .cosmos,.zorvi-native-cinema .title-poster,.zorvi-native-cinema .title-copy>.eyebrow,.zorvi-native-cinema .title-copy>p,.zorvi-native-cinema .title-meta,.zorvi-native-cinema .title-actions,.zorvi-native-cinema .lower-panel,.zorvi-native-cinema .source-disclaimer,.zorvi-native-cinema .player-notice,.zorvi-native-cinema .footer,.zorvi-native-cinema .source-caption{display:none}
+  .zorvi-native-cinema .shell{max-width:1680px;padding:0 clamp(12px,3vw,44px)}
+  .zorvi-native-cinema .masthead{min-height:66px;border-bottom-color:#ffffff12}
+  .zorvi-native-cinema .main{padding:20px 0 28px}
+  .zorvi-native-cinema .title-head{min-height:0;margin:0 0 16px}
+  .zorvi-native-cinema .title-head h1{font-size:clamp(22px,3vw,34px);margin:0;letter-spacing:-.025em}
+  .zorvi-native-cinema .layout{display:flex;flex-direction:column;gap:12px}
+  .zorvi-native-cinema .main-col,.zorvi-native-cinema .side-col{width:100%;min-width:0}
+  .zorvi-native-cinema .side-col{display:flex;flex-direction:column;gap:10px}
+  .zorvi-native-cinema .player-frame{border:1px solid #ffffff13;border-radius:14px;background:#0c0b11;box-shadow:none}
+  .zorvi-native-cinema .screen{background:#000;aspect-ratio:16/9;max-height:calc(100dvh - 175px)}
+  .zorvi-native-cinema .screen:fullscreen{max-height:none;width:100vw;height:100vh;aspect-ratio:auto}
+  .zorvi-native-cinema .screen-placeholder{background:#100d17}
+  .zorvi-native-cinema .video-hud{transition:opacity .22s ease;z-index:2}
+  .zorvi-native-cinema .cinema-idle .video-hud{opacity:0;pointer-events:none}
+  .zorvi-native-cinema .cinema-idle .video-hud>*{pointer-events:none}
+  .zorvi-native-cinema .video-hud:focus-within{opacity:1;pointer-events:auto}
+  .zorvi-native-cinema .cinema-loader:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;z-index:1;pointer-events:none}
+  .zorvi-native-cinema .cinema-spinner{width:38px;height:38px;border:3px solid #ffffff30;border-top-color:#dfc3ff;border-radius:50%;animation:native-spin .8s linear infinite}
+  @keyframes native-spin{to{transform:rotate(360deg)}}
+  .zorvi-native-cinema .cinema-wake{display:none}
+  .zorvi-native-cinema .cinema-idle .cinema-wake:not([hidden]){display:block;position:absolute;z-index:3;right:12px;bottom:12px;border:1px solid #ffffff30;background:#100d17bb;color:#eee;padding:8px 12px;border-radius:8px;font-size:11px}
+  .zorvi-native-cinema .player-footer{border:0;min-height:45px;padding:6px 12px}
+  .zorvi-native-cinema .player-state .state-dot{display:none}
+  .zorvi-native-cinema .source-panel,.zorvi-native-cinema .episode-panel{background:#111018;border-color:#ffffff17;max-width:100%;border-radius:12px}
+  .zorvi-native-cinema .source-list{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:10px}
+  .zorvi-native-cinema .round{min-width:40px;min-height:40px}
+  @media(max-width:660px){.zorvi-native-cinema .main{padding:13px 0 16px}.zorvi-native-cinema .masthead{min-height:54px}.zorvi-native-cinema .screen{aspect-ratio:16/9;max-height:none}.zorvi-native-cinema .video-toprow{padding:7px}.zorvi-native-cinema .video-bottom{padding:4px 8px}.zorvi-native-cinema .round{min-width:36px;min-height:36px}.zorvi-native-cinema .control-group{gap:3px}.zorvi-native-cinema .clock{font-size:10px}.zorvi-native-cinema .player-footer{padding:7px 8px}.zorvi-native-cinema .source-list{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){.zorvi-native-cinema .video-hud{transition:none}.zorvi-native-cinema .cinema-spinner{animation:none}}
+</style>
 </head>
 <body>
 <div class="cosmos" aria-hidden="true"><span class="glow a"></span><span class="glow b"></span></div>
@@ -61,14 +95,16 @@
          </div></div>
        </div>
      </div>
+     <div id="cinemaLoader" class="cinema-loader" role="status" aria-label="Loading video" hidden><span class="cinema-spinner" aria-hidden="true"></span></div>
+     <button id="cinemaWake" class="cinema-wake" type="button" aria-label="Show playback controls" hidden>Show controls</button>
      <div id="playerError" class="error-banner" role="alert" hidden></div>
    </div>
-   <div class="player-footer"><div class="player-state"><span class="state-dot"></span><span id="playerStatus" role="status" aria-live="polite">Ready to play</span></div><div class="player-footer-actions"><span class="player-notice">No hidden source extraction</span><button type="button" id="retry" class="mini-btn" hidden>↻ Retry</button><button type="button" id="frameFullscreen" class="mini-btn">⛶ Fullscreen</button></div></div>
+   <div class="player-footer"><div class="player-state"><span class="state-dot"></span><span id="playerStatus" role="status" aria-live="polite">Ready to play</span></div><div class="player-footer-actions"><span class="player-notice">No hidden source extraction</span><button type="button" id="nativeOptionsToggle" class="mini-btn" aria-expanded="false" aria-controls="nativeSourcesPanel" hidden>Playback options</button><button type="button" id="retry" class="mini-btn" hidden>↻ Retry</button><button type="button" id="frameFullscreen" class="mini-btn">⛶ Fullscreen</button></div></div>
   </div>
   <section class="lower-panel"><div class="lower-head"><div><p class="eyebrow">ABOUT THE EXPERIENCE</p><h2 id="aboutTitle">Built for Zorvi</h2></div><span class="info-mark">ⓘ</span></div><p id="aboutText">Native playback supports compatible direct streams, saved language choices and account resume when signed in. External providers run their own embedded players.</p></section>
  </section>
  <aside class="side-col">
-  <section class="source-panel">
+  <section class="source-panel" id="nativeSourcesPanel">
     <div class="panel-heading"><div><p class="eyebrow">YOUR PLAYBACK OPTIONS</p><h2>Choose a source</h2></div><span id="sourceCount" class="count">—</span></div>
     <p class="source-caption">Native Zorvi playback uses approved direct video streams. Other servers retain their own player controls.</p>
     <div id="sourceList" class="source-list" aria-label="Playback sources"><div class="source-skeleton">Checking available options…</div></div>

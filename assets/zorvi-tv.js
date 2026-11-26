@@ -647,6 +647,8 @@ let currentEpisode = 1;
   // Worldwide popularity is independent of the viewer's language/region shelves.
   let spotlightHour=-1,spotlightPool=[],spotlightItems=[],spotlightIndex=0,spotlightStyle='',spotlightJob=null,spotlightFetchedHour=-1,spotlightRetryAt=0,spotlightElapsed=0,spotlightTick=0;
   const spotlightDuration=5000;
+  let spotlightArtwork=null,spotlightArtworkKey='';
+  function warmSpotlightArtwork(item){const src=image(item?.backdrop,'w1280');if(!src||src===spotlightArtworkKey)return;spotlightArtworkKey=src;spotlightArtwork=new Image();spotlightArtwork.decoding='async';spotlightArtwork.src=src;}
   const hourSlot=()=>Math.floor(Date.now()/3600000);
   const spotlightActive=()=>redesignedCinema()&&view==='home';
   function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions')||(netflixFlow()&&homeCanvas().scrollTop>12);}
@@ -699,6 +701,7 @@ let currentEpisode = 1;
     paintNetflixFeature(hero,style);
     const next=spotlightItems[spotlightIndex];
     if(selected!==next){showTitle(next);hero.classList.remove('tv-spotlight-arrive');void hero.offsetWidth;hero.classList.add('tv-spotlight-arrive');}
+    warmSpotlightArtwork(spotlightItems[(spotlightIndex+1)%spotlightItems.length]);
   }
   // The timer never changes the actionable title while a viewer is on Play/My List.
   window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},100);
@@ -719,7 +722,7 @@ let currentEpisode = 1;
   function discoveryButton(label,fn,cls='tv-discovery-option'){const button=element('button',cls,label);button.type='button';button.addEventListener('click',fn);return button;}
   const discoveryArtCache=new Map();
   const artTasks=[];let artRunning=0;
-  function runArtTasks(){while(artRunning<3&&artTasks.length){const task=artTasks.shift();artRunning++;Promise.resolve().then(task).finally(()=>{artRunning--;runArtTasks();});}}
+  function runArtTasks(){while(artRunning<3&&artTasks.length){const task=artTasks.shift();artRunning++;Promise.resolve().then(task).catch(()=>{}).finally(()=>{artRunning--;runArtTasks();});}}
   let providerLogoJob=null;
   function providerLogo(button,item){
     button.classList.add('tv-provider-tile');button.dataset.providerId=item[1];
@@ -729,7 +732,7 @@ let currentEpisode = 1;
     mark.append(element('span','tv-provider-fallback',item[0]));
     if(!providerLogoJob)providerLogoJob=api('/api/tv/provider-logos',deadlineSignal(12000)).catch(()=>{providerLogoJob=null;return null;});
     providerLogoJob.then(data=>{
-      const logoPath=data?.logos?.[item[1]],url=image(logoPath,'original');
+      const logoPath=data?.logos?.[item[1]],url=image(logoPath,innerWidth>=1600?'original':'w500');
       if(!url||!button.isConnected)return;
       const img=element('img','tv-provider-logo');img.alt='';img.decoding='async';
       img.addEventListener('load',()=>{if(button.isConnected){mark.replaceChildren(img);button.classList.add('tv-provider-has-logo');}},{once:true});
@@ -741,7 +744,7 @@ let currentEpisode = 1;
     if(provider){button.setAttribute('aria-label',item[0]);providerLogo(button,item);return;}
     button.classList.add('tv-genre-tile');button.replaceChildren(element('span','tv-genre-tile-label',item[0]));
     const key='genre:'+item[0];
-    const pool=[...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>row.items)].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
+    const pool=[...catalog.trending,...catalog.movies,...catalog.series,...catalog.curated.flatMap(row=>Array.isArray(row?.items)?row.items:[])].filter(title=>title.genres?.some(id=>id&&[item[1],item[2]].includes(id)));
     function choose(candidates){
       if(!button.isConnected)return false;
       const title=candidates.find(row=>row&&image(row.backdrop,'w780')&&!used.paths.has(row.backdrop)&&!used.titles.has(titleKey(row)));
@@ -756,14 +759,14 @@ let currentEpisode = 1;
     artTasks.push(async()=>{
       if(!button.isConnected)return;
       const cached=discoveryArtCache.get(key)||[];
-      if(choose([...pool,...cached]))return;
+      if(choose([...cached,...pool]))return;
       const media=item[1]?'movies':'series';
       for(let page=1;page<=3&&button.isConnected;page++){
         const params=new URLSearchParams({page:String(page),sort:'popular',genre:String(item[1]||item[2])});
         try{
           const data=await api('/api/browse/'+media+'?'+params,deadlineSignal(10000));
           const candidates=(data.results||[]).map(raw=>catalogTitle(raw,media==='movies'?'movie':'tv')).filter(Boolean);
-          discoveryArtCache.set(key,[...(discoveryArtCache.get(key)||[]),...candidates].slice(0,60));
+          discoveryArtCache.set(key,[...new Map([...(discoveryArtCache.get(key)||[]),...candidates].map(x=>[titleKey(x),x])).values()].slice(0,60));
           if(choose(candidates))return;
           if(page>=Number(data.total_pages||0))break;
         }catch{break;}

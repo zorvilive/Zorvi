@@ -55,15 +55,16 @@ function cinemaShelf(row,items,api,ranked=false){
   for(const [cls,label] of [['prev','left'],['next','right']]){const b=el('button','rail-arrow '+cls);b.type='button';b.setAttribute('aria-label','Scroll '+row.title+' '+label);b.innerHTML=api.icon('chevron');arrows.append(b);}
   head.append(title,arrows);
   const track=el('div','rail-track');const portrait=ranked;if(portrait)s.classList.add('zs-tall-rail');if(row.id.startsWith('network-'))s.classList.add('cinema-network-shelf');
-  const featured=row.id==='network-netflix';
+  const mobile=api.mobile&&document.documentElement.classList.contains('zs-mobile-refinement');
+  const featured=row.id==='network-netflix'&&!mobile;
   const shown=items.slice(0,ranked?10:20);
   let info=null;
   if(featured){info=el('div','cinema-feature-info');const meta=el('div','cinema-feature-meta'),desc=el('p','cinema-feature-description');info.append(meta,desc);}
   function showInfo(item){if(!info)return;info.children[0].textContent=[item.title,item.year!=='TBA'?item.year:'',item.type,item.genres==='Entertainment'?'':item.genres].filter(Boolean).join('  ·  ');info.children[1].textContent=item.description==='Description unavailable.'?'':item.description||'';}
   shown.forEach((item,i)=>{
-    const card=cinemaTile(item,api,{portrait:featured?i!==0:portrait,rank:ranked?i+1:0});
+    const card=cinemaTile(item,api,{portrait:mobile|| (featured?i!==0:portrait),rank:ranked?i+1:0});
     if(featured&&i===0){card.classList.add('cinema-network-feature');const name=el('span','cinema-feature-name',item.title);card.querySelector('.poster-image').append(name);}
-    if(!ranked&&!featured){card.querySelector('.poster-image').append(el('span','cinema-art-title',item.title));}
+    if(!ranked&&!featured&&!mobile){card.querySelector('.poster-image').append(el('span','cinema-art-title',item.title));}
     if(info){card.addEventListener('focus',()=>showInfo(item));card.addEventListener('pointerenter',()=>showInfo(item));}
     track.append(card);
   });
@@ -131,7 +132,7 @@ function primeNavigation(api){
   return nav;
 }
 window.ZorviBrowseExperiences=Object.freeze({
-  netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:false}),navigation:cinemaNavigation,searchCard:cinemaSearchTile}),
+  netflix:Object.freeze({renderHome:cinemaHome,card:(item,api)=>cinemaTile(item,api,{portrait:api.mobile&&document.documentElement.classList.contains('zs-mobile-refinement')}),navigation:cinemaNavigation,searchCard:cinemaSearchTile}),
   prime:Object.freeze({renderHome:primeHome,card:(item,api)=>primeTile(item,api,{portrait:false}),navigation:primeNavigation,searchCard:primeSearchTile})
 });
 })();

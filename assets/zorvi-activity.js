@@ -105,13 +105,20 @@
     } catch (_) { /* Transient mobile/Wi-Fi failures are retried on the next tick. */ }
     finally { checking = false; }
   }
+  function currentUi(){
+    const root=document.documentElement;
+    // Only report an actual rendered appearance, not the default on unrelated pages.
+    const value=root.dataset.tvExperience||root.dataset.zsiteStyle||root.dataset.zstyle;
+    return ['zorvi','netflix','prime'].includes(value)?value:null;
+  }
   async function ping(force = false) {
     if (!visible() || sending) return;
     if (!signedIn) await checkSignIn();
-    if (!visible()) return;
+    if (!visible() || sending) return;
     const page = pageCategory();
     const media = currentMedia(page);
-    const signature = JSON.stringify([page,media.title,media.media_id,media.season_number,media.episode_number,media.playback_state]);
+    const ui=currentUi();
+    const signature = JSON.stringify([page,media.title,media.media_id,media.season_number,media.episode_number,media.playback_state,ui]);
     const changed = signature !== lastSignature;
     const interval = changed ? (force ? 0 : PAGE_CHANGE_GAP) : MIN_GAP;
     if (Date.now() - lastSuccessfulPing < interval) return;
@@ -120,7 +127,7 @@
       const sendRequest = () => fetch(signedIn ? '/api/activity/ping' : '/api/guest/ping', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({page,...media})
+        body: JSON.stringify({page,...media,...(ui?{ui}:{})})
       });
       // Serialize simultaneous first-time guest visits in two tabs. The next
       // tab reuses the cookie set by the first, rather than creating a duplicate.
@@ -149,6 +156,9 @@
   window.addEventListener('pageshow', onReturn);
   window.addEventListener('online', onReturn);
   window.addEventListener('focus', onReturn);
+  for(const type of ['zorvi:site-style-changed','zorvi:browse-style-changed','storage'])window.addEventListener(type,()=>void ping(true));
+  // Fire TV updates its root data attribute when the user changes appearance.
+  new MutationObserver(()=>void ping(true)).observe(document.documentElement,{attributes:true,attributeFilter:['data-tv-experience','data-zsite-style','data-zstyle']});
   setInterval(() => { void ping(); }, PERIOD);
   void ping();
 })();

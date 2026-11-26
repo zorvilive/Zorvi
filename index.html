@@ -205,6 +205,33 @@ body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #featurePanel:not([
 body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose{top:10px;right:10px}
 }
 </style>
+<script>if(location.hostname.toLowerCase()==='zorvi.onrender.com')document.documentElement.classList.add('z-mobile-cinema-polish');</script>
+<style id="mobile-cinema-polish">
+/* Staging-only touch layout: bottom-sheet behavior in portrait, safe viewport in landscape. */
+@media(max-width:760px),(max-width:1000px) and (max-height:560px) and (pointer:coarse){
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));align-items:flex-end;max-height:100dvh;box-sizing:border-box}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-dialog{width:100%;max-height:100%;min-height:0;border-radius:18px 18px 12px 12px;overflow:hidden}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupScroll{min-width:0;max-width:100%;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection{min-height:0;max-width:100%;border-radius:0}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-content{width:100%;max-width:none;padding:clamp(136px,45vw,240px) 16px 18px;box-sizing:border-box}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media,html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{height:calc(clamp(136px,45vw,240px) + 44px)}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions .btn{min-height:48px;width:100%;min-width:0;justify-content:center;padding:10px 8px;font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailWatch{grid-column:1/-1;font-size:16px}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-secondary-actions{display:flex;flex-wrap:wrap;gap:8px}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-secondary-actions button{min-height:44px;padding:6px 12px}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose{width:48px;height:48px;top:10px;right:10px}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs{gap:12px;touch-action:pan-x;overscroll-behavior-x:contain}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs .panel-tab{min-height:48px;padding-inline:7px}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabBody{min-width:0;max-width:100%;overflow-wrap:anywhere}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:1000px) and (max-height:560px) and (pointer:coarse){
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay{align-items:center}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-content{padding-top:clamp(92px,30vh,150px)}
+html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media,html.z-mobile-cinema-polish body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{height:calc(clamp(92px,30vh,150px) + 55px)}
+}
+</style>
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -435,7 +462,7 @@ body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose{to
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
   <script src="/assets/zorvi-retention.js?v=maintenance-notices-live-20261126" defer></script>
-  <script src="/assets/zorvi-player.js?v=cinema-popup-live-20261126" defer></script>
+  <script src="/assets/zorvi-player.js?v=mobile-tv-cinema-polish-20261126" defer></script>
   <script src="/assets/zorvi-routes.js?v=mobile-1" defer></script>
   <script src="/assets/zorvi-progress.js?v=continue-scroll-arrows-20261124" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>

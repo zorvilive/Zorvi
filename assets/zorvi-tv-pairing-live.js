@@ -131,11 +131,12 @@
     }
   }
   async function json(path, body) {
+    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck();
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal;})(),
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined
     });
@@ -291,6 +292,7 @@
       if(!locked||version!==current)return;
       startupCheck=false;dialog.hidden=false;
       window.ZorviTVStartup?.finish();
+      if(mode!=='phone')return;
       switchMode('phone');
       if(resolved)void start();
       else {

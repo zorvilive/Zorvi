@@ -14,6 +14,10 @@
     playing: false, busy: false, favorites: [], lastRowId: '', lastFocus: null
   };
   const app = $('zflApp');
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+    const paint=()=>{let value='zorvi';try{const saved=localStorage.getItem('zorvi:browse-style:v1');if(['netflix','prime'].includes(saved))value=saved;}catch{}document.documentElement.dataset.tvExperience=value;};
+    paint();window.addEventListener('storage',e=>{if(e.key==='zorvi:browse-style:v1'||e.key===null)paint();});
+  }
   const sportsTvHost=host=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(host||'').toLowerCase());
   const sportsPreview=sportsTvHost(location.hostname);
   const sports={enabled:false,filter:'',league:'',mode:'all',query:'',events:[],busy:false,job:0,timer:0,signature:'',member:false};
@@ -516,7 +520,7 @@
   $('zflCategory').addEventListener('click',()=>openModal('category',$('zflCategory')));
   $('zflSearch').addEventListener('click',()=>openModal('search',$('zflSearch')));
   $('zflFavorites').addEventListener('click',setFavoritesMode);
-  $('zflLoadMore').addEventListener('click',()=>{const last=document.activeElement;void loadChannels(true).then(()=>focus(last))});
+  $('zflLoadMore').addEventListener('click',()=>{const last=document.activeElement;void loadChannels(true).then(()=>focus(last.disabled||last.hidden?document.querySelector('#zflList .zfl-channel:last-of-type')||$('zflCountry'):last))});
   $('zflPlay').addEventListener('click',togglePlayback);
   $('zflSources').addEventListener('click',()=>openModal('sources',$('zflSources')));
   $('zflStop').addEventListener('click',stopPlayback);

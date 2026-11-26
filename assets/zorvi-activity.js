@@ -93,12 +93,16 @@
     playbackState=next; void ping(true);
   });
 
+  async function boundedFetch(url,options={}){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+    try{return await fetch(url,{...options,signal:controller.signal});}finally{clearTimeout(timer);}
+  }
   async function checkSignIn() {
     if (checking || Date.now() - lastAuthCheck < 12000) return;
     checking = true;
     lastAuthCheck = Date.now();
     try {
-      const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      const res = await boundedFetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) return;
       signedIn = Boolean((await res.json()).user);
       if (signedIn) showGuestTag(null);
@@ -124,7 +128,7 @@
     if (Date.now() - lastSuccessfulPing < interval) return;
     sending = true;
     try {
-      const sendRequest = () => fetch(signedIn ? '/api/activity/ping' : '/api/guest/ping', {
+      const sendRequest = () => boundedFetch(signedIn ? '/api/activity/ping' : '/api/guest/ping', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({page,...media,...(ui?{ui}:{})})
@@ -132,8 +136,9 @@
       // Serialize simultaneous first-time guest visits in two tabs. The next
       // tab reuses the cookie set by the first, rather than creating a duplicate.
       const res = !signedIn && navigator.locks?.request
-        ? await navigator.locks.request('zorvi-guest-presence', {mode:'exclusive'}, sendRequest)
+        ? await navigator.locks.request('zorvi-guest-presence', {mode:'exclusive',ifAvailable:true}, lock=>lock?sendRequest():null)
         : await sendRequest();
+      if (!res)return;
       if (res.ok) {
         if (!signedIn && res.status === 200) {
           const identity = await res.json().catch(() => null);

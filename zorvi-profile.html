@@ -170,8 +170,8 @@
       button.type='button';button.id=id;button.setAttribute('role','tab');
       button.setAttribute('aria-controls',panel);tabbar.append(button);return button;
     }
-    const accountTab=tab('zuiAccountTab','⚙ Account','zuiAccountPane');
-    const appearanceTab=tab('zuiAppearanceTab','✧ Appearance','zuiAppearancePane');
+    const accountTab=tab('zuiAccountTab',window.ZorviSiteExperience?'Account':'⚙ Account','zuiAccountPane');
+    const appearanceTab=tab('zuiAppearanceTab',window.ZorviSiteExperience?'Appearance':'✧ Appearance','zuiAppearancePane');
     const accountPane=elt('div');accountPane.id='zuiAccountPane';accountPane.setAttribute('role','tabpanel');accountPane.setAttribute('aria-labelledby',accountTab.id);
     const appearancePane=elt('div');appearancePane.id='zuiAppearancePane';appearancePane.setAttribute('role','tabpanel');appearancePane.setAttribute('aria-labelledby',appearanceTab.id);
     area.append(tabbar,accountPane,appearancePane);
@@ -216,6 +216,7 @@
       appearanceMounted=true;
       const appearance=elt('section','zui-studio');
       appearancePane.append(appearance);
+      if(window.ZorviSiteExperience){appearance.classList.add('zsite-original-customization');window.ZorviSiteExperience.mountAppearance(appearancePane);}
       if(window.ZorviAppearance && typeof window.ZorviAppearance.mountSettings==='function') {
         window.ZorviAppearance.mountSettings(appearance,{userId:profile.id});
       } else {

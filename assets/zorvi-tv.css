@@ -1509,3 +1509,22 @@ html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign body.tv-discovery-view .tv-shell 
 
 /* Preserve Netflix centering without clipping translated labels on narrow screens. */
 html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body>.tv-shell>.tv-header>.tv-nav,html.zorvi-tv.z-tv-cinema-polish.z-tv-redesign[data-tv-experience=netflix] body>.tv-shell>.tv-header>.tv-nav:focus-within{justify-content:safe center!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none}
+
+
+/* v73: lightweight animated app launch, no remote video or artwork downloads. */
+html.zorvi-tv .tv-startup[hidden]{display:none!important}
+html.zorvi-tv .tv-startup{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:hidden;background:#090713;color:#fff;visibility:visible!important;opacity:1;transition:opacity .28s ease;isolation:isolate}
+html.zorvi-tv .tv-startup-glow{position:absolute;inset:-20%;background:radial-gradient(ellipse at 50% 48%,#58339864,transparent 38%),radial-gradient(ellipse at 28% 75%,#32205f44,transparent 43%),#090713;animation:tv-startup-glow 5s ease-in-out infinite alternate;pointer-events:none}
+html.zorvi-tv .tv-startup-centre{position:relative;display:flex;align-items:center;flex-direction:column;width:min(80vw,700px);text-align:center;animation:tv-startup-reveal .6s cubic-bezier(.2,.7,.2,1) both}
+html.zorvi-tv .tv-startup-planet{width:clamp(95px,16vw,245px);height:auto;overflow:visible;filter:drop-shadow(0 0 22px #9262ef66);animation:tv-startup-float 3.6s ease-in-out infinite}
+html.zorvi-tv .tv-startup-wordmark{font:750 clamp(27px,4vw,76px)/1.1 system-ui,sans-serif;letter-spacing:.26em;padding-left:.26em;margin:12px 0 24px;color:#f7efff}
+html.zorvi-tv .tv-startup-wordmark span{color:#c69aff;letter-spacing:0;font-size:.48em;vertical-align:top;margin-left:.12em}
+html.zorvi-tv .tv-startup-track{position:relative;width:clamp(124px,23vw,350px);height:4px;overflow:hidden;border-radius:99px;background:#ffffff1c}
+html.zorvi-tv .tv-startup-track i{position:absolute;left:0;top:0;bottom:0;width:42%;border-radius:99px;background:linear-gradient(90deg,#8c60f0,#e0bdff);animation:tv-startup-sweep 1.6s cubic-bezier(.45,.15,.55,.85) infinite}
+html.zorvi-tv #tvStartupStatus{font:500 clamp(12px,1.3vw,22px)/1.4 system-ui,sans-serif;color:#c9c1d8;min-height:1.4em;margin:14px 0 0}
+html.zorvi-tv .tv-startup.tv-startup-exit{opacity:0;pointer-events:none}
+@keyframes tv-startup-reveal{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes tv-startup-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes tv-startup-sweep{from{transform:translateX(-105%)}to{transform:translateX(345%)}}
+@keyframes tv-startup-glow{from{transform:scale(1);opacity:.8}to{transform:scale(1.08);opacity:1}}
+@media(prefers-reduced-motion:reduce){html.zorvi-tv .tv-startup-centre,html.zorvi-tv .tv-startup-planet,html.zorvi-tv .tv-startup-glow,html.zorvi-tv .tv-startup-track i{animation:none!important}html.zorvi-tv .tv-startup{transition:none}}

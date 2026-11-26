@@ -8,6 +8,12 @@ let currentEpisode = 1;
 (() => {
   const tvCinemaPolish=location.hostname.toLowerCase()==='zorvi.onrender.com';
   if(tvCinemaPolish)document.documentElement.classList.add('z-tv-cinema-polish');
+  // The TV uses its own remote-first interface, not the desktop DOM.
+  const tvStyleKey='zorvi:browse-style:v1';
+  const tvStyleValid=value=>['zorvi','netflix','prime'].includes(value)?value:'zorvi';
+  function readTvStyle(){try{return tvStyleValid(localStorage.getItem(tvStyleKey));}catch{return 'zorvi';}}
+  function paintTvStyle(value){if(tvCinemaPolish)document.documentElement.dataset.tvExperience=tvStyleValid(value);}
+  if(tvCinemaPolish)paintTvStyle(readTvStyle());
   const embedOrigin = 'https://cinesrc.st';
   // The Fire TV remote controls (Play/Pause/Seek) currently have a verified
   // command adapter only for CineSrc. Other iframe players may expose events
@@ -568,7 +574,7 @@ let currentEpisode = 1;
   function renderView(preserveShelfFocus = false) {
     // Curated rows arrive after the first paint. Restore the focused card when
     // the catalogue expands so remote users don't lose their place.
-    const activeCard = preserveShelfFocus && shelves.contains(document.activeElement)
+    const activeCard = (preserveShelfFocus||tvCinemaPolish) && shelves.contains(document.activeElement)
       ? { key: document.activeElement.dataset.titleKey,
           shelf: document.activeElement.closest('.tv-shelf')?.dataset.shelfTitle }
       : null;
@@ -592,11 +598,13 @@ let currentEpisode = 1;
     }
     if (view === 'mylist') {
       shelves.replaceChildren(shelf('My List', myList, 'Add titles with the My List button.'));
+      if(tvCinemaPolish&&activeCard){const cards=[...shelves.querySelectorAll('.tv-card')];const restored=cards.find(card=>card.dataset.titleKey===activeCard.key)||cards[0]||document.querySelector('[data-tv-view=mylist]');restored?.focus({preventScroll:true});if(restored)reveal(restored);}
       return;
     }
     if (view !== 'home') {
       const movies = view === 'movies';
       shelves.replaceChildren(shelf(movies ? 'Movies' : 'Series', catalog[view], status));
+      if(tvCinemaPolish&&activeCard){const cards=[...shelves.querySelectorAll('.tv-card')];const restored=cards.find(card=>card.dataset.titleKey===activeCard.key)||cards[0]||document.querySelector('[data-tv-view][aria-current=page]');restored?.focus({preventScroll:true});if(restored)reveal(restored);}
       return;
     }
     if (expandedTvHome) {
@@ -798,6 +806,7 @@ let currentEpisode = 1;
     languageSelect.value = chosen;
     audioSelect.value = preferences?.audio || languageSelect.value;
     regionSelect.value = preferences?.region || primaryRegion[languageSelect.value] || 'US';
+    const look=document.getElementById('tvExperienceSelect');if(look)look.value=readTvStyle();
     modal.hidden = false;
     modal.dataset.firstRun = String(initial);
     languageSelect.focus({preventScroll:true});
@@ -849,8 +858,17 @@ let currentEpisode = 1;
   $('tvProfileButton').addEventListener('click',()=>{
     location.assign('/viewing-profiles?return='+encodeURIComponent(location.pathname+location.search+location.hash));
   });
+  if(tvCinemaPolish){
+    const look=document.getElementById('tvExperienceSelect'),trigger=document.getElementById('tvAppearanceButton');
+    if(look&&trigger){
+      trigger.hidden=false;look.parentElement.hidden=false;
+      trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
+      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null)paintTvStyle(readTvStyle());});
+    }
+  }
   localeForm.addEventListener('submit', event => {
     event.preventDefault();
+    if(tvCinemaPolish){const look=document.getElementById('tvExperienceSelect');if(look){const value=tvStyleValid(look.value);try{localStorage.setItem(tvStyleKey,value);}catch{}paintTvStyle(value);}}
     preferences = { language: languageSelect.value, audio: audioSelect.value, region: regionSelect.value };
     try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch {}
     document.documentElement.lang = preferences.language;
@@ -1835,7 +1853,7 @@ let currentEpisode = 1;
     const actionIndex = actions.indexOf(focused);
     if (actionIndex >= 0) {
       if (step) return actions[actionIndex + step] || null;
-      if (key === 'ArrowUp') return letters[30 + Math.min(5,Math.floor((actionIndex+.5)*6/actions.length))];
+      if (key === 'ArrowUp') return letters[Math.max(0,Math.floor((letters.length-1)/6)*6)+Math.min(5,Math.floor((actionIndex+.5)*6/actions.length))] || letters[letters.length-1] || searchInput;
       return results[0] || null;
     }
     const resultIndex = results.indexOf(focused);
@@ -1966,11 +1984,11 @@ let currentEpisode = 1;
       // Fire remote cannot TAB through native selects: Up/Down moves between
       // fields and Left/Right changes a select option without focus escaping.
       const fields = [...modal.querySelectorAll('select,button')]
-        .filter(el => el.getClientRects().length && !el.disabled);
+        .filter(el => el.getClientRects().length && !el.disabled && !el.closest('[hidden],[inert]'));
       const index = fields.indexOf(document.activeElement);
       if (key === 'ArrowUp' || key === 'ArrowDown') {
         event.preventDefault();
-        const next = fields[Math.max(0,Math.min(fields.length-1,(index<0?0:index)+(key==='ArrowDown'?1:-1)))];
+        const next = fields[index<0?0:Math.max(0,Math.min(fields.length-1,index+(key==='ArrowDown'?1:-1)))];
         next?.focus({preventScroll:true});
       } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && document.activeElement.matches('select')) {
         event.preventDefault();
@@ -2032,9 +2050,11 @@ let currentEpisode = 1;
     try {
       const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
       const before=document.activeElement;
-      const accepted=document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }));
+      const receiver=tvCinemaPolish&&before?.isConnected?before:document;
+      const accepted=receiver.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }));
       if (key === 'Enter' && !wasHidden && (!tvCinemaPolish||(accepted&&document.activeElement===before))) {
         const control = document.activeElement;
+        if(tvCinemaPolish&&((!modal.hidden&&!modal.contains(control))||(window.ZorviTVPairing?.isLocked()&&!document.getElementById('tvPairDialog')?.contains(control))))return true;
         if (control?.isConnected && !control.disabled && control.matches?.('button,a[href]') &&
             (overlay ? overlay.contains(control) : !control.closest('[hidden]')) && (!tvCinemaPolish||(!control.closest('[hidden],[inert]')&&control.getClientRects().length&&getComputedStyle(control).visibility==='visible'))) control.click();
       }

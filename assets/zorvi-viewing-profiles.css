@@ -85,3 +85,24 @@ html.vp-tv body{width:100%;height:100%;min-height:0;overflow:hidden;display:flex
 .vp-tv .vp-editor:has(.vp-tv-keyboard) .vp-editor-actions{justify-content:center;margin-top:calc(.6 * var(--vu))}
 .vp-tv .vp-editor:has(.vp-tv-keyboard) .vp-editor-actions button{min-width:calc(12 * var(--vu))}
 .vp-tv .vp-editor:has(.vp-tv-keyboard) .vp-error{margin:calc(.4 * var(--vu)) 0}
+
+/* TV theme selection preserves avatar art and remote editor navigation. */
+html.vp-tv[data-tv-experience=netflix]{--vp-bg:#141414;--vp-panel:#181818;--vp-control:#2f2f2f;--muted:#b3b3b3;--accent:#e50914;--border:#ffffff28}
+html.vp-tv[data-tv-experience=prime]{--vp-bg:#00050d;--vp-panel:#0f141b;--vp-control:#262a31;--muted:#9ea0a3;--accent:#1375ec;--border:#ffffff28}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]),html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) body{background:var(--vp-bg)!important;color:white!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.vp-brand svg,.vp-brand small,.vp-topnote,.vp-kicker,.vp-foot){display:none!important}
+html.vp-tv[data-tv-experience=netflix] .vp-brand{color:#e50914!important}
+html.vp-tv[data-tv-experience=prime] .vp-brand{color:white!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-brand{font-family:system-ui,sans-serif!important;text-shadow:none!important;filter:none!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-intro h1{font-family:system-ui,sans-serif!important;font-weight:600!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-card .vp-tile{border:2px solid transparent!important;box-shadow:none!important}
+html.vp-tv[data-tv-experience=netflix] .vp-card .vp-tile{border-radius:5px!important}
+html.vp-tv[data-tv-experience=prime] .vp-card .vp-tile{border-radius:50%!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-card:focus .vp-tile{border-color:white!important;box-shadow:0 0 0 2px white!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-add .vp-tile{background:var(--vp-control)!important;color:var(--muted)!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-add .vp-tile svg path{stroke:var(--muted)!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.vp-labelname,.vp-card small,.vp-intro p,.vp-status){color:var(--muted)!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-editor{background:var(--vp-panel)!important;border-color:var(--border)!important;box-shadow:none!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.vp-outline,.vp-tv-key,.vp-collection-tab,.vp-editor input){background:var(--vp-control)!important;color:white!important;border-color:var(--border)!important;box-shadow:none!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.vp-primary,.vp-tv-key:focus,.vp-collection-tab[aria-pressed=true]){background:white!important;color:var(--vp-bg)!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(button,a,input):focus-visible{outline:3px solid white!important;outline-offset:2px!important}

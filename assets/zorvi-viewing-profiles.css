@@ -106,3 +106,17 @@ html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-edito
 html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.vp-outline,.vp-tv-key,.vp-collection-tab,.vp-editor input){background:var(--vp-control)!important;color:white!important;border-color:var(--border)!important;box-shadow:none!important}
 html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(.vp-primary,.vp-tv-key:focus,.vp-collection-tab[aria-pressed=true]){background:white!important;color:var(--vp-bg)!important}
 html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) :is(button,a,input):focus-visible{outline:3px solid white!important;outline-offset:2px!important}
+
+
+/* TV profile picker: highlight the avatar only, never the entire button. */
+html.vp-tv .vp-main .vp-grid>.vp-card,html.vp-tv .vp-main .vp-grid>.vp-card:is(:hover,:focus,:focus-visible){border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;transform:none!important}
+html.vp-tv .vp-main .vp-grid>.vp-card .vp-tile{border:2px solid transparent!important;box-shadow:none!important;transform:none!important}
+html.vp-tv .vp-main .vp-grid>.vp-card:focus .vp-tile{border:2px solid #fff!important;outline:0!important;box-shadow:none!important;transform:none!important}
+html.vp-tv .vp-main .vp-grid>.vp-card .vp-labelname{color:#aaa!important;font-weight:500!important}
+html.vp-tv .vp-main .vp-grid>.vp-card:focus .vp-labelname{color:#fff!important;font-weight:650!important}
+html.vp-tv .vp-main .vp-grid>.vp-card.vp-add .vp-tile{background:transparent!important;border:1px solid #ffffff22!important}
+html.vp-tv .vp-main .vp-grid>.vp-card.vp-add:focus .vp-tile{border:2px solid white!important}
+html.vp-tv .vp-main .vp-actions .vp-outline{background:transparent!important;border:1px solid #ffffff40!important;box-shadow:none!important;font-weight:550!important}
+html.vp-tv .vp-main .vp-actions .vp-outline:focus{outline:2px solid white!important;outline-offset:2px!important;color:white!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-nebula{display:none!important}
+html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-intro>p:last-child{margin-bottom:calc(1.1 * var(--vu))}

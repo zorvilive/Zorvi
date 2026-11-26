@@ -13,6 +13,14 @@
     if(internalNav || location.pathname===path)return;
     history.pushState({},'',path);
   }
+  // In staging, publish a detail URL only after the real click handlers have
+  // opened that title. A canceled drag or a click on a disabled control is not navigation.
+  function publishDetailAfterClick(event,path,id){
+    setTimeout(()=>{
+      if(event.defaultPrevented)return;
+      try{if(typeof currentDetail==='string'&&currentDetail===id&&typeof detailMode!=='undefined'&&detailMode)publishPath(path);}catch{}
+    },0);
+  }
   document.addEventListener('click',event=>{
     const control=event.target.closest?.('[data-page],.poster-card,#heroExplore,#heroPosterButton,#detailBack,#detailWatch');
     if(!control || !control.isConnected)return;
@@ -21,7 +29,7 @@
     if(control.matches('.poster-card')&&control.dataset.id){
       const match=/^(movie|tv)-([1-9]\d{0,9})$/.exec(control.dataset.id);
       if(match){const path=`/${match[1]==='tv'?'series':'movie'}/${match[2]}`;
-        if(staging){if(event.detail!==0&&control.closest('.rail-track')?.dataset.dragClick==='1')return;queueMicrotask(()=>{if(!event.defaultPrevented)publishPath(path);});}
+        if(staging){if(event.detail!==0&&control.closest('.rail-track')?.dataset.dragClick==='1')return;publishDetailAfterClick(event,path,control.dataset.id);}
         else publishPath(path);
       }
       return;
@@ -33,7 +41,7 @@
     if(!match)return;
     if(control.id==='detailWatch'){
       publishPath(`/watch/${match[1]}/${match[2]}`);
-    }else{const path=`/${match[1]==='tv'?'series':'movie'}/${match[2]}`;if(staging)queueMicrotask(()=>{if(!event.defaultPrevented)publishPath(path);});else publishPath(path);}
+    }else{const path=`/${match[1]==='tv'?'series':'movie'}/${match[2]}`;if(staging)publishDetailAfterClick(event,path,id);else publishPath(path);}
   },true);
   // Restore detail location after the existing player is closed.
   let previouslyOpen=false;

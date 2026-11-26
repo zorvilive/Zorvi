@@ -1,0 +1,59 @@
+/* Independent presentation modules. Original Zorvi uses its existing stylesheet. */
+html.zstyle-preview .zs-experience-nav{display:none}
+html.zstyle-preview.zs-independent-nav:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #topnav{display:none!important}
+html.zstyle-preview.zs-independent-nav:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page .mobile-categories{display:none!important}
+html.zstyle-preview.zs-independent-nav:is([data-zstyle=netflix],[data-zstyle=prime]) .zs-experience-nav{align-items:center;gap:4px;min-width:0;position:relative;z-index:50}
+html.zstyle-preview .zs-experience-nav-item,html.zstyle-preview .zs-experience-more>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;min-height:36px;white-space:nowrap;border:0;background:transparent;color:#bdbdbd;font:600 13px/1.2 'DM Sans',system-ui,sans-serif;cursor:pointer;text-decoration:none;border-radius:6px}
+html.zstyle-preview .zs-experience-nav-item svg{width:15px;height:15px;flex:none}
+html.zstyle-preview .zs-experience-nav-item:is(:hover,:focus-visible),html.zstyle-preview .zs-experience-more>summary:is(:hover,:focus-visible){color:white;background:#ffffff16}
+html.zstyle-preview .zs-experience-more{position:relative;flex:none}
+html.zstyle-preview .zs-experience-more>summary{list-style:none}
+html.zstyle-preview .zs-experience-more>summary::-webkit-details-marker{display:none}
+html.zstyle-preview .zs-experience-more-list{position:absolute;top:calc(100% + 6px);right:0;width:210px;background:#222;border:1px solid #ffffff24;border-radius:8px;padding:5px;box-shadow:0 16px 35px #0009;z-index:100}
+html.zstyle-preview .zs-experience-more-list .zs-experience-nav-item{display:flex;width:100%;justify-content:flex-start;text-align:left}
+html.zstyle-preview[data-zstyle=netflix] .cinema-navigation{background:#1a1a1be8;border:1px solid #ffffff15;border-radius:9px;padding:3px;box-shadow:0 3px 15px #0004}
+html.zstyle-preview[data-zstyle=netflix] .cinema-navigation .is-active{background:#373737;color:white}
+html.zstyle-preview[data-zstyle=prime] .prime-navigation{background:transparent}
+html.zstyle-preview[data-zstyle=prime] .prime-navigation .zs-experience-nav-item{font-weight:750;font-size:14px;color:#d6dbe1}
+html.zstyle-preview[data-zstyle=prime] .prime-navigation .is-active{background:#f5f7fa;color:#111820}
+html.zstyle-preview[data-zstyle=prime] .prime-navigation .zs-experience-more-list{background:#172535}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-shelf .cinema-title{position:relative;display:flex!important;flex-direction:column!important;background:none!important;box-shadow:none!important;border:0!important;overflow:visible}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-shelf .cinema-title .cinema-caption{display:flex!important;position:static!important;inset:auto!important;justify-content:space-between;align-items:flex-start;min-height:44px!important;padding:8px 0 3px!important;background:none!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .cinema-copy{min-width:0;flex:1;display:block;text-align:left}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .cinema-rank,html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .cinema-release{position:absolute;top:6px;left:6px;z-index:2;background:#e50914;color:#fff;border-radius:4px;padding:5px 7px;font:800 10px/1.1 'DM Sans',system-ui;pointer-events:none}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .cinema-rank+.cinema-release{top:auto;bottom:6px}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title:first-child{width:calc(var(--zs-tile) * 1.55)!important;flex-basis:calc(var(--zs-tile) * 1.55)!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title:first-child .poster-image{aspect-ratio:2.755!important}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page #rails .prime-shelf .prime-title{display:flex!important;flex-direction:column!important;text-align:left;background:#142132!important;border:1px solid #ffffff0d!important;border-radius:9px!important;overflow:hidden!important;box-shadow:none!important}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page #rails .prime-shelf .prime-caption{position:static!important;inset:auto!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;padding:11px 12px!important;min-height:66px!important;gap:5px;background:#142132!important;pointer-events:none}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page #rails .prime-shelf .poster-name{font:750 15px/1.25 'DM Sans',system-ui!important;color:#f5f7fb!important;max-width:100%!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page .prime-summary{font:400 12px/1.4 'DM Sans',system-ui;color:#c5d0dd;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page .prime-meta{display:block;color:#aab9ca;font:500 11px/1.3 'DM Sans',system-ui}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page .prime-release{position:absolute;top:7px;left:7px;padding:5px 7px;border-radius:4px;color:#fff;background:#0a2036de;font:700 10px/1.2 system-ui}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page .prime-shelf-description{color:#a8b6c8;font:400 12px/1.4 'DM Sans',system-ui;margin:4px 0 0}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title{display:flex!important;flex-direction:column;background:transparent!important;border:0!important;text-align:left;overflow:visible!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title .poster-image{display:block!important;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:7px;background:#242424}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title .poster-image img{width:100%!important;height:100%!important;aspect-ratio:unset!important;object-fit:cover}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title .cinema-caption{position:static!important;background:none!important;padding:7px 0!important;min-height:37px!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title .poster-name{font:650 13px/1.3 'DM Sans',system-ui!important}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page #catalogGrid .prime-title .prime-caption{display:flex!important;flex-direction:column!important;align-items:flex-start!important;position:static!important;gap:5px;background:#142132!important;padding:10px!important}
+@media(min-width:1101px){
+html.zstyle-preview.zs-independent-nav:is([data-zstyle=netflix],[data-zstyle=prime]) .zs-experience-nav[data-zs-experience-nav=desktop]{display:flex}
+html.zstyle-preview[data-zstyle=netflix] .zs-experience-nav[data-zs-experience-nav=desktop]{margin-left:auto}
+html.zstyle-preview[data-zstyle=prime] .zs-experience-nav[data-zs-experience-nav=desktop]{margin-right:auto}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid{grid-template-columns:repeat(auto-fill,minmax(clamp(190px,18vw,290px),1fr))!important;gap:13px!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page .main-stage>#heroSection:not([hidden]){min-height:clamp(380px,56vh,650px)!important}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page .main-stage>#heroSection:not([hidden]){min-height:clamp(360px,50vh,550px)!important}
+}
+@media(max-width:1100px){
+html.zstyle-preview.zs-independent-nav:is([data-zstyle=netflix],[data-zstyle=prime]) .zs-experience-nav[data-zs-experience-nav=mobile]{display:flex;flex-wrap:wrap;justify-content:center;margin:3px 12px 10px}
+html.zstyle-preview[data-zstyle=prime] .zs-experience-nav[data-zs-experience-nav=mobile]{justify-content:flex-start}
+html.zstyle-preview .zs-experience-nav-item,html.zstyle-preview .zs-experience-more>summary{padding:7px 9px;min-height:38px;font-size:12px}
+html.zstyle-preview .zs-experience-nav-item svg{display:none}
+}
+@media(max-width:760px){
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title:first-child{width:clamp(104px,29vw,156px)!important;flex-basis:clamp(104px,29vw,156px)!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-top-ten .cinema-title:first-child .poster-image{aspect-ratio:2/3!important}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title .poster-image{aspect-ratio:2/3}
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #catalogGrid .cinema-title .poster-name{font-size:11px!important}
+}

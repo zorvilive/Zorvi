@@ -418,8 +418,9 @@ function renderRails(){
   const extra=relevantCurated.filter(row=>row.id!=='christmas');
   const list=[...(holiday?[holiday]:[]), ...personalRows.filter(row=>row.items.length), ...defaults.slice(0,2),
     ...extra.slice(0,4), ...defaults.slice(2), ...extra.slice(4)];
-  const rails=$('rails');const experience=activeBrowseExperience();
-  if(experience){experience.renderHome(list,experienceApi(rails));}
+  const rails=$('rails');const experience=activeBrowseExperience();const resume=$('continue-watching');
+  if(resume?.parentElement===rails)rails.before(resume);
+  if(experience){experience.renderHome(list,experienceApi(rails));if(browseStyle()==='netflix'&&resume){const anchor=rails.querySelector('#rail-network-netflix')||rails.querySelector('#rail-popular');if(anchor)anchor.after(resume);}}
   else{delete rails.dataset.experience;rails.replaceChildren();
   for(const row of list){
     if(!row.items?.length)continue;

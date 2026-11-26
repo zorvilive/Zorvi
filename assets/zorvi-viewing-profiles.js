@@ -11,6 +11,10 @@
  }
  const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
  if(tv)document.documentElement.classList.add('vp-tv');
+ if(tv&&location.hostname.toLowerCase()==='zorvi.onrender.com'){
+  const paint=()=>{let style='zorvi';try{const saved=localStorage.getItem('zorvi:browse-style:v1');if(['netflix','prime'].includes(saved))style=saved;}catch{}document.documentElement.dataset.tvExperience=style;};
+  paint();window.addEventListener('storage',event=>{if(event.key==='zorvi:browse-style:v1'||event.key===null)paint();});
+ }
  const tvProfileEditor=tv&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
  // Branding is decorative and must not bypass profile selection.
  // Warm public metadata and the actual destination's static assets. Do not

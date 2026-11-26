@@ -188,7 +188,7 @@ if (!process.env.DATABASE_URL) {
   });
   stripeTips.mountCheckout(app, { publicOrigin, limit });
   const authLimit = limit('auth', 8, 15 * 60000);
-  const maintenancePreview=req=>String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+  const maintenancePreview=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
 
   async function query(sql, values = []) { return pool.query(sql, values); }
   async function transaction(work) {

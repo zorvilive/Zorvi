@@ -6,7 +6,7 @@
   const set = (id,value) => { const el=$(id); if(el) el.textContent = String(value); };
   const columns = [
     ['provider','Server'],['device','Device'],['selections','Selections'],
-    ['confirmed_starts','Confirmed starts'],['user_confirmations','Viewer confirmed'],
+    ['confirmed_starts','Confirmed starts'],['confirmed_rate','Confirmed rate'],['failed_attempts','Failed before start'],['unverified_attempts','Unverified'],['errors_after_start','Errors after start'],['user_confirmations','Viewer confirmed'],
     ['provider_errors','Provider errors'],['viewer_reports','Viewer reports'],
     ['retries','Retries'],['average_start_ms','Avg. confirmed start']
   ];
@@ -36,14 +36,14 @@
       head.append(headings);
       if (!Array.isArray(data.providers) || data.providers.length === 0) {
         const tr=document.createElement('tr');const td=document.createElement('td');
-        td.colSpan=columns.length;td.textContent='No signed-in playback events yet. Metrics appear as members use the updated player.';
+        td.colSpan=columns.length;td.textContent='No playback events yet. Metrics appear as members and guests use the updated player.';
         tr.append(td);body.append(tr);
       } else {
         for (const item of data.providers) {
           const tr=document.createElement('tr');
           for (const [key] of columns) {
             const td=document.createElement('td');
-            td.textContent= key === 'average_start_ms' ? (item[key] == null ? 'Not measurable' : `${number(item[key])} ms`)
+            td.textContent= key==='confirmed_rate' ? (Number(item.observed_attempts)>0?Math.round(100*Number(item.confirmed_attempts||0)/Number(item.observed_attempts))+'%':'—') : key === 'average_start_ms' ? (item[key] == null ? 'Not measurable' : `${number(item[key])} ms`)
               : ['provider','device'].includes(key) ? String(item[key] || '—').replaceAll('_',' ')
               : number(item[key]);
             tr.append(td);

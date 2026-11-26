@@ -643,7 +643,7 @@ let currentEpisode = 1;
   }
   // Worldwide popularity is independent of the viewer's language/region shelves.
   let spotlightHour=-1,spotlightPool=[],spotlightItems=[],spotlightIndex=0,spotlightStyle='',spotlightJob=null,spotlightFetchedHour=-1,spotlightRetryAt=0,spotlightElapsed=0,spotlightTick=0;
-  const spotlightDuration=8500;
+  const spotlightDuration=5000;
   const hourSlot=()=>Math.floor(Date.now()/3600000);
   const spotlightActive=()=>redesignedCinema()&&view==='home';
   function spotlightPaused(){return document.hidden||!!overlay||!modal.hidden||document.activeElement?.closest('.tv-hero-actions');}
@@ -659,7 +659,7 @@ let currentEpisode = 1;
   function updatePrimeSpotlight(){
     const hero=$('tvHero'),style=readTvStyle();
     let controls=hero.querySelector('.tv-prime-spotlight-nav');
-    const now=performance.now(),delta=spotlightTick?Math.min(250,Math.max(0,now-spotlightTick)):0;
+    const now=performance.now(),delta=spotlightTick?Math.min(1000,Math.max(0,now-spotlightTick)):0;
     spotlightTick=now;
     if(!spotlightActive()){if(controls)controls.hidden=true;return;}
     if(!controls){controls=element('div','tv-prime-spotlight-nav tv-auto-spotlight');controls.setAttribute('aria-hidden','true');hero.append(controls);}
@@ -684,7 +684,7 @@ let currentEpisode = 1;
     if(selected!==next){showTitle(next);hero.classList.remove('tv-spotlight-arrive');void hero.offsetWidth;hero.classList.add('tv-spotlight-arrive');}
   }
   // The timer never changes the actionable title while a viewer is on Play/My List.
-  window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},150);
+  window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},100);
   const tvDiscoveryPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let tvDiscoveryChoice=null,tvDiscoveryPage=1,tvDiscoveryMedia='movies',tvDiscoveryJob=0;
   const genreChoices=[['Action',28,10759],['Adventure',12,10759],['Animation',16,16],['Comedy',35,35],['Crime',80,80],['Documentaries',0,99],['Drama',18,18],['Family',10751,10751],['Fantasy',14,10765],['History',36,0],['Horror',27,0],['Mystery',9648,9648],['Romance',10749,0],['Science fiction',878,10765],['Thriller',53,0],['Kids',0,10762],['Reality',0,10764],['Western',0,37],['War & politics',0,10768]];

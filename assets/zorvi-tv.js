@@ -6,6 +6,8 @@ let currentSeason = 1;
 let currentEpisode = 1;
 
 (() => {
+  const tvCinemaPolish=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  if(tvCinemaPolish)document.documentElement.classList.add('z-tv-cinema-polish');
   const embedOrigin = 'https://cinesrc.st';
   // The Fire TV remote controls (Play/Pause/Seek) currently have a verified
   // command adapter only for CineSrc. Other iframe players may expose events
@@ -1117,7 +1119,8 @@ let currentEpisode = 1;
       if (menu && !menu.hidden) {
         menu.hidden = true;
         overlay.querySelector('#zpv-change')?.setAttribute('aria-expanded', 'false');
-        overlay.querySelector('#tvServerButton')?.focus({ preventScroll: true });
+        const server=overlay.querySelector('#tvServerButton');
+        (tvCinemaPolish&&(!server||server.hidden)?transport?.primary:server)?.focus({ preventScroll: true });
         return true;
       }
       if (overlay.classList.contains('tv-episodes-open')) {
@@ -1181,6 +1184,9 @@ let currentEpisode = 1;
 
   // The video stays visible while the chrome fades out after five seconds.
   // Only actual viewer input (not provider play/time events) resets this clock.
+  function tvMenuOpen(player){
+    return Boolean(player?.querySelector('#zpv-source-menu:not([hidden]),.zpv-picker:not([hidden]),.zpv-unavailable,.zpv-binge,.zpv-premium-unlock'))||Boolean(player?.classList.contains('tv-episodes-open')||player?.classList.contains('tv-options-open'));
+  }
   function showControls() {
     if (!overlay?.isConnected) return;
     const player = overlay;
@@ -1188,6 +1194,7 @@ let currentEpisode = 1;
     player.classList.remove('tv-controls-hidden');
     hideControlsTimer = setTimeout(() => {
       if (overlay !== player || !player.isConnected || document.hidden) return;
+      if(tvCinemaPolish&&tvMenuOpen(player)){showControls();return;}
       player.classList.add('tv-controls-hidden');
     }, controlsIdleMs);
   }
@@ -1875,7 +1882,8 @@ let currentEpisode = 1;
     const notice=announcementClose();
     if(notice&&focused===notice)return announcementReturnTarget();
     const menu = overlay?.querySelector('#zpv-source-menu');
-    const scope = menu && !menu.hidden ? menu : overlay || document.querySelector('.tv-shell');
+    const episodes=tvCinemaPolish&&overlay?.classList.contains('tv-episodes-open')?overlay.querySelector('.zpv-episode'):null;
+    const scope = menu && !menu.hidden ? menu : episodes||overlay||document.querySelector('.tv-shell');
     const options = [...scope.querySelectorAll('button:not(:disabled),a[href],input:not([type=hidden]):not(:disabled)')]
       .filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible' &&
         (!document.fullscreenElement || document.fullscreenElement.contains(node)));
@@ -1892,6 +1900,7 @@ let currentEpisode = 1;
       if (key === 'ArrowUp') return list[i-1] || null;
       return null;
     }
+    if(tvCinemaPolish&&episodes)return nearest(focused,key,options)||null;
     if (overlay.classList.contains('tv-options-open')) {
       const panel = overlay.querySelector('.zpv-controls');
       const episode = overlay.querySelector('.zpv-episode');
@@ -2022,11 +2031,12 @@ let currentEpisode = 1;
       'MediaPlayPause','MediaPlay','MediaPause','MediaRewind','MediaFastForward'].includes(key)) return false;
     try {
       const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }));
-      if (key === 'Enter' && !wasHidden) {
+      const before=document.activeElement;
+      const accepted=document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }));
+      if (key === 'Enter' && !wasHidden && (!tvCinemaPolish||(accepted&&document.activeElement===before))) {
         const control = document.activeElement;
         if (control?.isConnected && !control.disabled && control.matches?.('button,a[href]') &&
-            (overlay ? overlay.contains(control) : !control.closest('[hidden]'))) control.click();
+            (overlay ? overlay.contains(control) : !control.closest('[hidden]')) && (!tvCinemaPolish||(!control.closest('[hidden],[inert]')&&control.getClientRects().length&&getComputedStyle(control).visibility==='visible'))) control.click();
       }
       return true;
     } catch (_) { return false; }

@@ -2124,7 +2124,8 @@ let currentEpisode = 1;
         else if(card.right>box.right-5)lane.scrollLeft+=card.right-box.right+5;
       }
       const section=event.target.closest('.tv-discovery-collection');
-      const r=(section||event.target).getBoundingClientRect(),b=shelfViewport.getBoundingClientRect();
+      const b=shelfViewport.getBoundingClientRect(),sectionRect=section?.getBoundingClientRect();
+      const r=sectionRect&&sectionRect.height<=b.height-12?sectionRect:event.target.getBoundingClientRect();
       if(r.top<b.top+6)shelfViewport.scrollTop+=r.top-b.top-6;
       else if(r.bottom>b.bottom-6)shelfViewport.scrollTop+=r.bottom-b.bottom+6;
     }
@@ -2135,7 +2136,7 @@ let currentEpisode = 1;
     }
     if(tvRedesign){
       const lane=event.target.closest('.tv-nav,.tv-tools,.tv-search');
-      if(lane){if(readTvStyle()==='netflix'&&lane.matches('.tv-nav')){lane.scrollLeft=0;lane.scrollTop=0;}else{const box=lane.getBoundingClientRect(),item=event.target.getBoundingClientRect();if(item.left<box.left)lane.scrollLeft+=item.left-box.left;else if(item.right>box.right)lane.scrollLeft+=item.right-box.right;if(item.top<box.top)lane.scrollTop+=item.top-box.top;else if(item.bottom>box.bottom)lane.scrollTop+=item.bottom-box.bottom;}}
+      if(lane){if(lane.matches('.tv-nav')&&lane.scrollWidth<=lane.clientWidth+2){lane.scrollLeft=0;lane.scrollTop=0;}else{const box=lane.getBoundingClientRect(),item=event.target.getBoundingClientRect();if(item.left<box.left)lane.scrollLeft+=item.left-box.left;else if(item.right>box.right)lane.scrollLeft+=item.right-box.right;if(item.top<box.top)lane.scrollTop+=item.top-box.top;else if(item.bottom>box.bottom)lane.scrollTop+=item.bottom-box.bottom;}}
     }
     reveal(event.target);
   });
@@ -2187,6 +2188,17 @@ let currentEpisode = 1;
       const controls=options.filter(node=>shelves.contains(node));
       const lane=focused.closest('.tv-discovery-collection-grid');
       const lanes=[...shelves.querySelectorAll('.tv-discovery-collection-grid')];
+      const grid=focused.closest('.tv-discovery-grid');
+      if(grid&&focused.parentElement===grid){
+        const cells=[...grid.children].filter(node=>controls.includes(node));
+        const index=cells.indexOf(focused),columns=getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length;
+        if(index>=0&&columns>0){const col=index%columns;
+          if(key==='ArrowLeft')return col>0?cells[index-1]:null;
+          if(key==='ArrowRight')return col<columns-1?cells[index+1]||null:null;
+          if(key==='ArrowUp')return cells[index-columns]||shelves.querySelector('.tv-discovery-filter[aria-pressed=true]')||shelves.querySelector('.tv-discovery-back')||currentTab();
+          if(key==='ArrowDown'){const next=index+columns;if(next<cells.length)return cells[next];if(Math.floor(index/columns)<Math.floor((cells.length-1)/columns))return cells[cells.length-1];return shelves.querySelector('.tv-discovery-pagination button')||null;}
+        }
+      }
       if(lane){
         const cards=[...lane.querySelectorAll('.tv-card')].filter(node=>controls.includes(node));
         const index=cards.indexOf(focused);

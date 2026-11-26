@@ -118,6 +118,9 @@ if (!process.env.DATABASE_URL) {
     next();
   });
 
+  // Staging-only presentation decoration; all existing route and permission checks remain.
+  require('./zorvi-site-experience')(app);
+
   // Best-effort per-process rate limiting; use external WAF for public scale.
   const limits = new Map();
   let lastLimitSweep=0;

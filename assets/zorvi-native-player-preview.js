@@ -4,6 +4,8 @@
   if (location.hostname !== 'zorvi.onrender.com') return;
   const $ = id => document.getElementById(id);
   const input = new URL(location.href);
+  const nativeOnly=input.pathname.replace(/\/$/,'')==='/player/native';
+  if(nativeOnly)document.documentElement.classList.add('zorvi-native-cinema');
   const routeMovie = /^\/embed\/movie\/([1-9]\d{0,9})\/?$/.exec(input.pathname);
   const routeTV = /^\/embed\/tv\/([1-9]\d{0,9})\/([1-9]\d{0,2})\/([1-9]\d{0,2})\/?$/.exec(input.pathname);
   const demo = input.searchParams.get('demo') === '1' && !routeMovie && !routeTV;
@@ -61,17 +63,19 @@
     try{const r=await fetch('/api/progress',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json',...profileHeaders()},body:JSON.stringify(body),keepalive:final,signal:AbortSignal.timeout(6000)});if(r.status===409){resumeConflict=true;setStatus('Progress was updated on another device. Your current playback continues.');return;}if(r.ok){const data=await r.json();if(Number.isSafeInteger(data.revision))resumeRevision=data.revision;}}catch{}finally{savePending=false;}
   }
   const show = (element, visible) => { element.hidden = !visible; };
-  const setStatus = value => { $('playerStatus').textContent = value; };
-  const fail = value => { $('playerError').textContent = value; show($('playerError'), true); setStatus(value); };
+  const setStatus = value => { $('playerStatus').textContent = nativeOnly&&/^(Loading Zorvi (?:player demo|Native video)…|Zorvi Native playback started\.|Playing Zorvi test clip\.)$/.test(value)?'':value; };
+  const fail = value => { $('playerError').textContent = value; show($('playerError'), true); setStatus(value); if(nativeOnly){cinemaLoading(false);cinemaReveal();} };
   function formatTime(value) {
     if (!Number.isFinite(value) || value < 0) return '00:00';
     const total=Math.floor(value),minutes=Math.floor(total/60),seconds=total%60;
     return (minutes >= 60 ? Math.floor(minutes/60)+':' : '') + String(minutes%60).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
   }
   async function getJson(url) {
-    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
-    if(!response.ok) throw Error('Request returned '+response.status);
-    return response.json();
+    const controller=nativeOnly?new AbortController():null;
+    const timer=controller?setTimeout(()=>controller.abort(),8000):null;
+    try{const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},...(controller?{signal:controller.signal}:{})});
+      if(!response.ok)throw Error('Request returned '+response.status);return await response.json();
+    }finally{if(timer)clearTimeout(timer);}
   }
   const embedProviders = [
     {id:'cinesrc',name:'CineSrc',host:'cinesrc.st',premium:true,
@@ -99,6 +103,7 @@
   ];
   function stopping() {
     resetting=true;generation++;clearTimeout(retryTimer);retryTimer=null;
+    if(nativeOnly){cinemaLoading(false);clearTimeout(cinemaTimer);screen.classList.remove('cinema-idle');}
     try { video.pause(); } catch (_) {}
     video.removeAttribute('src');
     video.querySelectorAll('track').forEach(track=>track.remove());
@@ -148,13 +153,14 @@
       id:'native:'+entry.id,rawId:entry.id,name:entry.label,format:entry.format,url:entry.url,subtitles:entry.subtitles,
       category: demo?'DEMO':'NATIVE',native:true,demo
     }));
-    if(!demo){
+    if(!demo&&!nativeOnly){
       for(const provider of embedProviders) {
         if(blocked.has(provider.id))continue;
         sourceOptions.push(Object.assign({category:provider.premium?'PREMIUM':'EXTERNAL',native:false},provider));
       }
     }
     $('sourceCount').textContent=String(sourceOptions.length);
+    if(nativeOnly){const toggle=$('nativeOptionsToggle');toggle.hidden=sourceOptions.length<2;if(sourceOptions.length<2){$('nativeSourcesPanel').hidden=true;toggle.setAttribute('aria-expanded','false');}}
     if(!sourceOptions.length){
       const p=document.createElement('p');p.className='source-skeleton';p.textContent='No configured sources for this title.';list.append(p);return;
     }
@@ -181,7 +187,7 @@
     });
   }
   function choose(entry,recovering=false) {
-    if(!entry)return;
+    if(!entry||(nativeOnly&&!entry.native))return;
     if(!recovering){retryUsed=false;recoveryPosition=0;void saveResume(true);}
     stopping();selected=entry;nativeStarted=false;failureSent=false;attemptId=globalThis.crypto?.randomUUID?.()||'';attemptStart=performance.now();renderSources();show($('retry'),true);
     if(!entry.demo&&!entry.native) {try{localStorage.setItem('zorvi:preview-player-source:'+titleKey,entry.id)}catch(_){}}
@@ -252,6 +258,7 @@
   async function startNative(entry) {
     video.muted=false;video.volume=Number($('volume').value)||1;
     show(video,true);show($('videoHud'),true);
+    if(nativeOnly){cinemaLoading(true);cinemaReveal();}
     $('modeLabel').textContent=entry.demo?'CC0 TEST CLIP':entry.format.toUpperCase()+' PLAYBACK';
     $('sourceNotice').textContent=entry.demo?
       'This is a test clip for evaluating Zorvi’s original video controls; it is NOT the selected movie or show.':
@@ -274,7 +281,7 @@
       }else{video.src=entry.url;video.load()}
       // Selection is a user gesture; autoplay is attempted but never required.
       const job=generation;const pending=video.play();
-      if(pending&&typeof pending.catch==='function')pending.catch(()=>{if(job===generation&&!failureSent)setStatus('Tap Play to start Zorvi video.');});
+      if(pending&&typeof pending.catch==='function')pending.catch(()=>{if(job===generation&&!failureSent){if(nativeOnly){cinemaLoading(false);cinemaReveal();}setStatus('Tap Play to start Zorvi video.');}});
     }catch(error){if(selected===entry&&!resetting)nativeFailure(error.message||'Unable to load this video.',false);}
   }
   function applyMetadata(data) {
@@ -324,7 +331,7 @@
   }
   function episodeUrl(nextSeason,nextEpisode){
     if(!Number.isInteger(nextSeason)||!Number.isInteger(nextEpisode)||nextSeason<1||nextEpisode<1||nextSeason>999||nextEpisode>999)return null;
-    return '/player/preview?type=tv&id='+encodeURIComponent(id)+'&season='+nextSeason+'&episode='+nextEpisode;
+    return (nativeOnly?'/player/native':'/player/preview')+'?type=tv&id='+encodeURIComponent(id)+'&season='+nextSeason+'&episode='+nextEpisode;
   }
   function changeEpisode(s,e){const target=episodeUrl(s,e);if(target)location.assign(target)}
   function episodeStep(dir){
@@ -335,8 +342,41 @@
     else if(dir===-1&&season>1)changeEpisode(season-1,1);
     else setStatus('No more episodes are listed in this direction.');
   }
+  let cinemaTimer=null;
+  function cinemaLoading(active){
+    if(!nativeOnly)return;
+    $('cinemaLoader').hidden=!active;
+    screen.setAttribute('aria-busy',String(active));
+  }
+  function cinemaReveal(){
+    if(!nativeOnly)return;
+    clearTimeout(cinemaTimer);
+    screen.classList.remove('cinema-idle');
+    if(!video.hidden&&!video.paused&&!video.ended&&$('cinemaLoader').hidden&&$('playerError').hidden){
+      cinemaTimer=setTimeout(()=>{
+        if(!video.paused&&!video.ended&&$('cinemaLoader').hidden&&$('playerError').hidden&&!screen.querySelector('button:focus-visible,select:focus-visible,input:focus-visible'))screen.classList.add('cinema-idle');
+      },5000);
+    }
+  }
+  function wireCinema(){
+    if(!nativeOnly)return;
+    $('nativeSourcesPanel').hidden=true;
+    $('nativeOptionsToggle').addEventListener('click',()=>{
+      const panel=$('nativeSourcesPanel');panel.hidden=!panel.hidden;
+      $('nativeOptionsToggle').setAttribute('aria-expanded',String(!panel.hidden));
+      if(!panel.hidden)panel.scrollIntoView({block:'nearest',behavior:'auto'});
+    });
+    for(const name of ['pointermove','pointerdown','touchstart','focusin','keydown'])screen.addEventListener(name,cinemaReveal);
+    $('cinemaWake').addEventListener('click',cinemaReveal);
+    video.addEventListener('canplay',()=>{cinemaLoading(false);cinemaReveal();});
+    video.addEventListener('playing',()=>{cinemaLoading(false);cinemaReveal();});
+    for(const name of ['pause','ended','error'])video.addEventListener(name,()=>{cinemaLoading(false);cinemaReveal();});
+    video.addEventListener('waiting',()=>{if(!video.paused&&!resetting){cinemaLoading(true);cinemaReveal();}});
+    window.addEventListener('pagehide',()=>clearTimeout(cinemaTimer));
+  }
   function wire() {
-    $('tryDemo').addEventListener('click',()=>location.assign('/player/preview?demo=1'));
+    wireCinema();
+    $('tryDemo').addEventListener('click',()=>location.assign((nativeOnly?'/player/native':'/player/preview')+'?demo=1'));
     $('retry').addEventListener('click',()=>choose(selected));
     $('frameFullscreen').addEventListener('click',()=>screen.requestFullscreen?.().catch(()=>setStatus('Fullscreen is not available here.')));
     $('fullscreen').addEventListener('click',()=>screen.requestFullscreen?.().catch(()=>setStatus('Fullscreen is not available here.')));
@@ -435,7 +475,14 @@
       blocked=new Set(Array.isArray(p.blocked)?p.blocked:[]);
       staffDefault=typeof p.default_provider==='string'?p.default_provider:'';
     }
+    if(nativeOnly&&blocked.has('zorvi-native'))nativeOptions=[];
     renderSources();
+    if(nativeOnly&&!nativeOptions.length){
+      $('screenHeadline').textContent=demo?'The test clip is unavailable':'No native stream available';
+      $('screenHint').textContent=demo?'Please try again later.':'No approved direct stream is configured for this exact title or episode.';
+      $('tryDemo').hidden=demo;
+      setStatus('');return;
+    }
     let stored='';
     try {stored=localStorage.getItem('zorvi:preview-player-source:'+titleKey)||''}catch(_){}
     const successful=storageRead(sourceKey(),null);

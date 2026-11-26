@@ -215,6 +215,14 @@ function canSuggestInRail(item,row){
   return false;
 }
 function personalizedRailItems(row){
+  const items=rankedRailItems(row);
+  if(!homepageCycleEnabled()||row.id.startsWith('custom-')||['because-watched','hidden-gems','trending','just-released','requested-animation','acclaimed','classics'].includes(row.id)||(row.id==='popular'&&browseStyle()==='netflix'))return items;
+  if(items.length<2)return items;
+  const hour=Math.floor(Date.now()/3600000);
+  const offset=((hour*7)%items.length+items.length)%items.length;
+  return [...items.slice(offset),...items.slice(0,offset)];
+}
+function rankedRailItems(row){
   if(!recommendationState.active)return row.items.filter(item=>!recommendationState.hidden.has(item.id));
   const excludeWatched=historyHomepageEnabled()&&['because-watched','hidden-gems','popular','series','anime'].includes(row.id);
   const existing=new Map(row.items.filter(item=>!recommendationState.hidden.has(item.id)&&(!excludeWatched||!recommendationState.watched.has(item.id))).map((item,i)=>[item.id,{item,index:i,origin:true}]));
@@ -617,6 +625,69 @@ function refreshFullCatalog(){
 const CATALOG_REFRESH_MS = 30 * 60 * 1000;
 let catalogRefreshRunning = false;
 let lastCatalogRefresh = 0;
+const homepageCycleEnabled=()=>location.hostname.toLowerCase()==='zorvi.onrender.com';
+let homepageLastActivity=0,homepagePointerDown=false,homepageSnapshot=null,homepageRenderedHour=-1,homepageAttemptAt=0;
+function homepageRefreshSafe(){
+  return !document.hidden&&page==='home'&&!detailMode&&!titlePopupState&&
+    !document.body.classList.contains('modal-open')&&!document.querySelector('.zpv-overlay, .zs-clean-menu[open], #navMore[open], .zstyle-panel:not([hidden])')&&
+    window.scrollY<120&&!homepagePointerDown&&Date.now()-homepageLastActivity>=2500&&
+    !document.activeElement?.closest?.('#rails,#heroSection,#continue-watching');
+}
+function normalizeHomeCollections(response){
+  return (Array.isArray(response?.collections)?response.collections:[]).map(row=>({
+    id:String(row.id).slice(0,32),title:String(row.title).slice(0,70),description:String(row.description).slice(0,130),seasonal:row.seasonal===true,
+    items:(Array.isArray(row.results)?row.results:[]).map(raw=>normalize(raw,raw.media_type==='movie'?'movies':'series')).filter(Boolean)
+  })).filter(row=>row.items.length);
+}
+async function refreshStagingHomepage(){
+  if(!homepageRefreshSafe()||catalogRefreshRunning)return;
+  const now=Date.now(),hour=Math.floor(now/3600000);
+  if(homepageSnapshot&&homepageSnapshot.hour!==hour)homepageSnapshot=null;
+  if(!homepageSnapshot&&now-lastCatalogRefresh>=CATALOG_REFRESH_MS&&now-homepageAttemptAt>=120000){
+    catalogRefreshRunning=true;homepageAttemptAt=now;
+    try{
+      const names=['trending','movies','series','anime','collections','just-released'];
+      const results=await Promise.allSettled(names.map(name=>api('/api/'+name,{signal:AbortSignal.timeout(15000)})));
+      const changes={};
+      results.forEach((result,i)=>{
+        if(result.status!=='fulfilled')return;
+        const name=names[i],data=result.value;
+        if(name==='collections'){
+          const rows=normalizeHomeCollections(data);
+          if(rows.length)changes.curated=rows;
+        }else if(name==='just-released'){
+          if(Array.isArray(data.movies)||Array.isArray(data.series)){
+            const rows=[...(data.movies||[]).map(x=>normalize(x,'movies')),...(data.series||[]).map(x=>normalize(x,'series'))].filter(Boolean);
+            if(rows.length)changes.justReleased=[...new Map(rows.map(x=>[x.id,x])).values()];
+          }
+        }else if(Array.isArray(data.results)){
+          const rows=data.results.map(x=>normalize(x,name)).filter(Boolean);
+          if(rows.length)changes[name]=rows;
+        }
+      });
+      if(Object.keys(changes).length)homepageSnapshot={changes,hour};
+    }finally{catalogRefreshRunning=false;}
+  }
+  if(!homepageRefreshSafe())return;
+  const freshHour=Math.floor(Date.now()/3600000);
+  const snapshot=homepageSnapshot;
+  if(snapshot&&snapshot.hour!==freshHour){homepageSnapshot=null;return;}
+  if(snapshot){
+    Object.assign(catalog,snapshot.changes);
+    homepageSnapshot=null;lastCatalogRefresh=Date.now();
+  }
+  if(snapshot||homepageRenderedHour!==freshHour){
+    renderRails();homepageRenderedHour=freshHour;refreshFeaturedFilm();
+  }
+}
+function installHomepageCycle(){
+  const activity=()=>{homepageLastActivity=Date.now();};
+  for(const event of ['scroll','keydown','pointerdown','pointerup','touchmove'])window.addEventListener(event,activity,{passive:true});
+  window.addEventListener('pointerdown',()=>{homepagePointerDown=true;},{passive:true});
+  for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>{homepagePointerDown=false;});
+  homepageRenderedHour=Math.floor(Date.now()/3600000);
+  window.setInterval(()=>{void refreshAutomaticCatalog();},15000);
+}
 async function refreshNewReleases(){
   try {
     const payload = await api('/api/just-released');
@@ -628,6 +699,7 @@ async function refreshNewReleases(){
   } catch (err) { console.warn('New releases temporarily unavailable:', err.message); }
 }
 async function refreshAutomaticCatalog(){
+  if(homepageCycleEnabled())return refreshStagingHomepage();
   if (catalogRefreshRunning || document.hidden || Date.now()-lastCatalogRefresh < CATALOG_REFRESH_MS) return;
   catalogRefreshRunning = true;
   try {
@@ -795,7 +867,7 @@ function navigate(next){
   $('navMore').open=false;
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo({top:0,behavior:'smooth'});
-  if(next==='home') refreshFeaturedFilm();
+  if(next==='home'){refreshFeaturedFilm();if(homepageCycleEnabled())void refreshAutomaticCatalog();}
 }
 function heroHourKey(){const now=new Date();return `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}-${now.getHours()}`}
 function featuredFilmCandidates(){const items=[...catalog.movies,...catalog.trending.filter(x=>x.type==='Movie')]
@@ -804,7 +876,7 @@ function featuredFilmCandidates(){const items=[...catalog.movies,...catalog.tren
   return items.filter(item=>{if(seen.has(item.id))return false;seen.add(item.id);return true});}
 function pickFeaturedFilmForHour(){const candidates=featuredFilmCandidates();if(!candidates.length)return null;const hourNumber=Math.floor(Date.now()/36e5);return candidates[hourNumber%candidates.length]||candidates[0]}
 function applyHeroVariant(item){const hero=$('heroSection');if(!hero)return;hero.classList.remove(...HERO_VARIANTS.map(name=>`hero-variant-${name}`));const seed=(Number(String(item?.id||'').replace(/\D+/g,''))||0)+Math.floor(Date.now()/36e5);const variant=HERO_VARIANTS[seed%HERO_VARIANTS.length];hero.classList.add(`hero-variant-${variant}`)}
-function refreshFeaturedFilm(force=false){if(detailMode||page!=='home')return;const key=heroHourKey();if(!force&&key===lastHeroHourKey)return;const next=pickFeaturedFilmForHour();if(next){displayHero(next);lastHeroHourKey=key}}
+function refreshFeaturedFilm(force=false){if(detailMode||page!=='home'||(homepageCycleEnabled()&&!homepageRefreshSafe()))return;const key=heroHourKey();if(!force&&key===lastHeroHourKey)return;const next=pickFeaturedFilmForHour();if(next){displayHero(next);lastHeroHourKey=key}}
 function scheduleFeaturedFilmRotation(){clearTimeout(heroRotationTimer);const wait=Math.max(1000,36e5-(Date.now()%36e5)+250);heroRotationTimer=window.setTimeout(()=>{refreshFeaturedFilm(true);scheduleFeaturedFilmRotation()},wait)}
 function heroEyebrowText(item){if(phoneArtwork && phoneArtwork.matches)return item?.type==='Movie'?'Featured film':'Featured series';if(item?.type==='Movie'&&!detailMode&&page==='home')return '✦  ZORVI FEATURED FILM OF THE HOUR';return `✦  A ZORVI ${item.type.toUpperCase()}`}
 function heroTaglineText(item){if(item?.type==='Movie'&&!detailMode&&page==='home'){const lines=['A NEW SPOTLIGHT EVERY HOUR.','FRESH CINEMA. SAME ZORVI MAGIC.','ROTATING THROUGH THE STARS.','YOUR NEXT FILM CHANGES WITH THE HOUR.'];return lines[Math.floor(Date.now()/36e5)%lines.length]}return item.type==='Movie'?'EVERY STORY BEGINS SOMEWHERE.':'THE NEXT EPISODE STARTS HERE.'}
@@ -1124,7 +1196,8 @@ function wire(){installMovieLanguageFilter();if($('seasonExplore'))$('seasonExpl
   $('detailWatch').addEventListener('click',()=>{if(!document.querySelector('.zpv-overlay')) notify('Choose a playback source in the Zorvi player when it opens.');});$('openMobileMenu').addEventListener('click',()=>{const open=$('topnav').classList.toggle('mobile-open');$('openMobileMenu').setAttribute('aria-expanded',String(open))});document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.close==='search'){searchToken++;clearTimeout(searchTimer)}closeOverlay(el.dataset.close==='search'?'searchOverlay':'accountOverlay')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('accountOverlay').hidden)closeOverlay('accountOverlay');else if(!$('searchOverlay').hidden)closeOverlay('searchOverlay')}if(e.key==='/'&&$('searchOverlay').hidden&&$('accountOverlay').hidden&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openSearch()}if(['ArrowLeft','ArrowRight'].includes(e.key)){const track=document.activeElement?.closest?.('.rail-track,.episode-list');if(track){const buttons=[...track.querySelectorAll('button')];const idx=buttons.indexOf(document.activeElement),next=buttons[idx+(e.key==='ArrowRight'?1:-1)];if(next){e.preventDefault();next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'})}}}});window.addEventListener('popstate',()=>{});}
 function boot(){populateYears();syncView();applyLayout();wire();mountExperienceNavigation();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();void refreshNewReleases();
   lastCatalogRefresh = Date.now();
-  window.setInterval(() => { void refreshAutomaticCatalog(); }, CATALOG_REFRESH_MS);
+  if(homepageCycleEnabled())installHomepageCycle();
+  else window.setInterval(() => { void refreshAutomaticCatalog(); }, CATALOG_REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refreshAutomaticCatalog(); refreshFeaturedFilm(); } });
   window.addEventListener('focus', () => { void refreshAutomaticCatalog(); refreshFeaturedFilm(); });
   const url = new URL(location.href);

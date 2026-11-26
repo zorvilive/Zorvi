@@ -1035,6 +1035,9 @@ const presets=[
 ];
 const valid=id=>presets.some(p=>p.id===id);
 let chosen=valid(root.dataset.zstyle)?root.dataset.zstyle:'';
+const launchKey='zorvi:interface-intro:v1',previewMode=new URLSearchParams(location.search).get('preview');
+const seenIntro=()=>{try{return localStorage.getItem(launchKey)==='1';}catch{return false;}};
+const markIntro=()=>{if(previewMode)return;try{localStorage.setItem(launchKey,'1');}catch{}};
 const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
 const section=make('section','zstyle-switcher');section.setAttribute('aria-label','Browsing style');
 const toolbar=make('div','zstyle-toolbar'),toggle=make('button','zstyle-toggle');toggle.type='button';toggle.setAttribute('aria-controls','zorvi-style-panel');
@@ -1047,16 +1050,27 @@ genreSelect.addEventListener('change',()=>{if(typeof navigate!=='function')retur
 genres.append(genreLabel,genreSelect);toolbar.append(genres,toggle);
 const panel=make('div','zstyle-panel');panel.id='zorvi-style-panel';
 const heading=make('div','zstyle-heading'),headingCopy=make('div');
-headingCopy.append(make('h2','','Make Zorvi yours'),make('p','','Choose the way you like to browse. Same movies, shows and features, a different look.'));
+headingCopy.append(make('p','zstyle-welcome-kicker','YOUR ZORVI EXPERIENCE'),make('h2','','Make Zorvi yours'),make('p','','Choose how you want to browse. All three interfaces have the same movies, shows and features.'));
 const close=make('button','zstyle-close','×');close.type='button';close.setAttribute('aria-label','Close style choices');heading.append(headingCopy,close);
 const options=make('div','zstyle-options');const controls=[];
 function mini(id){const visual=make('span','zstyle-mini');visual.dataset.look=id;visual.setAttribute('aria-hidden','true');for(const [cls,count] of [['zstyle-mini-nav',4],['zstyle-mini-hero',3],['zstyle-mini-rows',5]]){const part=make('span',cls);for(let i=0;i<count;i++)part.append(make('i'));visual.append(part);}return visual;}
-function sync(){label.textContent=chosen?'Style: '+presets.find(p=>p.id===chosen).name:'Choose your style';for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.style===chosen));}
-function expand(open,focus=false){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(['netflix','prime'].includes(chosen)&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
-function choose(id){if(!valid(id))return;chosen=id;root.dataset.zstyle=id;try{localStorage.setItem(key,id);}catch{}window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false,true);}
-for(const p of presets){const button=make('button','zstyle-option');button.type='button';button.dataset.style=p.id;const copy=make('span','zstyle-option-copy');copy.append(make('strong','',p.name),make('small','',p.desc));button.append(mini(p.id),copy);button.addEventListener('click',()=>choose(p.id));controls.push(button);options.append(button);}
-panel.append(heading,options,make('p','zstyle-foot','Saved on this browser. Change your style whenever you like. Zorvi is independent of Netflix and Amazon.'));
+function sync(){label.textContent=chosen?'Style: '+presets.find(p=>p.id===chosen).name:'Choose your style';for(const b of controls){const active=b.dataset.style===chosen;b.setAttribute('aria-pressed',String(active));b.querySelector('.zstyle-choice-status').textContent=active?'Selected':'Choose this interface';}keep.textContent=chosen?'Keep my current interface':'Continue with Original Zorvi';}
+function expand(open,focus=false){panel.hidden=!open;root.classList.toggle('zs-interface-chooser-open',open);toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(['netflix','prime'].includes(chosen)&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
+function choose(id){if(!valid(id))return;chosen=id;root.dataset.zstyle=id;try{localStorage.setItem(key,id);}catch{}markIntro();hideAnnouncement();window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false,true);}
+for(const p of [presets[2],presets[0],presets[1]]){const button=make('button','zstyle-option');button.type='button';button.dataset.style=p.id;const copy=make('span','zstyle-option-copy');copy.append(make('strong','',p.name),make('small','',p.desc),make('span','zstyle-choice-status','Choose this interface'));button.append(mini(p.id),copy);button.addEventListener('click',()=>choose(p.id));controls.push(button);options.append(button);}
+const instructions=make('div','zstyle-onboarding-note');const noteCopy=make('div');noteCopy.append(make('strong','','Change your mind anytime'),make('p','','Go to Profile → Settings → Appearance, or use Change interface in the site menu. Your account, saved titles and viewing progress stay the same.'));instructions.append(noteCopy);
+const keep=make('button','zstyle-keep','Keep my current interface');keep.type='button';keep.addEventListener('click',()=>{if(!chosen)choose('zorvi');else{markIntro();hideAnnouncement();expand(false,true);}});
+panel.append(heading,options,instructions,keep,make('p','zstyle-foot','Saved on this browser or device. Zorvi is independent of Netflix and Amazon.'));
 section.append(toolbar,panel);host.prepend(section);
+const announcement=make('section','zstyle-launch-announcement');announcement.setAttribute('aria-label','New Zorvi interfaces');announcement.hidden=true;
+const annCopy=make('div','zstyle-launch-copy');annCopy.append(make('span','zstyle-launch-kicker','NEW ON ZORVI'),make('strong','','Introducing Zorvi Experiences'),make('p','','Three distinct interfaces. Same account, same features. Keep your current design or try a new look.'));
+const explore=make('button','zstyle-launch-action','Explore interfaces');explore.type='button';
+const dismiss=make('button','zstyle-launch-dismiss','×');dismiss.type='button';dismiss.setAttribute('aria-label','Dismiss interface announcement');
+announcement.append(annCopy,explore,dismiss);section.after(announcement);
+function hideAnnouncement(){announcement.hidden=true;root.classList.remove('zs-interface-announcement-open');}
+function showAnnouncement(){announcement.hidden=false;root.classList.add('zs-interface-announcement-open');}
+explore.addEventListener('click',()=>{markIntro();hideAnnouncement();expand(true,true);section.scrollIntoView({block:'nearest'});});
+dismiss.addEventListener('click',()=>{markIntro();hideAnnouncement();});
 const header=document.querySelector('.topbar .header-actions');
 let menuSummary=null;
 if(header){
@@ -1089,7 +1103,7 @@ toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventLis
 panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});
 window.addEventListener('storage',event=>{if(event.key===key||event.key===null){chosen=valid(event.newValue)?event.newValue:'zorvi';root.dataset.zstyle=chosen;window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false);}});
 window.addEventListener('zorvi:site-style-changed',event=>{const value=event.detail?.style;if(valid(value)&&chosen!==value){chosen=value;sync();expand(false);}});
-sync();expand(!chosen&& !/^\/(watch|movie|series)\//.test(location.pathname));
+sync();const entryPage=location.pathname==='/'||location.pathname==='/index.html';const showChooser=previewMode==='interfaces'||(!chosen&&entryPage&&previewMode!=='interface-announcement');expand(showChooser);if(previewMode==='interface-announcement'||(entryPage&&chosen&&!seenIntro()&&!showChooser))showAnnouncement();
 })();
 </script>
 </body>

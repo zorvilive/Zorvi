@@ -131,6 +131,7 @@
   let requestNotices = [];
   let notifyPreferences = {email_weekly:false,email_available:false};
   let version = 0;
+  const maintenancePreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
   let pendingFollow = false;
   let unavailable = 0;
   const currentId = () => /^tv-(\d+)$/.exec(typeof currentDetail === 'string' ? currentDetail : '')?.[1];
@@ -257,13 +258,14 @@
   // An inexpensive notification-only poll makes the bell update promptly.
   let requestNoticePollBusy = false;
   async function refreshRequestNotices() {
-    if (!currentUser || requestNoticePollBusy) return;
-    const userId = String(currentUser.id);
+    if (!currentUser || requestNoticePollBusy || (maintenancePreview&&panel.open)) return;
+    const userId = String(currentUser.id),pollVersion=version;
     requestNoticePollBusy = true;
     try {
-      const result = await api('/api/notifications/requests');
-      if (!currentUser || String(currentUser.id) !== userId) return;
+      const result = await api('/api/notifications/requests'+(maintenancePreview?'?episodes=1':''));
+      if (!currentUser || String(currentUser.id) !== userId || (maintenancePreview&&(pollVersion!==version||panel.open))) return;
       requestNotices = Array.isArray(result.notifications) ? result.notifications : [];
+      if(maintenancePreview&&Array.isArray(result.episode_notifications))notices=result.episode_notifications;
       render();
     } catch { /* Keep the previous inbox on network failure. */ }
     finally { requestNoticePollBusy = false; }

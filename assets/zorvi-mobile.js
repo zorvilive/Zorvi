@@ -77,7 +77,7 @@
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
   // Staging: language belongs in the mobile More menu, not over the content.
-  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+  if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
     const link=document.createElement('a');
     link.href='/profile/settings#language';
     link.textContent='Language';

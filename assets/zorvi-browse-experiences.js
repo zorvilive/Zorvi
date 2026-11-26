@@ -65,7 +65,7 @@ function primeShelf(row,items,api,featured=false){
   const arrows=el('div','rail-arrows');
   for(const [cls,label] of [['prev','Previous'],['next','Next']]){const b=el('button','rail-arrow '+cls);b.type='button';b.setAttribute('aria-label',label+' '+row.title);b.innerHTML=api.icon('chevron');arrows.append(b);}
   head.append(copy,arrows);const track=el('div','rail-track');
-  const portrait=api.mobile&&!featured&&row.id!=='series';if(portrait)s.classList.add('zs-tall-rail');
+  const portrait=false;
   items.slice(0,featured?12:18).forEach(item=>track.append(primeTile(item,api,{portrait,featured})));
   s.append(head,track);api.host.append(s);api.wire(s,track,head);
 }
@@ -83,7 +83,7 @@ function cinemaHome(rows,api){
 }
 function primeHome(rows,api){
   api.host.replaceChildren();api.host.dataset.experience='prime';
-  const ordered=['because-watched','popular','series','just-released','trending','anime','hidden-gems'];
+  const ordered=['popular','series','just-released','because-watched','trending','anime','hidden-gems'];
   const labels={popular:'Popular movies',series:'TV shows',trending:'Trending now','just-released':'New releases','because-watched':'Recommended for you','hidden-gems':'Hidden gems for you',anime:'Explore anime',christmas:'Christmas favourites'};
   const map=new Map(rows.map(row=>[row.id,row]));
   for(const id of [...ordered,...rows.map(r=>r.id).filter(id=>!ordered.includes(id))]){

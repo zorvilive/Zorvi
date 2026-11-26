@@ -738,6 +738,28 @@
   .zpv-overlay.zpv-cinema-layout .zpv-state:has(.zpv-status:empty){visibility:hidden}
   .zpv-overlay.zpv-cinema-layout .zpv-state .zpv-dot{display:none}
   @media(prefers-reduced-motion:reduce){.zpv-overlay.zpv-cinema-layout .zpv-screen:empty::after{animation:none}}
+
+  /* Staging touch controls: keep the fullscreen exit and the video surface intact. */
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-header{padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));gap:8px;flex-wrap:nowrap}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-header .zpv-title{font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-header .zpv-btn{min-height:44px;min-width:44px;flex-shrink:0}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-controls{padding:10px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));gap:8px}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-state:has(.zpv-status:empty){display:none}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-actions > .zpv-btn,.zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-menu-anchor > .zpv-btn{width:100%;min-height:46px;min-width:0;padding:9px 8px;white-space:normal;line-height:1.2}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-menu-anchor{min-width:0;position:static}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-source-menu{position:absolute;left:10px;right:10px;bottom:calc(100% + 4px);width:auto;max-width:none;max-height:min(50vh,340px);overflow-y:auto;overscroll-behavior:contain}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-source-menu .zpv-btn,.zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-source-menu .zpv-source{min-height:44px}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-episode{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-episode > .zpv-btn{flex:1 1 calc(50% - 8px);min-width:0;min-height:44px}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-picker:not([hidden]){position:relative;bottom:auto;left:auto;transform:none;width:100%;max-height:45vh}
+  .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-picker-item{min-height:44px}
+  @media(max-height:560px) and (orientation:landscape){
+    .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-frame:not(.zpv-mobile-expanded) > .zpv-screen{height:auto;min-height:0;aspect-ratio:16/9;max-height:calc(100dvh - 58px)}
+    .zpv-overlay.zpv-touch-polish:not(.zpv-mobile-viewport) .zpv-source-menu{max-height:55vh}
+  }
+
   `;
   const style = make('style');
   style.textContent = css;
@@ -1659,6 +1681,7 @@
     overlay = make('div', 'zpv-overlay');
     if(AUTO_PLAYBACK_PREVIEW)overlay.classList.add('zpv-auto-preview');
     if(CINEMA_LAYOUT_PREVIEW)overlay.classList.add('zpv-cinema-layout');
+    if(CINEMA_LAYOUT_PREVIEW&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)').matches)overlay.classList.add('zpv-touch-polish');
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', `Watch ${mediaTitle}`);

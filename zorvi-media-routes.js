@@ -188,7 +188,7 @@ async function applyHomepageLayout(base){
 }
 app.get('/api/collections', async (req, res) => {
   try {
-    const rotating=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+    const rotating=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
     if(metadataPreviewEnabled()||rotating){
       const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
       const hour=rotating?Math.floor(Date.now()/3600000):null;
@@ -327,7 +327,7 @@ app.get('/api/browse/:kind', async (req,res) => {
   });
   // Staging-only metadata for the Prime-inspired title treatment.
   app.get('/api/media/:type/:id/title-logo', async (req,res)=>{
-    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.sendStatus(404);
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase()))return res.sendStatus(404);
     const {type,id}=req.params;
     if(!['tv','movie'].includes(type)||!validId(id))return res.status(400).json({error:'Invalid media identifier'});
     try{
@@ -345,7 +345,7 @@ app.get('/api/browse/:kind', async (req,res) => {
     try {
       // content_ratings / release_dates supply the age rating (e.g. TV-14) shown on Zorvi TV.
       const ratings = type === 'tv' ? 'content_ratings' : 'release_dates';
-      const result = await tmdb(`/${type}/${id}`, {append_to_response:`credits,videos,similar,${ratings}${String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com'?',images':''}`,include_image_language:'en,null'});
+      const result = await tmdb(`/${type}/${id}`, {append_to_response:`credits,videos,similar,${ratings}${['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase())?',images':''}`,include_image_language:'en,null'});
       res.json(result);
     } catch (err) {error(res,err)}
   });

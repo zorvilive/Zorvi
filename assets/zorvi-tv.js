@@ -406,7 +406,7 @@ let currentEpisode = 1;
     const known=byTitle.get(titleKey(item));
     const backdrop = image(item.backdrop || known?.backdrop, 'w780');
     const poster = image(item.poster || known?.poster, 'w342');
-    const portrait=redesignedCinema()&&readTvStyle()==='netflix'&&!item.resume&&view!=='search';
+    const portrait=false; // TV experiences use landscape artwork, unlike mobile poster grids.
     if(portrait)button.classList.add('tv-portrait-card');
     const source = portrait?(poster||backdrop):backdrop || poster;
     if (source && !backdrop) artwork.classList.add('tv-card-art--poster');
@@ -511,8 +511,10 @@ let currentEpisode = 1;
     if (view === 'search') {
       const rect = node.getBoundingClientRect();
       const bounds = shelfViewport.getBoundingClientRect();
-      if (rect.top < bounds.top || rect.bottom > bounds.bottom)
-        node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+        if(redesignedCinema())shelfViewport.scrollTop+=rect.top<bounds.top?rect.top-bounds.top:rect.bottom-bounds.bottom;
+        else node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      }
     }
   }
   function entryCard(section) {
@@ -1906,12 +1908,6 @@ let currentEpisode = 1;
     const heroButton = () => heroItems[0] || null;
     const firstCard = () => sections[0]?.querySelector('.tv-card') || null;
     if (focused.closest('.tv-header')) {
-      if(redesignedCinema()&&readTvStyle()==='netflix'){
-        const i=headerItems.indexOf(focused);
-        if(key==='ArrowUp'||key==='ArrowDown')return headerItems[i+(key==='ArrowDown'?1:-1)]||null;
-        if(key==='ArrowRight')return view==='search'?searchInput:(heroButton()||firstCard());
-        return null;
-      }
       if (key === 'ArrowUp') return null;
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
         const i = headerItems.indexOf(focused);
@@ -1924,7 +1920,7 @@ let currentEpisode = 1;
       if (key === 'ArrowUp') return currentTab();
       if (key === 'ArrowDown') return firstCard();
       const i = heroItems.indexOf(focused);
-      return heroItems[i + (key === 'ArrowRight' ? 1 : -1)] || (key==='ArrowLeft'&&redesignedCinema()&&readTvStyle()==='netflix'?currentTab():null);
+      return heroItems[i + (key === 'ArrowRight' ? 1 : -1)] || null;
     }
     const section = focused.closest('.tv-shelf');
     if (section && focused.classList.contains('tv-card')) {
@@ -1932,7 +1928,7 @@ let currentEpisode = 1;
       const cards = [...row.querySelectorAll(':scope > .tv-card')].filter(node=>!tvCinemaPolish||options.includes(node));
       const index = cards.indexOf(focused);
       if (key === 'ArrowLeft' || key === 'ArrowRight')
-        return cards[index + (key === 'ArrowRight' ? 1 : -1)] || (key==='ArrowLeft'&&redesignedCinema()&&readTvStyle()==='netflix'?currentTab():null);
+        return cards[index + (key === 'ArrowRight' ? 1 : -1)] || null;
       const shelfIndex = sections.indexOf(section);
       const nextShelf = sections[shelfIndex + (key === 'ArrowDown' ? 1 : -1)];
       if (!nextShelf) return key === 'ArrowUp' ? heroButton() || currentTab() : null;
@@ -1953,7 +1949,6 @@ let currentEpisode = 1;
     if (focused === searchInput) {
       if (key === 'ArrowUp') return document.getElementById('tvSearchToggle');
       if (key === 'ArrowDown') return letters[0] || actions[0];
-      if(key==='ArrowLeft'&&redesignedCinema()&&readTvStyle()==='netflix')return document.getElementById('tvSearchToggle');
       return null;
     }
     const letterIndex = letters.indexOf(focused);

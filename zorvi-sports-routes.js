@@ -301,4 +301,6 @@ module.exports = function installSportsRoutes(app) {
   });
   // Worldwide Live TV routes, available to desktop, mobile and TV clients.
   require('./zorvi-famelack-live-routes')(app);
+  // Schedule only; omit all playback fields and internal stream mappings.
+  return {readSchedule:async()=>{const {events,partial,stale,updatedAt,source}=await loadFeed();return {events,partial,stale,updatedAt,source};}};
 };

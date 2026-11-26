@@ -980,3 +980,13 @@ html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appeara
 html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice:focus,html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-cancel:focus{outline:3px solid #fff!important;outline-offset:3px!important}
 html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-cancel{padding:9px 24px;border:1px solid #ffffff40;border-radius:8px;color:#fff;background:transparent;font:inherit}
 @media(max-height:620px){html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choice{min-height:50px;padding:8px 12px}html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-appearance-choices{gap:8px}}
+
+/* Compact TV appearance dialog only; leave first-time language setup alone. */
+html.zorvi-tv.z-tv-cinema-polish .tv-locale-modal.tv-appearance-mode .tv-locale-panel{box-sizing:border-box;width:min(520px,86vw);padding:clamp(14px,1.6vw,24px);border-radius:12px;max-height:80vh}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-choices{gap:8px}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-choices h2{font-size:clamp(22px,2.2vw,34px);margin:0}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-options{gap:7px}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-choice{min-height:52px;padding:8px 12px;gap:2px}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-choice strong{font-size:clamp(15px,1.4vw,20px)}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-choice span{font-size:clamp(11px,1vw,15px)}
+html.zorvi-tv.z-tv-cinema-polish .tv-appearance-mode .tv-appearance-cancel{margin:2px 0 0;min-height:40px}

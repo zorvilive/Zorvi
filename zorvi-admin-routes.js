@@ -123,6 +123,8 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_season_number INTEGER`);
     await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_episode_number INTEGER`);
     await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_playback_state TEXT`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_ui TEXT`);
+    await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS ui_seen_at BIGINT`);
     // Per-type presence supports multiple kinds of devices concurrently.
     // It records a coarse type (e.g. Fire TV, Windows PC, iPhone), not a
     // trackable browser/device identifier; same-kind devices are grouped.
@@ -363,6 +365,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     const page = typeof req.body?.page === 'string' && allowedPages.has(req.body.page)
       ? req.body.page : null;
     const device = classifyDevice(req.get('user-agent'), page, req.get('referer'));
+    const ui=['zorvi','netflix','prime'].includes(req.body?.ui) ? req.body.ui : null;
     const mediaPage = ['movie_detail','series_detail','watch_movie','watch_series'].includes(page);
     const mediaType = mediaPage ? ((page === 'movie_detail' || page === 'watch_movie') ? 'movie' : 'tv') : null;
     // Store only the selected title for admin viewing, never an arbitrary URL or search term.
@@ -380,8 +383,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       req.body.episode_number >= 0 && req.body.episode_number <= 9999 ? req.body.episode_number : null;
     await query(`INSERT INTO zorvi_user_activity
       (user_id,last_seen_at,last_page,last_device_label,last_media_title,last_media_type,
-       last_media_id,last_season_number,last_episode_number,last_playback_state)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       last_media_id,last_season_number,last_episode_number,last_playback_state,last_ui,ui_seen_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11::text IS NOT NULL THEN $2 ELSE NULL END)
       ON CONFLICT(user_id) DO UPDATE SET
         last_seen_at=EXCLUDED.last_seen_at,
         last_page=EXCLUDED.last_page,
@@ -391,9 +394,11 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         last_media_id=EXCLUDED.last_media_id,
         last_season_number=EXCLUDED.last_season_number,
         last_episode_number=EXCLUDED.last_episode_number,
-        last_playback_state=EXCLUDED.last_playback_state
+        last_playback_state=EXCLUDED.last_playback_state,
+        last_ui=COALESCE(EXCLUDED.last_ui,zorvi_user_activity.last_ui),
+        ui_seen_at=COALESCE(EXCLUDED.ui_seen_at,zorvi_user_activity.ui_seen_at)
       WHERE zorvi_user_activity.last_seen_at <= EXCLUDED.last_seen_at`,
-      [req.user.id, now, page, device.label,title,mediaType,mediaId,season,episode,playbackState]);
+      [req.user.id, now, page, device.label,title,mediaType,mediaId,season,episode,playbackState,ui]);
     await query(`INSERT INTO zorvi_user_device_presence
       (user_id,device_key,device_label,last_page,last_seen_at)
       VALUES($1,$2,$3,$4,$5)
@@ -564,7 +569,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       (SELECT COUNT(*)::integer FROM users WHERE created_at >= $1) AS registrations_7d`,
     [now - 7 * 86400000]);
 
-    const [activity, pageTime, completed, saved, daily, popular, guests] = await Promise.all([
+    const [activity, pageTime, completed, saved, daily, popular, guests, appearances] = await Promise.all([
       optionalMetrics('activity', `SELECT
         (SELECT COUNT(*)::integer FROM zorvi_user_activity WHERE last_seen_at >= $1) AS active_users,
         (SELECT COUNT(*)::integer FROM zorvi_user_activity_pacific_daily
@@ -609,7 +614,19 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         (SELECT COUNT(*)::integer FROM zorvi_guest_pacific_daily d
           JOIN zorvi_guests g ON g.id=d.guest_id
           WHERE g.converted_user_id IS NULL
-            AND d.day=(now() AT TIME ZONE 'America/Los_Angeles')::date) AS guest_active_today`, [lastFive], warnings)
+            AND d.day=(now() AT TIME ZONE 'America/Los_Angeles')::date) AS guest_active_today`, [lastFive], warnings),
+      optionalMetrics('interface_usage', `WITH identities AS (
+        SELECT 'member' AS kind, a.last_ui AS ui, a.ui_seen_at AS seen
+        FROM users u LEFT JOIN zorvi_user_activity a ON a.user_id=u.id
+        UNION ALL
+        SELECT 'guest', g.last_ui, g.ui_seen_at FROM zorvi_guests g WHERE g.converted_user_id IS NULL
+      )
+      SELECT CASE WHEN ui IN ('zorvi','netflix','prime') THEN ui ELSE 'unknown' END AS ui,
+        COUNT(*)::integer AS total,
+        COUNT(*) FILTER (WHERE kind='member')::integer AS members,
+        COUNT(*) FILTER (WHERE kind='guest')::integer AS guests,
+        COUNT(*) FILTER (WHERE seen >= $1)::integer AS active_now
+      FROM identities GROUP BY 1`, [lastFive], warnings)
     ]);
 
     res.json({
@@ -638,6 +655,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         completed_episodes: completed?.[0]?.completed_episodes ?? null,
         saved_titles: saved?.[0]?.saved_titles ?? null
       },
+      appearances: appearances ?? null,
       daily: daily || [],
       popular: popular || [],
       unavailable: warnings

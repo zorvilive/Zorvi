@@ -128,53 +128,83 @@
 
 <style id="zorvi-cinematic-title-preview">
 /* Selected titles only; leave discovery and global theme preferences intact. */
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroSection{height:auto;min-height:clamp(490px,61vh,690px);display:flex;align-items:flex-end;isolation:isolate;border-radius:18px;border:1px solid #ffffff12;background:#100d18;box-shadow:none;margin:0}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroSection::before,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroSection::after,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-galaxy,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroEyebrow,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroTagline,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroCounter,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroPosterButton,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroExplore,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #zorviTitleAudioGuide{display:none!important}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-media{inset:0;height:100%;width:100%;position:absolute;z-index:-2}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-media img{object-fit:cover;object-position:center 35%;filter:none}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-shade{inset:0;height:100%;width:100%;background:linear-gradient(90deg,#100d18fa 0%,#100d18e0 24%,#100d1880 55%,#100d1810 100%),linear-gradient(0deg,#100d18 0%,#100d18a0 21%,transparent 70%)!important}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-content{position:relative;width:min(700px,72%);max-width:none;padding:clamp(85px,12vh,140px) clamp(20px,4vw,48px) 36px;box-sizing:border-box;min-width:0}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailBack{position:absolute;top:22px;left:clamp(20px,4vw,48px);margin:0;background:#17131dcc;border:1px solid #ffffff24;border-radius:8px;min-height:38px;padding:8px 12px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTitle{font-family:Outfit,'DM Sans',sans-serif;font-size:clamp(34px,4.6vw,66px);font-weight:700;line-height:1.06;letter-spacing:-.035em;color:#fff;margin:0 0 15px;max-width:100%;overflow-wrap:anywhere;text-shadow:0 2px 18px #0007}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-meta{display:flex;flex-wrap:wrap;gap:8px 11px;font-size:13px;color:#e2dbe9;margin:0 0 13px;align-items:center}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-meta .score{color:#e0bcff}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .genre-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .genre-pills span{background:#ffffff0b;border:1px solid #ffffff1a;border-radius:5px;padding:4px 8px;color:#d7cfdf;font-size:11px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-description{display:block;max-width:610px;line-height:1.6;font-size:15px;color:#e6e0ec;margin:0 0 22px;overflow:visible;max-height:none;-webkit-line-clamp:unset}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-actions .btn{border-radius:7px;min-height:44px;padding:10px 15px;font-size:13px;box-shadow:none;white-space:normal}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailWatch{background:#e5d6ff;color:#160d23;border:1px solid #f0e8ff;min-width:112px;font-weight:750}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-actions .btn-glass{background:#25212bd9;border:1px solid #ffffff24;color:#f5f0fa}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-actions .btn-glass:hover{background:#443352}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-secondary-actions{display:flex;gap:16px;margin:8px 0 0}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-secondary-actions button{color:#cfc4dd;font-size:12px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .follow-status:empty{display:none}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #featurePanel:not([hidden]){margin:0 0 32px;padding:18px clamp(16px,3vw,32px) 28px;border:0;border-radius:0 0 16px 16px;background:#100d18;box-shadow:none;backdrop-filter:none}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:16px;border-bottom:1px solid #ffffff18;padding:0;margin:0 0 20px;scrollbar-width:thin}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTabs .panel-tab{flex:0 0 auto;border:0;border-radius:0;background:transparent;box-shadow:none;padding:12px 4px;color:#bdb2ca;border-bottom:2px solid transparent;min-height:44px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTabs .panel-tab[aria-selected=true]{color:#fff;border-bottom-color:#c7a1ff}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTabBody{min-height:0;padding:0}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-section-heading{font-size:20px;font-weight:650;margin:0 0 16px;color:#f6f1fc}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px;margin:0}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts div{min-width:0;border-bottom:1px solid #ffffff10;padding:0 0 12px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts dt{font-size:12px;color:#aaa0b9;margin-bottom:4px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts dd{font-size:14px;line-height:1.5;color:#f0eaf6;margin:0;overflow-wrap:anywhere}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection{height:auto;min-height:clamp(490px,61vh,690px);display:flex;align-items:flex-end;isolation:isolate;border-radius:18px;border:1px solid #ffffff12;background:#100d18;box-shadow:none;margin:0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection::before,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection::after,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-galaxy,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroEyebrow,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroTagline,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroCounter,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroPosterButton,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroExplore,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #zorviTitleAudioGuide{display:none!important}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media{inset:0;height:100%;width:100%;position:absolute;z-index:-2}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media img{object-fit:cover;object-position:center 35%;filter:none}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{inset:0;height:100%;width:100%;background:linear-gradient(90deg,#100d18fa 0%,#100d18e0 24%,#100d1880 55%,#100d1810 100%),linear-gradient(0deg,#100d18 0%,#100d18a0 21%,transparent 70%)!important}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-content{position:relative;width:min(700px,72%);max-width:none;padding:clamp(85px,12vh,140px) clamp(20px,4vw,48px) 36px;box-sizing:border-box;min-width:0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailBack{position:absolute;top:22px;left:clamp(20px,4vw,48px);margin:0;background:#17131dcc;border:1px solid #ffffff24;border-radius:8px;min-height:38px;padding:8px 12px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTitle{font-family:Outfit,'DM Sans',sans-serif;font-size:clamp(34px,4.6vw,66px);font-weight:700;line-height:1.06;letter-spacing:-.035em;color:#fff;margin:0 0 15px;max-width:100%;overflow-wrap:anywhere;text-shadow:0 2px 18px #0007}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-meta{display:flex;flex-wrap:wrap;gap:8px 11px;font-size:13px;color:#e2dbe9;margin:0 0 13px;align-items:center}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-meta .score{color:#e0bcff}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .genre-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .genre-pills span{background:#ffffff0b;border:1px solid #ffffff1a;border-radius:5px;padding:4px 8px;color:#d7cfdf;font-size:11px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-description{display:block;max-width:610px;line-height:1.6;font-size:15px;color:#e6e0ec;margin:0 0 22px;overflow:visible;max-height:none;-webkit-line-clamp:unset}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions .btn{border-radius:7px;min-height:44px;padding:10px 15px;font-size:13px;box-shadow:none;white-space:normal}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailWatch{background:#e5d6ff;color:#160d23;border:1px solid #f0e8ff;min-width:112px;font-weight:750}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions .btn-glass{background:#25212bd9;border:1px solid #ffffff24;color:#f5f0fa}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions .btn-glass:hover{background:#443352}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-secondary-actions{display:flex;gap:16px;margin:8px 0 0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-secondary-actions button{color:#cfc4dd;font-size:12px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .follow-status:empty{display:none}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #featurePanel:not([hidden]){margin:0 0 32px;padding:18px clamp(16px,3vw,32px) 28px;border:0;border-radius:0 0 16px 16px;background:#100d18;box-shadow:none;backdrop-filter:none}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:16px;border-bottom:1px solid #ffffff18;padding:0;margin:0 0 20px;scrollbar-width:thin}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs .panel-tab{flex:0 0 auto;border:0;border-radius:0;background:transparent;box-shadow:none;padding:12px 4px;color:#bdb2ca;border-bottom:2px solid transparent;min-height:44px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs .panel-tab[aria-selected=true]{color:#fff;border-bottom-color:#c7a1ff}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabBody{min-height:0;padding:0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-section-heading{font-size:20px;font-weight:650;margin:0 0 16px;color:#f6f1fc}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px;margin:0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts div{min-width:0;border-bottom:1px solid #ffffff10;padding:0 0 12px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts dt{font-size:12px;color:#aaa0b9;margin-bottom:4px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts dd{font-size:14px;line-height:1.5;color:#f0eaf6;margin:0;overflow-wrap:anywhere}
 @media(max-width:760px){
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #heroSection{display:block;min-height:0;border-radius:14px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-media,body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-shade{height:calc(clamp(180px,54vw,310px) + 55px)}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-shade{background:linear-gradient(0deg,#100d18 0%,#100d18d0 15%,#100d1810 58%),linear-gradient(90deg,#100d1840,transparent)!important}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-content{width:100%;max-width:100%;padding:clamp(180px,54vw,310px) 16px 20px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailBack{top:12px;left:12px;min-height:44px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTitle{font-size:clamp(28px,7.4vw,44px)}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-description{font-size:14px;line-height:1.55}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailWatch{grid-column:1/-1;width:100%;font-size:15px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #featurePanel:not([hidden]){padding:12px 14px 22px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page #detailTabs{gap:14px}
-body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts{grid-template-columns:minmax(0,1fr);gap:10px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection{display:block;min-height:0;border-radius:14px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{height:calc(clamp(180px,54vw,310px) + 55px)}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{background:linear-gradient(0deg,#100d18 0%,#100d18d0 15%,#100d1810 58%),linear-gradient(90deg,#100d1840,transparent)!important}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-content{width:100%;max-width:100%;padding:clamp(180px,54vw,310px) 16px 20px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailBack{top:12px;left:12px;min-height:44px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTitle{font-size:clamp(28px,7.4vw,44px)}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-description{font-size:14px;line-height:1.55}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailWatch{grid-column:1/-1;width:100%;font-size:15px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #featurePanel:not([hidden]){padding:12px 14px 22px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs{gap:14px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts{grid-template-columns:minmax(0,1fr);gap:10px}
 }
 </style>
 
+
+<style id="zorvi-title-popup-preview">
+#detailOverlay[hidden]{display:none!important}
+body.z-title-popup-open{overflow:hidden}
+body.z-title-popup-open > .zlang-control{display:none!important}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:clamp(12px,3vh,28px) 18px;box-sizing:border-box;background:rgba(7,5,14,.79);backdrop-filter:blur(7px);overscroll-behavior:contain}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-dialog{position:relative;width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#100d18;border:1px solid #bda3df40;border-radius:18px;box-shadow:0 26px 95px #0009;animation:z-title-popup-in .2s ease-out both}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupScroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#76628b #16121e}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection{min-height:420px;border:0;border-radius:0;align-items:flex-end}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-content{width:min(680px,90%);padding:100px 32px 28px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTitle{font-size:clamp(29px,4vw,50px)}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #featurePanel:not([hidden]){margin:0;padding:12px 28px 26px;border-radius:0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose{position:absolute;z-index:20;top:14px;right:16px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #ffffff36;border-radius:50%;background:#14101de8;color:#fff;font-size:26px;line-height:1;cursor:pointer}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose:hover{background:#3b2b50}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose:focus-visible{outline:2px solid #dcc0ff;outline-offset:3px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTabs{scrollbar-width:none}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-facts{gap:12px 20px}
+@keyframes z-title-popup-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-dialog{animation:none}}
+@media(max-width:760px){
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay{padding:10px 8px;align-items:center}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .z-title-dialog{width:100%;max-height:100%;border-radius:14px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #heroSection{min-height:0}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-media,body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-shade{height:calc(clamp(150px,46vw,250px) + 45px)}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay .hero-content{width:100%;padding:clamp(150px,46vw,250px) 16px 18px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #detailTitle{font-size:clamp(26px,7.5vw,40px)}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #featurePanel:not([hidden]){padding:8px 14px 22px}
+body.zorvi-browse-page.z-title-cinema-preview #detailOverlay #titlePopupClose{top:10px;right:10px}
+}
+</style>
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -365,6 +395,13 @@ body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts{grid
     <footer class="footer">ZORVI <span>✦</span> <span class="muted">Movie and TV metadata from TMDB. Not endorsed or certified by TMDB. Video availability depends on authorized sources.</span></footer>
   </main>
 
+  <div id="detailOverlay" hidden>
+    <section class="z-title-dialog" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <button id="titlePopupClose" type="button" aria-label="Close title details">×</button>
+      <div id="titlePopupScroll"></div>
+    </section>
+  </div>
+
   <div class="overlay" id="searchOverlay" hidden>
     <div class="overlay-shade" data-close="search"></div>
     <section class="search-dialog glass" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
@@ -394,7 +431,7 @@ body.zorvi-browse-page.z-title-cinema-preview.is-detail-page .z-title-facts{grid
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
-  <script id="zorvi-main-app" src="/app.js?v=cinematic-title-details-20261126" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=title-details-popup-20261126" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
   <script src="/assets/zorvi-retention.js?v=maintenance-notices-live-20261126" defer></script>

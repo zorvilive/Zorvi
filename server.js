@@ -832,7 +832,8 @@ if (!process.env.DATABASE_URL) {
   // Restore the web/mobile Live TV route registration after the Appearance Studio update.
   // This module owns /livetv, /livetv/replays and /api/web-live; native /tv stays separate.
   // Mount it before legacy /sports handlers and before the final 404 handler.
-  require('./zorvi-web-live-routes')(app, { userFromRequest });
+  let sportsSchedule;
+  require('./zorvi-web-live-routes')(app, { userFromRequest,readSportsSchedule:()=>sportsSchedule.readSchedule() });
   require('./zorvi-music-routes')(app);
   require('./zorvi-raptor-routes')(app);
   app.get([
@@ -844,7 +845,7 @@ if (!process.env.DATABASE_URL) {
     res.set('Cache-Control', 'no-store').status(410).json({ error: 'Live playback is unavailable on Zorvi.' });
   });
   require('./zorvi-cinevid-events')(app);
-  require('./zorvi-sports-routes')(app);
+  sportsSchedule=require('./zorvi-sports-routes')(app);
 
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler

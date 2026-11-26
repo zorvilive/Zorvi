@@ -340,6 +340,26 @@ async function loadPersonalRecommendations(force=false){
   }
 }
 
+function wirePreviewRail(section,track,head){
+  const prev=head.querySelector('.prev'),next=head.querySelector('.next');
+  section.classList.add('zs-scroll-rail');
+  track.tabIndex=0;track.setAttribute('role','region');track.setAttribute('aria-label',head.querySelector('.rail-title').textContent+' titles');
+  const update=()=>{const max=Math.max(0,track.scrollWidth-track.clientWidth);prev.disabled=track.scrollLeft<=2;next.disabled=track.scrollLeft>=max-2;section.classList.toggle('zs-has-prev',!prev.disabled);section.classList.toggle('zs-has-next',!next.disabled);};
+  const slide=dir=>{const distance=Math.max(120,track.clientWidth*.86);track.scrollBy({left:dir*distance,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});};
+  prev.addEventListener('click',()=>slide(-1));next.addEventListener('click',()=>slide(1));
+  track.addEventListener('scroll',update,{passive:true});
+  track.addEventListener('keydown',e=>{if(e.target!==track)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();slide(e.key==='ArrowLeft'?-1:1);}});
+  let drag=null,suppressClick=false;
+  track.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,left:track.scrollLeft,active:false};suppressClick=false;});
+  track.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||!(e.buttons&1))return;const dx=e.clientX-drag.x;if(!drag.active&&Math.abs(dx)<7)return;if(!drag.active){drag.active=true;track.classList.add('zs-dragging');track.setPointerCapture?.(e.pointerId);}e.preventDefault();track.scrollLeft=drag.left-dx;});
+  const finish=e=>{if(!drag||drag.id!==e.pointerId)return;suppressClick=drag.active;drag=null;track.classList.remove('zs-dragging');update();};
+  track.addEventListener('pointerup',finish);track.addEventListener('pointercancel',finish);track.addEventListener('lostpointercapture',finish);
+  track.addEventListener('click',e=>{if(suppressClick){suppressClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  track.addEventListener('dragstart',e=>e.preventDefault());
+  // Preserve normal vertical page scrolling; native horizontal trackpad/touch and Shift-wheel work.
+  track.addEventListener('wheel',e=>{if(e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&track.scrollWidth>track.clientWidth){e.preventDefault();track.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);}}, {passive:false});
+  requestAnimationFrame(update);if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>{if(!section.isConnected){observer.disconnect();return;}update();});observer.observe(track);}
+}
 function renderRails(){
   const relevantCurated=catalog.curated.filter(row=>row.id!=='hindi-cinema'||showHindiCinema());
   const discoveryPool=[...new Map([...recommendationState.candidates,...catalog.trending,...catalog.movies,...catalog.series,...relevantCurated.flatMap(row=>row.items)].map(item=>[item.id,item])).values()]
@@ -366,11 +386,12 @@ function renderRails(){
   const style=browseStyle();
   const preferred=style==='netflix'?['trending','because-watched','popular','series','just-released','hidden-gems','anime']:style==='prime'?['popular','series','just-released','because-watched','trending','anime','hidden-gems']:[];
   if(preferred.length){const priority=id=>{const n=preferred.indexOf(id);return n<0?preferred.length:n;};list.sort((a,b)=>priority(a.id)-priority(b.id));}
+  if(style==='netflix'&&catalog.trending.length){list.splice(1,0,{id:'trending-week',title:'Trending this week',description:'Popular titles from the current discovery catalog',items:catalog.trending});}
   const rails=$('rails');rails.replaceChildren();
   for(const row of list){
     if(!row.items?.length)continue;
     const {id,description}=row;
-    const names=style==='netflix'?{trending:'Trending on Zorvi',popular:'Popular movies',series:'Popular TV shows','just-released':'New releases',anime:'Anime', 'because-watched':'Because you watched','hidden-gems':'Hidden gems'}:style==='prime'?{popular:'Movies for you',series:'TV shows for you','just-released':'Recently released',trending:'Trending now',anime:'Explore anime','because-watched':'Recommended for you','hidden-gems':'Discover hidden gems'}:{};
+    const names=style==='netflix'?{trending:'Top 10 on Zorvi','trending-week':'Trending this week',popular:'Popular movies',series:'Popular TV shows','just-released':'New releases',anime:'Anime', 'because-watched':'Because you watched','hidden-gems':'Hidden gems'}:style==='prime'?{popular:'Movies for you',series:'TV shows for you','just-released':'Recently released',trending:'Trending now',anime:'Explore anime','because-watched':'Recommended for you','hidden-gems':'Discover hidden gems'}:{};
     const title=names[id]||(style==='netflix'?String(row.title).toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,(_,a,b)=>a+b.toUpperCase()).replace(/\b(sci-fi|tv|anime)\b/gi,m=>m.toLowerCase()==='tv'?'TV':m.toLowerCase()==='sci-fi'?'Sci-fi':'Anime'):row.title);
     const items=personalizedRailItems(row);
     if(!items.length)continue;
@@ -389,18 +410,17 @@ function renderRails(){
     }
     const track=document.createElement('div');track.className='rail-track';
     const ranked=style==='netflix'&&id==='trending';
-    const tall=ranked||(style==='netflix'&&stylePhone.matches)||(style==='prime'&&stylePhone.matches&&id!=='popular'&&id!=='series');
+    const tall=(ranked&&stylePhone.matches)||(style==='netflix'&&stylePhone.matches&&id!=='trending-week')||(style==='prime'&&stylePhone.matches&&id!=='popular'&&id!=='series');
     const landscape=!tall&&layoutChoice!=='gallery';
     const max=ranked?10:layoutChoice==='showcase'?7:layoutChoice==='gallery'?12:14;
     if(tall)section.classList.add('zs-tall-rail');
     if(ranked)section.classList.add('zs-ranked-rail');
     if(style==='prime'&&id==='popular')section.classList.add('zs-feature-rail');
-    items.slice(0,max).forEach((item,index)=>{const card=discoveryPoster(item,landscape);if(ranked){const holder=document.createElement('div');holder.className='zs-ranked-card';const rank=document.createElement('span');rank.className='zs-rank';rank.textContent=String(index+1);rank.setAttribute('aria-hidden','true');holder.append(rank,card);track.append(holder);}else track.append(card);});
+    items.slice(0,max).forEach((item,index)=>{const card=discoveryPoster(item,landscape);if(ranked){const holder=document.createElement('div');holder.className='zs-ranked-card';const rank=document.createElement('span');rank.className='zs-rank';rank.textContent='TOP '+String(index+1);rank.setAttribute('aria-hidden','true');holder.append(rank,card);track.append(holder);}else track.append(card);});
     const scroll=(dir)=>{ if(layoutChoice!=='cinematic')return;
       track.scrollBy({left:dir*track.clientWidth*.78,behavior:'smooth'}); };
-    head.querySelector('.prev').addEventListener('click',()=>scroll(-1));
-    head.querySelector('.next').addEventListener('click',()=>scroll(1));
     section.append(head,track);rails.append(section);
+    if(style!=='zorvi'){wirePreviewRail(section,track,head);}else{head.querySelector('.prev').addEventListener('click',()=>scroll(-1));head.querySelector('.next').addEventListener('click',()=>scroll(1));}
   }
   if(currentUser&&recommendationState.hidden.size){
     const reset=document.createElement('button');reset.type='button';reset.className='zorvi-discovery-reset';

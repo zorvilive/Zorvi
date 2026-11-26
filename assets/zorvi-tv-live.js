@@ -657,7 +657,7 @@
   }
   async function selectSportsEvent(event){
     if(!sports.enabled||!sports.member)return;const row=sportsRow(event);
-    if(event.scheduleOnly){displayInfo(row);status('Schedule only. Playback is not available for this fixture.');return;}
+    if(event.scheduleOnly){if(!state.activeType){displayInfo(row);status('Schedule only. Playback is not available for this fixture.');}else footer('Schedule only · Playback unavailable for '+row.name);return;}
     exitFullscreen({restoreFocus:false});destroyVideo();state.selected=row;state.sources=[];state.sourceIndex=-1;displayInfo(row);updateFavButton();
     for(const b of $('zflList').querySelectorAll('[data-channel-id]'))b.setAttribute('aria-selected',String(b.dataset.channelId===row.id));
     $('zflSources').disabled=true;if(event.status!=='live'||!event.sourceCount){status(event.status==='live'?'No playback source listed. Try another event.':'This event has not started.');return;}

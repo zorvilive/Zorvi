@@ -8,7 +8,7 @@
  */
 const path = require('node:path');
 
-module.exports = function installZorviAdmin({ app, query, requireUser, userFromRequest, asyncHandler, sendPage }) {
+module.exports = function installZorviAdmin({ app, query, requireUser, userFromRequest, asyncHandler, sendPage, clientHealthLimiter }) {
   if (!app || !query || !requireUser || !userFromRequest || !asyncHandler) {
     throw new Error('Zorvi admin requires the existing PostgreSQL app and session middleware');
   }
@@ -86,6 +86,12 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     [actor.id, actor.email, action, String(targetId), detail.slice(0,200), Date.now()]);
 
   async function initialize() {
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_client_health_daily (
+      day DATE NOT NULL, device TEXT NOT NULL, kind TEXT NOT NULL, outcome TEXT NOT NULL,
+      count BIGINT NOT NULL DEFAULT 0, duration_ms BIGINT NOT NULL DEFAULT 0,
+      retries BIGINT NOT NULL DEFAULT 0, PRIMARY KEY(day,device,kind,outcome)
+    )`);
+    await query(`DELETE FROM zorvi_client_health_daily WHERE day < (now() AT TIME ZONE 'America/Los_Angeles')::date - 29`);
     await query(`CREATE TABLE IF NOT EXISTS zorvi_admin_grants (
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       granted_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
@@ -566,6 +572,19 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     }
   }
 
+  // Anonymous aggregate only; fixed categories and bounded numbers, no raw error strings.
+  app.post('/api/client-health',noCache,clientHealthLimiter||((req,res,next)=>next()),asyncHandler(async(req,res)=>{
+    const v=req.body||{},kind=v.kind,device=v.device;
+    if(!['startup','script_error','promise_error'].includes(kind)||!['tv','mobile','desktop'].includes(device))return res.status(400).json({error:'Invalid health metric'});
+    const startup=kind==='startup',outcome=startup?v.outcome:'error';
+    if(startup&&(!['ready','setup','watchdog','connection'].includes(outcome)||!Number.isSafeInteger(v.duration_ms)||v.duration_ms<0||v.duration_ms>120000))return res.status(400).json({error:'Invalid startup metric'});
+    await query(`INSERT INTO zorvi_client_health_daily(day,device,kind,outcome,count,duration_ms,retries)
+      VALUES((now() AT TIME ZONE 'America/Los_Angeles')::date,$1,$2,$3,1,$4,$5)
+      ON CONFLICT(day,device,kind,outcome) DO UPDATE SET count=zorvi_client_health_daily.count+1,
+        duration_ms=zorvi_client_health_daily.duration_ms+EXCLUDED.duration_ms,
+        retries=zorvi_client_health_daily.retries+EXCLUDED.retries`,[device,kind,outcome,startup?v.duration_ms:0,startup&&v.recovered===true?1:0]);
+    res.status(204).end();
+  }));
   app.get('/api/admin/overview', noCache, requireUser, requireAdmin, asyncHandler(async (req, res) => {
     const now = Date.now();
     const lastFive = now - 5 * 60000;
@@ -661,6 +680,9 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       COUNT(DISTINCT identity) FILTER (WHERE day >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 29)::integer AS users_30d,
       COUNT(DISTINCT identity)::integer AS users_90d
     FROM grouped GROUP BY GROUPING SETS ((ui,device_group),(ui),(device_group)) ORDER BY ui NULLS LAST,device NULLS LAST`,[],warnings);
+    const clientHealth=await optionalMetrics('client_health',`SELECT device,kind,outcome,SUM(count)::bigint AS reports,
+      ROUND(SUM(duration_ms)::numeric/NULLIF(SUM(count),0))::integer AS average_ms,SUM(retries)::bigint AS connection_retries
+      FROM zorvi_client_health_daily WHERE day >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 6 GROUP BY device,kind,outcome ORDER BY device,kind,outcome`,[],warnings);
     res.json({
       as_of: now,
       reporting_time_zone: 'America/Los_Angeles',
@@ -689,6 +711,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       },
       appearances: appearances ?? null,
       interface_history: interfaceHistory ?? null,
+      client_health: clientHealth ?? null,
       daily: daily || [],
       popular: popular || [],
       unavailable: warnings

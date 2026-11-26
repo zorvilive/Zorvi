@@ -721,7 +721,7 @@ html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .zs-scrol
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #rails .zs-scroll-rail .rail-arrow{width:32px!important;height:32px!important;min-height:32px!important}
 }
 </style>
-<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=cinema-menu-final-20261126">
+<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=prime-polish-20261126">
 <style id="zorvi-cinema-app-shortcut">
 .zs-cinema-get-app{display:none!important}
 html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;gap:7px;min-height:36px;box-sizing:border-box;padding:7px 12px;margin-inline:4px;color:#f5f5f5;background:#ffffff0d;border:1px solid #ffffff38;border-radius:7px;font:650 12px/1.2 'DM Sans',system-ui,sans-serif;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
@@ -957,7 +957,7 @@ html.zstyle-preview[data-zstyle=netflix].zs-clean-ready .zs-cinema-get-app:focus
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=desktop-one-row-20261121" defer></script>
-  <script src="/assets/zorvi-browse-experiences.js?v=live-tv-nav-20261126" defer></script>
+  <script src="/assets/zorvi-browse-experiences.js?v=prime-polish-20261126" defer></script>
   <script id="zorvi-main-app" src="/app.js?v=site-experience-20261126" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
@@ -1052,7 +1052,7 @@ const close=make('button','zstyle-close','×');close.type='button';close.setAttr
 const options=make('div','zstyle-options');const controls=[];
 function mini(id){const visual=make('span','zstyle-mini');visual.dataset.look=id;visual.setAttribute('aria-hidden','true');for(const [cls,count] of [['zstyle-mini-nav',4],['zstyle-mini-hero',3],['zstyle-mini-rows',5]]){const part=make('span',cls);for(let i=0;i<count;i++)part.append(make('i'));visual.append(part);}return visual;}
 function sync(){label.textContent=chosen?'Style: '+presets.find(p=>p.id===chosen).name:'Choose your style';for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.style===chosen));}
-function expand(open,focus=false){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(chosen==='netflix'&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
+function expand(open,focus=false){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(focus)(open?controls[0]:(['netflix','prime'].includes(chosen)&&menuSummary?menuSummary:toggle))?.focus({preventScroll:true});}
 function choose(id){if(!valid(id))return;chosen=id;root.dataset.zstyle=id;try{localStorage.setItem(key,id);}catch{}window.dispatchEvent(new Event('zorvi:browse-style-changed'));sync();expand(false,true);}
 for(const p of presets){const button=make('button','zstyle-option');button.type='button';button.dataset.style=p.id;const copy=make('span','zstyle-option-copy');copy.append(make('strong','',p.name),make('small','',p.desc));button.append(mini(p.id),copy);button.addEventListener('click',()=>choose(p.id));controls.push(button);options.append(button);}
 panel.append(heading,options,make('p','zstyle-foot','Saved on this browser. Change your style whenever you like. Zorvi is independent of Netflix and Amazon.'));
@@ -1083,7 +1083,7 @@ if(header){
   menu.addEventListener('toggle',()=>summary.setAttribute('aria-expanded',String(menu.open)));
   menu.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.open=false;summary.focus();}});
   document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
-  window.addEventListener('zorvi:browse-style-changed',()=>{menu.open=false;const legacy=document.getElementById('zorvi-mobile-more');if(chosen==='netflix'&&legacy?.open)legacy.close();});
+  window.addEventListener('zorvi:browse-style-changed',()=>{menu.open=false;const legacy=document.getElementById('zorvi-mobile-more');if(['netflix','prime'].includes(chosen)&&legacy?.open)legacy.close();});
 }
 toggle.addEventListener('click',()=>expand(panel.hidden,true));close.addEventListener('click',()=>{if(!chosen)choose('zorvi');else expand(false,true);});
 panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();if(!chosen)choose('zorvi');else expand(false,true);}});

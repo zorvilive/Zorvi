@@ -995,12 +995,12 @@ function renderSearch(items,message,pending=false){
   if(!discoveryUpgrade){host.replaceChildren();if(!items.length){host.innerHTML='<div class="empty-state">No results found. Try a different title.</div>';return}items.forEach(item=>host.append(poster(item)));return;}
   const focused=host.contains(document.activeElement)?document.activeElement.dataset.id:null;
   const previousScroll=host.scrollTop;
-  const oldKey=host.dataset.resultsKey||'',newKey=items.map(item=>item.id).join('|');
+  const oldKey=host.dataset.resultsKey||'',newKey=items.length?browseStyle()+'|'+items.map(item=>item.id).join('|'):'';
   host.setAttribute('aria-busy',String(pending));
   if(newKey&&oldKey===newKey&&host.children.length===items.length)return;
   host.replaceChildren();host.dataset.resultsKey=newKey;
   if(!items.length){const empty=document.createElement('div');empty.className='empty-state';empty.textContent=pending?'Finding matching titles…':'No results found. Try a different title.';host.append(empty);}
-  else for(const item of items)host.append(poster(item));
+  else for(const item of items)host.append(experienceCard(item));
   if(focused){const card=[...host.children].find(node=>node.dataset.id===focused);(card||$('searchInput')).focus({preventScroll:true});host.scrollTop=previousScroll;}
   else host.scrollTop=0;
 }

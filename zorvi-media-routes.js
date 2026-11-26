@@ -160,7 +160,7 @@ async function applyHomepageLayout(base){
 app.get('/api/collections', async (req, res) => {
   try {
     if(metadataPreviewEnabled()){
-      const repair=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+      const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
       const key=JSON.stringify([metadataLocale(),releaseMax(),repair]);
       const data=await previewCollections.get(key,async()=>{
         const value=await buildCollections(true,repair);

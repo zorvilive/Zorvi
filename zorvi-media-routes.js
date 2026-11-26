@@ -305,6 +305,38 @@ app.get('/api/browse/:kind', async (req,res) => {
   } catch (err) { error(res,err); }
 });
 
+  // Weekly TMDB trending intersected with a provider's regional subscription
+  // discovery results. This is NOT provider viewership or a provider Top 10.
+  app.get('/api/tv/discovery-week',async(req,res)=>{
+    const provider=String(req.query.provider||''),region=String(req.query.region||'US').toUpperCase();
+    const movieGenre=Number(req.query.movieGenre||0),tvGenre=Number(req.query.tvGenre||0);
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname||'').toLowerCase()))return res.sendStatus(404);
+    if(!Number.isInteger(movieGenre)||!Number.isInteger(tvGenre)||(movieGenre&&!browseGenres.movies.has(movieGenre))||(tvGenre&&!browseGenres.series.has(tvGenre))||
+      (provider&&(!['8','9','337','15','350','1899','531','387'].includes(provider)||!['US','GB','ES','FR','DE','IT','BR','IN','JP','KR','SA','TR','NL','PL','CA','AU'].includes(region)))||(!provider&&!movieGenre&&!tvGenre)||(provider&&(movieGenre||tvGenre)))return res.status(400).json({error:'Invalid discovery filters'});
+    const get= (endpoint,params)=>cachedBrowse(JSON.stringify({tvWeekly:true,endpoint,params}),()=>tmdb(endpoint,params));
+    const clean=(items,type)=>items.filter(item=>item&&Number.isSafeInteger(item.id)&&item.id>0&&item.adult!==true&&(item.title||item.name)&&typeof item.poster_path==='string').map(item=>({...item,media_type:type}));
+    try{
+      const media=provider?['movie','tv']:[...(movieGenre?['movie']:[]),...(tvGenre?['tv']:[])];
+      const responses=await Promise.allSettled(media.map(async type=>{
+        const recent=await Promise.allSettled([1,2,3].map(page=>get('/trending/'+type+'/week',{page})));
+        if(!recent.some(result=>result.status==='fulfilled'))throw new Error('Weekly chart unavailable');
+        const trending=recent.flatMap(result=>result.status==='fulfilled'&&Array.isArray(result.value?.results)?result.value.results:[]);
+        let eligible;
+        if(provider){
+          const available=await Promise.allSettled([1,2,3].map(page=>get('/discover/'+type,{page,sort_by:'popularity.desc',include_adult:'false',with_watch_providers:provider,watch_region:region,with_watch_monetization_types:'flatrate'})));
+          if(!available.some(result=>result.status==='fulfilled'))throw new Error('Provider catalog unavailable');
+          const ids=new Set(available.flatMap(result=>result.status==='fulfilled'&&Array.isArray(result.value?.results)?result.value.results:[]).map(row=>row.id));
+          eligible=trending.filter(row=>ids.has(row.id));
+        }else eligible=trending.filter(row=>Array.isArray(row.genre_ids)&&row.genre_ids.includes(type==='movie'?movieGenre:tvGenre));
+        const seen=new Set();
+        return clean(eligible.filter(row=>!seen.has(row.id)&&seen.add(row.id)),type).slice(0,12);
+      }));
+      if(!responses.some(result=>result.status==='fulfilled'))throw new Error('Weekly discovery unavailable');
+      res.set('Cache-Control','public, max-age=300');
+      res.json({source:'TMDB weekly trending',providerCatalog:Boolean(provider),region:provider?region:null,results:responses.flatMap(result=>result.status==='fulfilled'?result.value:[])});
+    }catch(err){error(res,err);}
+  });
+
   // Only the eight TV discovery brands; shared metadata cache, no account data.
   const tvProviderIds=new Set([8,9,337,15,350,1899,531,387]);
   let tvProviderLogos=null,tvProviderLogosUntil=0,tvProviderLogosJob=null;

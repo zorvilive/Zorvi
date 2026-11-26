@@ -10,12 +10,12 @@ const pages=Object.freeze({
  'zorvi-viewing-profiles.html':'viewing-profiles','zorvi-web-live.html':'live',
  'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
-const version='20261126-appearance-v3';
+const version='20261126-flat-layouts-v4';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;
  const bootstrap='<script src="/assets/zorvi-site-experience.js?v='+version+'" data-zsite-page="'+page+'"></script>';
- const stylesheet='<link rel="stylesheet" href="/assets/zorvi-site-experience.css?v='+version+'">';
+ const stylesheet='<link rel="stylesheet" href="/assets/zorvi-site-experience.css?v='+version+'"><link rel="stylesheet" href="/assets/zorvi-flat-experience.css?v='+version+'">';
  return html.replace(/\/assets\/zorvi-appearance\.js\?v=[^"']+/g,'/assets/zorvi-appearance.js?v='+version).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);
 }
 function install(app,root=__dirname){

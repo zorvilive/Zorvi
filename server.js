@@ -159,6 +159,9 @@ if (!process.env.DATABASE_URL) {
     }
     return groups;
   }
+  // Rate-limited structured failure logs: do not include URLs, request bodies,
+  // account identifiers, credentials or upstream exception text.
+  const failureLogTimes=new Map();
   app.use('/api',(req,res,next)=>{
     const start=performance.now(),section=req.path.split('/')[1]||'other';
     const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health'].includes(section)?section:'other';
@@ -166,7 +169,7 @@ if (!process.env.DATABASE_URL) {
     const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
       const ms=performance.now()-start,code=res.statusCode;
       const counts=ops.groups[group]||=( {requests:0,errors:0,slow:0} );
-      counts.requests++;if(code>=500){ops.errors++;counts.errors++;}
+      counts.requests++;if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
       if(ms>=1500){ops.slow++;counts.slow++;}
       if(code===429)ops.limited++;
       noteHealth(group,code,ms);
@@ -185,6 +188,7 @@ if (!process.env.DATABASE_URL) {
   });
   stripeTips.mountCheckout(app, { publicOrigin, limit });
   const authLimit = limit('auth', 8, 15 * 60000);
+  const maintenancePreview=req=>String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
 
   async function query(sql, values = []) { return pool.query(sql, values); }
   async function transaction(work) {
@@ -382,6 +386,29 @@ if (!process.env.DATABASE_URL) {
     try { await guestPresence.mergeGuest(req, res, user.id); }
     catch (error) { console.error('Guest conversion retryable:', error.message); }
     res.json({ user: { id: Number(user.id), email: user.email } });
+  }));
+  // Account password changes are authenticated, rate limited, and atomic.
+  app.post('/api/auth/change-password', (req,res,next)=>maintenancePreview(req)?next():res.status(404).json({error:'Not found'}), authLimit, requireUser, asyncHandler(async (req,res)=>{
+    res.set('Cache-Control','private, no-store');
+    const current=req.body?.current_password,replacement=req.body?.new_password;
+    if(typeof current!=='string'||!current.length||current.length>128||
+       typeof replacement!=='string'||replacement.length<12||replacement.length>128||current===replacement)
+      return res.status(400).json({error:'Choose a different password of 12–128 characters'});
+    const row=(await query('SELECT password_hash,salt FROM users WHERE id=$1',[req.user.id])).rows[0];
+    if(!row)return res.status(401).json({error:'Sign in again'});
+    const actual=Buffer.from(await passwordHash(current,row.salt),'hex'),expected=Buffer.from(row.password_hash,'hex');
+    if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return res.status(401).json({error:'Current password is incorrect'});
+    const salt=crypto.randomBytes(16).toString('hex'),hash=await passwordHash(replacement,salt);
+    const changed=await transaction(async client=>{
+      const result=await client.query('UPDATE users SET salt=$1,password_hash=$2 WHERE id=$3 AND password_hash=$4',[salt,hash,req.user.id,row.password_hash]);
+      if(!result.rowCount)return false;
+      await client.query('DELETE FROM sessions WHERE user_id=$1',[req.user.id]);
+      await client.query('DELETE FROM zorvi_password_resets WHERE user_id=$1',[req.user.id]);
+      return true;
+    });
+    if(!changed)return res.status(409).json({error:'Account credentials changed. Sign in again.'});
+    res.clearCookie(cookieName,{path:'/',httpOnly:true,secure:production,sameSite:'strict'});
+    res.json({success:true});
   }));
   app.post('/api/auth/logout', asyncHandler(async (req, res) => {
     const token = getToken(req);
@@ -943,13 +970,23 @@ if (!process.env.DATABASE_URL) {
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'same-origin');
     res.sendFile(page('zorvi-auth.html'));
   });
+  app.get('/profile/security',asyncHandler(async(req,res)=>{
+    if(!maintenancePreview(req))return res.status(404).end();
+    if(!await userFromRequest(req))return res.redirect(302,'/login?return=%2Fprofile%2Fsecurity');
+    res.set('Cache-Control','private, no-store').set('Referrer-Policy','same-origin');
+    return res.sendFile(page('zorvi-security.html'));
+  }));
   app.get(['/profile','/profile/continue','/profile/history','/profile/movies',
     '/profile/series','/profile/settings'], (req, res) => res.sendFile(page('zorvi-profile.html')));
   app.get(['/movies','/series','/anime','/discover','/my-list','/trending','/coming-soon',
     '/movie/:id','/series/:id','/watch/:kind/:id'], (req, res) => res.sendFile(page('index.html')));
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((err, req, res, next) => {
-    console.error('Zorvi request error:', err.message);
+    if(res.headersSent)return next(err);
+    if(err.type==='entity.too.large')return res.status(413).json({error:'Request body too large'});
+    if(err.type==='entity.parse.failed'||err.type==='request.size.invalid'||err instanceof URIError)return res.status(400).json({error:'Invalid request'});
+    if(err.type==='encoding.unsupported'||err.type==='charset.unsupported')return res.status(415).json({error:'Unsupported request format'});
+    console.error(JSON.stringify({level:'error',event:'request_exception',code:typeof err.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(err.code)?err.code:'UNEXPECTED'}));
     res.status(500).json({ error: 'Request could not be completed' });
   });
 

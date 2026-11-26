@@ -112,7 +112,8 @@ function paintAvailability(item,result){
     control.innerHTML=icon(future?'info':'play')+(future?' Coming soon':' Play');
     control.title=future?'This title is not yet released':'Open player';
     note.replaceChildren();
-    note.textContent=future?'Coming soon'+(result?.release_date?' · '+result.release_date:''):'Playback availability is not confirmed.';
+    note.hidden=!future;
+    if(future)note.textContent='Coming soon'+(result?.release_date?' · '+result.release_date:'');
     return;
   }
   control.innerHTML=icon('info')+(future?' Coming soon':result?' Try playback':' Checking availability…');

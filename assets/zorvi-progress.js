@@ -60,7 +60,7 @@
     return continueArtworkCache.get(key);
   }
   function updateContinueArt(card,row,art,poster){
-    if(!stagedBrowseStyle()){if(art.src!==poster)art.src=poster;card.classList.remove('zcontinue-wide-art');return;}
+    if(!stagedBrowseStyle()){if(poster&&art.src!==poster)art.src=poster;card.classList.remove('zcontinue-wide-art');return;}
     const immediate=validBackdrop(row.backdrop_path)||cachedBackdrop(row.media_type,Number(row.media_id));
     const apply=url=>{if(!url||!stagedBrowseStyle()||!card.isConnected&&art.isConnected)return;art.src=url;card.classList.add('zcontinue-wide-art');};
     if(immediate)apply(immediate);else void loadContinueBackdrop(row.media_type,Number(row.media_id)).then(apply);
@@ -73,17 +73,23 @@
     const card = document.createElement('a');
     card.className = 'zorvi-continue-card';
     card.href = location.hostname==='zorvi.onrender.com'&&String(row.source_id||'').startsWith('native-')?'/player/preview?'+new URLSearchParams({type:kind,id:String(id),...(kind==='tv'?{season:row.season_number,episode:row.episode_number}:{})}):`/watch/${kind}/${id}${params}`;
-    if (/^\/[A-Za-z0-9_.-]+$/.test(row.poster_path || '')) {
-      const art = document.createElement('img');
-      const poster='https://image.tmdb.org/t/p/w342' + row.poster_path;
-      art.src = poster;
-      art.alt = '';
-      art.loading = 'lazy';
-      art.addEventListener('error', () => {if(art.src!==poster){card.classList.remove('zcontinue-wide-art');art.src=poster;}else art.remove();});
-      card.append(art);
-      if(location.hostname==='zorvi.onrender.com'){
-        card.zorviUpdateArtwork=()=>updateContinueArt(card,row,art,poster);
-        card.zorviUpdateArtwork();
+    const staged=location.hostname==='zorvi.onrender.com';
+    const validPoster=/^\/[A-Za-z0-9_.-]+$/.test(row.poster_path||'');
+    if(validPoster||staged){
+      const art=document.createElement('img');
+      const poster=validPoster?'https://image.tmdb.org/t/p/w342'+row.poster_path:'';
+      art.alt='';art.loading='lazy';
+      if(staged){
+        const placeholder=document.createElement('span');placeholder.className='zcontinue-art-placeholder';placeholder.textContent=row.title||'Untitled';placeholder.hidden=Boolean(poster);
+        art.hidden=!poster;card.append(art,placeholder);
+        const reveal=()=>{art.hidden=false;placeholder.hidden=true;};
+        art.addEventListener('load',reveal);
+        art.addEventListener('error',()=>{if(poster&&art.src!==poster){card.classList.remove('zcontinue-wide-art');art.src=poster;}else{art.hidden=true;placeholder.hidden=false;}});
+        if(poster)art.src=poster;
+        card.zorviUpdateArtwork=()=>updateContinueArt(card,row,art,poster);card.zorviUpdateArtwork();
+      }else{
+        art.src=poster;
+        art.addEventListener('error',()=>{if(art.src!==poster){card.classList.remove('zcontinue-wide-art');art.src=poster;}else art.remove();});card.append(art);
       }
     }
     const label = document.createElement('div');

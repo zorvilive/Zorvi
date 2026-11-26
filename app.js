@@ -356,7 +356,7 @@ function mountExperienceNavigation(){
 function refreshExperienceCatalogCards(){
   if(!isFullBrowse())return;
   const host=$('catalogGrid');
-  for(const card of [...host.querySelectorAll('.poster-card[data-id]')]){const item=byId.get(card.dataset.id);if(item)card.replaceWith(experienceCard(item));}
+  for(const card of [...host.querySelectorAll('.poster-card[data-id]')]){const item=byId.get(card.dataset.id);if(item){const next=experienceCard(item);const focused=card===document.activeElement;card.replaceWith(next);if(focused)next.focus({preventScroll:true});}}
 }
 function wirePreviewRail(section,track,head){
   const prev=head.querySelector('.prev'),next=head.querySelector('.next');
@@ -368,11 +368,11 @@ function wirePreviewRail(section,track,head){
   track.addEventListener('scroll',update,{passive:true});
   track.addEventListener('keydown',e=>{if(e.target!==track)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();slide(e.key==='ArrowLeft'?-1:1);}});
   let drag=null,suppressClick=false;
-  track.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,left:track.scrollLeft,active:false};suppressClick=false;});
+  track.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,left:track.scrollLeft,active:false};suppressClick=false;delete track.dataset.dragClick;});
   track.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||!(e.buttons&1))return;const dx=e.clientX-drag.x;if(!drag.active&&Math.abs(dx)<7)return;if(!drag.active){drag.active=true;track.classList.add('zs-dragging');track.setPointerCapture?.(e.pointerId);}e.preventDefault();track.scrollLeft=drag.left-dx;});
-  const finish=e=>{if(!drag||drag.id!==e.pointerId)return;suppressClick=drag.active;drag=null;track.classList.remove('zs-dragging');update();};
+  const finish=e=>{if(!drag||drag.id!==e.pointerId)return;suppressClick=drag.active;if(suppressClick){track.dataset.dragClick='1';setTimeout(()=>{delete track.dataset.dragClick;suppressClick=false;},0);}drag=null;track.classList.remove('zs-dragging');update();};
   track.addEventListener('pointerup',finish);track.addEventListener('pointercancel',finish);track.addEventListener('lostpointercapture',finish);
-  track.addEventListener('click',e=>{if(suppressClick){suppressClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  track.addEventListener('click',e=>{if(suppressClick&&e.detail!==0){suppressClick=false;delete track.dataset.dragClick;e.preventDefault();e.stopImmediatePropagation();}},true);
   track.addEventListener('dragstart',e=>e.preventDefault());
   // Preserve normal vertical page scrolling; native horizontal trackpad/touch and Shift-wheel work.
   track.addEventListener('wheel',e=>{if(e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&track.scrollWidth>track.clientWidth){e.preventDefault();track.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);}}, {passive:false});
@@ -692,7 +692,7 @@ function openTitlePopup(){
   const marker=document.createComment('title-hero-home'),panelMarker=document.createComment('title-panel-home');
   hero.before(marker);panel.before(panelMarker);
   const search=$('searchOverlay'),fromSearch=!!search&&!search.hidden;
-  const state={marker,panelMarker,hero,panel,opener:document.activeElement,featured,currentDetail,currentDetails,currentSeason,currentEpisode,currentTab,x:window.scrollX,y:window.scrollY,fromSearch,inert:[]};
+  const state={marker,panelMarker,hero,panel,opener:document.activeElement,featured,currentDetail,currentDetails,currentSeason,currentEpisode,currentTab,x:window.scrollX,y:window.scrollY,fromSearch,returnUrl:location.pathname+location.search+location.hash,inert:[]};
   if(!hero.hidden){
     const copy=hero.cloneNode(true);
     copy.removeAttribute('id');copy.removeAttribute('aria-labelledby');
@@ -704,7 +704,7 @@ function openTitlePopup(){
     copy.style.minHeight=copy.style.height;copy.style.maxHeight=copy.style.height;
     hero.before(copy);state.copy=copy;
   }
-  for(const el of [$('mainContent'),$('sidebar'),document.querySelector('.topbar')]){
+  for(const el of [$('mainContent'),$('sidebar'),document.querySelector('.topbar'),...document.querySelectorAll('[data-zs-experience-nav=mobile],.zorvi-mobile-dock')]){
     if(el){state.inert.push([el,el.hasAttribute('inert')]);el.setAttribute('inert','');}
   }
   if(fromSearch){if(discoveryUpgrade)cancelSmartSearch();search.hidden=true;document.body.classList.remove('modal-open');}
@@ -721,6 +721,7 @@ function closeTitlePopup(restore=true){
   titlePopupState=null;
   ++detailToken;++episodeRequestVersion;episodeRailResize?.disconnect();
   $('detailOverlay').hidden=true;
+  if(restore&&location.hostname.toLowerCase()==='zorvi.onrender.com'&&state.returnUrl&&/^\/(movie|series|watch)\//.test(location.pathname))history.replaceState(history.state,'',state.returnUrl);
   state.marker.replaceWith(state.hero);state.panelMarker.replaceWith(state.panel);state.copy?.remove();
   for(const [el,wasInert]of state.inert)if(!wasInert)el.removeAttribute('inert');
   detailMode=false;
@@ -1001,13 +1002,16 @@ if(currentTab==='cast'){host.innerHTML='<div class="panel-heading"><h3>CAST & CR
 if(currentTab==='similar'){const list=currentDetails.similar?.results||[];host.innerHTML='<div class="panel-heading"><h3>MORE LIKE THIS</h3></div>';const wrap=document.createElement('div');wrap.className='media-scroller';list.map(raw=>normalize(raw,media==='movie'?'movies':'series')).filter(item=>item&&!recommendationState.hidden.has(item.id)&&!recommendationState.watched.has(item.id)).slice(0,15).forEach(entry=>{const button=document.createElement('button');button.className='mini-poster';button.innerHTML=`<img src="${escapeHTML(safeImage(entry.image))}" alt=""><span>${escapeHTML(entry.title)}</span>`;errorImage(button.querySelector('img'));button.addEventListener('click',()=>void selectTitle(entry));wrap.append(button)});host.append(wrap);if(!wrap.childNodes.length)wrap.textContent='No recommendations available.';return}
 if(currentTab==='trailers'){const list=(currentDetails.videos?.results||[]).filter(video=>video.site==='YouTube'&&/^[A-Za-z0-9_-]{11}$/.test(video.key)&&['Trailer','Teaser'].includes(video.type));host.innerHTML='<div class="panel-heading"><h3>OFFICIAL TRAILERS</h3></div>';if(!list.length){host.innerHTML+='<p class="muted">No trailer listed for this title.</p>';return}const wrap=document.createElement('div');wrap.className='media-scroller';list.slice(0,8).forEach(video=>{const btn=document.createElement('button');btn.className='btn btn-glass';btn.textContent=video.name||'Watch trailer';btn.addEventListener('click',()=>window.open(`https://www.youtube.com/watch?v=${video.key}`,'_blank','noopener,noreferrer'));wrap.append(btn)});host.append(wrap)} }
 function openPlayerForEpisode(season,episode){if(!featured)return;const s=Number(season),e=Number(episode);if(!Number.isInteger(s)||s<1||!Number.isInteger(e)||e<1)return;currentSeason=s;currentEpisode=e;currentDetail=featured.id;$('detailWatch').click();}
-function openSearch(){const alt=['netflix','prime'].includes(browseStyle());$('searchTitle').textContent=alt?'Search':'Search the universe';$('searchInput').placeholder=alt?'Search movies, TV shows and more':'Movies, series, people...';returnFocus=document.activeElement;if(discoveryUpgrade)cancelSmartSearch();$('searchOverlay').hidden=false;document.body.classList.add('modal-open');$('searchInput').value='';renderSearch(catalog.trending.slice(0,10),'Trending titles');if(discoveryUpgrade)syncSearchViewport();$('searchInput').focus()}
+function syncSearchPresentation(){const alt=['netflix','prime'].includes(browseStyle());$('searchTitle').textContent=alt?'Search':'Search the universe';$('searchInput').placeholder=alt?'Search movies, TV shows and more':'Movies, series, people...';}
+function openSearch(){syncSearchPresentation();returnFocus=document.activeElement;if(discoveryUpgrade)cancelSmartSearch();$('searchOverlay').hidden=false;document.body.classList.add('modal-open');$('searchInput').value='';renderSearch(catalog.trending.slice(0,10),'Trending titles');if(discoveryUpgrade)syncSearchViewport();$('searchInput').focus()}
+let lastSearchRender=null;
 function renderSearch(items,message,pending=false){
+  lastSearchRender={items,message,pending};
   $('searchSummary').textContent=message;const host=$('searchResults');
   if(!discoveryUpgrade){host.replaceChildren();if(!items.length){host.innerHTML='<div class="empty-state">No results found. Try a different title.</div>';return}items.forEach(item=>host.append(poster(item)));return;}
   const focused=host.contains(document.activeElement)?document.activeElement.dataset.id:null;
   const previousScroll=host.scrollTop;
-  const oldKey=host.dataset.resultsKey||'',newKey=items.length?browseStyle()+'|'+items.map(item=>item.id).join('|'):'';
+  const oldKey=host.dataset.resultsKey||'',newKey=items.length?browseStyle()+'|'+items.map(item=>[item.id,item.title,item.backdrop,item.image,item.rating,item.year,item.type].join('~')).join('|'):'';
   host.setAttribute('aria-busy',String(pending));
   if(newKey&&oldKey===newKey&&host.children.length===items.length)return;
   host.replaceChildren();host.dataset.resultsKey=newKey;
@@ -1124,7 +1128,7 @@ function boot(){populateYears();syncView();applyLayout();wire();mountExperienceN
   }
 }
 stylePhone.addEventListener?.('change',()=>{if(browseStyle()!=='zorvi'){if($('rails')?.querySelector('.rail'))renderRails();if(page==='list')renderCatalog();else refreshExperienceCatalogCards();}});
-window.addEventListener('zorvi:browse-style-changed',()=>{if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;applyLayout();mountExperienceNavigation();if(page==='list')renderCatalog();else refreshExperienceCatalogCards();if(featured){const heading=$('detailTitle');if((cinematicDetailsPreview&&detailMode)||['netflix','prime'].includes(browseStyle()))heading.textContent=featured.title;else heading.innerHTML=heroTitleHTML(featured.title);renderHeroMetadata(featured);}});
+window.addEventListener('zorvi:browse-style-changed',()=>{if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;applyLayout();mountExperienceNavigation();if(page==='list')renderCatalog();else refreshExperienceCatalogCards();syncSearchPresentation();if(lastSearchRender&&!$('searchOverlay').hidden)renderSearch(lastSearchRender.items,lastSearchRender.message,lastSearchRender.pending);if(featured){const heading=$('detailTitle');if((cinematicDetailsPreview&&detailMode)||['netflix','prime'].includes(browseStyle()))heading.textContent=featured.title;else heading.innerHTML=heroTitleHTML(featured.title);renderHeroMetadata(featured);}});
 window.addEventListener('storage',event=>{
   if(event.key===layoutStorageKey(currentUser))applyLayout();
   if(['zorvi:tv:preferences-v1','zorvi-live-tv-country'].includes(event.key)) {

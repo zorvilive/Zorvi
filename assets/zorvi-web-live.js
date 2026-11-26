@@ -582,7 +582,8 @@
       football.curated=results[1].status==='fulfilled'&&Array.isArray(results[1].value.entries)?results[1].value.entries.map(x=>normalizeFootball(x,true)).filter(Boolean):[];
       if(!state.member||!football.active)return;
       const unavailable=results.some(x=>x.status==='rejected'||x.value?.partial===true);
-      const providerStatus=results[2].status==='fulfilled'&&Array.isArray(results[2].value.events)?'Matchora: '+results[2].value.events.filter(x=>x.channelCount>0&&(football.scope==='all'||footballSport(x.sport))).length+' events with provider channels':'Matchora feed unavailable';
+      const feed=results[2].status==='fulfilled'?results[2].value:null;
+      const providerStatus=feed?.fallback?(feed.unavailable?'Provider schedule unavailable':'Showing backup fixtures · provider playback unavailable'):feed&&Array.isArray(feed.events)?'Matchora: '+feed.events.filter(x=>x.channelCount>0&&(football.scope==='all'||footballSport(x.sport))).length+' events with provider channels':'Matchora feed unavailable';
       $('zwltFootballStatus').textContent=providerStatus+(unavailable?' · Some feeds unavailable':' · Updated '+timeStr(Date.now()))+' · Refreshes every minute';
       if(allSportsEnabled()&&football.scope==='all')$('zwltTopStats').textContent=footballMatches().filter(x=>x.status==='live'&&x.playable).length+' live events with playback';
       drawFootball();

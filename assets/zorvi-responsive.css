@@ -13,7 +13,7 @@ body.zresp :is(a,button,[role="button"],input,select,textarea):focus-visible { o
 body.zresp :is(.table-scroll,.table-wrap,.table-responsive,[data-table-scroll]) { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
 body.zresp :is(.table-scroll,.table-wrap,.table-responsive) :is(table) { width:100%; }
 body.zresp :is(.modal,.dialog,.panel,.card,.glass,.frame,.auth-card) { box-sizing:border-box; }
-body.zresp :is([role="dialog"],dialog) { max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); }
+body.zresp :is([role="dialog"],dialog):not(.zpv-overlay,.overlay,.player-modal,.movie-picker-backdrop) { max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); }
 body.zresp :is(.modal,.dialog,.picker,.zrequest-dialog) { overscroll-behavior:contain; }
 
 /* Profile: fix legacy min-content grid overflow (profile navigation pushed >1100px). */
@@ -57,7 +57,7 @@ body.zresp-social .movie-picker-backdrop .movie-picker { max-width:min(750px,cal
 body.zresp-live .player-modal .player-panel { max-width:min(940px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow-y:auto; }
 body.zresp-lists .zl-dialog .zl-dialog-inner { max-height:calc(100dvh - 24px); overflow-y:auto; }
 body.zresp-home :is(.overlay,.search-panel,.account-panel) { max-width:100vw; }
-body.zresp-home :is(.modal,.dialog,[role="dialog"]) { max-height:calc(100dvh - 24px); overflow-y:auto; }
+body.zresp-home :is(.modal,.dialog,[role="dialog"]):not(.zpv-overlay,.overlay,.player-modal,.movie-picker-backdrop,.search-dialog) { max-height:calc(100dvh - 24px); overflow-y:auto; }
 
 /* Compact laptop / wide tablets */
 @media (max-width:1200px) {

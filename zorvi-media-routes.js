@@ -305,6 +305,27 @@ app.get('/api/browse/:kind', async (req,res) => {
   } catch (err) { error(res,err); }
 });
 
+  // Only the eight TV discovery brands; shared metadata cache, no account data.
+  const tvProviderIds=new Set([8,9,337,15,350,1899,531,387]);
+  let tvProviderLogos=null,tvProviderLogosUntil=0,tvProviderLogosJob=null;
+  app.get('/api/tv/provider-logos',async(req,res)=>{
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname||'').toLowerCase()))return res.sendStatus(404);
+    try{
+      if(!tvProviderLogos||Date.now()>=tvProviderLogosUntil){
+        if(!tvProviderLogosJob)tvProviderLogosJob=Promise.allSettled([tmdb('/watch/providers/movie',{language:'en-US'}),tmdb('/watch/providers/tv',{language:'en-US'})]).then(results=>{
+          const logos={...tvProviderLogos};
+          for(const result of results)if(result.status==='fulfilled')for(const row of (Array.isArray(result.value?.results)?result.value.results:[])){
+            if(tvProviderIds.has(row.provider_id)&&typeof row.logo_path==='string'&&/^\/[A-Za-z0-9_.-]+\.png$/i.test(row.logo_path))logos[row.provider_id]=row.logo_path;
+          }
+          if(!Object.keys(logos).length)throw new Error('No provider logos available');
+          tvProviderLogos=logos;tvProviderLogosUntil=Date.now()+(Object.keys(logos).length===tvProviderIds.size?86400000:3600000);
+        }).finally(()=>{tvProviderLogosJob=null;});
+        await tvProviderLogosJob;
+      }
+      res.set('Cache-Control','public, max-age=3600');res.json({logos:tvProviderLogos});
+    }catch(err){if(tvProviderLogos)return res.json({logos:tvProviderLogos});error(res,err);}
+  });
+
   function error(res, reason) {
     console.error('Zorvi media API:', reason?.message||reason);
     res.status(502).json({error:'Unable to load additional media information'});

@@ -103,6 +103,7 @@
     const kind=row.media_type,id=String(row.media_id||'');
     if(!['movie','tv'].includes(kind)||!/^\d+$/.test(id))return;
     const apply=url=>{if(!url||!alternateProfile()||!image.isConnected)return;image.classList.add('zprofile-wide-art');image.src=url;};
+    image.addEventListener('error',()=>{if(image.classList.contains('zprofile-wide-art')){image.classList.remove('zprofile-wide-art');if(poster)image.src=poster;else image.removeAttribute('src');}});
     const immediate=artworkPath(row.backdrop_path);
     if(immediate){queueMicrotask(()=>apply(immediate));return;}
     const key=kind+'-'+id;
@@ -111,7 +112,7 @@
       profileArtCache.set(key,task);
     }
     profileArtCache.get(key).then(apply);
-    image.addEventListener('error',()=>{if(image.classList.contains('zprofile-wide-art')){image.classList.remove('zprofile-wide-art');if(poster)image.src=poster;else image.removeAttribute('src');}});
+
   }
   function card(row, kind='progress') {
     const box=elt('a','media-card glass'); box.href=kind==='saved'

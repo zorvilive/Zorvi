@@ -693,10 +693,10 @@ let currentEpisode = 1;
   function discoveryNav(){
     if(!tvDiscoveryPreview)return;
     const nav=document.querySelector('.tv-nav');
-    for(const [id,label,style] of [['genres','Genres','netflix'],['subscriptions','Subscriptions','prime']]){
+    for(const [id,label] of [['genres','Genres'],['subscriptions','Subscriptions']]){
       let button=nav.querySelector('[data-tv-view="'+id+'"]');
       if(!button){button=element('button','',label);button.type='button';button.dataset.tvView=id;nav.insertBefore(button,nav.querySelector('[data-tv-view=mylist]'));button.addEventListener('click',()=>setView(id));}
-      button.hidden=readTvStyle()!==style;
+      button.hidden=false;
     }
   }
   function discoveryButton(label,fn,cls='tv-discovery-option'){const button=element('button',cls,label);button.type='button';button.addEventListener('click',fn);return button;}
@@ -822,14 +822,14 @@ let currentEpisode = 1;
   }
   function renderDiscovery(){
     const job=++tvDiscoveryJob,provider=view==='subscriptions',heading=provider?'Subscriptions':'Genres';
-    const page=element('section','tv-discovery-page');
+    const page=element('section','tv-discovery-page');page.dataset.discoveryKind=provider?'subscriptions':'genres';
     const bar=element('div','tv-discovery-bar');
     bar.append(element('h2','',tvDiscoveryChoice?tvDiscoveryChoice[0]:heading));
     if(tvDiscoveryChoice)bar.append(discoveryButton('Back to '+heading,()=>{tvDiscoveryChoice=null;tvDiscoveryPage=1;renderDiscovery();},'tv-discovery-back'));
     page.append(bar);
     if(!tvDiscoveryChoice){
       if(provider)page.append(element('p','tv-discovery-note','Browse subscription catalog metadata for '+(preferences?.region||'US')+'. Availability varies; no subscription is included.'));
-      const grid=element('div','tv-discovery-grid tv-discovery-choices');
+      const grid=element('div','tv-discovery-grid tv-discovery-choices '+(provider?'tv-provider-choices':'tv-genre-choices'));
       const usedArtwork={paths:new Set(),titles:new Set()};
       for(const item of (provider?providerChoices:genreChoices)){
         const button=discoveryButton(item[0],()=>{tvDiscoveryChoice=item;tvDiscoveryPage=1;tvDiscoveryMedia='overview';renderDiscovery();});
@@ -1209,7 +1209,7 @@ let currentEpisode = 1;
         trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;if(!preferences){openLanguageSettings(true);return;}appearanceMode=true;modal.classList.add('tv-appearance-mode');modal.setAttribute('aria-labelledby','tvAppearanceTitle');panel.hidden=false;modal.hidden=false;for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.look===readTvStyle()));(choices.find(b=>b.dataset.look===readTvStyle())||choices[0]).focus({preventScroll:true});});
         modal.addEventListener('zorvi:close-appearance',closeAppearance);
       }else trigger.addEventListener('click',()=>{if(window.ZorviTVPairing?.isLocked()||overlay)return;openLanguageSettings(false);look.focus({preventScroll:true});});
-      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}if(view==='home'||(redesignedCinema()&&['movies','series'].includes(view)))renderView(true);}});
+      window.addEventListener('storage',e=>{if(e.key===tvStyleKey||e.key===null){paintTvStyle(readTvStyle());const old=selected;if(old){selected=null;showTitle(old);}if(view==='home'||discoveryView()||(redesignedCinema()&&['movies','series'].includes(view)))renderView(true);}});
     }
   }
   localeForm.addEventListener('submit', event => {
@@ -2133,7 +2133,7 @@ let currentEpisode = 1;
       for(const row of shelves.querySelectorAll('.tv-netflix-active-row'))if(row!==current)row.classList.remove('tv-netflix-active-row');
       if(current&&event.target.classList.contains('tv-card'))current.classList.add('tv-netflix-active-row');
     }
-    if(redesignedCinema()){
+    if(tvRedesign){
       const lane=event.target.closest('.tv-nav,.tv-tools,.tv-search');
       if(lane){if(readTvStyle()==='netflix'&&lane.matches('.tv-nav')){lane.scrollLeft=0;lane.scrollTop=0;}else{const box=lane.getBoundingClientRect(),item=event.target.getBoundingClientRect();if(item.left<box.left)lane.scrollLeft+=item.left-box.left;else if(item.right>box.right)lane.scrollLeft+=item.right-box.right;if(item.top<box.top)lane.scrollTop+=item.top-box.top;else if(item.bottom>box.bottom)lane.scrollTop+=item.bottom-box.bottom;}}
     }

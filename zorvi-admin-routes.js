@@ -125,6 +125,13 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
     await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_playback_state TEXT`);
     await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS last_ui TEXT`);
     await query(`ALTER TABLE zorvi_user_activity ADD COLUMN IF NOT EXISTS ui_seen_at BIGINT`);
+    await query(`CREATE TABLE IF NOT EXISTS zorvi_member_ui_daily (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day DATE NOT NULL, ui TEXT NOT NULL CHECK(ui IN ('zorvi','netflix','prime')),
+      device TEXT NOT NULL, PRIMARY KEY(user_id,day,ui,device)
+    )`);
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_member_ui_day ON zorvi_member_ui_daily(day)`);
+    await query(`DELETE FROM zorvi_member_ui_daily WHERE day < (now() AT TIME ZONE 'America/Los_Angeles')::date - 89`);
     // Per-type presence supports multiple kinds of devices concurrently.
     // It records a coarse type (e.g. Fire TV, Windows PC, iPhone), not a
     // trackable browser/device identifier; same-kind devices are grouped.
@@ -407,6 +414,8 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         last_page=COALESCE(EXCLUDED.last_page,zorvi_user_device_presence.last_page),
         last_seen_at=GREATEST(zorvi_user_device_presence.last_seen_at,EXCLUDED.last_seen_at)`,
       [req.user.id,device.key,device.label,page,now]);
+    if(ui)await query(`INSERT INTO zorvi_member_ui_daily(user_id,day,ui,device)
+      VALUES($1,(now() AT TIME ZONE 'America/Los_Angeles')::date,$2,$3) ON CONFLICT DO NOTHING`,[req.user.id,ui,device.key]);
     // Retain UTC legacy rows for compatibility, but track authoritative Pacific days separately.
     await query(`INSERT INTO zorvi_user_activity_daily(user_id,day)
       VALUES($1, (now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING`, [req.user.id]);
@@ -629,6 +638,29 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       FROM identities GROUP BY 1`, [lastFive], warnings)
     ]);
 
+    // The detailed breakdown is optional; do not block basic dashboard counts.
+    const interfaceHistory=await optionalMetrics('interface_history',`WITH records AS (
+      SELECT 'm:'||user_id::text AS identity, day, ui, device FROM zorvi_member_ui_daily
+      WHERE day >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 89
+      UNION ALL
+      SELECT CASE WHEN g.converted_user_id IS NOT NULL THEN 'm:'||g.converted_user_id::text ELSE 'g:'||g.id END,
+        d.day,d.ui,d.device FROM zorvi_guest_ui_daily d JOIN zorvi_guests g ON g.id=d.guest_id
+      WHERE d.day >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 89
+    ), grouped AS (
+      SELECT identity,day,ui,CASE
+        WHEN device IN ('fire_tv','Amazon Fire TV') THEN 'Fire TV'
+        WHEN device IN ('android_phone','Android') THEN 'Android'
+        WHEN device IN ('ios_phone','iPhone') THEN 'iPhone'
+        WHEN device IN ('windows_pc','mac_pc','linux_pc','chromeos_pc','Windows PC','Mac','Linux') THEN 'Desktop'
+        WHEN device IN ('tablet','Tablet') THEN 'Tablet'
+        WHEN device IN ('samsung_tv','lg_tv','other_tv','probable_tv','Samsung TV','LG TV','Smart TV') THEN 'Other TV'
+        ELSE 'Other / unknown' END AS device_group FROM records
+    )
+    SELECT ui,device_group AS device,
+      COUNT(DISTINCT identity) FILTER (WHERE day >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 6)::integer AS users_7d,
+      COUNT(DISTINCT identity) FILTER (WHERE day >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 29)::integer AS users_30d,
+      COUNT(DISTINCT identity)::integer AS users_90d
+    FROM grouped GROUP BY GROUPING SETS ((ui,device_group),(ui),(device_group)) ORDER BY ui NULLS LAST,device NULLS LAST`,[],warnings);
     res.json({
       as_of: now,
       reporting_time_zone: 'America/Los_Angeles',
@@ -656,6 +688,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
         saved_titles: saved?.[0]?.saved_titles ?? null
       },
       appearances: appearances ?? null,
+      interface_history: interfaceHistory ?? null,
       daily: daily || [],
       popular: popular || [],
       unavailable: warnings

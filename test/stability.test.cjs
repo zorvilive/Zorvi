@@ -1,0 +1,57 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
+
+test('profile verification recovers after outage, preserves scope, and coalesces requests',async()=>{
+ let now=100000,authCalls=0,profileCalls=0,online=false,redirects=0;
+ const listeners={};
+ const window={addEventListener:(name,fn)=>{listeners[name]=fn},fetch:async(url,init)=>{
+  if(url==='/api/auth/me'){authCalls++;if(!online)throw Error('offline');return {ok:true,json:async()=>({user:{id:1}})};}
+  profileCalls++;assert.equal(init.headers.get('X-Zorvi-Viewing-Profile'),'main');assert.equal(init.headers.get('X-Zorvi-Viewing-Account'),'1');return {ok:true,status:200};
+ }};
+ const location={hostname:'zorvi.live',origin:'https://zorvi.live',href:'https://zorvi.live/',pathname:'/',search:'',hash:'',replace(){redirects++},reload(){redirects++}};
+ const document={documentElement:{classList:{add(){},remove(){}}},head:{append(){}},createElement:()=>({}),addEventListener(){}};
+ const sessionStorage={getItem:()=>JSON.stringify({account:'1',id:'main'}),removeItem(){}};
+ vm.runInNewContext(read('assets/zorvi-viewing-profile-bootstrap.js'),{window,location,document,sessionStorage,URL,Request,Headers,Response,AbortController,Date:{now:()=>now},setTimeout:()=>1,clearTimeout(){}});
+ await flush();
+ await assert.rejects(window.fetch('/api/watchlist'),/connection unavailable/);
+ assert.equal(profileCalls,0);
+ online=true;now+=2000;await window.fetch('/api/watchlist');assert.equal(profileCalls,1);assert.equal(redirects,0);
+ now+=2000;const before=authCalls;
+ await Promise.all([window.ZorviSessionCheck(),window.ZorviSessionCheck()]);
+ assert.equal(authCalls,before+1);
+});
+
+test('TV controls fade after 5 seconds, wake on input and remain visible during an open menu',()=>{
+ const source=read('assets/zorvi-tv.js');
+ const start=source.indexOf('  let lastControlsInput=0;'),end=source.indexOf('  function restoreHiddenControlsFocus()',start);
+ assert.ok(start>=0&&end>start);
+ let now=0,sequence=0,menu=false,focused=0;const pending=new Map(),classes=new Set();
+ const player={isConnected:true,querySelector:()=>({}),contains:()=>true,focus:()=>{focused++},classList:{add:x=>classes.add(x),remove:x=>classes.delete(x)}};
+ const context={overlay:player,hideControlsTimer:null,controlsIdleMs:5000,activeMedia:{},document:{hidden:false,activeElement:{}},performance:{now:()=>now},tvMenuOpen:()=>menu,setTimeout:(fn,delay)=>{const id=++sequence;pending.set(id,{fn,at:now+delay});return id},clearTimeout:id=>pending.delete(id)};
+ vm.createContext(context);
+ vm.runInContext(source.slice(start,end)+';globalThis.wake=showControls;',context);
+ function tick(delta){const target=now+delta;while(true){const item=[...pending].sort((a,b)=>a[1].at-b[1].at)[0];if(!item||item[1].at>target)break;now=item[1].at;pending.delete(item[0]);item[1].fn();}now=target;}
+ context.wake();tick(4999);assert.equal(classes.has('tv-controls-hidden'),false);
+ tick(1);assert.equal(classes.has('tv-controls-hidden'),true);assert.equal(focused,1);
+ context.wake();assert.equal(classes.has('tv-controls-hidden'),false);
+ menu=true;tick(15000);assert.equal(classes.has('tv-controls-hidden'),false);
+ menu=false;tick(5000);assert.equal(classes.has('tv-controls-hidden'),true);
+});
+
+test('startup/exception telemetry sends bounded, categorical reports only',()=>{
+ const sent=[],listeners={};let now=0;
+ const window={addEventListener:(type,fn)=>listeners[type]=fn};
+ const location={hostname:'zorvi.live',pathname:'/tv'};
+ vm.runInNewContext(read('assets/zorvi-client-health.js'),{window,location,performance:{now:()=>now},matchMedia:()=>({matches:false}),ErrorEvent:class{},fetch:async(url,opts)=>{sent.push([url,JSON.parse(opts.body)]);return {ok:true}}});
+ window.ZorviClientHealth.connectionRetry();now=1200;
+ window.ZorviClientHealth.finish('ready');window.ZorviClientHealth.finish('ready');
+ for(let i=0;i<10;i++)listeners.unhandledrejection({reason:'private text'});
+ assert.equal(sent.length,6);assert.equal(sent[0][1].duration_ms,1200);assert.equal(sent[0][1].recovered,true);
+ assert.ok(sent.every(([url,payload])=>url==='/api/client-health'&&!JSON.stringify(payload).includes('private text')));
+});

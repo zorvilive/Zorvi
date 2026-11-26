@@ -420,7 +420,7 @@ function renderRails(){
     ...extra.slice(0,4), ...defaults.slice(2), ...extra.slice(4)];
   const rails=$('rails');const experience=activeBrowseExperience();const resume=$('continue-watching');
   if(resume?.parentElement===rails)rails.before(resume);
-  if(experience){experience.renderHome(list,experienceApi(rails));if(browseStyle()==='netflix'&&resume){const anchor=rails.querySelector('#rail-network-netflix')||rails.querySelector('#rail-popular');if(anchor)anchor.after(resume);}}
+  if(experience){experience.renderHome(list,experienceApi(rails));if(resume){const style=browseStyle();const anchor=style==='netflix'?(rails.querySelector('#rail-network-netflix')||rails.querySelector('#rail-popular')):style==='prime'?rails.querySelector('#rail-prime-top-picks'):null;if(anchor)anchor.after(resume);}}
   else{delete rails.dataset.experience;rails.replaceChildren();
   for(const row of list){
     if(!row.items?.length)continue;
@@ -503,6 +503,7 @@ async function loadCollections(){
   }
   catalog.curated=incoming;
   renderRails();
+  if(browseStyle()==='prime'&&page==='home'&&!detailMode&&homepageRefreshSafe()){const next=pickFeaturedFilmForHour();if(next&&next.id!==featured?.id){displayHero(next);lastHeroHourKey=heroHourKey();}}
 }
 
 const catalogDescriptions={movies:['FEATURE FILMS','Movies','Stories made for the big screen.'],series:['YOUR NEXT BINGE','TV Series','Find your next favourite series.'],anime:['ANIMATED UNIVERSES','Anime','Discover animated worlds and characters.'],list:['YOUR COLLECTION','My List','Stories saved just for you.'],trending:['THE HOTTEST PICKS','Trending','Discover what the world is watching.'],new:['JUST ARRIVED','New Releases','Recently released titles.'],foryou:['DISCOVER MORE','For You','Explore our curated picks.'],collections:['CURATED UNIVERSES','Collections','Explore stories across genres.'],genres:['FIND YOUR MOOD','Genres','Browse by what you love.']};
@@ -890,7 +891,7 @@ function featuredFilmCandidates(){const items=[...catalog.movies,...catalog.tren
   .filter(x=>x&&x.type==='Movie'&&x.backdrop&&x.image&&![10767,10764,10763].some(g=>x.genreIds?.includes(g))&&Number(x.rating)>=6.3);
   const seen=new Set();
   return items.filter(item=>{if(seen.has(item.id))return false;seen.add(item.id);return true});}
-function pickFeaturedFilmForHour(){const candidates=featuredFilmCandidates();if(!candidates.length)return null;const hourNumber=Math.floor(Date.now()/36e5);return candidates[hourNumber%candidates.length]||candidates[0]}
+function pickFeaturedFilmForHour(){const hourNumber=Math.floor(Date.now()/36e5);if(browseStyle()==='prime'){const items=(catalog.curated.find(row=>row.id==='network-prime')?.items||[]).filter(item=>item.backdrop&&item.image&&!recommendationState.hidden.has(item.id)&&!futureRelease(item.releaseDate));if(items.length)return items[hourNumber%items.length];}const candidates=featuredFilmCandidates();if(!candidates.length)return null;return candidates[hourNumber%candidates.length]||candidates[0]}
 function applyHeroVariant(item){const hero=$('heroSection');if(!hero)return;hero.classList.remove(...HERO_VARIANTS.map(name=>`hero-variant-${name}`));const seed=(Number(String(item?.id||'').replace(/\D+/g,''))||0)+Math.floor(Date.now()/36e5);const variant=HERO_VARIANTS[seed%HERO_VARIANTS.length];hero.classList.add(`hero-variant-${variant}`)}
 function refreshFeaturedFilm(force=false){if(detailMode||page!=='home'||(homepageCycleEnabled()&&!homepageRefreshSafe()))return;const key=heroHourKey();if(!force&&key===lastHeroHourKey)return;const next=pickFeaturedFilmForHour();if(next){displayHero(next);lastHeroHourKey=key}}
 function scheduleFeaturedFilmRotation(){clearTimeout(heroRotationTimer);const wait=Math.max(1000,36e5-(Date.now()%36e5)+250);heroRotationTimer=window.setTimeout(()=>{refreshFeaturedFilm(true);scheduleFeaturedFilmRotation()},wait)}
@@ -913,7 +914,7 @@ function refreshPrimeHeroLogo(item){
 function renderHeroMetadata(item){
   if(browseStyle()==='prime'){
     const host=$('heroMeta');host.replaceChildren();
-    const fields=[item.year,item.duration,item.type].map(x=>String(x||'').trim()).filter(x=>x&&x!=='TBA'&&x!=='N/A');
+    const fields=[item.year,item.duration,item.type,item.genres==='Entertainment'?'':item.genres].map(x=>String(x||'').trim()).filter(x=>x&&x!=='TBA'&&x!=='N/A');
     const seen=new Set();
     const append=label=>{if(host.childNodes.length){const sep=document.createElement('span');sep.className='meta-divider';sep.textContent='·';host.append(sep);}const text=document.createElement('span');text.textContent=label;host.append(text);};
     if(item.rating&&item.rating!=='N/A'){const score=document.createElement('span');score.className='score';score.innerHTML=icon('star')+' '+escapeHTML(item.rating);host.append(score);}

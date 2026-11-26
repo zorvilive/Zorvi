@@ -55,7 +55,7 @@
   function paint(prefs,{fromServer=false,force=false}={}){
     const next=normalize(prefs),root=document.documentElement;
     active=next;
-    const alternate=location.hostname.toLowerCase()==='zorvi.onrender.com'&&['netflix','prime'].includes(root.dataset.zsiteStyle||root.dataset.zstyle);
+    const alternate=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&['netflix','prime'].includes(root.dataset.zsiteStyle||root.dataset.zstyle);
     const nativeLook=alternate||sameAsDefault(next);
     root.classList.toggle('zui-active',!nativeLook);
     root.classList.toggle('zui-density-compact',!alternate&&next.density==='compact');
@@ -240,7 +240,7 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void sync(),{once:true});
   else void sync();
   window.addEventListener('pageshow',event=>{if(event.persisted)void sync();});
-  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){
+  if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
     const reapply=()=>paint(active,{fromServer:true});
     window.addEventListener('zorvi:site-style-changed',reapply);
     window.addEventListener('zorvi:browse-style-changed',reapply);

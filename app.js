@@ -340,6 +340,24 @@ async function loadPersonalRecommendations(force=false){
   }
 }
 
+function activeBrowseExperience(){return window.ZorviBrowseExperiences?.[browseStyle()]||null;}
+function experienceApi(host){return {host,mobile:stylePhone.matches,image:displayImage,errorImage,icon,open:item=>void selectTitle(item),navigate,itemsFor:personalizedRailItems,hidden:id=>recommendationState.hidden.has(id),isUpcoming:item=>Boolean(item.upcomingDate||(availabilityPreview&&futureRelease(item.releaseDate))),wire:wirePreviewRail};}
+function experienceCard(item){const experience=activeBrowseExperience();return experience?experience.card(item,experienceApi(null)):poster(item);}
+function mountExperienceNavigation(){
+  if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;
+  document.querySelectorAll('[data-zs-experience-nav]').forEach(n=>n.remove());
+  const experience=activeBrowseExperience(),bar=document.querySelector('.topbar'),actions=bar?.querySelector('.header-actions');
+  document.documentElement.classList.toggle('zs-independent-nav',Boolean(experience&&bar&&actions));
+  if(!experience||!bar||!actions)return;
+  const desktop=experience.navigation(experienceApi(null));desktop.dataset.zsExperienceNav='desktop';bar.insertBefore(desktop,actions);
+  const mobile=experience.navigation(experienceApi(null));mobile.dataset.zsExperienceNav='mobile';bar.after(mobile);
+  for(const nav of [desktop,mobile])nav.querySelectorAll('[data-page]').forEach(b=>{const yes=b.dataset.page===page;b.classList.toggle('is-active',yes);if(yes)b.setAttribute('aria-current','page');});
+}
+function refreshExperienceCatalogCards(){
+  if(!isFullBrowse())return;
+  const host=$('catalogGrid');
+  for(const card of [...host.querySelectorAll('.poster-card[data-id]')]){const item=byId.get(card.dataset.id);if(item)card.replaceWith(experienceCard(item));}
+}
 function wirePreviewRail(section,track,head){
   const prev=head.querySelector('.prev'),next=head.querySelector('.next');
   section.classList.add('zs-scroll-rail');
@@ -383,16 +401,12 @@ function renderRails(){
   const extra=relevantCurated.filter(row=>row.id!=='christmas');
   const list=[...(holiday?[holiday]:[]), ...personalRows.filter(row=>row.items.length), ...defaults.slice(0,2),
     ...extra.slice(0,4), ...defaults.slice(2), ...extra.slice(4)];
-  const style=browseStyle();
-  const preferred=style==='netflix'?['trending','because-watched','popular','series','just-released','hidden-gems','anime']:style==='prime'?['popular','series','just-released','because-watched','trending','anime','hidden-gems']:[];
-  if(preferred.length){const priority=id=>{const n=preferred.indexOf(id);return n<0?preferred.length:n;};list.sort((a,b)=>priority(a.id)-priority(b.id));}
-  if(style==='netflix'&&catalog.trending.length){list.splice(1,0,{id:'trending-week',title:'Trending this week',description:'Popular titles from the current discovery catalog',items:catalog.trending});}
-  const rails=$('rails');rails.replaceChildren();
+  const rails=$('rails');const experience=activeBrowseExperience();
+  if(experience){experience.renderHome(list,experienceApi(rails));}
+  else{delete rails.dataset.experience;rails.replaceChildren();
   for(const row of list){
     if(!row.items?.length)continue;
-    const {id,description}=row;
-    const names=style==='netflix'?{trending:'Top 10 on Zorvi','trending-week':'Trending this week',popular:'Popular movies',series:'Popular TV shows','just-released':'New releases',anime:'Anime', 'because-watched':'Because you watched','hidden-gems':'Hidden gems'}:style==='prime'?{popular:'Movies for you',series:'TV shows for you','just-released':'Recently released',trending:'Trending now',anime:'Explore anime','because-watched':'Recommended for you','hidden-gems':'Discover hidden gems'}:{};
-    const title=names[id]||(style==='netflix'?String(row.title).toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,(_,a,b)=>a+b.toUpperCase()).replace(/\b(sci-fi|tv|anime)\b/gi,m=>m.toLowerCase()==='tv'?'TV':m.toLowerCase()==='sci-fi'?'Sci-fi':'Anime'):row.title);
+    const {id,title,description}=row;
     const items=personalizedRailItems(row);
     if(!items.length)continue;
     const section=document.createElement('section');section.className='rail';
@@ -409,19 +423,13 @@ function renderRails(){
       head.querySelector('.rail-head > div')?.append(tip);
     }
     const track=document.createElement('div');track.className='rail-track';
-    const ranked=style==='netflix'&&id==='trending';
-    const tall=(ranked&&stylePhone.matches)||(style==='netflix'&&stylePhone.matches&&id!=='trending-week')||(style==='prime'&&stylePhone.matches&&id!=='popular'&&id!=='series');
-    const landscape=!tall&&layoutChoice!=='gallery';
-    const max=ranked?10:layoutChoice==='showcase'?7:layoutChoice==='gallery'?12:14;
-    if(tall)section.classList.add('zs-tall-rail');
-    if(ranked)section.classList.add('zs-ranked-rail');
-    if(style==='prime'&&id==='popular')section.classList.add('zs-feature-rail');
-    items.slice(0,max).forEach((item,index)=>{const card=discoveryPoster(item,landscape);if(ranked){const holder=document.createElement('div');holder.className='zs-ranked-card';const rank=document.createElement('span');rank.className='zs-rank';rank.textContent='TOP '+String(index+1);rank.setAttribute('aria-hidden','true');holder.append(rank,card);track.append(holder);}else track.append(card);});
-    const scroll=(dir)=>{ if(layoutChoice!=='cinematic')return;
-      track.scrollBy({left:dir*track.clientWidth*.78,behavior:'smooth'}); };
+    const landscape=layoutChoice!=='gallery';
+    const max=layoutChoice==='showcase'?7:layoutChoice==='gallery'?12:14;
+    items.slice(0,max).forEach(item=>track.append(discoveryPoster(item,landscape)));
+    const scroll=dir=>{if(layoutChoice==='cinematic')track.scrollBy({left:dir*track.clientWidth*.78,behavior:'smooth'});};
+    head.querySelector('.prev').addEventListener('click',()=>scroll(-1));head.querySelector('.next').addEventListener('click',()=>scroll(1));
     section.append(head,track);rails.append(section);
-    if(style!=='zorvi'){wirePreviewRail(section,track,head);}else{head.querySelector('.prev').addEventListener('click',()=>scroll(-1));head.querySelector('.next').addEventListener('click',()=>scroll(1));}
-  }
+  }}
   if(currentUser&&recommendationState.hidden.size){
     const reset=document.createElement('button');reset.type='button';reset.className='zorvi-discovery-reset';
     reset.textContent=`Restore ${recommendationState.hidden.size} hidden title${recommendationState.hidden.size===1?'':'s'}`;
@@ -480,7 +488,7 @@ async function loadCollections(){
 }
 
 const catalogDescriptions={movies:['FEATURE FILMS','Movies','Stories made for the big screen.'],series:['YOUR NEXT BINGE','TV Series','Find your next favourite series.'],anime:['ANIMATED UNIVERSES','Anime','Discover animated worlds and characters.'],list:['YOUR COLLECTION','My List','Stories saved just for you.'],trending:['THE HOTTEST PICKS','Trending','Discover what the world is watching.'],new:['JUST ARRIVED','New Releases','Recently released titles.'],foryou:['DISCOVER MORE','For You','Explore our curated picks.'],collections:['CURATED UNIVERSES','Collections','Explore stories across genres.'],genres:['FIND YOUR MOOD','Genres','Browse by what you love.']};
-function renderCatalog(){const [eyebrow,title,desc]=catalogDescriptions[page]||catalogDescriptions.movies;$('catalogEyebrow').textContent=eyebrow;$('catalogTitle').textContent=title;$('catalogDesc').textContent=desc;let items=page==='list'?[...saved.values()]:page==='movies'?catalog.movies:page==='series'?catalog.series:page==='anime'?catalog.anime:page==='trending'?catalog.trending:page==='new'?[...catalog.movies,...catalog.series].filter(x=>Number(x.year)>=new Date().getFullYear()-1):[...catalog.trending,...catalog.movies,...catalog.series];if(page==='foryou')items=[...recommendationState.candidates,...items];items=[...new Map(items.map(x=>[x.id,x])).values()];if(page==='foryou'&&recommendationState.active)items=items.filter(x=>!recommendationState.hidden.has(x.id)&&!recommendationState.watched.has(x.id)).sort((a,b)=>personalScore(b)-personalScore(a));const genre=$('genreFilter').value;const year=$('yearFilter').value;if(!(location.hostname.toLowerCase()==='zorvi.onrender.com'&&page==='list')){if(genre)items=items.filter(x=>x.genreIds?.includes(Number(genre)));if(year)items=items.filter(x=>x.year===year);}const sort=$('sortFilter').value;if(sort==='rating')items.sort((a,b)=>Number(b.rating)-Number(a.rating));else if(sort==='new')items.sort((a,b)=>b.year.localeCompare(a.year));else if(sort==='az')items.sort((a,b)=>a.title.localeCompare(b.title));const host=$('catalogGrid');host.replaceChildren();if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&page==='list'){$('catalogCount').textContent=items.length+' saved title'+(items.length===1?'':'s');$('catalogPageLabel').textContent='';$('catalogPagination').hidden=true;}if(!items.length){host.innerHTML='<div class="empty-state">No matching titles yet. Try a different filter or category.</div>';return}if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&page==='list'){$('catalogCount').textContent=items.length+' saved title'+(items.length===1?'':'s');$('catalogPageLabel').textContent='';$('catalogPagination').hidden=true;}items.forEach(item=>host.append(poster(item,browseStyle()==='netflix'&&page==='list'&&!stylePhone.matches)))}
+function renderCatalog(){const [eyebrow,title,desc]=catalogDescriptions[page]||catalogDescriptions.movies;$('catalogEyebrow').textContent=eyebrow;$('catalogTitle').textContent=title;$('catalogDesc').textContent=desc;let items=page==='list'?[...saved.values()]:page==='movies'?catalog.movies:page==='series'?catalog.series:page==='anime'?catalog.anime:page==='trending'?catalog.trending:page==='new'?[...catalog.movies,...catalog.series].filter(x=>Number(x.year)>=new Date().getFullYear()-1):[...catalog.trending,...catalog.movies,...catalog.series];if(page==='foryou')items=[...recommendationState.candidates,...items];items=[...new Map(items.map(x=>[x.id,x])).values()];if(page==='foryou'&&recommendationState.active)items=items.filter(x=>!recommendationState.hidden.has(x.id)&&!recommendationState.watched.has(x.id)).sort((a,b)=>personalScore(b)-personalScore(a));const genre=$('genreFilter').value;const year=$('yearFilter').value;if(!(location.hostname.toLowerCase()==='zorvi.onrender.com'&&page==='list')){if(genre)items=items.filter(x=>x.genreIds?.includes(Number(genre)));if(year)items=items.filter(x=>x.year===year);}const sort=$('sortFilter').value;if(sort==='rating')items.sort((a,b)=>Number(b.rating)-Number(a.rating));else if(sort==='new')items.sort((a,b)=>b.year.localeCompare(a.year));else if(sort==='az')items.sort((a,b)=>a.title.localeCompare(b.title));const host=$('catalogGrid');host.replaceChildren();if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&page==='list'){$('catalogCount').textContent=items.length+' saved title'+(items.length===1?'':'s');$('catalogPageLabel').textContent='';$('catalogPagination').hidden=true;}if(!items.length){host.innerHTML='<div class="empty-state">No matching titles yet. Try a different filter or category.</div>';return}if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&page==='list'){$('catalogCount').textContent=items.length+' saved title'+(items.length===1?'':'s');$('catalogPageLabel').textContent='';$('catalogPagination').hidden=true;}items.forEach(item=>host.append(experienceCard(item)))}
 
 // Movies, Series and Anime use server-filtered TMDB discover pages, not
 // the first 20 popular titles. Each click loads up to 60 more results.
@@ -577,7 +585,7 @@ async function loadBrowseChunk(reset=false){
         const item=normalize(raw,kind);
         if(!item || browseState.seen.has(item.id))continue;
         browseState.seen.add(item.id);
-        host.append(poster(item));
+        host.append(experienceCard(item));
       }
     }
     if(failed){
@@ -1088,7 +1096,7 @@ function wire(){installMovieLanguageFilter();if($('seasonExplore'))$('seasonExpl
     finally{btn.disabled=false;}
   });
   $('detailWatch').addEventListener('click',()=>{if(!document.querySelector('.zpv-overlay')) notify('Choose a playback source in the Zorvi player when it opens.');});$('openMobileMenu').addEventListener('click',()=>{const open=$('topnav').classList.toggle('mobile-open');$('openMobileMenu').setAttribute('aria-expanded',String(open))});document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.close==='search'){searchToken++;clearTimeout(searchTimer)}closeOverlay(el.dataset.close==='search'?'searchOverlay':'accountOverlay')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('accountOverlay').hidden)closeOverlay('accountOverlay');else if(!$('searchOverlay').hidden)closeOverlay('searchOverlay')}if(e.key==='/'&&$('searchOverlay').hidden&&$('accountOverlay').hidden&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openSearch()}if(['ArrowLeft','ArrowRight'].includes(e.key)){const track=document.activeElement?.closest?.('.rail-track,.episode-list');if(track){const buttons=[...track.querySelectorAll('button')];const idx=buttons.indexOf(document.activeElement),next=buttons[idx+(e.key==='ArrowRight'?1:-1)];if(next){e.preventDefault();next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'})}}}});window.addEventListener('popstate',()=>{});}
-function boot(){populateYears();syncView();applyLayout();wire();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();void refreshNewReleases();
+function boot(){populateYears();syncView();applyLayout();wire();mountExperienceNavigation();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();void refreshNewReleases();
   lastCatalogRefresh = Date.now();
   window.setInterval(() => { void refreshAutomaticCatalog(); }, CATALOG_REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refreshAutomaticCatalog(); refreshFeaturedFilm(); } });
@@ -1103,8 +1111,8 @@ function boot(){populateYears();syncView();applyLayout();wire();guestSaved().for
       : $('openSearch');
   }
 }
-stylePhone.addEventListener?.('change',()=>{if(browseStyle()!=='zorvi'&&$('rails')?.querySelector('.rail'))renderRails();});
-window.addEventListener('zorvi:browse-style-changed',()=>{if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;applyLayout();if(page==='list')renderCatalog();if(featured){const heading=$('detailTitle');if((cinematicDetailsPreview&&detailMode)||browseStyle()==='netflix')heading.textContent=featured.title;else heading.innerHTML=heroTitleHTML(featured.title);}});
+stylePhone.addEventListener?.('change',()=>{if(browseStyle()!=='zorvi'){if($('rails')?.querySelector('.rail'))renderRails();if(page==='list')renderCatalog();else refreshExperienceCatalogCards();}});
+window.addEventListener('zorvi:browse-style-changed',()=>{if(location.hostname.toLowerCase()!=='zorvi.onrender.com')return;applyLayout();mountExperienceNavigation();if(page==='list')renderCatalog();else refreshExperienceCatalogCards();if(featured){const heading=$('detailTitle');if((cinematicDetailsPreview&&detailMode)||browseStyle()==='netflix')heading.textContent=featured.title;else heading.innerHTML=heroTitleHTML(featured.title);}});
 window.addEventListener('storage',event=>{
   if(event.key===layoutStorageKey(currentUser))applyLayout();
   if(['zorvi:tv:preferences-v1','zorvi-live-tv-country'].includes(event.key)) {

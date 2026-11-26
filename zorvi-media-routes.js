@@ -250,6 +250,10 @@ app.get('/api/browse/:kind', async (req,res) => {
   // Explicit language filter is available only for the Movies catalogue.
   const language = String(req.query.language || '');
   const yearLimit = new Date().getUTCFullYear() + 1;
+  // Staging TV provider browsing: metadata only, no entitlement or playback promises.
+  const provider=String(req.query.provider||'');
+  const region=String(req.query.region||'US').toUpperCase();
+  if(provider&&(req.hostname!=='zorvi.onrender.com'||!['8','9','337','15','350','1899','531','387'].includes(provider)||!['US','GB','ES','FR','DE','IT','BR','IN','JP','KR','SA','TR','NL','PL','CA','AU'].includes(region)||kind==='anime'))return res.status(400).json({error:'Invalid provider filters'});
   if (!Number.isSafeInteger(page) || page < 1 || page > 500 ||
       !Number.isSafeInteger(genre) || (genre && !browseGenres[kind].has(genre)) ||
       !Number.isSafeInteger(year) || (year && (year < 1900 || year > yearLimit)) ||
@@ -271,9 +275,10 @@ app.get('/api/browse/:kind', async (req,res) => {
   if (kind === 'anime') params.with_original_language='ja';
   if (language === 'hi') params.with_original_language='hi';
   if (year) params[isMovie?'primary_release_year':'first_air_date_year'] = String(year);
+  if(provider){params.with_watch_providers=provider;params.watch_region=region;params.with_watch_monetization_types='flatrate';}
   if (sort === 'rating') params['vote_count.gte'] = isMovie ? 100 : 60;
   if (sort === 'new') params[isMovie?'primary_release_date.lte':'first_air_date.lte'] = new Date().toISOString().slice(0,10);
-  const key = JSON.stringify({kind,page,genre,year,sort,language,seed:sort==='surprise'?seed:0});
+  const key = JSON.stringify({kind,page,genre,year,sort,language,provider,region:provider?region:'',seed:sort==='surprise'?seed:0});
   try {
     const payload = await cachedBrowse(key, async () => {
       let actualPage = page, result;

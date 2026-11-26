@@ -115,9 +115,16 @@
     const { left, right, top, bottom } = more.getBoundingClientRect();
     if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) closeMore();
   });
-  compact.addEventListener('change', () => {
+  const handleCompactChange = () => {
     if (!compact.matches && more.open) closeMore({restoreFocus:false});
-  });
+  };
+  if (location.hostname.toLowerCase()==='zorvi.onrender.com') {
+    if (compact.addEventListener) compact.addEventListener('change', handleCompactChange);
+    else compact.addListener?.(handleCompactChange);
+    more.querySelector('.zorvi-mobile-more-heading')?.addEventListener('submit', event => {
+      event.preventDefault(); closeMore();
+    });
+  } else compact.addEventListener('change', handleCompactChange);
   // The browser back gesture should close an open More drawer instead of trapping touches.
   window.addEventListener('pageshow', () => {
     if (!compact.matches && more.open) closeMore({restoreFocus:false});

@@ -145,7 +145,7 @@ let currentEpisode = 1;
   let selected = null;
   let view = 'home';
   let searchReturnView='home', settingsOpener=null, appearanceMode=false;
-  const appearanceMenuPreview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const appearanceMenuPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let searchResults = [];
   let searchStatus = '';
   let searchRequest;

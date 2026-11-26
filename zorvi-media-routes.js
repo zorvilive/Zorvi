@@ -116,7 +116,7 @@ async function buildCollections(refreshDates=false,repair=false) {
     }))
   ]);
   return { collections: results.flatMap((r,i) => r.status==='fulfilled' && r.value.results.length
-    ? [r.value] : (console.warn('Zorvi collection unavailable:', i, r.reason?.message||'empty'), [])),
+    ? [r.value] : ((r.status==='rejected'?console.error(JSON.stringify({level:'error',event:'collection_failed',collection_index:i})):console.info(JSON.stringify({level:'info',event:'collection_empty',collection_index:i}))), [])),
     generatedAt: new Date().toISOString() };
 }
 const customItemCache=new Map();

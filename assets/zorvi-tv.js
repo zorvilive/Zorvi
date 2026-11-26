@@ -8,7 +8,7 @@ let currentEpisode = 1;
 (() => {
   const tvCinemaPolish=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   if(tvCinemaPolish)document.documentElement.classList.add('z-tv-cinema-polish');
-  const tvRedesign=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  const tvRedesign=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   if(tvRedesign)document.documentElement.classList.add('z-tv-redesign');
   // The TV uses its own remote-first interface, not the desktop DOM.
   const tvStyleKey='zorvi:browse-style:v1';

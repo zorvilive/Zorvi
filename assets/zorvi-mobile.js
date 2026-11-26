@@ -73,6 +73,7 @@
     }
   }
 
+  if(location.hostname.toLowerCase()==='zorvi.onrender.com'){const link=document.createElement('a');link.href='/?interface=choose';link.textContent='Change interface';more.querySelector('.zorvi-mobile-more-links')?.append(link);}
   document.body.append(dock, more);
   document.body.classList.add('zorvi-mobile-ready');
   function openMore() {

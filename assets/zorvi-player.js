@@ -294,6 +294,7 @@
       if(!recoveryNetworkReady()){recoveryErrorTimer=setTimeout(check,5000);return;}
       const failure=attempt.pendingFailure;
       attempt.pendingFailure=null;
+      if(failure==='Video startup stalled.'&&(media.paused||media.readyState>=2||media.networkState!==2||attempt.autoplayBlocked)){if(!attempt.confirmed)showSlowStartupHelp(source,media,attempt);return;}
       autoRecoverFailedSource(failure,false,true);
     }
     recoveryErrorTimer=setTimeout(check,wait);
@@ -301,7 +302,7 @@
   function observeRecoveryProgress(source,media,position){
     if(!AUTO_PLAYBACK_PREVIEW||!currentAttemptMatches(activeAttempt,source,media)||!Number.isFinite(position)||position<0)return;
     const previous=activeAttempt.lastPosition;activeAttempt.lastPosition=position;
-    if(previous!==null&&position>previous+.15&&position-previous<15){clearRecoveryError();markSourceStarted(source);}
+    if(previous!==null&&position>previous+.15&&position-previous<15&&(!activeAttempt.confirmed||activeAttempt.pendingFailure)){clearRecoveryError();markSourceStarted(source);}
   }
   function autoRecoverFailedSource(reason, viewerReported=false, verifiedFailure=false) {
     if (!overlay || !currentSource) return;

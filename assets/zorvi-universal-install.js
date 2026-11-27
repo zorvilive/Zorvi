@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   // Installed televisions and TV browsers do not need an installation shortcut.
-  if (document.documentElement.classList.contains('zorvi-tv-device') || /^\/tv(?:\/|$)/.test(location.pathname) || /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}|ZorviTV\/|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS|CrKey/i.test(navigator.userAgent || '')) return;
+  if (location.hostname.toLowerCase()==='zorvi.onrender.com' && (document.documentElement.classList.contains('zorvi-tv-device') || /^\/tv(?:\/|$)/.test(location.pathname) || /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}|ZorviTV\/|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS|CrKey/i.test(navigator.userAgent || ''))) return;
   // The approved unified install page replaces competing header dialogs on Zorvi websites.
   // Other hosts keep their previous install flow.
   if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {

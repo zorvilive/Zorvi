@@ -442,8 +442,11 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(!caseId)return res.status(400).json({error:'Invalid report ID'});
     const found=await query('SELECT type,source_type FROM zorvi_staff_cases WHERE id=$1',[caseId]);
     if(!found.rowCount)return res.status(404).json({error:'Report not found'});
-    if(!['repair','playback'].includes(found.rows[0].type)||
-      found.rows[0].source_type!=='member_report'||!allowType(req,res,found.rows[0].type))
+    // A miscategorised support report may be linked explicitly, without changing its queue or role.
+    const supportLink=stageHost(req)&&body.link_support_playback===true&&found.rows[0].type==='support';
+    if((!['repair','playback'].includes(found.rows[0].type)&&!supportLink)||
+      found.rows[0].source_type!=='member_report'||!permitted(req.staffRole,found.rows[0].type)||
+      (!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback')))
       return res.status(403).json({error:'Only authorized staff may link playback reports'});
     const type=String(body.media_type||''),id=numId(body.media_id),
       season=Number(body.season??0),episode=Number(body.episode??0),
@@ -471,12 +474,13 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(!allowType(req,res,found.rows[0].type))return;
     const body=req.body||{},status=body.status,priority=body.priority;
     if(stageHost(req)&&body.pass_to_owner===true){
-      if(req.staffRole==='owner')return res.status(400).json({error:'You are already the owner'});
+      if(req.staffRole==='owner'&&body.owner_review!==true)return res.status(400).json({error:'You are already the owner'});
+      if(body.owner_review===true&&req.staffRole!=='owner')return res.status(403).json({error:'Owner review requires owner access'});
       const reason=text(body.reason||'',350);
       if(reason.length>350)return res.status(400).json({error:'Keep the escalation reason under 350 characters'});
       const result=await query(`UPDATE zorvi_staff_cases SET owner_escalated_at=$2,owner_escalation_reason=$3,updated_at=$2 WHERE id=$1 AND owner_escalated_at IS NULL AND status NOT IN ('resolved','closed') RETURNING id`,[id,Date.now(),reason]);
       if(!result.rowCount)return res.status(409).json({error:'Ticket has already been passed or resolved'});
-      await audit(req,'case_passed_to_owner',id,'Owner attention requested');
+      await audit(req,'case_passed_to_owner',id,req.staffRole==='owner'?'Owner flagged for follow-up':'Owner attention requested');
       return res.json({ok:true,id:String(result.rows[0].id)});
     }
     const ownerGuard=stageHost(req)&&req.staffRole!=='owner'?' AND owner_escalated_at IS NULL':'';

@@ -1210,6 +1210,55 @@
     video.focus();
     scheduleSourceCheck(source, video);
   }
+  // Staging: avoid the toolbar's transformed/clipped ancestors and keep the
+  // source list wholly inside the visible viewport at every zoom and window size.
+  const fittedSourceMenu=location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback;
+  let sourceMenuCleanup=null;
+  function sourceMenuBounds(anchor,viewport,preferredWidth=330,preferredHeight=390){
+    const gutter=12,gap=8;
+    const left=viewport.left+gutter,top=viewport.top+gutter;
+    const right=Math.max(left,viewport.left+viewport.width-gutter);
+    const bottom=Math.max(top,viewport.top+viewport.height-gutter);
+    const width=Math.min(preferredWidth,right-left);
+    const x=Math.min(Math.max(anchor.left,left),right-width);
+    const above=Math.max(0,Math.min(bottom,anchor.top-gap)-top);
+    const below=Math.max(0,bottom-Math.max(top,anchor.bottom+gap));
+    const useAbove=above>=Math.min(preferredHeight,160)||above>=below;
+    const room=useAbove?above:below;
+    const height=Math.min(preferredHeight,room>=120?room:bottom-top);
+    const y=room>=120?(useAbove?Math.min(bottom,anchor.top-gap)-height:Math.max(top,anchor.bottom+gap)):bottom-height;
+    return {left:x,top:Math.max(top,Math.min(y,bottom-height)),width,height};
+  }
+  function stopSourceMenuFit(){
+    if(sourceMenuCleanup){sourceMenuCleanup();sourceMenuCleanup=null;}
+  }
+  function fitSourceMenu(menu,trigger){
+    stopSourceMenuFit();
+    const root=overlay,home=menu.parentNode,vv=window.visualViewport;
+    if(!root||!home)return;
+    const apply=()=>{
+      if(overlay!==root||menu.hidden)return;
+      const fullscreen=document.fullscreenElement||document.webkitFullscreenElement;
+      const host=fullscreen&&root.contains(fullscreen)&&fullscreen.contains(trigger)?fullscreen:root;
+      if(menu.parentNode!==host)host.append(menu);
+      const viewport={left:vv?.offsetLeft||0,top:vv?.offsetTop||0,width:vv?.width||window.innerWidth,height:vv?.height||window.innerHeight};
+      const bounds=sourceMenuBounds(trigger.getBoundingClientRect(),viewport);
+      const set=(k,v)=>menu.style.setProperty(k,v,'important');
+      set('position','fixed');set('inset','auto');set('left',bounds.left+'px');set('top',bounds.top+'px');
+      set('width',bounds.width+'px');set('max-width',bounds.width+'px');set('max-height',bounds.height+'px');
+      set('box-sizing','border-box');set('transform','none');set('margin','0');set('overflow-x','hidden');set('overflow-y','auto');set('z-index','60');
+      set('overscroll-behavior','contain');
+    };
+    window.addEventListener('resize',apply);vv?.addEventListener('resize',apply);vv?.addEventListener('scroll',apply);
+    root.addEventListener('scroll',apply,true);document.addEventListener('fullscreenchange',apply);document.addEventListener('webkitfullscreenchange',apply);
+    sourceMenuCleanup=()=>{
+      window.removeEventListener('resize',apply);vv?.removeEventListener('resize',apply);vv?.removeEventListener('scroll',apply);
+      root.removeEventListener('scroll',apply,true);document.removeEventListener('fullscreenchange',apply);document.removeEventListener('webkitfullscreenchange',apply);
+      if(home.isConnected&&menu.parentNode!==home)home.append(menu);
+      for(const k of ['position','inset','left','top','width','max-width','max-height','box-sizing','transform','margin','overflow-x','overflow-y','z-index','overscroll-behavior'])menu.style.removeProperty(k);
+    };
+    apply();
+  }
   function toggleSourceMenu(force) {
     const menu = overlay?.querySelector('#zpv-source-menu');
     const button = overlay?.querySelector('#zpv-change');
@@ -1217,7 +1266,8 @@
     const open = typeof force === 'boolean' ? force : menu.hidden;
     menu.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
-    if (open) (menu.querySelector('[aria-pressed=true]') || menu.querySelector('button'))?.focus();
+    if(fittedSourceMenu){if(open)fitSourceMenu(menu,button);else stopSourceMenuFit();}
+    if (open) (menu.querySelector('[aria-pressed=true]') || menu.querySelector('button'))?.focus(fittedSourceMenu?{preventScroll:true}:undefined);
   }
 
   function renderServers() {
@@ -1532,6 +1582,7 @@
 
   function close() {
     if (!overlay) return;
+    stopSourceMenuFit();
     cinemaIdle?.dispose();cinemaIdle=null;
     if(cinemaFullscreenSession?.target===overlay)releaseCinemaFullscreen();
     document.body.classList.remove('zpv-cinema-preview-open','zpv-themed-open');

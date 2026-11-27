@@ -5,9 +5,9 @@
   <Rectangle id="framePanel" translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
   <Label id="brandLabel" translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
   <Label id="lookLabel" translation="[1370,83]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" />
-  <ButtonGroup id="account" translation="[100,500]" minWidth="255" maxWidth="255" buttonHeight="62" buttons="[&quot;Sign in&quot;,&quot;Who is watching?&quot;,&quot;Appearance&quot;,&quot;Check for updates&quot;]" />
+  <ButtonGroup id="account" translation="[100,500]" minWidth="255" maxWidth="255" buttonHeight="62" buttons="[&quot;Sign in&quot;,&quot;Profiles&quot;,&quot;Appearance&quot;,&quot;Updates&quot;]" />
   
-  <Label translation="[389,152]" text="Discover" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
+  <Label id="browseHeading" translation="[389,152]" text="Trending now" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
   <ButtonGroup id="tabs" translation="[100,224]" minWidth="245" maxWidth="245" buttonHeight="70" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
   <PosterGrid id="titles" translation="[380,240]" basePosterSize="[160,212]" itemSpacing="[15,40]" numColumns="4" numRows="2" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
   <Rectangle id="detailPanel" translation="[1120,220]" width="684" height="690" color="0x281938FF" />

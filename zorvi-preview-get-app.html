@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/assets/zorvi-preview-pages.css?v=logo-preview-20261122-3">
   <link rel="stylesheet" href="/assets/zorvi-planet-preview.css?v=profile-single-svg-20261122-1">
   <link rel="stylesheet" href="/assets/zorvi-updates-preview.css?v=icons-v2-onrender-20261122">
-  <script src="/assets/zorvi-preview-app.js?v=tv-brand-logos-20261127-1" defer></script>
+  <script src="/assets/zorvi-preview-app.js?v=tv-brand-logos-loading-fix-20261127-2" defer></script>
   <script src="/assets/zorvi-planet-preview.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-updates-preview.js?v=language-announcement-20261123-v1" defer></script>
 <script>
@@ -29,9 +29,13 @@
 .pv-brand-install .pv-device[hidden]{display:none!important}
 .pv-brand-install .pv-device.pv-has-brand-logo{flex-direction:column;align-items:flex-start;gap:8px;padding:12px;min-height:116px;justify-content:flex-start}
 .pv-brand-install .pv-device.pv-has-brand-logo .pv-brand-logo{width:100%;height:42px;flex:0 0 42px;min-width:0;max-width:none;border-radius:7px;border:1px solid #d8dce4;background:#f6f7f9;box-sizing:border-box;padding:7px 12px;overflow:hidden}
-.pv-brand-install .pv-brand-logo img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;display:block}
+.pv-brand-install body .pv-device.pv-has-brand-logo .pv-brand-logo,.pv-brand-install body .pv-guide-mark.pv-brand-logo{position:relative!important;background:#f6f7f9!important;color:#222936!important;overflow:hidden}
+.pv-brand-install .pv-brand-logo img,.pv-brand-install .pv-brand-logo svg{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;display:block}
+.pv-brand-install .pv-brand-logo .pv-brand-image{position:absolute;inset:5px 9px;width:calc(100% - 18px);height:calc(100% - 10px);opacity:0}
+.pv-brand-install .pv-brand-logo .pv-brand-image.pv-logo-loaded{opacity:1}
+.pv-brand-install .pv-brand-logo svg{max-height:100%;min-width:0}
 .pv-brand-install .pv-brand-logo [hidden]{display:none!important}
-.pv-brand-install .pv-logo-fallback{font:800 12px/1.15 system-ui,sans-serif;color:#222936;text-align:center;overflow-wrap:anywhere}
+.pv-brand-install .pv-logo-fallback{font:800 12px/1.15 system-ui,sans-serif;color:#222936!important;text-align:center;overflow-wrap:anywhere}
 .pv-brand-install .pv-device.pv-has-brand-logo .pv-device-copy{width:100%;padding-right:0}
 .pv-brand-install .pv-device.pv-has-brand-logo .pv-device-check{top:6px;right:6px;z-index:1;width:18px;height:18px}
 .pv-brand-install .pv-guide-mark.pv-brand-logo{flex:0 0 94px;width:94px;height:52px;padding:8px;box-sizing:border-box;background:#f6f7f9;border:1px solid #d8dce4;border-radius:8px;overflow:hidden}

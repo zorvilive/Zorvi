@@ -2,22 +2,26 @@
 <component name="ZorviScene" extends="Scene">
 <children>
   <Rectangle id="background" width="1920" height="1080" color="0x100A20FF" />
-  <Rectangle id="framePanel" translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
-  <Label id="brandLabel" translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
-  <Label id="lookLabel" translation="[1370,83]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" />
-  <ButtonGroup id="account" translation="[100,500]" minWidth="255" maxWidth="255" buttonHeight="62" buttons="[&quot;Sign in&quot;,&quot;Profiles&quot;,&quot;Appearance&quot;,&quot;Updates&quot;]" />
-  
-  <Label id="browseHeading" translation="[389,152]" text="Trending now" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
-  <ButtonGroup id="tabs" translation="[100,224]" minWidth="245" maxWidth="245" buttonHeight="70" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
-  <PosterGrid id="titles" translation="[380,240]" basePosterSize="[160,212]" itemSpacing="[15,40]" numColumns="4" numRows="2" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
-  <Rectangle id="detailPanel" translation="[1120,220]" width="684" height="690" color="0x281938FF" />
-  <Label id="type" translation="[1161,252]" text="MOVIE / SERIES" color="0xD6A2FBFF" width="595" height="48" />
-  <Label id="detailTitle" translation="[1161,310]" text="Select a title" color="0xFFFFFFFF" width="592" height="80" font="font:MediumBoldSystemFont" wrap="true" />
-  <Label id="detail" translation="[1161,410]" text="Loading catalog..." width="585" height="185" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
-  <Label id="availability" translation="[1161,610]" text="" width="585" height="52" color="0xCEB0E6FF" wrap="true" />
-  <ButtonGroup id="actions" translation="[1150,690]" minWidth="600" maxWidth="600" buttonHeight="60" buttons="[&quot;Play video&quot;,&quot;Test player&quot;,&quot;Episodes&quot;]" />
-  <LabelList id="episodeList" translation="[1161,695]" itemSize="[610,50]" numRows="3" visible="false" />
-  <Label id="status" translation="[106,925]" text="OK Select  •  Back Return  •  ▲ Tabs" color="0xBCA7CBFF" width="1710" height="55" />
+  <Poster id="heroArt" translation="[850,100]" width="990" height="555" loadDisplayMode="scaleToZoom" visible="false" />
+  <Rectangle id="framePanel" translation="[0,0]" width="1920" height="108" color="0x1A1129FF" />
+  <Label id="brandLabel" translation="[75,18]" text="ZORVI" color="0xDCA9FFFF" width="230" height="70" font="font:LargeBoldSystemFont" />
+  <Button id="navHome" translation="[320,20]" minWidth="160" maxWidth="160" text="Home" />
+  <Button id="navMovies" translation="[490,20]" minWidth="170" maxWidth="170" text="Movies" />
+  <Button id="navSeries" translation="[670,20]" minWidth="155" maxWidth="155" text="Series" />
+  <Button id="navSearch" translation="[835,20]" minWidth="155" maxWidth="155" text="Search" />
+  <Button id="navAppearance" translation="[1340,20]" minWidth="240" maxWidth="240" text="Appearance" />
+  <Button id="navAccount" translation="[1590,20]" minWidth="250" maxWidth="250" text="Sign in" />
+  <Rectangle id="detailPanel" translation="[78,120]" width="780" height="475" color="0x281938FF" />
+  <Label id="type" translation="[105,145]" text="ZORVI TV" color="0xD6A2FBFF" width="690" height="45" />
+  <Label id="detailTitle" translation="[105,200]" text="Welcome to Zorvi" color="0xFFFFFFFF" width="700" height="112" font="font:LargeBoldSystemFont" wrap="true" />
+  <Label id="detail" translation="[105,325]" text="Loading titles..." width="700" height="142" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
+  <Label id="availability" translation="[105,470]" text="" width="720" height="45" color="0xCEB0E6FF" wrap="true" />
+  <ButtonGroup id="actions" translation="[105,520]" minWidth="300" maxWidth="300" buttonHeight="54" buttons="[&quot;Play&quot;]" visible="false" />
+  <Label id="browseHeading" translation="[95,660]" text="Trending now" color="0xFFFFFFFF" width="1250" height="50" font="font:MediumBoldSystemFont" />
+  <Label id="lookLabel" translation="[1430,665]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" horizAlign="right" />
+  <PosterGrid id="titles" translation="[100,725]" basePosterSize="[160,212]" itemSpacing="[15,20]" numColumns="9" numRows="1" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
+  <LabelList id="episodeList" translation="[1080,155]" itemSize="[710,70]" numRows="6" visible="false" />
+  <Label id="status" translation="[100,1000]" text="← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return" color="0xBCA7CBFF" width="1710" height="44" />
   <Video id="video" width="1920" height="1080" visible="false" enableUI="false" />
   <Group id="playerChrome" visible="false">
     <Rectangle translation="[46,805]" width="1828" height="253" color="0x171122F5" />

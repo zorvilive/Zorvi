@@ -122,40 +122,45 @@
       help: 'NVIDIA SHIELD and SHIELD Pro use Android TV APKs; no Roku ZIP, PC, or Android Developer Mode is normally required. If the APK reports a conflicting signature or incompatible version, do not force it. The installed Fire TV version is not yet certified for SHIELD, and some third-party embed players may not respond consistently to remote buttons.',
       external: true
     };
-    // Computer-free paths; never advertise an unapproved native package as a public app.
-    const tvBrowser=(name,icon,badge,extra,help)=>({
-      name,icon,badge,summary:'Use the TV browser now, where supported. A dedicated app is in development.',
-      notice:extra,
-      lines:['Open the Internet or Web Browser app on your TV.','Enter zorvi.live/tv using the remote or your TV’s phone keyboard if supported.','Bookmark the page if your browser offers Favorites. Sign in to your existing Zorvi account.'],
-      action:'Open Zorvi TV website',url:TV_WEBSITE,external:true,help
-    });
-    steps.lg=tvBrowser('LG Smart TV','▣','WEBOS · BROWSER ACCESS',
-      'LG webOS cannot install Android APKs. A public LG app requires LG Content Store approval; it is not available yet.',
-      'For developers only, LG Developer Mode supports IPK testing. An unofficial Android phone manager (Aphanes) may support local IPK installation; this method is not verified by Zorvi. Developer sessions expire. Do not change security settings or install untrusted files.');
-    steps.samsung=tvBrowser('Samsung Smart TV','▣','TIZEN · BROWSER ACCESS',
-      'Samsung Tizen cannot install Android APKs. Approved Samsung beta codes can install a beta on eligible 2021+ TVs, but Zorvi has no issued beta code yet.',
-      'Use the TV browser if compatible. Samsung Apps publication or an approved beta is needed for a native app. Do not download an unsigned WGT as a consumer installer.');
-    steps.roku.summary='A phone-based developer test may be possible using the Roku local installer.';
+    // Native app availability, not browser shortcuts. Only verified public releases are consumer downloads.
+    const builds='https://github.com/zorvilive/Zorvi/actions/runs/45945647289/artifacts/15174418427';
+    const native=(name,badge,summary,notice,lines,action,url,help)=>({name,icon:'▣',badge,summary,notice,lines,action,url,external:true,help});
+    steps.lg=native('LG Smart TV','WEBOS · DEVELOPER APP BUILT','A standalone Zorvi webOS application has been packaged using LG’s official tools.',
+      'Developer preview only. Requires a compatible TV in LG Developer Mode. The build archive requires GitHub access; not yet an LG Content Store release.',
+      ['On the TV, install LG’s Developer Mode app and sign in with your own LG developer account. Enable Developer Mode and follow its restart instructions.',
+       'On an Android phone, download the developer build archive below and extract the IPK. The unofficial Aphanes app supports local IPK installation; review its source and instructions before using it.',
+       'Connect the phone and TV to the same trusted home network. Follow the installer’s LG Developer Mode connection instructions and select the extracted IPK.',
+       'Launch Zorvi from the TV’s app list and test remote navigation, account linking and the included video test. Full catalog playback is not verified.'],
+      'Get LG developer build archive',builds,'The phone installer is not supplied or verified by Zorvi. Do not root the TV. Developer Mode is temporary; permanent computer-free installation requires LG Content Store approval. Official instructions: webostv.developer.lge.com.');
+    steps.samsung=native('Samsung Smart TV','TIZEN · SIGNING REQUIRED','A standalone Tizen application source package is available.',
+      'The unsigned source is not an installable Samsung app. Zorvi has no Samsung-issued beta code yet.',
+      ['The Zorvi publisher must sign the application using Samsung’s supported certificate tools and submit it to TV Seller Office.',
+       'After approval for closed beta testing, eligible testers on supported 2021+ TVs can install using a Samsung-issued activation code without a computer.',
+       'A public store release will allow viewers to search for Zorvi in Samsung Apps and install directly.'],
+      'Get Samsung signing source (publisher)',builds,'Do not attempt to install an unsigned WGT or Android APK on a Samsung TV. A valid publisher certificate, model-specific testing, distribution regions and approval are required.');
+    steps.roku.summary='Install the standalone Roku developer channel from a phone, if its browser supports the local installer.';
     steps.roku.lines[0]='On your phone, download the Zorvi Roku Developer Preview ZIP below. Keep it as a ZIP; do not unzip it.';
     steps.roku.lines[3]='Connect your phone to the same Wi-Fi as the Roku. In its web browser, enter the exact local Roku IP/URL displayed in Developer Settings. Phone browser compatibility is not yet verified.';
     steps.roku.help='Developer Mode is for testing and supports one sideloaded app at a time. If your phone browser cannot upload the ZIP, wait for an official beta or store release. Never forward the Roku developer port to the internet.';
-    steps.roku.notice='DEVELOPER TEST ONLY. Roku does not install APKs or website downloads directly. An official beta/store release is not available yet. Only authorized native-compatible streams can play; most catalog titles are not yet playable.';
-    steps.shield.lines[2]='Download the APK on your phone and transfer it using the trusted file-transfer app, or download it directly on the SHIELD if supported. No computer is required.';
-    steps['android-tv'].lines[1]='Download the APK below on your TV if its browser supports downloads, or transfer it from your phone using a trusted local file-transfer app.';
-    steps.apple={name:'Apple TV',icon:'▣',badge:'TVOS · NOT RELEASED',summary:'A native tvOS app requires an approved release.',notice:'No public Zorvi Apple TV app or TestFlight invitation is available. APKs cannot run on Apple TV.',lines:['Once an approved release is available, open the App Store on your Apple TV.','For an official beta, install TestFlight on Apple TV and follow the invitation instructions.','For now, use Zorvi on a supported phone or other compatible TV device.'],action:'View Apple TestFlight information',url:'https://testflight.apple.com/',external:true,help:'AirPlay compatibility depends on the media and player. Zorvi has not verified an Apple TV installation or AirPlay playback.'};
-    steps.vega={name:'Fire TV · Vega OS',icon:'▣',badge:'VEGA OS · NOT RELEASED',summary:'Newer Fire TV models may use Vega rather than Android.',notice:'The existing Zorvi Fire OS APK is not compatible with Vega OS. No approved Vega package is available.',lines:['Check Settings → My Fire TV → About to identify the operating system.','If the device uses Fire OS, select the Fire TV guide instead.','If it uses Vega OS, a future Amazon Appstore release is required.'],action:'View Fire TV guide',url:'/get-app#fire-tv',external:false,help:'Do not enable Android installation settings or download an APK for Vega OS.'};
-    steps.vidaa=tvBrowser('Hisense / VIDAA TV','▣','VIDAA · BROWSER ACCESS',
-      'Some Hisense TVs use Google TV, Roku or Fire OS instead. Choose the installed operating system. No public Zorvi VIDAA app is available.',
-      'If your television does not have a compatible browser, a supported external streaming device is the current alternative.');
-    steps.vizio=tvBrowser('Vizio Smart TV','▣','VIZIO · NOT RELEASED',
-      'No native Zorvi Vizio app is available. Vizio models may not provide a general-purpose browser; the website is not a guaranteed installation option.',
-      'If your Vizio has no compatible browser, use a supported external streaming device. Manufacturer approval is required for native distribution.');
-    steps.titan=tvBrowser('Philips / Titan OS','▣','TITAN OS · NOT RELEASED',
-      'Philips models may run Google TV or another platform. No public Zorvi Titan OS app is available.',
-      'Check your TV operating system. Use a compatible TV browser if offered or a supported external streaming device.');
-    steps.tivo=tvBrowser('TiVo OS Smart TV','▣','TIVO OS · NOT RELEASED',
-      'No public Zorvi TiVo OS app is available. Browser availability varies by model.',
-      'A native app requires platform approval. Use a supported external streaming device if your television cannot open Zorvi.');
+    steps.roku.notice='DEVELOPER TEST ONLY. No official beta/store release yet. Only authorized native-compatible streams can play; most catalog titles are not yet playable.';
+    steps.shield.lines[2]='Download the APK on your phone and transfer it using a trusted file-transfer app, or download it directly on SHIELD if supported. No computer is required.';
+    steps['android-tv'].lines[1]='Download the APK below on your TV if supported, or transfer it from your phone using a trusted local file-transfer app.';
+    steps.apple=native('Apple TV','TVOS · SOURCE PROJECT','A dedicated tvOS project exists; compilation, signing and TestFlight approval are pending.',
+      'No installable tvOS release or TestFlight invitation is available.',
+      ['The publisher must compile and sign Zorvi through Apple’s development tools.','Once approved, testers install TestFlight on Apple TV and redeem the invitation.','Public viewers will install Zorvi from the Apple TV App Store.'],
+      'View Apple TestFlight information','https://testflight.apple.com/','An APK or unsigned IPA is not a valid Apple TV installation.');
+    steps.vega=native('Fire TV · Vega OS','VEGA OS · SOURCE PROJECT','A separate Vega app project exists and requires a Vega SDK build.',
+      'Fire OS APKs do not run on Vega OS. No approved Vega package is available.',
+      ['Confirm the operating system in Settings → My Fire TV → About.','If the TV uses Fire OS, select the Fire TV guide.','Vega users will install the approved app from Amazon Appstore when it is released.'],
+      'View Fire OS guide','/get-app#fire-tv','Do not enable Android installation settings on Vega OS.');steps.vega.external=false;
+    const partner=(name,badge,summary,notice)=>native(name,badge,summary,notice,
+      ['Confirm the operating system in your TV settings.','Zorvi must complete the manufacturer’s app integration and certification.','After publication, install Zorvi directly from the TV’s app catalogue.'],
+      null,null,'A native app is not available for installation yet. No browser shortcut or incompatible APK is presented as a native app.');
+    steps.vidaa=partner('Hisense / VIDAA TV','VIDAA · APP SOURCE','A hosted TV application source exists for VIDAA.','Manufacturer approval and hardware testing are required. Hisense models running Google TV, Fire OS or Roku use those respective apps.');
+    steps.vizio=partner('Vizio Smart TV','VIZIO · PARTNER APPROVAL','Vizio requires its own approved TV app integration.','No installable Vizio application has been built or approved.');
+    steps.titan=partner('Philips / Titan OS','TITAN OS · PARTNER APPROVAL','A dedicated Titan OS integration is required.','No installable Titan OS application has been built or approved. Philips models running Google TV use the Android app.');
+    steps.tivo=partner('TiVo OS Smart TV','TIVO OS · PARTNER APPROVAL','A dedicated TiVo OS integration is required.','No installable TiVo OS application has been built or approved.');
+    steps['smart-tv']=partner('Other Smart TVs','IDENTIFY YOUR TV OS','Choose the installed operating system to find the correct native app.','Different models from the same manufacturer can use different operating systems.');
     const grid = document.getElementById('pvDevices');
     function deviceButton(key, icon, name, description) {
       const b = document.createElement('button');
@@ -235,8 +240,9 @@
     ol.replaceChildren();
     data.lines.forEach(line => { const li = item('li'); li.textContent=line; ol.append(li); });
     const action = $('pvGuideAction');
-    action.textContent = data.action + ' ↗';
-    action.href = data.url;
+    action.hidden = !data.url;
+    if(data.url){action.textContent = data.action + ' ↗';action.href = data.url;}
+    else {action.textContent='';action.removeAttribute('href');}
     if (data.external) {
       action.target = '_blank'; action.rel = 'noopener noreferrer';
     } else { action.target = '_self'; action.removeAttribute('rel'); }

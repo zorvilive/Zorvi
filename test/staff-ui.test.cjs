@@ -14,8 +14,8 @@ const item={
   created_by_email:null,resolution:'',created_at:1795380000000,updated_at:1795380000000,due_at:null
 };
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function mockPage(pageHtml,url,script,options={}){
-  const current=options.caseItem||item;
+function mockPage(pageHtml,url,script,scenario={}){
+  const current=scenario.caseItem||item;
   const dom=new JSDOM(pageHtml,{url,runScripts:'outside-only',pretendToBeVisual:true});
   const calls=[],w=dom.window;
   if(!w.AbortSignal.timeout)w.AbortSignal.timeout=()=>undefined;
@@ -46,7 +46,7 @@ function mockPage(pageHtml,url,script,options={}){
       body={results:[{id:4321,media_type:'tv',name:'Sample Anime',first_air_date:'2025-01-01'},
         {id:12345,media_type:'movie',title:'Example Film',release_date:'2024-01-01'}]};
     } else if(path.startsWith('/api/staff/source-policy?')){
-      body={blocks:options.blocks||[],allowed_providers:['cinesrc','stellar']};
+      body={blocks:scenario.blocks||[],allowed_providers:['cinesrc','stellar']};
     } else if(path.startsWith('/api/staff/playback?')){
       body={reports:[{id:'66',media_type:'movie',media_id:'12345',media_kind:'Movie',media_title:'The Example Film',
         reported_provider:'cinesrc',status:'new',description:'Blank screen on Fire TV',created_at:1795380000000}],
@@ -62,9 +62,9 @@ function mockPage(pageHtml,url,script,options={}){
       body={case:item,messages:[{id:'1',sender_kind:'staff',body:'Please restart the app.',created_at:1795380000000}]};
     } else if(path==='/api/staff/report'&&method==='POST'){
       body={ok:true,reference:'52'};
-    } else if(path==='/api/staff/source-default'&&method==='PUT'&&options.failDefault){
+    } else if(path==='/api/staff/source-default'&&method==='PUT'&&scenario.failDefault){
       status=409;body={error:'Default save rejected'};
-    } else if(path==='/api/staff/cases/52'&&method==='PATCH'&&options.failResolve){
+    } else if(path==='/api/staff/cases/52'&&method==='PATCH'&&scenario.failResolve){
       status=409;body={error:'Resolution rejected'};
     } else if(method==='POST'||method==='PATCH'||method==='PUT'){
       body={ok:true,id:'52'};

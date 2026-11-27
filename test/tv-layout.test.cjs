@@ -16,6 +16,8 @@ async function fixture(context){
   const p=url.pathname;
   if(p.startsWith('/api/')){
    if(p==='/api/auth/me')return json(route,{user:null});
+   if(p==='/api/web-live/countries')return json(route,{countries:[{code:'US',name:'United States'},{code:'GB',name:'United Kingdom'}]});
+   if(p==='/api/web-live/channels')return json(route,{channels:[{id:'qa-channel',name:'Local QA channel',country:'US',category:'News',browseCategory:'News'}],count:1,categories:['News'],categoryCounts:{News:1},hasMore:false});
    if(p==='/api/tv/catalog')return json(route,{movies,series,trending:movies,regional:movies,languageTitles:movies,languageSeries:series});
    if(p==='/api/collections')return json(route,{collections:[]});
    if(p==='/api/just-released')return json(route,{movies,series});
@@ -24,7 +26,7 @@ async function fixture(context){
    if(p==='/api/guest/ping')return json(route,{type:'guest',tag:'Guest-TEST1234'});
    return json(route,{results:movies,total_pages:1,page:1,items:[],profiles:[],rows:[],progress:[],watchlist:[],user:null});
   }
-  const file=path.resolve(root,p==='/'?'index.html':p==='/tv'?'zorvi-tv.html':p==='/get-app'?'zorvi-preview-get-app.html':'.'+p);
+  const file=path.resolve(root,p==='/'?'index.html':p==='/tv'?'zorvi-tv.html':p==='/tv/live'?'assets/zorvi-tv-live.html':p==='/get-app'?'zorvi-preview-get-app.html':'.'+p);
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:'Fixture not found'});
   if(p==='/')return route.fulfill({status:200,contentType:'text/html',body:require(path.join(root,'zorvi-site-experience.js')).decorate(fs.readFileSync(file,'utf8'),'browse')});
   return route.fulfill({path:file});
@@ -49,15 +51,38 @@ async function testTv(browser,style,width,height){
   assert.ok(header&&tools&&nav,'header lanes must exist');
   assert.ok(nav.x+nav.width<=tools.x+2,'navigation must not overlap utilities');
   assert.ok(tools.x+tools.width<=width+1,'utility lane must remain inside viewport');
+  for(const tab of ['movies','series','mylist','search']){
+   const button=page.locator('[data-tv-view="'+tab+'"]');await button.focus();await page.keyboard.press('Enter');
+   assert.equal(await button.getAttribute('aria-current'),'page');
+   if(tab==='search')assert.ok(await page.locator('#tvSearch').isVisible());
+   else assert.ok(await page.locator('#tvShelves').isVisible());
+  }
   for(const tab of ['genres','subscriptions']){
    const button=page.locator('[data-tv-view="'+tab+'"]');assert.equal(await button.count(),1);await button.focus();await page.keyboard.press('Enter');
    await page.locator('.tv-discovery-page').waitFor({state:'visible',timeout:10000});
+   await page.locator('.tv-discovery-choices button').first().focus();await page.keyboard.press('Enter');
+   await page.locator('.tv-discovery-back').waitFor({state:'visible'});
+   await page.locator('.tv-discovery-back').focus();await page.keyboard.press('Enter');
+   await page.locator('.tv-discovery-choices button').first().waitFor({state:'visible'});
   }
   await page.locator('[data-tv-view="home"]').focus();await page.keyboard.press('Enter');
   await page.locator('.tv-row .tv-card').first().waitFor({state:'attached',timeout:10000});
   const card=page.locator('.tv-row .tv-card').first();await card.focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains('tv-card')),true,'D-pad focus remains on a catalogue card');
+  // Live directory navigation, using only a local mock channel; no provider playback.
+  await page.locator('.tv-nav-live').focus();await page.keyboard.press('Enter');await page.waitForURL('**/tv/live');
+  await page.locator('#zflDialog').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'United States',exact:true}).focus();await page.keyboard.press('Enter');
+  await page.locator('#zflList .zfl-channel').first().waitFor({state:'visible'});
+  for(const id of ['zflCategory','zflSearch','zflCountry']){
+   await page.locator('#'+id).focus();await page.keyboard.press('Enter');
+   await page.locator('#zflDialog').waitFor({state:'visible'});
+   await page.locator('#zflModalClose').focus();await page.keyboard.press('Enter');
+   await page.locator('#zflDialog').waitFor({state:'hidden'});
+  }
+  await page.locator('#zflFavorites').focus();await page.keyboard.press('Enter');
+  await page.locator('#zflBack').focus();await page.keyboard.press('Enter');await page.waitForURL('**/tv');
  }finally{await context.close();}
 }
 test('TV header, discovery and remote navigation at representative resolutions',async()=>{
@@ -77,6 +102,10 @@ test('native TV previews support all three appearances and consistent remote bro
     const url='https://zorvi.live/sources/'+platform+'/index.html';
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.locator('#items .tile').first().waitFor();
+    await page.locator('#account-dialog.open').waitFor({state:'visible'});
+    assert.equal(await page.locator('#account-close').textContent(),'Continue as guest');
+    await page.locator('#account-close').focus();await page.keyboard.press('Enter');
+    await page.locator('#account-dialog').waitFor({state:'hidden'});
     for(const look of ['zorvi','netflix','prime']){
      await page.locator('#appearance-open').focus();await page.keyboard.press('Enter');
      await page.locator('#appearance-dialog').waitFor({state:'visible'});
@@ -127,6 +156,8 @@ test('staging download center groups devices and keeps setup and theme in sync',
     assert.equal(await page.locator('[data-device="samsung"]').isVisible(),true);
     assert.equal(await page.locator('[data-device="iphone"]').isVisible(),false);
     await page.locator('[data-device="samsung"]').click();
+    await page.getByRole('button',{name:'Tizen',exact:true}).click();
+    assert.equal(await page.locator('[data-device="samsung"]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#pvGuideAction').getAttribute('href'),'/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt');
     assert.equal(await page.locator('#pvGuideInstaller').getAttribute('href'),'https://apps2samsung.com/');
     await page.locator('[data-device-group="mobile"]').click();
@@ -283,7 +314,9 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      for(const [name,href] of [['Example film','/watch/movie/12345'],['Example series','/watch/tv/4321?season=2&episode=4']]){
       await staffPage.locator('#caseList .zsc-item').filter({hasText:name}).getByRole('button',{name:'Open →'}).click();
       await staffPage.locator('#ticketProvider').waitFor({state:'visible'});
-      assert.equal(await staffPage.locator('.zsc-ticket-test').getAttribute('href'),href);
+      const visiblePlaybackLink=staffPage.locator('.zsc-ticket-test:visible');
+      assert.equal(await visiblePlaybackLink.count(),1,'one visible playback action');
+      assert.equal(await visiblePlaybackLink.getAttribute('href'),href);
       assert.ok(await staffPage.locator('#ticketSaveDefault').isVisible());
       assert.equal(await staffPage.locator('#ticketPassOwner').count(),1);
      assert.equal(await staffPage.locator('#ticketPassOwner').textContent(),owner?'Move to owner inbox':'Pass to owner');

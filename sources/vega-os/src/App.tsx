@@ -6,8 +6,10 @@ import {KeplerVideoSurfaceView, VideoPlayer} from '@amazon-devices/react-native-
 // ZORVI Vega-native app. No WebView. Tested for syntax; SDK build and Fire TV hardware verification required.
 // VideoPlayer URL mode handles directly playable clear MP4. HLS/DASH and DRM need additional SDK integration.
 type Source = {name: string; url: string};
-type Entry = {id: number; title?: string; name?: string; overview?: string; poster_path?: string; media_type?: string; nativeStreamUrl?: string; nativeStreams?: Source[]; episodes?: (Entry & {season_number?:number;episode_number?:number})[]};
+type Entry = {id: number; title?: string; name?: string; overview?: string; poster_path?: string; backdrop_path?: string; media_type?: string; nativeStreamUrl?: string; nativeStreams?: Source[]; episodes?: (Entry & {season_number?:number;episode_number?:number})[]};
 type Section = 'trending'|'movies'|'series';
+type Look='zorvi'|'netflix'|'prime';
+const looks:Record<Look,{label:string;bg:string;panel:string;accent:string;columns:number}>={zorvi:{label:'Original Zorvi',bg:'#100a20',panel:'#1b122e',accent:'#ddaaff',columns:4},netflix:{label:'Netflix style',bg:'#141414',panel:'#242424',accent:'#e50914',columns:5},prime:{label:'Prime style',bg:'#0b1422',panel:'#152437',accent:'#8fd5ff',columns:3}};
 const API = 'https://zorvi.live/api/tv/catalog?region=US&language=en';
 const DEMO = 'https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4';
 const TEST: Entry = {id:-1, title:'▶ Test Zorvi remote & player', overview:'An original seven-second player test clip. Not a real movie.', nativeStreamUrl:DEMO};
@@ -19,7 +21,7 @@ const sourcesOf = (e:Entry) => {
   for(const s of (e.nativeStreams || [])) if(s && validMP4(s.url) && !results.some(x=>x.url===s.url)) results.push({name:s.name || 'Server',url:s.url});
   return results;
 };
-const poster = (e:Entry) => /^\/[a-zA-Z0-9_./-]+$/.test(e.poster_path || '') ? 'https://image.tmdb.org/t/p/w342' + e.poster_path : undefined;
+const poster = (e:Entry,look:Look) => {const path=look==='prime'?(e.backdrop_path||e.poster_path):e.poster_path;return /^\/[a-zA-Z0-9_./-]+$/.test(path||'')&&!path?.includes('..')?'https://image.tmdb.org/t/p/'+(look==='prime'?'w500':'w342')+path:undefined};
 function TVButton({label,onPress,preferred=false,muted=false,onFocus}: {label:string;onPress:()=>void;preferred?:boolean;muted?:boolean;onFocus?:()=>void}) {
   const [focused,setFocused]=useState(false);
   return <Pressable focusable hasTVPreferredFocus={preferred} onPress={onPress} onFocus={()=>{setFocused(true);onFocus?.()}} onBlur={()=>setFocused(false)}
@@ -40,7 +42,7 @@ function PlayerScreen({entry,close}:{entry:Entry;close:()=>void}) {
   const ref=useRef<VideoPlayer|null>(null);
   const surface=useRef<string|null>(null);
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
-  const wake=useCallback(()=>{if(timer.current)clearTimeout(timer.current);setVisible(true);timer.current=setTimeout(()=>{setVisible(false);setServerMenu(false)},5000)},[]);
+  const wake=useCallback(()=>{if(timer.current)clearTimeout(timer.current);setVisible(true);if(!serverMenu&&!episodeMenu)timer.current=setTimeout(()=>setVisible(false),5000)},[serverMenu,episodeMenu]);
   useEffect(()=>{wake();return()=>{if(timer.current)clearTimeout(timer.current)}},[wake]);
   useEffect(()=>{
     let cancelled=false;setReady(false);setPlaying(false);setError('');surface.current=null;
@@ -88,23 +90,27 @@ function PlayerScreen({entry,close}:{entry:Entry;close:()=>void}) {
 }
 
 // Native Vega TV account pairing (no browser/WebView). Tokens are scoped to this app session.
-function TVAccountScreen({done,close}:{done:(email:string)=>void;close:()=>void}) {
+function TVAccountScreen({done,close,email,token,onSignOut}:{done:(email:string,token:string)=>void;close:()=>void;email:string;token:string;onSignOut:()=>void}) {
   const [code,setCode]=useState('');
   const [secret,setSecret]=useState('');
   const [status,setStatus]=useState('Connect this TV with your phone.');
-  const [email,setEmail]=useState('');
+  const [busy,setBusy]=useState(false);
+  const alive=useRef(true);
+  const generation=useRef(0);
+  const deadline=useRef(0);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++}},[]);
   const base='https://zorvi.live/api/tv/device';
   const request=async (path:string,payload?:Record<string,string>,bearer?:string) => {
     const r=await fetch(base+path,{method:payload?'POST':'GET',headers:{Accept:'application/json',...(payload?{'Content-Type':'application/json'}:{}),...(bearer?{Authorization:'Bearer '+bearer}:{})},body:payload?JSON.stringify(payload):undefined});
     if(!r.ok && r.status!==202)throw new Error('TV authorization service unavailable');return r.json();
   };
-  const start=async()=>{setCode('');setStatus('Requesting code…');try{const data=await request('/start',{deviceName:'Amazon Vega OS'});setCode(data.code);setSecret(data.deviceSecret);setStatus('Enter the code at zorvi.live/tv/activate on your phone.')}catch(_){setStatus('Could not start account linking.')}};
-  useEffect(()=>{if(!secret)return;let active=true;let handle:ReturnType<typeof setTimeout>|undefined;let count=0;
-    const poll=async()=>{if(!active)return;if(count++>=150){setStatus('Code expired; request a new one.');return}
+  const start=async()=>{if(busy)return;const current=++generation.current;setBusy(true);setSecret('');setCode('');setStatus('Requesting code…');try{const data=await request('/start',{deviceName:'Amazon Vega OS'});if(!alive.current||current!==generation.current)return;deadline.current=Date.now()+Math.max(1,Math.min(600,Number(data.expiresIn)||300))*1000;setCode(data.code);setSecret(data.deviceSecret);setStatus('Enter the code at zorvi.live/tv/activate on your phone.')}catch(_){if(alive.current&&current===generation.current)setStatus('Could not start account linking.')}finally{if(alive.current&&current===generation.current)setBusy(false)}};
+  useEffect(()=>{if(!secret)return;let active=true;let handle:ReturnType<typeof setTimeout>|undefined;const current=generation.current;
+    const poll=async()=>{if(!active||current!==generation.current)return;if(Date.now()>=deadline.current){setSecret('');setCode('');setStatus('Code expired; request a new one.');return}
       try{const data=await request('/poll',{deviceSecret:secret});if(!active)return;if(data.status==='approved'){
-        const me=await request('/me',undefined,data.accessToken);if(!active)return;setEmail(me.user?.email||'Linked account');setSecret('');setCode('');setStatus('Account connected for this session.');done(me.user?.email||'Account');return
-      }}catch(_){if(active){setSecret('');setStatus('Pairing stopped. Please retry.')}return}
-      handle=setTimeout(poll,4000)};handle=setTimeout(poll,4000);
+        const me=await request('/me',undefined,data.accessToken);if(!active)return;setSecret('');setCode('');setStatus('Account connected for this session.');done(me.user?.email||'Account',data.accessToken);return
+      }}catch(_){if(active)setStatus('Connection interrupted. Retrying while the code is valid.')}
+      if(active)handle=setTimeout(poll,4000)};handle=setTimeout(poll,4000);
     return()=>{active=false;if(handle)clearTimeout(handle)};
   },[secret]);
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true});return()=>sub.remove()},[close]);
@@ -114,7 +120,7 @@ function TVAccountScreen({done,close}:{done:(email:string)=>void;close:()=>void}
     <Text style={styles.accountCode}>{code}</Text>
     <Text style={styles.description}>{status}</Text>
     <Text style={styles.description}>On your phone: zorvi.live/tv/activate</Text>
-    <View style={styles.tabs}><TVButton label="Get pairing code" onPress={start} preferred/><TVButton label="Back" onPress={close}/></View>
+    <View style={styles.tabs}>{email?<TVButton label="Sign out" onPress={()=>{onSignOut();if(token)void request('/logout',{},token).catch(()=>{});setStatus('Signed out.')}} preferred/>:<TVButton label={busy?'Connecting…':'Sign in / create account'} onPress={start} preferred/>}<TVButton label={email?'Back':'Continue as guest'} onPress={close}/></View>
   </View>;
 }
 
@@ -125,28 +131,33 @@ export const App=()=>{
   const [selected,setSelected]=useState<Entry>(TEST);
   const [player,setPlayer]=useState<Entry|null>(null);
   const [status,setStatus]=useState('Loading movies and series…');
-  const [accountOpen,setAccountOpen]=useState(false);
+  const [accountOpen,setAccountOpen]=useState(true);
   const [accountEmail,setAccountEmail]=useState('');
-  const cols=width>1350?5:width>1000?4:3;
+  const [accountToken,setAccountToken]=useState('');
+  const [look,setLook]=useState<Look>('zorvi');
+  const [appearanceOpen,setAppearanceOpen]=useState(false);
+  const theme=looks[look];
+  const cols=width>1350?theme.columns:Math.min(3,theme.columns);
   const close=useCallback(()=>setPlayer(null),[]);
   useEffect(()=>{let active=true;fetch(API).then(r=>{if(!r.ok)throw Error('Catalog not available');return r.json()}).then(data=>{if(!active)return;const entries=(key:Section)=>[TEST,...(Array.isArray(data[key])?data[key].slice(0,80):[])];setCatalog({trending:entries('trending'),movies:entries('movies'),series:entries('series')});setStatus('Use your remote to browse Zorvi.');}).catch(()=>{if(active)setStatus('Catalog unavailable. Player test is available.')});return()=>{active=false}},[]);
-  useEffect(()=>{if(!player)return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPlayer(null);return true});return()=>sub.remove()},[player]);
+  useEffect(()=>{if(!appearanceOpen)return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setAppearanceOpen(false);return true});return()=>sub.remove()},[appearanceOpen]);
   const sections:Section[]=['trending','movies','series'];
   if(player)return <PlayerScreen entry={player} close={close}/>;
-  if(accountOpen)return <TVAccountScreen done={setAccountEmail} close={()=>setAccountOpen(false)}/>;
-  return <View style={styles.root}>
-    <View style={styles.header}><Text style={styles.brand}>ZORVI</Text><Text style={styles.headerRight}>TV EXPERIENCE  •  MOVIES & SERIES</Text><TVButton label={accountEmail||"Connect account"} onPress={()=>setAccountOpen(true)} muted/></View>
+  if(accountOpen)return <TVAccountScreen done={(email,token)=>{setAccountEmail(email);setAccountToken(token);setAccountOpen(false)}} close={()=>setAccountOpen(false)} email={accountEmail} token={accountToken} onSignOut={()=>{setAccountEmail('');setAccountToken('')}}/>;
+  if(appearanceOpen)return <View style={[styles.accountRoot,{backgroundColor:theme.bg}]}><Text style={[styles.brand,{color:theme.accent}]}>Choose your appearance</Text>{(Object.keys(looks) as Look[]).map(key=><TVButton key={key} label={(look===key?'✓ ':'')+looks[key].label} preferred={look===key} onPress={()=>{setLook(key);setAppearanceOpen(false)}}/>)}<TVButton label="Back" onPress={()=>setAppearanceOpen(false)}/></View>;
+  return <View style={[styles.root,{backgroundColor:theme.bg}]}>
+    <View style={styles.header}><Text style={[styles.brand,{color:theme.accent}]}>ZORVI</Text><View style={styles.tabs}><TVButton label="Appearance" onPress={()=>setAppearanceOpen(true)} muted/><TVButton label={accountEmail?'Account':'Sign in'} onPress={()=>setAccountOpen(true)} muted/></View></View>
     <View style={styles.body}>
       <View style={styles.rail}>
         <Text style={styles.heading}>Discover</Text>
         <View style={styles.tabs}>{sections.map((key,i)=><TVButton key={key} label={key==='trending'?'Trending':key==='movies'?'Movies':'Series'} preferred={i===0} muted={key!==tab} onPress={()=>{setTab(key);setSelected(catalog[key][0]||TEST)}} />)}</View>
-        <FlatList key={cols} data={catalog[tab]} numColumns={cols} keyExtractor={(e,i)=>String(e.id)+'-'+i}
+        <FlatList key={look+'-'+cols} data={catalog[tab]} numColumns={cols} keyExtractor={(e,i)=>String(e.id)+'-'+i}
           renderItem={({item})=><Pressable focusable onFocus={()=>setSelected(item)} onPress={()=>setSelected(item)} style={({focused})=>[styles.tile,focused&&styles.tileFocused]}>
-            {poster(item)?<Image source={{uri:poster(item)}} style={styles.poster}/> : <View style={[styles.poster,styles.posterFallback]}><Text style={styles.posterLetter}>Z</Text></View>}
+            {poster(item,look)?<Image source={{uri:poster(item,look)}} style={[styles.poster,{aspectRatio:look==='prime'?1.78:0.78}]}/> : <View style={[styles.poster,styles.posterFallback]}><Text style={styles.posterLetter}>Z</Text></View>}
             <Text numberOfLines={2} style={styles.tileTitle}>{titleOf(item)}</Text>
           </Pressable>} />
       </View>
-      <View style={styles.detail}>
+      <View style={[styles.detail,{backgroundColor:theme.panel}]}>
         <Text style={styles.tag}>{selected.media_type==='tv'?'SERIES':'MOVIE / SERIES'}</Text>
         <Text numberOfLines={3} style={styles.detailTitle}>{titleOf(selected)}</Text>
         <Text numberOfLines={9} style={styles.description}>{selected.overview||'No description available.'}</Text>

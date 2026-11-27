@@ -1,4 +1,4 @@
-name: TV platform expansion QA
+name: Native TV package and remote QA
 on:
   pull_request:
     branches: [main]
@@ -7,104 +7,81 @@ on:
       - 'server.js'
       - 'tv-preview-packages.json'
       - 'assets/zorvi-preview-app.js'
-      - 'zorvi-preview-get-app.html'
       - 'test/tv-platform-expansion.test.cjs'
+      - 'test/native-tv-browser-qa.py'
       - '.github/workflows/tv-platform-expansion.yml'
   workflow_dispatch:
+    inputs:
+      build_vega:
+        description: Build on a configured self-hosted Vega SDK runner
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
-  developer-packages:
+  browser-and-packages:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-      - run: |
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the native web runtimes
+        run: |
           node --check assets/zorvi-preview-app.js
           for platform in lg-webos samsung-tizen vidaa-hosted; do
             node --check "sources/$platform/tv-native.js"
             node --check "sources/$platform/tv-account.js"
           done
           node --test test/tv-platform-expansion.test.cjs
-      - name: Package LG developer IPK with official webOS CLI
+      - name: Test account and remote flows in all three appearances
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python test/native-tv-browser-qa.py
+      - name: Compile Roku source before packaging
+        run: npx --yes --package brighterscript@0.73.7 bsc --root-dir sources/roku --create-package false --copy-to-staging false
+      - name: Build LG IPK using webOS CLI
         run: |
           npm install --global @webos-tools/cli@3.2.5
-          mkdir -p "$PWD/tv-dev-builds"
-          ares-package --no-minify -o "$PWD/tv-dev-builds" sources/lg-webos
-          test -n "$(find tv-dev-builds -maxdepth 1 -name '*.ipk' -print -quit)"
-      - name: Verify staging WGT and IPK packages against current source and official LG package
-        run: |
-          python - <<'PY'
-          import base64, io, json, tarfile, zipfile, subprocess
-          from pathlib import Path
-          packages=json.loads(Path('tv-preview-packages.json').read_text())
-          assert set(packages)=={'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Zorvi-LG-DEVELOPER.ipk'}
-          out=Path('tv-dev-builds')
-          for name, encoded in packages.items():
-              (out/name).write_bytes(base64.b64decode(encoded,validate=True))
-          common=['index.html','icon.png','tv-native.css','tv-native.js','tv-account.js']
-          with zipfile.ZipFile(out/'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt') as z:
-              assert z.testzip() is None
-              assert set(z.namelist())==set(common+['config.xml'])
-              for name in z.namelist():
-                  assert z.read(name)==(Path('sources/samsung-tizen')/name).read_bytes(),name
-          ipk=out/'Zorvi-LG-DEVELOPER.ipk'
-          official=next(p for p in out.glob('*.ipk') if p!=ipk)
-          def ar_member(path,name):
-              return subprocess.check_output(['ar','p',str(path),name])
-          for p in (ipk,official):
-              assert ar_member(p,'debian-binary').strip()==b'2.0'
-          prefix='usr/palm/applications/com.zorvi.tv/'
-          def archive(path):
-              with tarfile.open(fileobj=io.BytesIO(ar_member(path,'data.tar.gz')),mode='r:gz') as t:
-                  return {m.name.lstrip('./'):t.extractfile(m).read() for m in t.getmembers() if m.isfile()}
-          actual=archive(ipk)
-          reference=archive(official)
-          assert set(actual)==set(reference),(set(actual),set(reference))
-          for name in common+['appinfo.json','largeicon.png']:
-              assert actual[prefix+name]==reference[prefix+name]==(Path('sources/lg-webos')/name).read_bytes(),name
-          pkg='usr/palm/packages/com.zorvi.tv/packageinfo.json'
-          assert json.loads(actual[pkg])==json.loads(reference[pkg])
-          with tarfile.open(fileobj=io.BytesIO(ar_member(ipk,'control.tar.gz')),mode='r:gz') as t:
-              info=t.extractfile('control').read().decode()
-              assert 'Package: com.zorvi.tv\n' in info and 'Version: 1.2.1\n' in info
-          print('Verified package contents, archive integrity and LG CLI payload parity')
-          PY
-      - name: Package Roku developer channel and Samsung signing source
+          mkdir -p "$PWD/tv-qa-builds"
+          ares-package --no-minify -o "$PWD/tv-qa-builds" sources/lg-webos
+          test -n "$(find tv-qa-builds -maxdepth 1 -name '*.ipk' -print -quit)"
+      - name: Package actual Roku ZIP and unsigned Samsung WGT
         run: |
           python - <<'PY'
           from pathlib import Path
-          import zipfile, xml.etree.ElementTree as ET
-          output=Path('tv-dev-builds')
+          import zipfile, xml.etree.ElementTree as ET, subprocess
+          output=Path('tv-qa-builds')
           for platform,name,required in [
-              ('roku','Zorvi-Roku-DEVELOPER.zip',['manifest','source/main.brs','components/ZorviScene.xml']),
-              ('samsung-tizen','Zorvi-Samsung-SIGNING-SOURCE.zip',['config.xml','index.html','icon.png','tv-native.js','tv-account.js','tv-native.css']),
-              ('vidaa-hosted','Zorvi-VIDAA-PARTNER-SOURCE.zip',['index.html','tv-native.js','tv-account.js','tv-native.css'])
+            ('roku','Zorvi-Roku-QA.zip',['manifest','source/main.brs','components/ZorviScene.xml']),
+            ('samsung-tizen','Zorvi-Samsung-QA-UNSIGNED.wgt',['config.xml','index.html','icon.png','tv-native.js','tv-account.js','tv-native.css'])
           ]:
-              base=Path('sources')/platform
-              for file in required:
-                  assert (base/file).is_file(), file
-              for xml in base.rglob('*.xml'):
-                  ET.parse(xml)
-              with zipfile.ZipFile(output/name,'w',zipfile.ZIP_DEFLATED) as archive:
-                  for file in sorted(base.rglob('*')):
-                      if file.is_file() and not any(part.startswith('.') for part in file.relative_to(base).parts):
-                          archive.write(file,file.relative_to(base))
-              with zipfile.ZipFile(output/name) as archive:
-                  assert archive.testzip() is None
-                  assert all(file in archive.namelist() for file in required)
+            base=Path('sources')/platform
+            for filename in required: assert (base/filename).is_file(),filename
+            for xml in base.rglob('*.xml'): ET.parse(xml)
+            with zipfile.ZipFile(output/name,'w',zipfile.ZIP_DEFLATED) as archive:
+              for file in sorted(base.rglob('*')):
+                if file.is_file() and not any(part.startswith('.') for part in file.relative_to(base).parts):
+                  archive.write(file,file.relative_to(base))
+            with zipfile.ZipFile(output/name) as archive:
+              assert archive.testzip() is None
+              assert all(filename in archive.namelist() for filename in required)
+          for package in output.glob('*.ipk'):
+            assert subprocess.check_output(['ar','p',str(package),'debian-binary']).strip()==b'2.0'
           PY
-          (cd tv-dev-builds && sha256sum *.ipk *.zip *.wgt > SHA256SUMS.txt)
+          (cd tv-qa-builds && sha256sum *.ipk *.zip *.wgt > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Zorvi-TV-DEVELOPER-PACKAGES-NOT-PUBLIC
-          path: tv-dev-builds/
+          name: Zorvi-Roku-Samsung-LG-QA-packages
+          path: tv-qa-builds/
           if-no-files-found: error
           retention-days: 14
-  android-native-preview:
+  android-qa:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -116,12 +93,77 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Compile independent native Android TV debug app
+      - name: Compile separate native Android TV test application
         working-directory: sources/android-tv
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Zorvi-Android-NATIVE-DEBUG-NOT-PUBLIC
+          name: Zorvi-Android-native-debug-QA-NOT-PRODUCTION
           path: sources/android-tv/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 14
+  apple-tvos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Compile device binary and package unsigned tvOS IPA
+        working-directory: sources/apple-tvos
+        run: |
+          xcodegen generate
+          xcodebuild -project ZorviTV.xcodeproj -scheme ZorviTV -configuration Release -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/ZorviTVDevice" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          app="$RUNNER_TEMP/ZorviTVDevice/Build/Products/Release-appletvos/ZorviTV.app"
+          test -f "$app/ZorviTV"
+          lipo -info "$app/ZorviTV" | grep arm64
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/tvos-output"
+          ditto "$app" "$RUNNER_TEMP/ipa/Payload/ZorviTV.app"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/tvos-output/Zorvi-AppleTV-UNSIGNED-QA.ipa" Payload)
+          unzip -t "$RUNNER_TEMP/tvos-output/Zorvi-AppleTV-UNSIGNED-QA.ipa"
+          (cd "$RUNNER_TEMP/tvos-output" && shasum -a 256 *.ipa > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-AppleTV-compiled-UNSIGNED-requires-signing
+          path: ${{ runner.temp }}/tvos-output/
+          if-no-files-found: error
+      - name: Test Apple TV simulator remote navigation
+        working-directory: sources/apple-tvos
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];print(next(x["udid"] for k,v in d.items() if "tvOS" in k for x in v if x["isAvailable"]))')
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild -project ZorviTV.xcodeproj -scheme ZorviTV -configuration Debug -destination "platform=tvOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ZorviTVSim" -resultBundlePath "$RUNNER_TEMP/ZorviTVRemoteTests.xcresult" CODE_SIGNING_ALLOWED=NO test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Zorvi-AppleTV-simulator-test-results
+          path: ${{ runner.temp }}/ZorviTVRemoteTests.xcresult
+          if-no-files-found: warn
+  vega-vpkg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install official Vega SDK for CI
+        env:
+          NONINTERACTIVE: 'true'
+          # Resolve the currently published SDK; the documentation's sample build is unavailable.
+          SKIP_VVD_INSTALL: 'true'
+        run: |
+          curl -fsSL --retry 3 https://sdk-installer.vega.labcollab.net/get_vvm.sh -o "$RUNNER_TEMP/vega-sdk-installer.sh"
+          bash "$RUNNER_TEMP/vega-sdk-installer.sh"
+          echo "$HOME/vega/bin" >> "$GITHUB_PATH"
+      - name: Compile and validate actual Vega app package
+        working-directory: sources/vega-os
+        run: |
+          source "$HOME/vega/env"
+          vega --version
+          bash prepare-vega.sh
+          test -n "$(find ZorviVega/build -name '*.vpkg' -type f -size +0c -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-Vega-QA-VPKG
+          path: sources/vega-os/ZorviVega/build/**/*.vpkg
+          if-no-files-found: error

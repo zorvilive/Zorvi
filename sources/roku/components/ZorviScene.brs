@@ -8,15 +8,61 @@ sub init()
     m.playableEpisodes = []
     m.account = m.top.findNode("account")
     m.accountCode = m.top.findNode("accountCode")
+    m.loginPanel = m.top.findNode("loginPanel")
+    m.loginButtons = m.top.findNode("loginButtons")
+    m.loginMessage = m.top.findNode("loginMessage")
+    m.appearancePanel = m.top.findNode("appearancePanel")
+    m.appearanceButtons = m.top.findNode("appearanceButtons")
+    m.loginButtons.observeField("buttonSelected", "loginAction")
+    m.appearanceButtons.observeField("buttonSelected", "appearanceAction")
+    m.profilesPanel = m.top.findNode("profilesPanel")
+    m.profileList = m.top.findNode("profileList")
+    m.profileList.observeField("itemSelected","chooseProfile")
+    m.profileList.observeField("itemFocused","profileFocus")
+    m.profileRows = []
+    m.selectedProfile = invalid
+    m.wantProfiles = false
+    m.themes = []
+    m.configRevision = 0
+    m.updatePending = invalid
+    m.updateTask = invalid
+    m.updateTimer = m.top.findNode("updateTimer")
+    m.updateTimer.observeField("fire","checkUpdate")
+    m.look = 0
+    m.email = ""
+    m.starting = true
     m.pairTask = CreateObject("roSGNode", "TVPairTask")
     m.pairTask.observeField("code", "pairStatus")
     m.pairTask.observeField("status", "pairStatus")
     m.pairTask.observeField("email", "pairStatus")
+    m.pairTask.observeField("restored", "pairRestored")
+    m.pairTask.observeField("savedLook", "restoreLook")
+    m.pairTask.observeField("profileData","profileResult")
     m.account.observeField("buttonSelected", "connectAccount")
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
     m.availability = m.top.findNode("availability")
     m.video = m.top.findNode("video")
+    m.video.observeField("state","videoStateChanged")
+    m.video.observeField("position","videoPositionChanged")
+    m.serverPanel = m.top.findNode("serverPanel")
+    m.serverList = m.top.findNode("serverList")
+    m.serverList.observeField("itemSelected","chooseServer")
+    m.playerButtons = []
+    for each id in ["playerPlay","playerRewind","playerForward","playerSources","playerRetry","playerClose"]
+        m.playerButtons.Push(m.top.findNode(id))
+    end for
+    m.playerButtons[0].observeField("buttonSelected","togglePlayback")
+    m.playerButtons[1].observeField("buttonSelected","rewindVideo")
+    m.playerButtons[2].observeField("buttonSelected","forwardVideo")
+    m.playerButtons[3].observeField("buttonSelected","openServers")
+    m.playerButtons[4].observeField("buttonSelected","retryVideo")
+    m.playerButtons[5].observeField("buttonSelected","closePlayer")
+    m.playerIndex = 0
+    m.resumeAt = 0
+    m.switchingSource = false
+    m.triedSources = {}
+    m.playbackFailed = false
     m.chrome = m.top.findNode("playerChrome")
     m.hideTimer = m.top.findNode("playerControlsTimer")
     m.hideTimer.observeField("fire", "hideChrome")
@@ -36,27 +82,292 @@ sub init()
     m.actions.observeField("buttonSelected", "chooseAction")
     m.task.control = "RUN"
     buildSection()
-    m.tabs.setFocus(true)
+    openLogin()
+    m.pairTask.operation = "restore"
+    m.pairTask.control = "RUN"
+    m.updateTimer.control = "start"
+    checkUpdate()
 end sub
 
-sub connectAccount()
-    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
-        m.top.findNode("status").text = "Signed in: " + m.pairTask.email
-        return
-    end if
+sub runPairTask(operation as String)
+    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
+    m.pairTask.operation = operation
     m.pairTask.control = "RUN"
+end sub
+sub connectAccount()
+    if m.account.buttonSelected = 1 then
+        if m.email = "" then
+            openLogin()
+        else
+            openProfiles()
+        end if
+    else if m.account.buttonSelected = 2 then
+        m.appearancePanel.visible = true
+        m.appearanceButtons.focusButton = m.look
+        m.appearanceButtons.setFocus(true)
+    else if m.account.buttonSelected = 3 then
+        checkUpdate()
+        m.top.findNode("status").text = "Checking for Zorvi updates..."
+    else
+        openLogin()
+    end if
+end sub
+sub openLogin()
+    m.loginPanel.visible = true
+    m.accountCode.text = ""
+    if m.email = "" then
+        m.loginMessage.text = "Sign in using your phone, or continue as guest."
+        m.loginButtons.buttons = ["Sign in / create account","Continue as guest","Back"]
+    else
+        m.loginMessage.text = "Connected as " + m.email
+        m.loginButtons.buttons = ["Sign out","Back"]
+    end if
+    m.loginButtons.focusButton = 0
+    m.loginButtons.setFocus(true)
+end sub
+sub closeLogin()
+    m.starting = false
+    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
+    m.loginPanel.visible = false
+    m.accountCode.text = ""
+    m.account.setFocus(true)
+end sub
+sub loginAction()
+    m.starting = false
+    i = m.loginButtons.buttonSelected
+    if m.email <> "" then
+        if i = 0 then
+            m.email = ""
+            m.selectedProfile = invalid
+            m.profileRows = []
+            m.account.buttons = ["Sign in","Who is watching?","Appearance","Check for updates"]
+            m.pairTask.email = ""
+            runPairTask("logout")
+            openLogin()
+        else
+            closeLogin()
+        end if
+    else if i = 0 then
+        m.wantProfiles = true
+        m.loginMessage.text = "Creating TV code..."
+        runPairTask("pair")
+    else
+        m.wantProfiles = false
+        closeLogin()
+        m.appearancePanel.visible = true
+        m.appearanceButtons.focusButton = m.look
+        m.appearanceButtons.setFocus(true)
+    end if
+end sub
+sub pairRestored()
+    if not m.starting then return
+    m.starting = false
+    if m.pairTask.email <> "" then
+        m.email = m.pairTask.email
+        m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
+        m.loginPanel.visible = false
+        showProfiles()
+    end if
 end sub
 sub pairStatus()
     code = m.pairTask.code
     if code = invalid then code = ""
-    text = m.pairTask.status
-    if text = invalid then text = ""
-    m.accountCode.text = "TV code: " + code
-    m.top.findNode("status").text = text
-    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
-        m.account.buttons = ["Account linked"]
-        m.accountCode.text = "Signed in: " + m.pairTask.email
+    message = m.pairTask.status
+    if message = invalid then message = ""
+    if m.loginPanel.visible then
+        m.accountCode.text = code
+        m.loginMessage.text = message
     end if
+    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
+        m.email = m.pairTask.email
+        m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
+        if m.loginPanel.visible and not m.starting then
+            m.loginPanel.visible = false
+            m.profilesPanel.visible = true
+            m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
+        end if
+    end if
+end sub
+sub openProfiles()
+    if m.email = "" then return
+    m.wantProfiles = true
+    m.profilesPanel.visible = true
+    m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
+    root = CreateObject("roSGNode","ContentNode")
+    item = root.createChild("ContentNode")
+    item.title = "Back"
+    m.profileList.content = root
+    m.profileRows = []
+    m.profileList.setFocus(true)
+    runPairTask("profiles")
+end sub
+sub profileResult()
+    data = m.pairTask.profileData
+    if data = invalid then return
+    m.profileRows = []
+    if data.profiles <> invalid then
+        for each row in data.profiles
+            if row.id <> invalid and row.name <> invalid then m.profileRows.Push(row)
+            if m.profileRows.Count() >= 5 then exit for
+        end for
+    end if
+    if m.wantProfiles and m.email <> "" then showProfiles()
+end sub
+sub showProfiles()
+    m.wantProfiles = false
+    m.loginPanel.visible = false
+    m.profilesPanel.visible = true
+    root = CreateObject("roSGNode","ContentNode")
+    for each row in m.profileRows
+        item = root.createChild("ContentNode")
+        item.title = row.name
+    end for
+    item = root.createChild("ContentNode")
+    item.title = "Back / retry"
+    m.profileList.content = root
+    m.profileList.jumpToItem = 0
+    if m.profileRows.Count() = 0 then
+        m.top.findNode("profilesMessage").text = "Profiles unavailable. Back to Account and retry."
+    else
+        m.top.findNode("profilesMessage").text = "Choose your viewing profile"
+    end if
+    m.profileList.setFocus(true)
+    profileFocus()
+end sub
+sub profileFocus()
+    i = m.profileList.itemFocused
+    photo = m.top.findNode("profilePhoto")
+    photo.visible = false
+    if i >= 0 and i < m.profileRows.Count() then
+        url = m.profileRows[i].avatarUrl
+        if url <> invalid and Left(url,8) = "https://" then
+            photo.uri = url
+            photo.visible = true
+        end if
+    end if
+end sub
+sub chooseProfile()
+    i = m.profileList.itemSelected
+    if i >= 0 and i < m.profileRows.Count() then
+        m.selectedProfile = m.profileRows[i]
+        m.top.findNode("status").text = "Watching as " + m.selectedProfile.name
+        m.profilesPanel.visible = false
+        m.appearancePanel.visible = true
+        m.appearanceButtons.focusButton = m.look
+        m.appearanceButtons.setFocus(true)
+    else
+        closeProfiles()
+    end if
+end sub
+sub closeProfiles()
+    m.wantProfiles = false
+    m.profilesPanel.visible = false
+    m.account.setFocus(true)
+    applyConfig()
+end sub
+sub checkUpdate()
+    if m.updateTask <> invalid then
+        if m.updateTask.state = "run" then return
+    end if
+    m.updateTask = CreateObject("roSGNode","RokuConfigTask")
+    m.updateTask.observeField("config","configReady")
+    m.updateTask.control = "RUN"
+end sub
+sub configReady()
+    data = m.updateTask.config
+    if data = invalid then return
+    if data.schema <> 1 or data.revision = invalid then return
+    if type(data.themes) <> "roArray" then return
+    if data.themes.Count() <> 3 then return
+    if data.revision < m.configRevision then return
+    m.updatePending = data
+    if not m.active and not m.loginPanel.visible and not m.appearancePanel.visible and not m.profilesPanel.visible then applyConfig()
+end sub
+function safeColor(value as Dynamic) as Boolean
+    if type(value) <> "roString" and type(value) <> "String" then return false
+    if Len(value) <> 10 or Left(value,2) <> "0x" then return false
+    for i = 3 to 10
+        if Instr(1,"0123456789ABCDEF",UCase(Mid(value,i,1))) = 0 then return false
+    end for
+    return true
+end function
+sub applyConfig()
+    if m.updatePending = invalid then return
+    data = m.updatePending
+    m.updatePending = invalid
+    for each theme in data.themes
+        if not safeColor(theme.background) or not safeColor(theme.panel) or not safeColor(theme.detail) or not safeColor(theme.accent) then return
+    end for
+    m.themes = data.themes
+    m.configRevision = data.revision
+    applyPalette()
+    if data.latestBuild <> invalid and data.latestBuild > 4 then
+        m.top.findNode("status").text = "New Roku package available. Check zorvi.onrender.com/get-app on your phone."
+    else
+        m.top.findNode("status").text = "Zorvi interface is up to date."
+    end if
+end sub
+sub restoreLook()
+    value = m.pairTask.savedLook
+    if value >= 0 and value <= 2 then
+        m.look = value
+        applyLook()
+    end if
+end sub
+sub appearanceAction()
+    i = m.appearanceButtons.buttonSelected
+    if i >= 0 and i <= 2 then
+        m.look = i
+        applyLook()
+        m.pairTask.savedLook = i
+        runPairTask("saveLook")
+    end if
+    m.appearancePanel.visible = false
+    m.account.setFocus(true)
+    applyConfig()
+end sub
+sub applyPalette()
+    bg = "0x100A20FF"
+    panel = "0x1A1129FF"
+    detail = "0x281938FF"
+    accent = "0xDCA9FFFF"
+    label = "ORIGINAL ZORVI"
+    m.grid.numColumns = 4
+    m.grid.basePosterSize = [160,212]
+    if m.look = 1 then
+        bg = "0x121212FF"
+        panel = "0x1B1B1BFF"
+        detail = "0x252525FF"
+        accent = "0xE50914FF"
+        label = "NETFLIX STYLE"
+        m.grid.numColumns = 5
+        m.grid.basePosterSize = [130,188]
+    else if m.look = 2 then
+        bg = "0x0B1422FF"
+        panel = "0x152437FF"
+        detail = "0x20364CFF"
+        accent = "0x8FD5FFFF"
+        label = "PRIME STYLE"
+        m.grid.numColumns = 3
+        m.grid.basePosterSize = [225,130]
+    end if
+    if m.themes.Count() = 3 then
+        theme = m.themes[m.look]
+        bg = theme.background
+        panel = theme.panel
+        detail = theme.detail
+        accent = theme.accent
+    end if
+    m.top.findNode("background").color = bg
+    m.top.findNode("framePanel").color = panel
+    m.top.findNode("detailPanel").color = detail
+    m.top.findNode("brandLabel").color = accent
+    m.top.findNode("lookLabel").text = label
+    m.top.findNode("lookLabel").color = accent
+end sub
+sub applyLook()
+    applyPalette()
+    buildSection()
 end sub
 function labelOf(item as Object) as String
     title = item.title
@@ -100,8 +411,13 @@ sub buildSection()
         node.shortDescriptionLine1 = labelOf(item)
         node.shortDescriptionLine2 = "Zorvi"
         imagePath = item.poster_path
+        if m.look = 2 and item.backdrop_path <> invalid then imagePath = item.backdrop_path
         if imagePath <> invalid and Left(imagePath,1) = "/" and Instr(1,imagePath,"..")=0 then
-            node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
+            if m.look = 2 then
+                node.hdPosterUrl = "https://image.tmdb.org/t/p/w500" + imagePath
+            else
+                node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
+            end if
             node.sdPosterUrl = node.hdPosterUrl
         else
             node.hdPosterUrl = "pkg:/images/logo_fhd.jpg"
@@ -217,11 +533,17 @@ sub startItem(item as Object)
     end if
     m.currentTitle = labelOf(item)
     m.sourceIndex = 0
+    m.resumeAt = 0
+    m.triedSources = {}
+    m.playerIndex = 0
     startSource()
 end sub
 
 sub startSource()
+    if m.sourceIndex < 0 or m.sourceIndex >= m.streams.Count() then return
     src = m.streams[m.sourceIndex]
+    m.switchingSource = true
+    m.video.control = "stop"
     c = CreateObject("roSGNode", "ContentNode")
     c.url = src.url
     c.title = m.currentTitle
@@ -230,75 +552,213 @@ sub startSource()
     else
         c.streamFormat = "mp4"
     end if
+    if m.resumeAt > 0 then c.playStart = m.resumeAt
     m.video.content = c
     m.video.visible = true
-    m.video.control = "play"
     m.active = true
-    m.isPlaying = true
+    m.playbackFailed = false
+    m.isPlaying = false
+    m.triedSources[m.sourceIndex.ToStr()] = true
     m.top.findNode("playerTitle").text = m.currentTitle + " · " + src.name
+    m.top.findNode("playerStatus").text = "Loading video..."
+    m.serverPanel.visible = false
+    m.switchingSource = false
+    m.video.control = "play"
     showChrome()
-    m.video.setFocus(true)
+    m.playerButtons[m.playerIndex].setFocus(true)
 end sub
-
+sub videoStateChanged()
+    if not m.active or m.switchingSource then return
+    state = m.video.state
+    if state = "playing" then
+        m.isPlaying = true
+        m.playbackFailed = false
+        m.playerButtons[0].text = "Pause"
+        videoPositionChanged()
+    else if state = "paused" then
+        m.isPlaying = false
+        m.playerButtons[0].text = "Play"
+        showChrome()
+    else if state = "buffering" then
+        m.top.findNode("playerStatus").text = "Buffering..."
+    else if state = "finished" then
+        closePlayer()
+    else if state = "error" then
+        m.isPlaying = false
+        m.playbackFailed = true
+        m.playerButtons[0].text = "Play"
+        if m.video.position <> invalid and m.video.position > 0 then m.resumeAt = m.video.position
+        ' Try each supplied authorized source once. Never infer stream URLs.
+        for i = 0 to m.streams.Count()-1
+            if not m.triedSources.DoesExist(i.ToStr()) then
+                m.sourceIndex = i
+                startSource()
+                return
+            end if
+        end for
+        m.top.findNode("playerStatus").text = "Playback unavailable. Choose a server or Retry."
+        m.playerIndex = 4
+        showChrome()
+        m.playerButtons[4].setFocus(true)
+    end if
+end sub
+sub videoPositionChanged()
+    if not m.active or m.playbackFailed then return
+    pos = m.video.position
+    duration = m.video.duration
+    if pos = invalid then return
+    if duration = invalid or duration <= 0 then return
+    m.top.findNode("playerStatus").text = formatTime(pos) + " / " + formatTime(duration)
+end sub
+function formatTime(seconds as Dynamic) as String
+    total = Int(seconds)
+    if total < 0 then total = 0
+    mins = Int(total/60)
+    secs = total mod 60
+    suffix = secs.ToStr()
+    if secs < 10 then suffix = "0" + suffix
+    return mins.ToStr() + ":" + suffix
+end function
+sub togglePlayback()
+    if not m.active then return
+    if m.playbackFailed then
+        retryVideo()
+    else if m.video.state = "paused" then
+        m.video.control = "resume"
+    else if m.video.state = "playing" then
+        m.video.control = "pause"
+    end if
+    showChrome()
+end sub
+sub seekBy(delta as Integer)
+    if not m.active or m.playbackFailed then return
+    if m.video.position = invalid or m.video.duration <= 0 then return
+    position = m.video.position + delta
+    if position < 0 then position = 0
+    if position > m.video.duration-1 then position = m.video.duration-1
+    if position < 0 then position = 0
+    m.video.seek = position
+    showChrome()
+end sub
+sub rewindVideo()
+    seekBy(-10)
+end sub
+sub forwardVideo()
+    seekBy(10)
+end sub
+sub retryVideo()
+    if not m.active then return
+    if m.video.position <> invalid and m.video.position > 0 then m.resumeAt = m.video.position
+    m.triedSources = {}
+    startSource()
+end sub
+sub openServers()
+    if not m.active then return
+    m.hideTimer.control = "stop"
+    root = CreateObject("roSGNode","ContentNode")
+    for each source in m.streams
+        row = root.createChild("ContentNode")
+        row.title = source.name
+    end for
+    row = root.createChild("ContentNode")
+    row.title = "Back to player"
+    m.serverList.content = root
+    m.serverPanel.visible = true
+    m.serverList.jumpToItem = m.sourceIndex
+    m.serverList.setFocus(true)
+end sub
+sub closeServers()
+    m.serverPanel.visible = false
+    m.playerIndex = 3
+    showChrome()
+    m.playerButtons[3].setFocus(true)
+end sub
+sub chooseServer()
+    i = m.serverList.itemSelected
+    if i < 0 or i >= m.streams.Count() then
+        closeServers()
+        return
+    end if
+    if i = m.sourceIndex and not m.playbackFailed then
+        closeServers()
+        return
+    end if
+    if m.video.position <> invalid and m.video.position > 0 then m.resumeAt = m.video.position
+    m.sourceIndex = i
+    m.triedSources = {}
+    startSource()
+end sub
 sub showChrome()
     m.hideTimer.control = "stop"
     m.chrome.visible = true
-    m.hideTimer.control = "start"
+    if not m.serverPanel.visible and not m.playbackFailed and m.video.state <> "paused" then m.hideTimer.control = "start"
 end sub
 sub hideChrome()
-    if m.active then m.chrome.visible = false
+    if m.active and not m.serverPanel.visible and not m.playbackFailed and m.video.state <> "paused" then
+        m.chrome.visible = false
+        m.video.setFocus(true)
+    end if
 end sub
 sub closePlayer()
+    m.active = false
     m.video.control = "stop"
     m.video.visible = false
-    m.active = false
     m.hideTimer.control = "stop"
     m.chrome.visible = false
+    m.serverPanel.visible = false
     m.grid.setFocus(true)
+    applyConfig()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.profilesPanel.visible then
+        if key = "back" then closeProfiles():return true
+        return false
+    end if
+    if m.loginPanel.visible then
+        if key = "back" then closeLogin():return true
+        return false
+    end if
+    if m.appearancePanel.visible then
+        if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):applyConfig():return true
+        return false
+    end if
     if m.active then
+        if m.serverPanel.visible then
+            if key = "back" then closeServers():return true
+            return false
+        end if
         if key = "back" then closePlayer():return true
-        wasHidden = not m.chrome.visible
+        if key = "play" then togglePlayback():return true
+        if key = "rewind" then rewindVideo():return true
+        if key = "fastforward" then forwardVideo():return true
+        if key = "options" then openServers():return true
+        if not m.chrome.visible then
+            showChrome()
+            m.playerButtons[m.playerIndex].setFocus(true)
+            return true
+        end if
         showChrome()
-        if wasHidden then return true
-        if key = "options" then
-            if m.streams.Count()>1 then
-                m.sourceIndex=(m.sourceIndex+1) mod m.streams.Count()
-                startSource()
-            end if
-            return true
-        end if
-        if key = "play" or key = "OK" then
-            if m.isPlaying then
-                m.video.control = "pause"
-            else
-                m.video.control = "resume"
-            end if
-            m.isPlaying = not m.isPlaying
-            return true
-        end if
         if key = "left" or key = "right" then
-            delta=10
-            if key="left" then delta=-10
-            position=m.video.position + delta
-            if position < 0 then position=0
-            m.video.seek=position
+            delta = 1
+            if key = "left" then delta = -1
+            m.playerIndex = (m.playerIndex + delta + m.playerButtons.Count()) mod m.playerButtons.Count()
+            m.playerButtons[m.playerIndex].setFocus(true)
             return true
         end if
-        return true
+        return false
     end if
     if key = "back" then
         if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true
-        if m.account.hasFocus() then m.tabs.setFocus(true):return true
-        if m.actions.hasFocus() then m.grid.setFocus(true):return true
-        if m.grid.hasFocus() then m.tabs.setFocus(true):return true
+        if m.account.isInFocusChain() then m.tabs.setFocus(true):return true
+        if m.actions.isInFocusChain() then m.grid.setFocus(true):return true
+        if m.grid.isInFocusChain() then m.tabs.setFocus(true):return true
     end if
-    if key = "right" and m.tabs.hasFocus() then m.account.setFocus(true):return true
-    if key = "left" and m.account.hasFocus() then m.tabs.setFocus(true):return true
-    if key = "down" and m.tabs.hasFocus() then m.grid.setFocus(true):return true
-    if key = "up" and m.grid.hasFocus() and m.grid.itemFocused < 5 then m.tabs.setFocus(true):return true
-    if key = "left" and m.actions.hasFocus() then m.grid.setFocus(true):return true
+    if key = "right" and (m.tabs.isInFocusChain() or m.account.isInFocusChain()) then m.grid.setFocus(true):return true
+    if key = "down" and m.tabs.isInFocusChain() and m.tabs.buttonFocused = 2 then m.account.setFocus(true):return true
+    if key = "up" and m.account.isInFocusChain() and m.account.buttonFocused = 0 then m.tabs.setFocus(true):return true
+    if key = "left" and m.grid.isInFocusChain() and (m.grid.itemFocused mod m.grid.numColumns) = 0 then m.tabs.setFocus(true):return true
+    if key = "right" and m.grid.isInFocusChain() and ((m.grid.itemFocused mod m.grid.numColumns) = m.grid.numColumns-1 or m.grid.itemFocused=m.items.Count()-1) then m.actions.setFocus(true):return true
+    if key = "left" and m.actions.isInFocusChain() then m.grid.setFocus(true):return true
     return false
 end function

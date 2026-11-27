@@ -86,6 +86,11 @@ if (!process.env.DATABASE_URL) {
     res.set('Access-Control-Allow-Origin', '*');
     next();
   });
+  // Public read-only discovery metadata; no account or playback APIs are exposed.
+  app.use((req,res,next)=>{
+    if(req.method==='GET'&&/^\/api\/browse\/(movies|series)$/.test(req.path))res.set('Access-Control-Allow-Origin','*');
+    next();
+  });
 
   function isZorviOrigin(req, origin) {
     if (origin === publicOrigin || origin === renderOrigin) return true;

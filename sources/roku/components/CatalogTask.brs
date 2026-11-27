@@ -3,7 +3,7 @@ sub init()
 end sub
 sub getCatalog()
     transfer = CreateObject("roUrlTransfer")
-    transfer.SetUrl("https://zorvi.live/api/tv/catalog?region=US&language=en")
+    transfer.SetUrl("https://zorvi.onrender.com/api/tv/catalog?region=US&language=en")
     transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
     transfer.InitClientCertificates()
     payload = transfer.GetToString()

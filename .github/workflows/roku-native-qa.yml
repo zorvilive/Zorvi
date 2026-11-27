@@ -1,0 +1,55 @@
+name: Roku native package QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sources/roku/**'
+      - 'zorvi-tv-device-auth.js'
+      - '.github/workflows/roku-native-qa.yml'
+      - 'test/roku-native-qa.test.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: roku-native-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  roku:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test API authorization and package source consistency
+        run: node --test test/roku-native-qa.test.cjs
+      - name: Compile Roku BrightScript
+        run: npx --yes --package brighterscript@0.73.7 bsc --root-dir sources/roku --create-package false --copy-to-staging false
+      - name: Create actual developer-installable ZIP
+        run: |
+          mkdir -p roku-qa-output
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile, xml.etree.ElementTree as ET, hashlib
+          root=Path('sources/roku')
+          out=Path('roku-qa-output/Zorvi-Roku-1.0.4-STAGING.zip')
+          required=['manifest','source/main.brs','components/ZorviScene.xml','components/ZorviScene.brs','components/TVPairTask.xml','components/TVPairTask.brs','components/RokuConfigTask.xml','components/RokuConfigTask.brs','components/CatalogTask.xml','components/CatalogTask.brs']
+          for name in required: assert (root/name).is_file(),name
+          for xml in root.rglob('*.xml'): ET.parse(xml)
+          assert 'build_version=4' in (root/'manifest').read_text()
+          with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file() and not any(x.startswith('.') for x in p.relative_to(root).parts):
+                      z.write(p,p.relative_to(root))
+          with zipfile.ZipFile(out) as z:
+              assert z.testzip() is None
+              assert all(n in z.namelist() for n in required)
+              assert 'manifest' in z.namelist()
+          (out.parent/'SHA256SUMS.txt').write_text(hashlib.sha256(out.read_bytes()).hexdigest()+'  '+out.name+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-Roku-1.0.4-STAGING
+          path: roku-qa-output/
+          if-no-files-found: error

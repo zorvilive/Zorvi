@@ -10,7 +10,7 @@ function accountHarness(platform,initialToken=null){
  const nodes={},calls=[],timers=new Map(),saved=new Map();
  if(initialToken)saved.set('zorvi_tv_access_token',initialToken);
  let sequence=0,now=1000;
- function node(id){return nodes[id]|| (nodes[id]={textContent:'',hidden:false,disabled:false,classList:{add(){},remove(){}},focus(){},addEventListener(){}})}
+ function node(id){if(nodes[id])return nodes[id];const classes=new Set();return nodes[id]={textContent:'',hidden:false,disabled:false,classList:{add(c){classes.add(c)},remove(c){classes.delete(c)},contains(c){return classes.has(c)}},focus(){ctx.document.activeElement=this},addEventListener(){}}}
  function XHR(){this.open=(method,url)=>{this.route=url.split('/').pop()};this.setRequestHeader=()=>{};this.send=body=>calls.push({xhr:this,route:this.route,body:body?JSON.parse(body):null})}
  const ctx={window:{},document:{readyState:'complete',getElementById:node},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},XMLHttpRequest:XHR,Date:{now:()=>now},setTimeout:(fn,ms)=>{const id=++sequence;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id)};
  vm.runInNewContext(read('sources/'+platform+'/tv-account.js'),ctx);
@@ -21,13 +21,14 @@ function accountHarness(platform,initialToken=null){
 for(const platform of ['lg-webos','samsung-tizen','vidaa-hosted']){
  test(platform+' pairing honors five-minute expiry, retries and cancellation',()=>{
   const h=accountHarness(platform),secret='a'.repeat(64),token='b'.repeat(64);
-  h.api.open();h.api.start();h.api.start();assert.equal(h.calls.length,1);
+  assert.equal(h.node('account-dialog').classList.contains('open'),true);assert.equal(h.node('account-close').textContent,'Continue as guest');h.api.open();h.api.start();h.api.start();assert.equal(h.calls.length,1);
   h.reply(201,{code:'ABCDE-FGHJK',deviceSecret:secret,expiresIn:300,pollAfter:4});
   assert.match(h.node('account-message').textContent,/5 minutes/);h.tick();
   assert.equal(h.calls[0].route,'poll');h.reply(503,{});assert.equal(h.timers.size,1);
   h.tick();h.reply(202,{status:'pending'});h.tick();
   h.reply(200,{status:'approved',accessToken:token});assert.equal(h.saved.get('zorvi_tv_access_token'),token);
-  h.reply(200,{user:{email:'viewer@example.test'}});assert.equal(h.node('account-open').textContent,'Account · viewer@example.test');
+  h.reply(200,{user:{email:'viewer@example.test'}});assert.equal(h.node('account-open').textContent,'Account');assert.equal(h.node('account-dialog').classList.contains('open'),false);
+  h.api.open();h.reply(200,{user:{email:'viewer@example.test'}});assert.equal(h.node('account-dialog').classList.contains('open'),true);
   h.api.signout();h.reply(200,{ok:true});assert.equal(h.saved.size,0);
   h.api.start();h.reply(201,{code:'ABCDE-FGHJK',deviceSecret:secret,expiresIn:300});
   h.advance(301000);h.tick();assert.equal(h.calls.length,0);assert.match(h.node('account-message').textContent,/expired/i);
@@ -37,7 +38,7 @@ for(const platform of ['lg-webos','samsung-tizen','vidaa-hosted']){
  test(platform+' preserves saved session through transient outages, clears invalid sessions',()=>{
   const token='b'.repeat(64),h=accountHarness(platform,token);
   h.reply(503,{});assert.equal(h.saved.get('zorvi_tv_access_token'),token);
-  h.api.open();h.reply(401,{});assert.equal(h.saved.size,0);
+  h.api.open();h.reply(401,{});assert.equal(h.saved.size,0);assert.equal(h.node('account-dialog').classList.contains('open'),true);
  });
  test(platform+' media keys use separate forward, rewind, play and pause actions',()=>{
   const source=read('sources/'+platform+'/tv-native.js');
@@ -149,4 +150,14 @@ test('Roku is a file-first ZIP guide with no separate SDK requirement',()=>{
  assert.match(ctx.steps.roku.notice,/Developer Mode/);
  assert.match(src,/action\.setAttribute\('download',fileName\)/);
  assert.match(src,/action\.removeAttribute\('download'\)/);
+});
+
+test('native television source supports three appearances and startup account selection',()=>{
+ for(const p of ['lg-webos','samsung-tizen','vidaa-hosted']){
+  const h=accountHarness(p);assert.equal(h.node('account-dialog').classList.contains('open'),true);h.api.close();assert.equal(h.saved.get('zorvi_tv_guest'),'1');assert.equal(h.node('account-dialog').classList.contains('open'),false);
+  const js=read('sources/'+p+'/tv-native.js');for(const look of ['zorvi','netflix','prime'])assert.ok(js.includes("'"+look+"'"));
+ }
+ const apple=read('sources/apple-tvos/ZorviTV/CatalogView.swift');assert.match(apple,/let episodes: \[NativeEpisode\]\?/);assert.match(apple,/case zorvi, netflix, prime/);assert.match(apple,/showingAccount=true/);
+ const vega=read('sources/vega-os/src/App.tsx');assert.match(vega,/useState\(true\)/);assert.match(vega,/type Look='zorvi'\|'netflix'\|'prime'/);
+ const roku=read('sources/roku/components/ZorviScene.brs');assert.match(roku,/openLogin\(\)/);assert.match(roku,/sub applyLook\(\)/);assert.match(roku,/isInFocusChain\(\)/);
 });

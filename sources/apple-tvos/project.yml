@@ -9,7 +9,7 @@ targets:
     sources: [ZorviTV]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.zorvi.tv
-      SWIFT_VERSION: '5.9'
+      SWIFT_VERSION: '5.0'
       TARGETED_DEVICE_FAMILY: '3'
       GENERATE_INFOPLIST_FILE: 'YES'
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: 'YES'
@@ -22,3 +22,25 @@ targets:
         CFBundleDisplayName: Zorvi
         CFBundleShortVersionString: '1.0'
         CFBundleVersion: '1'
+
+  ZorviTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    deploymentTarget: '16.0'
+    sources: [ZorviTVUITests]
+    dependencies:
+      - target: ZorviTV
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.zorvi.tv.uitests
+      GENERATE_INFOPLIST_FILE: 'YES'
+      SWIFT_VERSION: '5.0'
+      TEST_TARGET_NAME: ZorviTV
+schemes:
+  ZorviTV:
+    build:
+      targets:
+        ZorviTV: all
+        ZorviTVUITests: [test]
+    test:
+      targets:
+        - ZorviTVUITests

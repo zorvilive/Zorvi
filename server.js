@@ -929,6 +929,15 @@ if (!process.env.DATABASE_URL) {
     if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');
   });
+  // Only allow the two explicit developer packages on the staging hostname.
+  app.get('/tv-preview/download/:filename', (req, res) => {
+    if (req.hostname.toLowerCase() !== 'zorvi.onrender.com') return res.status(404).end();
+    const name = req.params.filename;
+    if (!['Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Zorvi-LG-DEVELOPER.ipk'].includes(name)) return res.status(404).end();
+    const packages = require('./tv-preview-packages.json');
+    const bytes = Buffer.from(packages[name], 'base64');
+    res.set('Cache-Control','no-store').attachment(name).type('application/octet-stream').send(bytes);
+  });
   app.get('/get-app', (req, res) => {
     if (!enhancedWebsite(req)) return res.status(404).end();
     res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-get-app.html'));

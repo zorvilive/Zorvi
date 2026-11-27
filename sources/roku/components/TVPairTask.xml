@@ -6,6 +6,7 @@
   <field id="email" type="string" />
   <field id="operation" type="string" value="restore" />
   <field id="restored" type="boolean" value="false" />
+  <field id="profileData" type="assocarray" alwaysNotify="true" />
   <field id="savedLook" type="integer" value="0" />
  </interface>
  <script type="text/brightscript" uri="pkg:/components/TVPairTask.brs" />

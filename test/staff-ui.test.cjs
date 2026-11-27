@@ -46,7 +46,7 @@ function mockPage(pageHtml,url,script,scenario={}){
       body={results:[{id:4321,media_type:'tv',name:'Sample Anime',first_air_date:'2025-01-01'},
         {id:12345,media_type:'movie',title:'Example Film',release_date:'2024-01-01'}]};
     } else if(path.startsWith('/api/staff/source-policy?')){
-      body={blocks:scenario.blocks||[],allowed_providers:['cinesrc','stellar']};
+      body={blocks:scenario.blocks||[],allowed_providers:scenario.providers||['cinesrc','stellar']};
     } else if(path.startsWith('/api/staff/playback?')){
       body={reports:[{id:'66',media_type:'movie',media_id:'12345',media_kind:'Movie',media_title:'The Example Film',
         reported_provider:'cinesrc',status:'new',description:'Blank screen on Fire TV',created_at:1795380000000}],
@@ -357,6 +357,25 @@ test('Stellar uses a regular-player fallback without weakening the inline sandbo
     fallback.addEventListener('click',e=>e.preventDefault());fallback.click();assert.equal(verify.disabled,false);assert.equal(save.disabled,true);
     verify.checked=true;verify.dispatchEvent(new w.Event('change'));const note=d.getElementById('ticketResolution');note.value='Actual playback verified in regular player.';note.dispatchEvent(new w.Event('input'));assert.equal(save.disabled,false);
     provider.value='cinesrc';provider.dispatchEvent(new w.Event('change'));assert.equal(verify.checked,false);assert.equal(save.disabled,true);assert.equal(frame.hidden,false);
+  }finally{dom.window.close()}
+});
+
+test('All configured servers preserve title selection, sandbox isolation and manual verification',async()=>{
+  const providers=['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest'];
+  const caseItem={...item,type:'playback',media_type:'tv',media_id:'12345',media_title:'Fixture series',season_number:2,episode_number:3};
+  const {dom,w}=mockPage(html,'https://zorvi.onrender.com/staff',client,{caseItem,providers});
+  try{
+    await wait(70);w.document.querySelector('#dashboardCases button').click();await wait(40);
+    const d=w.document,select=d.getElementById('ticketProvider'),frame=d.getElementById('ticketTestPlayer'),check=d.getElementById('ticketVerified'),fallback=d.getElementById('ticketExternalTest'),failed=d.getElementById('ticketInlineFailed');
+    for(const p of providers){
+      select.value=p;select.dispatchEvent(new w.Event('change'));assert.equal(check.checked,false);assert.ok(frame.hasAttribute('sandbox'));
+      assert.equal(fallback.hidden,false);
+      if(p!=='stellar'){
+        const url=new URL(frame.src);assert.equal(url.searchParams.get('provider'),p);assert.equal(url.searchParams.get('id'),'12345');assert.equal(url.searchParams.get('season'),'2');assert.equal(url.searchParams.get('episode'),'3');assert.equal(failed.hidden,false);
+        failed.click();assert.equal(frame.hidden,true);assert.equal(check.disabled,true);
+      }else{assert.equal(frame.hidden,true);assert.equal(check.disabled,true);}
+      fallback.addEventListener('click',e=>e.preventDefault(),{once:true});fallback.click();assert.equal(check.disabled,false);assert.equal(check.checked,false);
+    }
   }finally{dom.window.close()}
 });
 

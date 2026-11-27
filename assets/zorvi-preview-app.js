@@ -141,11 +141,22 @@
        'Choose the Custom WGT/TPK option and select the downloaded Zorvi WGT. Let the installer sign and install it. Open Zorvi from your TV app list and test the remote and included video test.'],
       'Download Zorvi WGT','/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Apps2Samsung is an independent installer, not an official Samsung app. Its standard developer mechanism requires a valid device certificate. Do not use root options or bypass certificate verification. Older Tizen models may reject the package.');
     steps.samsung.external=false;steps.samsung.installer=['Get Apps2Samsung (Android)','https://apps2samsung.com/'];
-    steps.roku.summary='Install the standalone Roku developer channel from a phone, if its browser supports the local installer.';
-    steps.roku.lines[0]='On your phone, download the Zorvi Roku Developer Preview ZIP below. Keep it as a ZIP; do not unzip it.';
-    steps.roku.lines[3]='Connect your phone to the same Wi-Fi as the Roku. In its web browser, enter the exact local Roku IP/URL displayed in Developer Settings. If the phone browser cannot upload the ZIP, use a computer on the same trusted network.';
-    steps.roku.help='Developer Mode is for testing and supports one sideloaded app at a time. If your phone browser cannot upload the ZIP, wait for an official beta or store release. Never forward the Roku developer port to the internet.';
-    steps.roku.notice='DEVELOPER TEST ONLY. Downloadable test build requires Roku Developer Mode. Not a store release; hardware and full catalog playback remain unverified. Only authorized native-compatible streams can play.';
+    Object.assign(steps.roku,{
+      badge:'ROKU · ZIP INSTALL',
+      summary:'Download the Zorvi ZIP to your phone or computer. No separate SDK or DevKit download is needed.',
+      notice:'Optional Roku test channel, not a store release. Roku’s built-in Developer Mode is required to install a ZIP. Device compatibility and full catalog playback have not been verified.',
+      action:'Download Zorvi for Roku (.zip)',
+      fileName:'Zorvi-Roku-Developer-Preview-2026-11.zip',
+      lines:[
+        'Download the Zorvi ZIP using the button above on your phone or computer. Do not unzip it.',
+        'On your Roku remote, press Home three times, Up twice, then Right, Left, Right, Left, Right to open Developer Settings.',
+        'Write down the local address displayed on your TV. Enable the Development Application Installer, accept the terms, create a password and let the Roku restart.',
+        'Connect your phone or computer to the same trusted home network. Open the local address shown by your Roku in a browser. Sign in as rokudev with the password you just set.',
+        'Choose Upload, select the downloaded Zorvi ZIP, then select Install (or Install/Replace). If your phone cannot upload a ZIP, use a computer instead.',
+        'Open Zorvi on your Roku and test the remote, account pairing and sample playback.'
+      ],
+      help:'Roku permits one sideloaded developer channel at a time; replacing it may remove your previous test channel. Never expose the local installer to the internet. A future Roku Store release is needed for installation without Developer Mode. Full catalog playback requires authorized native-compatible streams.'
+    });
     steps.shield.lines[2]='Download the APK on your phone and transfer it using a trusted file-transfer app, or download it directly on SHIELD if supported. No computer is required.';
     steps['android-tv'].lines[1]='Download the APK below on your TV if supported, or transfer it from your phone using a trusted local file-transfer app.';
     steps.apple=native('Apple TV','TVOS · SOURCE PROJECT','A dedicated tvOS project exists; compilation, signing and TestFlight approval are pending.',
@@ -494,8 +505,14 @@
     ol.replaceChildren();
     data.lines.forEach(line => { const li = item('li'); li.textContent=line; ol.append(li); });
     const action = $('pvGuideAction');
+    const actionRow=action.parentNode;
+    const directFile=!!data.url&&(/\.(apk|wgt|ipk|zip)(?:$|\?)/i.test(data.url));
+    const fileName=data.fileName||(directFile?data.url.split('/').pop().split('?')[0]:'');
+    actionRow.classList.toggle('pv-file-first',directFile);
+    if(directFile){$('pvGuideNotice').after(actionRow);action.setAttribute('download',fileName);}
+    else{ol.after(actionRow);action.removeAttribute('download');}
     action.hidden = !data.url;
-    if(data.url){action.textContent = data.action + ' ↗';action.href = data.url;}
+    if(data.url){action.textContent = data.action + (directFile?'':' ↗');action.href = data.url;}
     else {action.textContent='';action.removeAttribute('href');}
     if (data.external) {
       action.target = '_blank'; action.rel = 'noopener noreferrer';

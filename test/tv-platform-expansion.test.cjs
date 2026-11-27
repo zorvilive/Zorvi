@@ -68,12 +68,12 @@ test('installation center presents native builds without disguising browser acce
  assert.match(ctx.steps.roku.lines[3],/phone/);assert.match(ctx.steps.roku.notice,/DEVELOPER TEST ONLY/);
  assert.match(ctx.steps.vega.notice,/do not run/);assert.match(ctx.steps.apple.notice,/No installable/);
  assert.match(src,/action.hidden = !data.url/);
- assert.match(src,/deviceGuidePreview && data.installer/);
+ assert.match(src,/nativeTestDownloadsEnabled && data.installer/);
  const server=read('server.js');
- assert.match(server,/String\(req.hostname \|\| ''\).toLowerCase\(\) !== 'zorvi.onrender.com'/);
+ assert.match(server,/\['zorvi.onrender.com','zorvi.live','www.zorvi.live'\]\.includes\(String\(req.hostname/);
 });
 
-test('developer package route is allowlisted, staging-only and returns exact bytes',()=>{
+test('developer package route is allowlisted on approved domains and returns exact bytes',()=>{
  const src=read('server.js'),start=src.indexOf("  app.get('/tv-preview/download/:filename'");
  const end=src.indexOf("  app.get('/get-app'",start);
  assert.ok(start>=0&&end>start);
@@ -81,23 +81,23 @@ test('developer package route is allowlisted, staging-only and returns exact byt
  const fixture={'Zorvi-LG-DEVELOPER.ipk':Buffer.from('test IPK').toString('base64'),'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt':Buffer.from('test WGT').toString('base64')};
  vm.runInNewContext(src.slice(start,end),{app:{get(_path,fn){handler=fn}},Buffer,require(name){assert.equal(name,'./tv-preview-packages.json');reads++;return fixture}});
  function call(hostname,filename){const out={code:200,headers:{}};const res={status(code){out.code=code;return this},end(){return this},set(k,v){out.headers[k]=v;return this},attachment(name){out.filename=name;return this},type(v){out.type=v;return this},send(v){out.data=v;return this}};handler({hostname,params:{filename}},res);return out}
- for(const host of ['zorvi.live','www.zorvi.live',undefined,'evil.test'])assert.equal(call(host,'Zorvi-LG-DEVELOPER.ipk').code,404);
+ for(const host of [undefined,'evil.test'])assert.equal(call(host,'Zorvi-LG-DEVELOPER.ipk').code,404);
  assert.equal(call('zorvi.onrender.com','../server.js').code,404);
  assert.equal(reads,0);
- for(const name of Object.keys(fixture)){const out=call('zorvi.onrender.com',name);assert.equal(out.code,200);assert.equal(out.filename,name);assert.equal(out.headers['Cache-Control'],'no-store');assert.deepEqual(out.data,Buffer.from(fixture[name],'base64'))}
+ for(const host of ['zorvi.onrender.com','zorvi.live','www.zorvi.live'])for(const name of Object.keys(fixture)){const out=call(host,name);assert.equal(out.code,200);assert.equal(out.filename,name);assert.equal(out.headers['Cache-Control'],'no-store');assert.deepEqual(out.data,Buffer.from(fixture[name],'base64'))}
 });
 
 test('Brand guides retain selected brand and only offer compatible install actions',()=>{
  const src=read('assets/zorvi-preview-app.js'),start=src.indexOf('  const brandDefinitions='),end=src.indexOf('  if(brandGuideEnabled)installBrandGuides();',start);
  assert.ok(start>=0&&end>start);
  for(const deviceGuidePreview of [false,true]){
-  const ctx={steps:{'android-tv':{lines:[],url:'https://example.test/app.apk'},'fire-tv':{lines:[],code:true},roku:{lines:[],url:'/developer.zip'},lg:{lines:[],url:'/developer.ipk'},samsung:{lines:[],url:'/developer.wgt'}},deviceGuidePreview,DOWNLOAD:'https://example.test/app.apk'};
+  const ctx={steps:{'android-tv':{lines:[],url:'https://example.test/app.apk'},'fire-tv':{lines:[],code:true},roku:{lines:[],url:'/developer.zip'},lg:{lines:[],url:'/developer.ipk'},samsung:{lines:[],url:'/developer.wgt'}},deviceGuidePreview,nativeTestDownloadsEnabled:true,DOWNLOAD:'https://example.test/app.apk'};
   ctx.brandGuideEnabled=false;const helperStart=src.indexOf('  const installerLinks='),helperEnd=src.indexOf('  if(brandGuideEnabled){',helperStart);vm.runInNewContext(src.slice(helperStart,helperEnd)+src.slice(start,end)+'installBrandGuides();',ctx);
   for(const key of ['jvc','sony','tcl','hisense','philips','toshiba','sharp','panasonic','insignia','onn','samsung','lg','vizio','roku','shield']){
    const guide=ctx.steps[key];assert.ok(guide);assert.equal(guide.brandKey,key);
-   for(const [,target] of guide.choices){const detail=ctx.steps[target];assert.ok(detail);assert.equal(detail.brandKey,key);assert.equal(detail.selectedOS,target);assert.ok(!String(detail.url).includes('/get-app'));if(!deviceGuidePreview)assert.ok(!String(detail.url).includes('/developer.'));}
+   for(const [,target] of guide.choices){const detail=ctx.steps[target];assert.ok(detail);assert.equal(detail.brandKey,key);assert.equal(detail.selectedOS,target);assert.ok(!String(detail.url).includes('/get-app'));if(target.endsWith('--roku'))assert.equal(detail.url,'/developer.zip');if(target==='lg--webos')assert.equal(detail.url,'/developer.ipk');if(target==='samsung--tizen')assert.equal(detail.url,'/developer.wgt');}
   }
-  assert.match(ctx.steps['jvc--android'].lines.join(' '),/6361974/);assert.equal(ctx.steps['jvc--roku'].url,deviceGuidePreview?'/developer.zip':null);assert.equal(ctx.steps['jvc--other'].url,null);
+  assert.match(ctx.steps['jvc--android'].lines.join(' '),/6361974/);assert.equal(ctx.steps['jvc--roku'].url,'/developer.zip');assert.equal(ctx.steps['jvc--other'].url,null);
  }
  assert.match(src,/ol.before\(choices\)/);assert.match(src,/const selectedBrand=data.brandKey\|\|selected/);
 });

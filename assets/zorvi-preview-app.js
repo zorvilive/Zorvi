@@ -248,6 +248,14 @@
     if (data.external) {
       action.target = '_blank'; action.rel = 'noopener noreferrer';
     } else { action.target = '_self'; action.removeAttribute('rel'); }
+    let installer = $('pvGuideInstaller');
+    if (deviceGuidePreview && data.installer) {
+      if (!installer) {
+        installer = item('a');installer.id='pvGuideInstaller';installer.className='pv-secondary';
+        installer.target='_blank';installer.rel='noopener noreferrer';action.after(installer);
+      }
+      installer.hidden=false;installer.textContent=data.installer[0];installer.href=data.installer[1];
+    } else if(installer) { installer.remove(); }
     if (userAction) {
       history.replaceState(history.state,'','#'+encodeURIComponent(selected));
       $('pvGuide').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block:'start'});

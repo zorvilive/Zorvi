@@ -345,6 +345,21 @@ test('Exact episode ticket links to existing player, requires manual verificatio
   }
 });
 
+test('Stellar uses a regular-player fallback without weakening the inline sandbox',async()=>{
+  const caseItem={...item,type:'playback',media_type:'tv',media_id:'12345',media_title:'Fixture series',season_number:2,episode_number:3,reported_provider:'stellar'};
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{caseItem});
+  try{
+    await wait(70);w.document.querySelector('#dashboardCases button').click();await wait(40);
+    const d=w.document,provider=d.getElementById('ticketProvider'),verify=d.getElementById('ticketVerified'),save=d.getElementById('ticketSaveDefault'),frame=d.getElementById('ticketTestPlayer'),fallback=d.getElementById('ticketExternalTest');
+    provider.value='stellar';provider.dispatchEvent(new w.Event('change'));
+    assert.equal(frame.hidden,true);assert.equal(frame.getAttribute('src'),null);assert.ok(frame.hasAttribute('sandbox'));
+    assert.equal(fallback.hidden,false);assert.equal(fallback.getAttribute('href'),'/watch/tv/12345?season=2&episode=3');assert.equal(verify.disabled,true);
+    fallback.addEventListener('click',e=>e.preventDefault());fallback.click();assert.equal(verify.disabled,false);assert.equal(save.disabled,true);
+    verify.checked=true;verify.dispatchEvent(new w.Event('change'));const note=d.getElementById('ticketResolution');note.value='Actual playback verified in regular player.';note.dispatchEvent(new w.Event('input'));assert.equal(save.disabled,false);
+    provider.value='cinesrc';provider.dispatchEvent(new w.Event('change'));assert.equal(verify.checked,false);assert.equal(save.disabled,true);assert.equal(frame.hidden,false);
+  }finally{dom.window.close()}
+});
+
 test('Staff can pass a ticket to the owner, and only the owner sees the escalation inbox',async()=>{
   const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{role:'support'});
   try{

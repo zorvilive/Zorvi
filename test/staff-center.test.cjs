@@ -32,6 +32,7 @@ function setup({caseType='support',alreadyClosed=false}={}){
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:caseType}],rowCount:1};
     if(sql.includes("UPDATE zorvi_staff_cases SET status='resolved',resolution=$2,updated_at=$3"))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'52'}],rowCount:1};
     if(sql.includes('UPDATE zorvi_staff_cases SET owner_escalated_at='))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'52'}],rowCount:1};
+    if(sql.includes('SET media_type=$2,media_id=$3,season_number=$4,episode_number=$5'))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'55'}],rowCount:1};
     if(sql.includes('SELECT COUNT(*)::integer AS n FROM zorvi_staff_cases c')&&sql.includes('c.owner_escalated_at IS NOT NULL'))return {rows:[{n:1}],rowCount:1};
     if(sql.includes('INSERT INTO zorvi_staff_cases'))return {rows:[{id:'52'}],rowCount:1};
     if(sql.trimStart().startsWith('SELECT COUNT(*) FROM zorvi_staff_cases'))return {rows:[{count:0}],rowCount:1};
@@ -375,4 +376,14 @@ test('Owner escalation is audited, restricted by role and isolated from regular 
  assert.equal(duplicate.res.statusCode,409);
  const forbidden=await setup({caseType:'homepage'}).run('patch','/api/staff/cases/:id',{user:staff,params,body});
  assert.equal(forbidden.res.statusCode,403);
+});
+
+test('Linking media in staged report tickets cannot modify a closed or owner-handed-off ticket',async()=>{
+ const s=setup(),body={media_type:'tv',media_id:'12345',season:2,episode:3,media_title:'Example series'};
+ const result=await s.run('patch','/api/staff/cases/:id/media',{user:staff,params:{id:'55'},body});
+ assert.equal(result.res.statusCode,200);
+ const write=s.queries.find(q=>q.sql.includes('SET media_type=$2,media_id=$3'));
+ assert.match(write.sql,/status NOT IN \('resolved','closed'\) AND owner_escalated_at IS NULL/);
+ const closed=await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id/media',{user:staff,params:{id:'55'},body});
+ assert.equal(closed.res.statusCode,409);
 });

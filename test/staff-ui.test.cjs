@@ -14,7 +14,8 @@ const item={
   created_by_email:null,resolution:'',created_at:1795380000000,updated_at:1795380000000,due_at:null
 };
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function mockPage(pageHtml,url,script){
+function mockPage(pageHtml,url,script,options={}){
+  const current=options.caseItem||item;
   const dom=new JSDOM(pageHtml,{url,runScripts:'outside-only',pretendToBeVisual:true});
   const calls=[],w=dom.window;
   if(!w.AbortSignal.timeout)w.AbortSignal.timeout=()=>undefined;
@@ -26,13 +27,13 @@ function mockPage(pageHtml,url,script){
     if(path==='/api/staff/me'){
       body={role:'owner',owner:true,permissions:['repair','support','playback','community','homepage','playlist','request','general','audit','team']};
     } else if(path==='/api/staff/dashboard'){
-      body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[item],overdue:1,new_reports:1,pending_requests:4};
+      body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[current],overdue:1,new_reports:1,pending_requests:4};
     } else if(path.startsWith('/api/staff/cases?')){
-      body={cases:[item],page:1,pages:1,total:1};
+      body={cases:[current],page:1,pages:1,total:1};
     } else if(path==='/api/staff/cases'&&method==='POST'){
       body={ok:true,id:'52'};
     } else if(path==='/api/staff/cases/52'&&method==='GET'){
-      body={case:item,notes:[{id:'1',author:'staff@example.test',body:'Investigating this issue.',created_at:1795380000000}],
+      body={case:current,notes:[{id:'1',author:'staff@example.test',body:'Investigating this issue.',created_at:1795380000000}],
         messages:[{id:'1',sender_kind:'member',sender:'Member',body:'My remote cannot select login.',created_at:1795380000000}]};
     } else if(path.startsWith('/api/staff/team/candidates?')){
       body={members:[{id:'77',email:'candidate@example.test'}]};
@@ -45,7 +46,7 @@ function mockPage(pageHtml,url,script){
       body={results:[{id:4321,media_type:'tv',name:'Sample Anime',first_air_date:'2025-01-01'},
         {id:12345,media_type:'movie',title:'Example Film',release_date:'2024-01-01'}]};
     } else if(path.startsWith('/api/staff/source-policy?')){
-      body={blocks:[],allowed_providers:['cinesrc','stellar']};
+      body={blocks:options.blocks||[],allowed_providers:['cinesrc','stellar']};
     } else if(path.startsWith('/api/staff/playback?')){
       body={reports:[{id:'66',media_type:'movie',media_id:'12345',media_kind:'Movie',media_title:'The Example Film',
         reported_provider:'cinesrc',status:'new',description:'Blank screen on Fire TV',created_at:1795380000000}],
@@ -61,6 +62,10 @@ function mockPage(pageHtml,url,script){
       body={case:item,messages:[{id:'1',sender_kind:'staff',body:'Please restart the app.',created_at:1795380000000}]};
     } else if(path==='/api/staff/report'&&method==='POST'){
       body={ok:true,reference:'52'};
+    } else if(path==='/api/staff/source-default'&&method==='PUT'&&options.failDefault){
+      status=409;body={error:'Default save rejected'};
+    } else if(path==='/api/staff/cases/52'&&method==='PATCH'&&options.failResolve){
+      status=409;body={error:'Resolution rejected'};
     } else if(method==='POST'||method==='PATCH'||method==='PUT'){
       body={ok:true,id:'52'};
     } else {
@@ -286,4 +291,45 @@ test('General Help users can search for an anime instead of supplying a TMDB ID'
     assert(calls.some(c=>c.path==='/api/staff/report'&&c.body?.media_id==='4321'&&
       c.body?.season==='2'&&c.body?.episode==='5'));
   }finally{dom.window.close()}
+});
+
+test('Compact support ticket keeps playback controls out and resolves without overwriting assignment or due date',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+  try{
+    await wait(70);w.document.querySelector('#dashboardCases button').click();await wait(40);
+    const d=w.document;
+    assert.equal(d.getElementById('ticketActions').hidden,false);
+    assert.equal(d.getElementById('ticketProvider'),null);
+    assert.equal(d.getElementById('editCaseForm').closest('details').open,false);
+    assert.equal(d.getElementById('noteForm').closest('details').open,false);
+    assert.equal(d.getElementById('memberThread').closest('details').hidden,false);
+    const note=d.getElementById('ticketResolution');note.value='Confirmed remote login works again.';note.dispatchEvent(new w.Event('input'));
+    d.getElementById('ticketResolve').click();await wait(50);
+    assert.deepEqual(calls.find(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH').body,{quick_resolve:true,status:'resolved',resolution:note.value});
+    assert.equal(d.getElementById('caseDialog').hidden,true);
+  }finally{dom.window.close()}
+});
+test('Exact episode ticket links to existing player, requires manual verification, saves then resolves; failure keeps ticket open',async()=>{
+  const caseItem={...item,type:'playback',media_type:'tv',media_id:'12345',media_title:'Fixture series',season_number:2,episode_number:3,reported_provider:'stellar'};
+  for(const scenario of [{},{failDefault:true},{failResolve:true}]){
+    const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{caseItem,...scenario,blocks:[{provider:'stellar',season:0,episode:0}]});
+    try{
+      await wait(70);w.document.querySelector('#dashboardCases button').click();await wait(40);
+      const d=w.document,link=d.querySelector('.zsc-ticket-test');
+      assert.equal(link.getAttribute('href'),'/watch/tv/12345?season=2&episode=3');
+      assert.equal(link.target,'_blank');
+      const provider=d.getElementById('ticketProvider'),verify=d.getElementById('ticketVerified'),note=d.getElementById('ticketResolution'),save=d.getElementById('ticketSaveDefault');
+      assert.equal([...provider.options].some(x=>x.value==='stellar'),false);
+      provider.value='cinesrc';provider.dispatchEvent(new w.Event('change'));
+      note.value='Confirmed playback on selected source.';note.dispatchEvent(new w.Event('input'));
+      assert.equal(save.disabled,true);verify.checked=true;verify.dispatchEvent(new w.Event('change'));assert.equal(save.disabled,false);
+      save.click();await wait(50);
+      const write=calls.find(x=>x.path==='/api/staff/source-default'&&x.method==='PUT');
+      assert.ok(write);assert.equal(write.body.media_id,'12345');assert.equal(write.body.season,2);assert.equal(write.body.episode,3);
+      const resolved=calls.find(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH');
+      if(scenario.failDefault){assert.equal(resolved,undefined);assert.equal(d.getElementById('caseDialog').hidden,false);}
+      else if(scenario.failResolve){assert.ok(resolved);assert.equal(d.getElementById('caseDialog').hidden,false);assert.match(d.querySelector('.zsc-ticket-status').textContent,/Default was saved, but the ticket is still open/);}
+      else{assert.ok(resolved);assert.ok(calls.indexOf(write)<calls.indexOf(resolved));assert.equal(d.getElementById('caseDialog').hidden,true);}
+    }finally{dom.window.close()}
+  }
 });

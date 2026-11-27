@@ -225,3 +225,24 @@ test('retention dashboard is staging-only and renders missing denominators as un
  ctx.showReturnRate('rate','count',undefined,undefined);assert.equal(nodes.count.textContent,'Unavailable');
  ctx.showReturnRate('rate','count',0,4);assert.equal(nodes.rate.textContent,'0.0%');
 });
+
+test('admin request summary uses a single aggregate query and does not overlap request list polling',async()=>{
+ const routes=read('zorvi-admin-routes.js'),html=read('zorvi-admin.html');
+ const summary=routes.match(/if\(req\.hostname\.toLowerCase\(\)==='zorvi\.onrender\.com' && req\.query\.summary==='1'\)\{([\s\S]*?)\n    \}/)?.[1];
+ assert.ok(summary);assert.equal((summary.match(/await query\(/g)||[]).length,1);assert.doesNotMatch(summary,/requester_email/);
+ const calls=[],state={tab:'overview'};let resolve;
+ const context={location:{hostname:'zorvi.onrender.com'},state,api:url=>{calls.push(url);return new Promise(r=>{resolve=r})},renderRequestSummary:()=>{}};
+ const badge=html.match(/let requestBadgePending=false;[\s\S]*?\n  \}\n  void updateRequestBadge\(\);/)?.[0]?.replace(/\n  void updateRequestBadge\(\);$/,'');assert.ok(badge);
+ vm.createContext(context);vm.runInContext(badge,context);
+ const first=context.updateRequestBadge();await context.updateRequestBadge();assert.equal(calls.length,1);
+ resolve({counts:{pending:1}});await first;
+ state.tab='requests';await context.updateRequestBadge();assert.equal(calls.length,1);
+ assert.equal(calls[0],'/api/admin/title-requests?summary=1');
+});
+test('preview feedback hub reuses existing request and staff reporting routes',()=>{
+ const help=read('zorvi-help.html');
+ const hub=help.match(/<section id="zFeedbackCenter"[\s\S]*?<\/section>/)?.[0];assert.ok(hub);
+ assert.match(hub,/\bhidden\b/);
+ assert.match(hub,/href="\/\?request=1"/);assert.match(hub,/href="\/report-issue"/);
+ assert.match(help,/location\.hostname\.toLowerCase\(\)==='zorvi\.onrender\.com'\)document\.getElementById\('zFeedbackCenter'\)\.hidden=false/);
+});

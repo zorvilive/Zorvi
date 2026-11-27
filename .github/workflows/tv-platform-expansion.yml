@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'sources/**'
+      - 'server.js'
+      - 'tv-preview-packages.json'
       - 'assets/zorvi-preview-app.js'
       - 'zorvi-preview-get-app.html'
       - 'test/tv-platform-expansion.test.cjs'
@@ -33,6 +35,44 @@ jobs:
           mkdir -p "$PWD/tv-dev-builds"
           ares-package -o "$PWD/tv-dev-builds" sources/lg-webos
           test -n "$(find tv-dev-builds -maxdepth 1 -name '*.ipk' -print -quit)"
+      - name: Verify staging WGT and IPK packages against current source and official LG package
+        run: |
+          python - <<'PY'
+          import base64, io, json, tarfile, zipfile, subprocess
+          from pathlib import Path
+          packages=json.loads(Path('tv-preview-packages.json').read_text())
+          assert set(packages)=={'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Zorvi-LG-DEVELOPER.ipk'}
+          out=Path('tv-dev-builds')
+          for name, encoded in packages.items():
+              (out/name).write_bytes(base64.b64decode(encoded,validate=True))
+          common=['index.html','icon.png','tv-native.css','tv-native.js','tv-account.js']
+          with zipfile.ZipFile(out/'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt') as z:
+              assert z.testzip() is None
+              assert set(z.namelist())==set(common+['config.xml'])
+              for name in z.namelist():
+                  assert z.read(name)==(Path('sources/samsung-tizen')/name).read_bytes(),name
+          ipk=out/'Zorvi-LG-DEVELOPER.ipk'
+          official=next(p for p in out.glob('*.ipk') if p!=ipk)
+          def ar_member(path,name):
+              return subprocess.check_output(['ar','p',str(path),name])
+          for p in (ipk,official):
+              assert ar_member(p,'debian-binary').strip()==b'2.0'
+          prefix='usr/palm/applications/com.zorvi.tv/'
+          def archive(path):
+              with tarfile.open(fileobj=io.BytesIO(ar_member(path,'data.tar.gz')),mode='r:gz') as t:
+                  return {m.name.lstrip('./'):t.extractfile(m).read() for m in t.getmembers() if m.isfile()}
+          actual=archive(ipk)
+          reference=archive(official)
+          assert set(actual)==set(reference),(set(actual),set(reference))
+          for name in common+['appinfo.json','largeicon.png']:
+              assert actual[prefix+name]==reference[prefix+name]==(Path('sources/lg-webos')/name).read_bytes(),name
+          pkg='usr/palm/packages/com.zorvi.tv/packageinfo.json'
+          assert json.loads(actual[pkg])==json.loads(reference[pkg])
+          with tarfile.open(fileobj=io.BytesIO(ar_member(ipk,'control.tar.gz')),mode='r:gz') as t:
+              info=t.extractfile('control').read().decode()
+              assert 'Package: com.zorvi.tv\n' in info and 'Version: 1.2.0\n' in info
+          print('Verified package contents, archive integrity and LG CLI payload parity')
+          PY
       - name: Package Roku developer channel and Samsung signing source
         run: |
           python - <<'PY'
@@ -57,7 +97,7 @@ jobs:
                   assert archive.testzip() is None
                   assert all(file in archive.namelist() for file in required)
           PY
-          (cd tv-dev-builds && sha256sum *.ipk *.zip > SHA256SUMS.txt)
+          (cd tv-dev-builds && sha256sum *.ipk *.zip *.wgt > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: Zorvi-TV-DEVELOPER-PACKAGES-NOT-PUBLIC

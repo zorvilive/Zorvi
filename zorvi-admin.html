@@ -232,6 +232,15 @@
         <div class="admin-activity-metric"><span>Members active now</span><strong id="audienceRegisteredNow">—</strong></div>
         <div class="admin-activity-metric"><span>Guests active now</span><strong id="audienceGuestsNow">—</strong></div>
       </div>
+      <section id="audienceRetention" hidden aria-label="Audience return rates">
+        <div class="panel-heading"><div><div class="small-kicker">RETURNING AUDIENCE</div><h2>Retention</h2><p>How many active accounts and guest browser identities came back in the next completed period.</p></div></div>
+        <div class="admin-activity-grid">
+          <div class="admin-activity-metric"><span>Day-to-day return rate</span><strong id="retentionDailyRate">—</strong><span id="retentionDailyCount">Unavailable</span></div>
+          <div class="admin-activity-metric"><span>Week-to-week return rate</span><strong id="retentionWeeklyRate">—</strong><span id="retentionWeeklyCount">Unavailable</span></div>
+          <div class="admin-activity-metric"><span>Active in last 7 full days</span><strong id="retentionWeeklyActive">—</strong></div>
+        </div>
+        <p class="admin-activity-note">Daily: yesterday compared with the day before. Weekly: last seven completed Los Angeles days compared with the preceding seven. Guest signups retain their transferred activity. Counts represent accounts and browser identities, not unique people. Earlier history may be incomplete.</p>
+      </section>
       <div class="table-scroll"><table class="admin-activity-table"><thead><tr><th>DAY (LOS ANGELES)</th><th>REGISTERED MEMBERS</th><th>GUEST TAGS</th><th>TOTAL ACTIVE</th></tr></thead><tbody id="audienceDailyRows"><tr><td colspan="4">Loading daily activity…</td></tr></tbody></table></div>
       <p class="admin-activity-note">Los Angeles time (automatically PST/PDT). Earlier daily history may be incomplete because past activity was originally stored only by UTC day. Today and active-now totals count guest browser identities separately from registered accounts. These aren't guaranteed unique people. Guest activity is transferred on sign-in or account creation.</p>
     </section>
@@ -470,6 +479,17 @@
     $('audienceGuestsToday').textContent=integer(c.guest_active_today);
     $('audienceRegisteredNow').textContent=integer(c.registered_active_now);
     $('audienceGuestsNow').textContent=integer(c.guest_active_now);
+    const retention=$('audienceRetention');
+    retention.hidden=!Object.prototype.hasOwnProperty.call(data,'audience_retention');
+    const rates=data.audience_retention;
+    function showReturnRate(rateId,countId,returned,base){
+      const valid=Number.isInteger(returned)&&Number.isInteger(base)&&base>0&&returned>=0&&returned<=base;
+      $(rateId).textContent=valid?(100*returned/base).toFixed(1)+'%':'—';
+      $(countId).textContent=valid?integer(returned)+' of '+integer(base)+' returned':base===0?'No prior-period activity':'Unavailable';
+    }
+    showReturnRate('retentionDailyRate','retentionDailyCount',rates?.day_returned,rates?.day_base);
+    showReturnRate('retentionWeeklyRate','retentionWeeklyCount',rates?.week_returned,rates?.week_base);
+    $('retentionWeeklyActive').textContent=integer(rates?.week_active);
     const dailyBody=$('audienceDailyRows');dailyBody.replaceChildren();
     const dailyRows=Array.isArray(data.daily)?data.daily:[];
     if(!dailyRows.length){const tr=el('tr'),td=el('td','','Daily activity unavailable');td.colSpan=4;tr.append(td);dailyBody.append(tr);}

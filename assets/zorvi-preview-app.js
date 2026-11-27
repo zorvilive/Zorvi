@@ -87,6 +87,40 @@
   // Roku and NVIDIA SHIELD are separately supported installation choices in staging.
   // Live keeps its approved device guide until the new Roku channel is tested.
   const deviceGuidePreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
+  const jvcGuideEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
+  if(jvcGuideEnabled){
+    steps.jvc={
+      name:'JVC Smart TV',icon:'📺',badge:'JVC · CHECK TV SYSTEM',
+      summary:'Choose your JVC TV’s operating system for the correct Zorvi installation guide.',
+      notice:'JVC is a TV brand, not an operating system. Only compatible Android TV, Google TV and Android-based Fire OS models can use our APK. No universal JVC installer exists.',
+      lines:[
+        'Press Home on your JVC remote. Open Settings → About, System, Device Preferences or Support. Check the model number and operating system; the label on the back of the TV or its manual can also identify the model.',
+        'Android TV or Google TV: look for Google Play or the Google TV Apps tab. Choose the Android / Google TV guide below. If Downloader is available, you can enter 6361974; otherwise transfer the official APK from your phone and allow only the installer to install apps.',
+        'Fire TV Edition: if Home shows the Amazon Fire TV interface, check About for Fire OS, then use the Fire TV guide and Downloader code 6361974. Vega OS is not compatible with the Android APK.',
+        'Roku TV: there is no published Zorvi Roku channel for ordinary viewers; Android APKs do not work on Roku. Use a compatible external Android TV or Fire OS device instead.',
+        'VIDAA, TiVo, webOS or older JVC smart systems: do not download the APK. Select the matching platform guide if listed, try zorvi.live/tv in a compatible browser, or connect a supported Android TV / Fire OS device via HDMI.'
+      ],
+      help:'If installation is denied, check free storage, the exact model, OS version and the installer’s permission. Some models prohibit sideloading or do not support the APK architecture. Do not disable security checks or force an incompatible package. Zorvi has not been hardware-tested on every JVC model.',
+      url:null,external:false,
+      choices:[['Android / Google TV','android-tv'],['Fire TV Edition','fire-tv'],['Roku TV',deviceGuidePreview?'roku':'jvc-roku'],['VIDAA',deviceGuidePreview?'vidaa':'jvc-vidaa'],['TiVo OS',deviceGuidePreview?'tivo':'jvc-tivo'],['webOS',deviceGuidePreview?'lg':'jvc-webos'],['Vega OS',deviceGuidePreview?'vega':'jvc-vega'],['Other / not sure','smart-tv']]
+    };
+    if(!deviceGuidePreview){
+      const unsupported=(name,system,browser)=>({
+        name:'JVC · '+name,icon:'📺',badge:system+' · NO ANDROID APK',
+        summary:'No public Zorvi native app is available for this TV system.',
+        notice:'Do not download the Android APK for this operating system.',
+        lines:browser?['Open your TV web browser, if available.','Visit zorvi.live/tv and check whether navigation and playback work.','If the browser is incompatible, connect a supported Android TV or Fire OS device via HDMI.']:['A native Zorvi release is not available for this TV system.','Connect a supported Android TV or Fire OS device via HDMI.','Choose the relevant installation guide on this page.'],
+        help:'Installation support depends on the exact model and operating system. Do not force an incompatible APK.',
+        url:browser?TV_WEBSITE:null,action:browser?'Open Zorvi TV website':'',external:browser,
+        choices:[['Back to JVC guide','jvc'],['Android / Google TV','android-tv'],['Fire TV / Fire Stick','fire-tv']]
+      });
+      steps['jvc-roku']=unsupported('Roku TV','ROKU OS',false);
+      steps['jvc-vidaa']=unsupported('VIDAA','VIDAA',true);
+      steps['jvc-tivo']=unsupported('TiVo OS','TIVO OS',true);
+      steps['jvc-webos']=unsupported('webOS','WEBOS',true);
+      steps['jvc-vega']=unsupported('Vega OS','VEGA OS',false);
+    }
+  }
   if (deviceGuidePreview) {
     steps.roku = {
       name: 'Roku TV / Roku Stick', icon: '🟥', badge: 'ROKU OS · DEVELOPER TEST',
@@ -163,21 +197,6 @@
     steps.titan=partner('Philips / Titan OS','TITAN OS · PARTNER APPROVAL','A dedicated Titan OS integration is required.','No installable Titan OS application has been built or approved. Philips models running Google TV use the Android app.');
     steps.tivo=partner('TiVo OS Smart TV','TIVO OS · PARTNER APPROVAL','A dedicated TiVo OS integration is required.','No installable TiVo OS application has been built or approved.');
     steps['smart-tv']=partner('Other Smart TVs','IDENTIFY YOUR TV OS','Choose the installed operating system to find the correct native app.','Different models from the same manufacturer can use different operating systems.');
-    steps.jvc={
-      name:'JVC Smart TV',icon:'📺',badge:'JVC · CHECK TV SYSTEM',
-      summary:'Choose your JVC TV’s operating system for the correct Zorvi installation guide.',
-      notice:'JVC is a TV brand, not an operating system. Only compatible Android TV, Google TV and Android-based Fire OS models can use our APK. No universal JVC installer exists.',
-      lines:[
-        'Press Home on your JVC remote. Open Settings → About, System, Device Preferences or Support. Check the model number and operating system; the label on the back of the TV or its manual can also identify the model.',
-        'Android TV or Google TV: look for Google Play or the Google TV Apps tab. Choose the Android / Google TV guide below. If Downloader is available, you can enter 6361974; otherwise transfer the official APK from your phone and allow only the installer to install apps.',
-        'Fire TV Edition: if Home shows the Amazon Fire TV interface, check About for Fire OS, then use the Fire TV guide and Downloader code 6361974. Vega OS is not compatible with the Android APK.',
-        'Roku TV: choose the Roku guide for developer testing only. There is no published Zorvi Roku channel for ordinary viewers; Android APKs do not work on Roku.',
-        'VIDAA, TiVo, webOS or older JVC smart systems: do not download the APK. Select the matching platform guide if listed, try zorvi.live/tv in a compatible browser, or connect a supported Android TV / Fire OS device via HDMI.'
-      ],
-      help:'If installation is denied, check free storage, the exact model, OS version and the installer’s permission. Some models prohibit sideloading or do not support the APK architecture. Do not disable security checks or force an incompatible package. Zorvi has not been hardware-tested on every JVC model.',
-      url:null,external:false,
-      choices:[['Android / Google TV','android-tv'],['Fire TV Edition','fire-tv'],['Roku TV','roku'],['VIDAA','vidaa'],['TiVo OS','tivo'],['webOS','lg'],['Vega OS','vega'],['Other / not sure','smart-tv']]
-    };
     const grid = document.getElementById('pvDevices');
     function deviceButton(key, icon, name, description) {
       const b = document.createElement('button');
@@ -201,7 +220,7 @@
       android?.insertAdjacentElement('afterend',
         deviceButton('shield','🎮','NVIDIA SHIELD TV / Pro','Android TV APK · test'));
       const other = grid.querySelector('[data-device="smart-tv"]');
-      for(const key of ['jvc','lg','samsung','roku','apple','vega','vidaa','vizio','titan','tivo']){
+      for(const key of ['lg','samsung','roku','apple','vega','vidaa','vizio','titan','tivo']){
         const info=steps[key];other?.insertAdjacentElement('beforebegin',deviceButton(key,info.icon,info.name,info.badge));
       }
       if(other)other.querySelector('small').textContent='Find your TV operating system';
@@ -247,7 +266,7 @@
   const normalizeKey = key => hasStep(key) ? key : (Object.prototype.hasOwnProperty.call(oldGuideAliases,key) ? oldGuideAliases[key] : null);
   function recommended() {
     const ua = navigator.userAgent || '';
-    if (deviceGuidePreview && /\bJVC\b/i.test(ua)) return 'jvc';
+    if (jvcGuideEnabled && /\bJVC\b/i.test(ua)) return 'jvc';
     if (deviceGuidePreview && /Vega OS/i.test(ua)) return 'vega';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
     if (deviceGuidePreview && /Roku/i.test(ua)) return 'roku';
@@ -271,7 +290,7 @@
     const selected = hasStep(key) ? key : recommended();
     const data = steps[selected];
     if(deviceGuidePreview)applyDeviceGroup(groupFor(selected));
-    buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === selected)));
+    buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === (selected.startsWith('jvc-')?'jvc':selected))));
     $('pvGuideIcon').textContent = data.icon;
     $('pvDeviceName').textContent = data.name;
     $('pvGuideBadge').textContent = deviceGuidePreview&&data.installer?'TEST APP · PHONE INSTALL':data.badge;
@@ -292,7 +311,7 @@
       action.target = '_blank'; action.rel = 'noopener noreferrer';
     } else { action.target = '_self'; action.removeAttribute('rel'); }
     let choices=$('pvGuideChoices');
-    if(deviceGuidePreview&&data.choices){
+    if(jvcGuideEnabled&&data.choices){
       if(!choices){choices=item('div');choices.id='pvGuideChoices';choices.className='pv-jvc-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label','Choose your JVC operating system');ol.after(choices);}
       choices.replaceChildren();
       for(const [label,target] of data.choices){const b=item('button');b.type='button';b.className='pv-secondary';b.textContent=label;b.addEventListener('click',()=>draw(target,true));choices.append(b);}

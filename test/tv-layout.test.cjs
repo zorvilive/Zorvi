@@ -180,11 +180,11 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
  const browser=await chromium.launch({headless:true});
  try{
   for(const [host,width,owner] of [['zorvi.onrender.com',1440,true],['zorvi.onrender.com',390,false],['zorvi.live',1440,true]]){
-   const context=await browser.newContext({viewport:{width,height:900}});
+   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
    try{
     await fixture(context);
     await context.route('**/admin',route=>route.fulfill({path:path.join(root,'zorvi-admin.html')}));
-    // Staff navigation gets an exact page-level route below, avoiding collisions with generic asset/API routes.
+    await context.route('**/workspace-fixture/staff',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8')}));
     await context.route('**/api/**',async route=>{
      const p=new URL(route.request().url()).pathname;
      const responses={
@@ -222,9 +222,7 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
     }else assert.equal(await page.locator('html.z-workspace-clean').count(),0,'production admin unchanged');
     await page.close();
     const staffPage=await context.newPage();
-    const staffHtml=fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8');
-    await staffPage.route(url=>url.hostname===host&&url.pathname==='/zorvi-staff.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:staffHtml}));
-    const staffResponse=await staffPage.goto('https://'+host+'/zorvi-staff.html',{waitUntil:'domcontentloaded'});
+    const staffResponse=await staffPage.goto('https://'+host+'/workspace-fixture/staff',{waitUntil:'domcontentloaded'});
     assert.equal(staffResponse.status(),200);
     assert.match(await staffResponse.text(),/id="metricOpen"/,'Authenticated staff layout fixture must serve the actual staff template');
     await staffPage.locator('#metricOpen').waitFor({state:'visible',timeout:10000}).catch(async err=>{throw new Error('Staff layout at '+staffPage.url()+': '+(await staffPage.locator('body').innerText()).slice(0,300),{cause:err})});

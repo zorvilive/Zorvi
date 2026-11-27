@@ -23,6 +23,7 @@ sub init()
     m.selectedProfile = invalid
     m.wantProfiles = false
     m.themes = []
+    m.browseHeadings = ["Trending now","Movies","Series"]
     m.configRevision = 0
     m.updatePending = invalid
     m.updateTask = invalid
@@ -131,6 +132,7 @@ sub closeLogin()
     m.loginPanel.visible = false
     m.accountCode.text = ""
     m.account.setFocus(true)
+    applyConfig()
 end sub
 sub loginAction()
     m.starting = false
@@ -140,7 +142,7 @@ sub loginAction()
             m.email = ""
             m.selectedProfile = invalid
             m.profileRows = []
-            m.account.buttons = ["Sign in","Who is watching?","Appearance","Check for updates"]
+            m.account.buttons = ["Sign in","Profiles","Appearance","Updates"]
             m.pairTask.email = ""
             runPairTask("logout")
             openLogin()
@@ -164,7 +166,7 @@ sub pairRestored()
     m.starting = false
     if m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
+        m.account.buttons = ["Account","Profiles","Appearance","Updates"]
         m.loginPanel.visible = false
         showProfiles()
     end if
@@ -180,11 +182,16 @@ sub pairStatus()
     end if
     if m.pairTask.email <> invalid and m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
+        m.account.buttons = ["Account","Profiles","Appearance","Updates"]
         if m.loginPanel.visible and not m.starting then
             m.loginPanel.visible = false
             m.profilesPanel.visible = true
             m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
+            root = CreateObject("roSGNode","ContentNode")
+            backRow = root.createChild("ContentNode")
+            backRow.title = "Back"
+            m.profileList.content = root
+            m.profileList.setFocus(true)
         end if
     end if
 end sub
@@ -205,9 +212,11 @@ sub profileResult()
     data = m.pairTask.profileData
     if data = invalid then return
     m.profileRows = []
-    if data.profiles <> invalid then
+    if type(data.profiles) = "roArray" then
         for each row in data.profiles
-            if row.id <> invalid and row.name <> invalid then m.profileRows.Push(row)
+            if type(row) = "roAssociativeArray" then
+                if shortText(row.id,16) and shortText(row.name,24) then m.profileRows.Push(row)
+            end if
             if m.profileRows.Count() >= 5 then exit for
         end for
     end if
@@ -280,6 +289,7 @@ sub configReady()
     if type(data.themes) <> "roArray" then return
     if data.themes.Count() <> 3 then return
     if data.revision < m.configRevision then return
+    if not validConfig(data) then return
     m.updatePending = data
     if not m.active and not m.loginPanel.visible and not m.appearancePanel.visible and not m.profilesPanel.visible then applyConfig()
 end sub
@@ -291,17 +301,58 @@ function safeColor(value as Dynamic) as Boolean
     end for
     return true
 end function
+function boundedInteger(value as Dynamic, low as Integer, high as Integer) as Boolean
+    if type(value) <> "Integer" and type(value) <> "roInt" and type(value) <> "LongInteger" and type(value) <> "roLongInteger" then return false
+    return value >= low and value <= high
+end function
+function shortText(value as Dynamic, maxLength as Integer) as Boolean
+    if type(value) <> "roString" and type(value) <> "String" then return false
+    return Len(value) > 0 and Len(value) <= maxLength
+end function
+function validConfig(data as Object) as Boolean
+    if not boundedInteger(data.revision,1,2147483647) then return false
+    if not boundedInteger(data.latestBuild,4,999999) then return false
+    if type(data.browse) <> "roAssociativeArray" or type(data.player) <> "roAssociativeArray" then return false
+    if type(data.browse.labels) <> "roArray" or type(data.browse.headings) <> "roArray" then return false
+    if data.browse.labels.Count() <> 3 or data.browse.headings.Count() <> 3 then return false
+    for each label in data.browse.labels
+        if not shortText(label,18) then return false
+    end for
+    for each heading in data.browse.headings
+        if not shortText(heading,48) then return false
+    end for
+    if not boundedInteger(data.player.controlsSeconds,3,15) then return false
+    for each theme in data.themes
+        if type(theme) <> "roAssociativeArray" then return false
+        if not shortText(theme.name,24) then return false
+        if not safeColor(theme.background) or not safeColor(theme.panel) or not safeColor(theme.detail) or not safeColor(theme.accent) then return false
+        if not boundedInteger(theme.columns,3,5) then return false
+        if not boundedInteger(theme.posterWidth,110,225) or not boundedInteger(theme.posterHeight,110,220) then return false
+        if theme.columns * theme.posterWidth + (theme.columns-1)*15 > 720 then return false
+    end for
+    return true
+end function
 sub applyConfig()
     if m.updatePending = invalid then return
+    if m.active or m.loginPanel.visible or m.appearancePanel.visible or m.profilesPanel.visible or m.episodeList.visible then return
     data = m.updatePending
     m.updatePending = invalid
-    for each theme in data.themes
-        if not safeColor(theme.background) or not safeColor(theme.panel) or not safeColor(theme.detail) or not safeColor(theme.accent) then return
-    end for
-    m.themes = data.themes
-    m.configRevision = data.revision
-    applyPalette()
-    if data.latestBuild <> invalid and data.latestBuild > 4 then
+    if not validConfig(data) or data.revision < m.configRevision then return
+    if data.revision > m.configRevision then
+        oldItem = m.grid.itemFocused
+        oldTab = m.section
+        m.themes = data.themes
+        m.configRevision = data.revision
+        m.browseHeadings = data.browse.headings
+        m.tabs.buttons = data.browse.labels
+        m.tabs.focusButton = oldTab
+        m.appearanceButtons.buttons = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
+        m.hideTimer.duration = data.player.controlsSeconds
+        applyPalette()
+        m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
+        if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
+    end if
+    if data.latestBuild > 4 then
         m.top.findNode("status").text = "New Roku package available. Check zorvi.onrender.com/get-app on your phone."
     else
         m.top.findNode("status").text = "Zorvi interface is up to date."
@@ -319,8 +370,11 @@ sub appearanceAction()
     if i >= 0 and i <= 2 then
         m.look = i
         applyLook()
-        m.pairTask.savedLook = i
-        runPairTask("saveLook")
+        saveTask = CreateObject("roSGNode","TVPairTask")
+        saveTask.savedLook = i
+        saveTask.operation = "saveLook"
+        m.lookSaveTask = saveTask
+        saveTask.control = "RUN"
     end if
     m.appearancePanel.visible = false
     m.account.setFocus(true)
@@ -357,6 +411,9 @@ sub applyPalette()
         panel = theme.panel
         detail = theme.detail
         accent = theme.accent
+        m.grid.numColumns = theme.columns
+        m.grid.basePosterSize = [theme.posterWidth,theme.posterHeight]
+        label = UCase(theme.name)
     end if
     m.top.findNode("background").color = bg
     m.top.findNode("framePanel").color = panel
@@ -383,8 +440,12 @@ sub gotCatalog()
 end sub
 
 sub switchTab()
-    m.section = m.tabs.buttonSelected
+    selectedTab = m.tabs.buttonSelected
+    if selectedTab < 0 or selectedTab > 2 then return
+    m.section = selectedTab
+    m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
     buildSection()
+    applyConfig()
     m.grid.setFocus(true)
 end sub
 
@@ -604,11 +665,11 @@ sub videoStateChanged()
 end sub
 sub videoPositionChanged()
     if not m.active or m.playbackFailed then return
-    pos = m.video.position
+    playPosition = m.video.position
     duration = m.video.duration
-    if pos = invalid then return
+    if playPosition = invalid then return
     if duration = invalid or duration <= 0 then return
-    m.top.findNode("playerStatus").text = formatTime(pos) + " / " + formatTime(duration)
+    m.top.findNode("playerStatus").text = formatTime(playPosition) + " / " + formatTime(duration)
 end sub
 function formatTime(seconds as Dynamic) as String
     total = Int(seconds)

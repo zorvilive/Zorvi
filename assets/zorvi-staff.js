@@ -62,7 +62,7 @@
     content.append(tags);
     if(caseItem.description)content.append(make('p','zsc-item-description',caseItem.description.slice(0,200)+(caseItem.description.length>200?'…':'')));
     if(unified&&caseItem.owner_escalated_at){content.append(tag('Passed to owner','urgent'));if(caseItem.owner_escalation_reason)content.append(make('p','zsc-item-description',caseItem.owner_escalation_reason));}
-    if(unified&&caseItem.reported_provider)content.append(make('div','zsc-item-sub','Reported server: '+namedProvider(caseItem.reported_provider)));
+    if(unified&&(caseItem.reported_provider||['repair','playback'].includes(caseItem.type)))content.append(make('div','zsc-item-sub','Reported server: '+(caseItem.reported_provider?namedProvider(caseItem.reported_provider):'Not identified')));
     content.append(make('div','zsc-item-sub',(unified?'':'Assigned: '+(caseItem.assigned_email||'Unassigned')+' · ')+'Updated '+fmt(caseItem.updated_at)));
     el.append(content,button('Open →',()=>openCase(caseItem.id)));
     return el;
@@ -95,10 +95,11 @@
       const option=new Option('Open work','open');$('caseStatus').prepend(option);$('caseStatus').value='open';
       $('caseStatus').querySelector('option[value="all"]').textContent='All work (including done)';
       const reset=make('button','zsc-outline','Reset filters');reset.type='button';
-      reset.addEventListener('click',()=>{resetCaseFilters($('caseOrigin').value==='member_report'?'member_report':'all');syncWorkNavigation();void loadCases().catch(e=>notice(e.message,true));});extra.append(reset);
+      reset.addEventListener('click',()=>{const ownerQueue=st.ownerQueue;resetCaseFilters($('caseOrigin').value==='member_report'?'member_report':'all');st.ownerQueue=ownerQueue;syncWorkNavigation();void loadCases().catch(e=>notice(e.message,true));});extra.append(reset);
     }
     const heading=$('viewCases').querySelector('h2');if(heading)heading.textContent='Tasks';
     const guide=$('viewCases').querySelector('.zsc-panel-top p');if(guide)guide.textContent='Open a task to resolve it, reply, or pass it to the owner.';
+    const dashboardGuide=$('viewDashboard').querySelector('.zsc-panel-top p');if(dashboardGuide)dashboardGuide.textContent='Open a ticket, fix it or pass it to the owner.';
     const requestMetric=$('metricRequests').closest('article');if(requestMetric)requestMetric.dataset.permission='request';
     const navLabel=document.querySelector('.zsc-side-label');if(navLabel)navLabel.textContent='WORKSPACE';
   }
@@ -120,7 +121,7 @@
       b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));b.removeAttribute('aria-current');
     });
     const header=$('zscTitle');if(working){header.textContent='Work queue';$('currentCrumb').textContent='WORK QUEUE';$('zscSubtitle').textContent='Manage tasks, reports and requests in one place.';}
-    $('zscNewCase').hidden=!(st.view==='dashboard'||st.view==='cases');
+    $('zscNewCase').hidden=!(st.view==='dashboard'||(st.view==='cases'&&!st.ownerQueue));
     const heading=$('viewCases').querySelector('h2');
     if(heading)heading.textContent=st.ownerQueue?'Owner inbox':$('caseOrigin').value==='member_report'?'Member reports':'Tasks';
     if(st.ownerQueue&&st.view==='cases')$('zscSubtitle').textContent='Reports escalated to you for further attention.';
@@ -511,6 +512,7 @@
   function setupTicketPanel(){
     if(!unified)return;
     const parent=$('editCasePanel'),form=$('editCaseForm');
+    const guide=$('viewDashboard').querySelectorAll('.zsc-guide p');if(guide[1])guide[1].textContent='Select Add a task to describe what needs fixing.';const routine=$('viewDashboard').querySelector('.zsc-notice');if(routine)routine.textContent='Open a ticket, test the issue, resolve it or pass it to the owner.';
     const actions=make('div','zsc-ticket-actions');actions.id='ticketActions';actions.hidden=true;
     form.before(actions);
     const fold=(label,nodes)=>{

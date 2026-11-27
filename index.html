@@ -10,12 +10,12 @@
     (function () {
       var ua = navigator.userAgent || '';
       var tv = /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}|ZorviTV\/|SHIELD Android TV|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS|CrKey/i.test(ua);
-      if (location.hostname.toLowerCase()==='zorvi.onrender.com') {
+      if (['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) {
         document.documentElement.classList.add('z-get-app-preview');
         if (tv) document.documentElement.classList.add('zorvi-tv-device');
       }
       var desktopOverride = /(?:^|[?&])desktop=1(?:&|$)/.test(location.search);
-      if (tv && !desktopOverride && (location.hostname.toLowerCase()==='zorvi.onrender.com' || /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}/i.test(ua))) location.replace('/tv');
+      if (tv && !desktopOverride) location.replace('/tv');
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -78,7 +78,7 @@
 <script src="/assets/zorvi-install.js" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-mobile.css?v=donate-all-devices-20261122">
 <link rel="stylesheet" href="/assets/zorvi-universal-install.css?v=1">
-<script src="/assets/zorvi-universal-install.js?v=get-app-visibility-20261127-1" defer></script>
+<script src="/assets/zorvi-universal-install.js?v=get-app-visibility-20261127-2" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-tv-downloads.css?v=updates-preview-20261122-1">
 <script src="/assets/zorvi-tv-downloads-config.js?v=1" defer></script>
 <script src="/assets/zorvi-tv-downloads.js?v=web-live-rollout-20261122-1" defer></script>

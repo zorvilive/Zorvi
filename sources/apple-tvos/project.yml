@@ -9,7 +9,7 @@ targets:
     sources: [ZorviTV]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.zorvi.tv
-      SWIFT_VERSION: '5.9'
+      SWIFT_VERSION: '5.0'
       TARGETED_DEVICE_FAMILY: '3'
       GENERATE_INFOPLIST_FILE: 'YES'
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: 'YES'

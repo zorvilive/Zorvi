@@ -47,20 +47,44 @@ function normalizeEvent(row) {
   return event;
 }
 
-module.exports = function installCineVidEvents(app) {
-  let snapshot;
-  let expires = 0;
-  let pending;
-
-  function loadEvents() {
+// Metadata-only circuit breaker: preserve a bounded last-known schedule, never
+// represent cached live status/scores as current, and respect retry delays.
+const MAX_STALE_MS = 6 * 60 * 60 * 1000;
+const MAX_RETRY_MS = 15 * 60 * 1000;
+function createEventFeed({ request = (...args) => fetch(...args), clock = Date.now, warn = (...args) => console.warn(...args) } = {}) {
+  let snapshot = null, expires = 0, pending = null, retryAt = 0, failures = 0;
+  function staleResult(now) {
+    const retryAfter = Math.max(1, Math.ceil((retryAt-now)/1000));
+    if (!snapshot || now - Date.parse(snapshot.updatedAt) > MAX_STALE_MS)
+      return {events:[],updatedAt:null,partial:true,stale:false,unavailable:true,retryAfter};
+    const events = snapshot.events.filter(event => event.status === 'scheduled' && Date.parse(event.start) > now)
+      .map(event => {
+        const copy = {...event,video:false};
+        if (copy.home) copy.home = {...copy.home,score:undefined};
+        if (copy.away) copy.away = {...copy.away,score:undefined};
+        return copy;
+      });
+    return {events,updatedAt:snapshot.updatedAt,partial:true,stale:true,unavailable:events.length===0,retryAfter};
+  }
+  async function loadEvents() {
+    const now = clock();
     if (pending) return pending;
-    if (snapshot && expires > Date.now()) return Promise.resolve(snapshot);
+    if (snapshot && expires > now) return snapshot;
+    if (retryAt > now) return staleResult(now);
     pending = (async () => {
+      let retryHint = 0;
       try {
-        const response = await fetch(ORIGIN + '/api/public/events', {
+        const response = await request(ORIGIN + '/api/public/events', {
           headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(6000)
         });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (!response.ok) {
+          const hint = response.headers?.get('retry-after');
+          if (hint) {
+            const seconds = /^\d+$/.test(hint) ? Number(hint)*1000 : Date.parse(hint)-clock();
+            if (Number.isFinite(seconds)) retryHint = Math.min(MAX_RETRY_MS,Math.max(0,seconds));
+          }
+          throw new Error('HTTP ' + response.status);
+        }
         const data = await response.json();
         if (!Array.isArray(data.events)) throw new Error('Unexpected event feed');
         const byId = new Map();
@@ -69,21 +93,34 @@ module.exports = function installCineVidEvents(app) {
           if (event && !byId.has(event.id)) byId.set(event.id, event);
         }
         const events = [...byId.values()].sort((a,b) => a.start.localeCompare(b.start));
-        snapshot = { events, updatedAt: new Date().toISOString() };
-        expires = Date.now() + CACHE_MS;
+        const completed = clock();
+        snapshot = {events, updatedAt:new Date(completed).toISOString(),partial:false,stale:false,unavailable:false};
+        expires = completed + CACHE_MS;
+        retryAt = 0; failures = 0;
         return snapshot;
       } catch (error) {
-        console.warn('Sports event feed unavailable:', error.message);
-        snapshot = null;
-        return null;
+        failures = Math.min(5,failures+1);
+        const delay = Math.min(MAX_RETRY_MS,Math.max(retryHint, CACHE_MS * 2 ** (failures-1)));
+        retryAt = clock() + delay;
+        warn('Sports event feed unavailable:', error.message, 'retry in',Math.ceil(delay/1000),'seconds');
+        return staleResult(clock());
       }
     })().finally(() => { pending = null; });
     return pending;
   }
+  return loadEvents;
+}
 
+module.exports = function installCineVidEvents(app) {
+  const loadEvents = createEventFeed();
   app.get(['/api/sports/cinevid/events', '/api/sports/events'], async (req, res) => {
     const feed = await loadEvents();
-    if (!feed) return res.status(503).json({ error: 'Sports event feed temporarily unavailable.' });
-    res.json({ events: feed.events, updatedAt: feed.updatedAt });
+    if (feed.unavailable) {
+      res.set('Cache-Control','no-store').set('Retry-After',String(feed.retryAfter||60));
+      return res.status(503).json({...feed,error:'Sports event feed temporarily unavailable.'});
+    }
+    if (feed.stale) res.set('Cache-Control','no-store');
+    res.json(feed);
   });
 };
+module.exports.createEventFeed = createEventFeed;

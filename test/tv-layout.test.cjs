@@ -186,6 +186,8 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
     await context.route('**/admin',route=>route.fulfill({path:path.join(root,'zorvi-admin.html')}));
     await context.route('**/workspace-fixture/staff',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8')}));
     const ticket={id:'52',type:'support',title:'TV app login report',description:'Remote cannot select login.',status:'new',priority:'normal',source_type:'member_report',reporter_email:'fixture@example.test',assigned_to:null,due_at:null,created_at:Date.now(),updated_at:Date.now()};
+    const film={...ticket,id:'53',type:'playback',title:'Playback issue: Example film',media_type:'movie',media_id:'12345',media_title:'Example film',reported_provider:'cinesrc'};
+    const series={...ticket,id:'54',type:'playback',title:'Playback issue: Example series',media_type:'tv',media_id:'4321',media_title:'Example series',season_number:2,episode_number:4,reported_provider:'stellar'};
     await context.route('**/api/**',async route=>{
      const p=new URL(route.request().url()).pathname;
      const responses={
@@ -197,9 +199,12 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
       '/api/admin/title-requests':{counts:{pending:1},requests:[],pages:1,page:1},
       '/api/admin/users':{users:[],total:0,page:1,pages:1},
       '/api/admin/audit':{events:[]},
-      '/api/staff/me':{role:owner?'owner':'support',owner,permissions:owner?['repair','support','playback','community','homepage','playlist','request','general','audit','team']:['support']},
+      '/api/staff/me':{role:owner?'owner':'support',owner,permissions:owner?['repair','support','playback','community','homepage','playlist','request','general','audit','team']:['support','playback','repair']},
       '/api/staff/dashboard':{summary:[{status:'new',priority:'high',total:2}],recent:[ticket],new_reports:1,pending_requests:owner?3:null},
-      '/api/staff/cases':{cases:[ticket],page:1,pages:1,total:1},
+      '/api/staff/cases':{cases:[ticket,film,series],page:1,pages:1,total:3},
+      '/api/staff/cases/53':{case:film,notes:[],messages:[]},
+      '/api/staff/cases/54':{case:series,notes:[],messages:[]},
+      '/api/staff/source-policy':{blocks:[],defaults:[],allowed_providers:['cinesrc','stellar']},
       '/api/staff/cases/52':{case:ticket,notes:[],messages:[]},
       '/api/staff/team':{team:[],owner}
      };
@@ -241,13 +246,13 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      await staffPage.locator('#workQueueNav').click();
      await staffPage.locator('#workQueueTabs').waitFor({state:'visible'});
      assert.equal(await staffPage.locator('[data-view="requests"]').isVisible(),owner);
-     assert.equal(await staffPage.locator('[data-view="playback"]').isVisible(),owner);
+     assert.equal(await staffPage.locator('[data-view="playback"], [data-source="member_report"]').count(),0);
+     assert.equal(await staffPage.locator('#ticketDiagnostics').getAttribute('open'),null);
      assert.equal(await staffPage.locator('#caseStatus').inputValue(),'open');
      assert.equal(await staffPage.locator('.zsc-work-filters').getAttribute('open'),null);
-     await staffPage.locator('[data-source="member_report"]').click();
      await staffPage.locator('#viewCases').waitFor({state:'visible'});
-     assert.equal(await staffPage.locator('#caseOrigin').inputValue(),'member_report');
-     assert.equal(await staffPage.locator('[data-source="member_report"]').getAttribute('aria-pressed'),'true');
+     assert.equal(await staffPage.locator('#caseOrigin').inputValue(),'all');
+     assert.equal(await staffPage.locator('#workQueueTasks').getAttribute('aria-pressed'),'true');
      assert.equal(await staffPage.locator('#workQueueNav').getAttribute('aria-current'),'page');
      await staffPage.locator('.zsc-work-filters summary').click();
      assert.equal(await staffPage.locator('#caseAssigned').isVisible(),false);
@@ -270,6 +275,19 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      await staffPage.locator('.zsc-ticket-fold').first().locator('summary').click();
      assert.ok(await staffPage.locator('#replyForm').isVisible(),'member replies remain available');
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
+     for(const [name,href] of [['Example film','/watch/movie/12345'],['Example series','/watch/tv/4321?season=2&episode=4']]){
+      await staffPage.locator('#caseList .zsc-item').filter({hasText:name}).getByRole('button',{name:'Open →'}).click();
+      await staffPage.locator('#ticketProvider').waitFor({state:'visible'});
+      assert.equal(await staffPage.locator('.zsc-ticket-test').getAttribute('href'),href);
+      assert.ok(await staffPage.locator('#ticketSaveDefault').isVisible());
+      assert.equal(await staffPage.locator('#ticketPassOwner').count(),owner?0:1);
+      assert.equal(await staffPage.locator('#viewPlayback').isVisible(),false);
+      assert.equal(await staffPage.locator('#viewCases').isVisible(),true);
+      assert.equal(await staffPage.locator('#ticketDiagnostics').getAttribute('open'),null);
+      const bounds=await staffPage.locator('.zsc-dialog').boundingBox();
+      assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width+1&&bounds.y>=0&&bounds.y+bounds.height<=901,'playback ticket fits viewport');
+      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
+     }
     }else assert.equal(await staffPage.locator('html.z-workspace-clean').count(),0,'production staff unchanged');
    }finally{await context.close();}
   }

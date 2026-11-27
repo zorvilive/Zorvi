@@ -33,7 +33,7 @@ jobs:
         run: |
           npm install --global @webos-tools/cli@3.2.5
           mkdir -p "$PWD/tv-dev-builds"
-          ares-package -o "$PWD/tv-dev-builds" sources/lg-webos
+          ares-package --no-minify -o "$PWD/tv-dev-builds" sources/lg-webos
           test -n "$(find tv-dev-builds -maxdepth 1 -name '*.ipk' -print -quit)"
       - name: Verify staging WGT and IPK packages against current source and official LG package
         run: |

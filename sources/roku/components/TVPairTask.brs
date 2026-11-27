@@ -45,7 +45,10 @@ sub runOperation()
         token = reg.Read("tv_account_token")
         if token <> "" then
             me = requestDevice("/me",invalid,token)
-            if me <> invalid and me.user <> invalid and me.user.email <> invalid then m.top.email = me.user.email
+            if me <> invalid and me.user <> invalid and me.user.email <> invalid then
+                m.top.email = me.user.email
+                loadProfiles(token)
+            end if
         end if
         m.top.restored = true
         return

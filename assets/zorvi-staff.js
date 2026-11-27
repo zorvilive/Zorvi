@@ -605,8 +605,10 @@
     const linked=playbackReport&&
       ['movie','tv'].includes(type)&&/^[1-9]\d{0,9}$/.test(id)&&Number(id)<=2147483647;
     const exact=linked&&(type==='movie'||(Number.isInteger(season)&&Number.isInteger(episode)&&season>0&&episode>0&&season<=999&&episode<=999));
-    let select,verified,change,pass,frame,previewHint,policyReady=false;
-    const inlineProviders=new Set(['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
+    let select,verified,change,pass,frame,previewHint,policyReady=false,testOpened=false;
+    const testProviders=new Set(['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
+    const inlineProviders=new Set([...testProviders].filter(p=>p!=='stellar'));
+    const canVerify=()=>testProviders.has(select?.value)&&(inlineProviders.has(select.value)||testOpened);
     const status=make('p','zsc-ticket-status');status.setAttribute('role','status');
     const note=make('textarea','');note.id='ticketResolution';note.rows=2;note.maxLength=1200;note.placeholder='Briefly describe the fix or why owner help is needed';
     note.value=c.resolution||'';
@@ -615,14 +617,14 @@
       if(!valid())return;
       resolve.disabled=closed||ticketSaving||note.value.trim().length<8;
       if(pass)pass.disabled=closed||ticketSaving;
-      if(verified)verified.disabled=!select.value||!inlineProviders.has(select.value)||ticketSaving;
-      if(change)change.disabled=closed||ticketSaving||!policyReady||!inlineProviders.has(select.value)||!verified.checked||note.value.trim().length<8||note.value.trim().length>350;
+      if(verified)verified.disabled=!canVerify()||ticketSaving;
+      if(change)change.disabled=closed||ticketSaving||!policyReady||!canVerify()||!verified.checked||note.value.trim().length<8||note.value.trim().length>350;
     };
     const perform=async(saveDefault)=>{
       if(!valid()||ticketSaving||closed)return;
       const reason=note.value.trim();
       if(reason.length<8)return;
-      if(saveDefault&&(!policyReady||!inlineProviders.has(select?.value)||!verified?.checked||reason.length>350))return;
+      if(saveDefault&&(!policyReady||!canVerify()||!verified?.checked||reason.length>350))return;
       const provider=saveDefault?select.value:null;
       if(!confirm(saveDefault?'Save the tested default for this '+(type==='movie'?'film':'episode')+' and resolve ticket #'+c.id+'?':'Mark ticket #'+c.id+' resolved?'))return;
       ticketSaving=true;sync();
@@ -667,14 +669,20 @@
         const playerBox=make('div','zsc-ticket-player');
         previewHint=make('p','zsc-ticket-player-hint','Select a server above to test the reported title here.');
         frame=make('iframe','zsc-ticket-frame');frame.id='ticketTestPlayer';frame.title='Playback test: '+(c.media_title||c.title);frame.hidden=true;frame.setAttribute('allow','autoplay; fullscreen; encrypted-media; picture-in-picture');frame.setAttribute('allowfullscreen','');frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');
-        playerBox.append(previewHint,frame);host.append(playerBox);
+        const fallback=make('a','zsc-ticket-test','Open regular player ↗');fallback.id='ticketExternalTest';fallback.href=link.getAttribute('href');fallback.target='_blank';fallback.rel='noopener noreferrer';fallback.hidden=true;
+        fallback.style.margin='0 12px 12px';
+        fallback.addEventListener('click',()=>{if(valid()&&select.value){testOpened=true;sync();}});
+        playerBox.append(previewHint,frame,fallback);host.append(playerBox);
         const check=make('label','zsc-ticket-check');verified=make('input','');verified.type='checkbox';verified.id='ticketVerified';check.append(verified,document.createTextNode('I tested this source and confirmed actual playback.'));host.append(check);
         select.addEventListener('change',()=>{
-          verified.checked=false;frame.removeAttribute('src');frame.hidden=true;previewHint.hidden=false;
-          if(inlineProviders.has(select.value)){
+          testOpened=false;verified.checked=false;frame.removeAttribute('src');frame.hidden=true;previewHint.hidden=false;fallback.hidden=!testProviders.has(select.value);
+          if(select.value==='stellar'){
+            previewHint.textContent='Stellar does not support the protected mini player. Open the regular player and select Stellar to test this exact title. Return here to confirm playback.';
+          }else if(inlineProviders.has(select.value)){
             const q=new URLSearchParams({type,id,season:String(type==='movie'?1:season),episode:String(type==='movie'?1:episode),staff_test:'1',provider:select.value});
             frame.src='/player/preview?'+q;frame.hidden=false;previewHint.hidden=true;
           }else previewHint.textContent=select.value?'Inline test unavailable for this server. Use the full player to inspect it.':'Select a server above to test the reported title here.';
+          fallback.textContent='Test '+namedProvider(select.value)+' in regular player ↗';
           sync();
         });verified.addEventListener('change',sync);
         change=button('Save default & resolve',()=>void perform(true));change.className='zsc-primary';change.id='ticketSaveDefault';change.disabled=true;

@@ -250,11 +250,11 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      assert.equal(await staffPage.locator('[data-source="member_report"]').getAttribute('aria-pressed'),'true');
      assert.equal(await staffPage.locator('#workQueueNav').getAttribute('aria-current'),'page');
      await staffPage.locator('.zsc-work-filters summary').click();
-     assert.ok(await staffPage.locator('#caseAssigned').isVisible());
-     await staffPage.locator('#caseAssigned').selectOption('me');
+     assert.equal(await staffPage.locator('#caseAssigned').isVisible(),false);
+     await staffPage.locator('#caseType').selectOption('support');
      await staffPage.locator('#workQueueTasks').click();
      assert.equal(await staffPage.locator('#caseOrigin').inputValue(),'all');
-     assert.equal(await staffPage.locator('#caseAssigned').inputValue(),'all');
+     assert.equal(await staffPage.locator('#caseType').inputValue(),'all');
      assert.ok(await staffPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'unified work queue must fit viewport');
      await staffPage.locator('#zscNewCase').click();await staffPage.locator('#caseDialog').waitFor({state:'visible'});
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
@@ -265,8 +265,10 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      const dialog=await staffPage.locator('.zsc-dialog').boundingBox();
      assert.ok(dialog&&dialog.x>=0&&dialog.x+dialog.width<=width+1,'ticket fits horizontally');
      assert.ok(dialog.y>=0&&dialog.y+dialog.height<=901,'ticket fits viewport vertically');
+     assert.equal(await staffPage.locator('#noteForm').isVisible(),false,'notes are removed from ticket workflow');
+     assert.equal(await staffPage.locator('#ticketPassOwner').count(),owner?0:1);
      await staffPage.locator('.zsc-ticket-fold').first().locator('summary').click();
-     assert.ok(await staffPage.locator('#editPriority').isVisible(),'assignment controls remain available');
+     assert.ok(await staffPage.locator('#replyForm').isVisible(),'member replies remain available');
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
     }else assert.equal(await staffPage.locator('html.z-workspace-clean').count(),0,'production staff unchanged');
    }finally{await context.close();}

@@ -4,5 +4,6 @@ set -euo pipefail
 vega project generate --template helloWorld --name ZorviVega --packageId com.zorvi.vegatv --outputDir ZorviVega
 cp src/App.tsx ZorviVega/src/App.tsx
 cp media-setup.patch.py ZorviVega/media-setup.patch.py
-(cd ZorviVega && python3 media-setup.patch.py && npm install)
-printf '%s\n' 'Vega project created. Run the SDK-supported React Native Vega build. Verify video and remote controls on simulator and Fire TV before public release.'
+(cd ZorviVega && python3 media-setup.patch.py && vega project update-manifest --os-min 2.0 --os-version 2.0 && npm install && npm run build:app)
+find ZorviVega/build -name '*.vpkg' -type f -print
+printf '%s\n' 'Build output must be device-tested before publication.'

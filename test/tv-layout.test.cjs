@@ -184,7 +184,7 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
    try{
     await fixture(context);
     await context.route('**/admin',route=>route.fulfill({path:path.join(root,'zorvi-admin.html')}));
-    await context.route('**/staff',route=>route.fulfill({contentType:'text/html',path:path.join(root,'zorvi-staff.html')}));
+    // Staff navigation gets an exact page-level route below, avoiding collisions with generic asset/API routes.
     await context.route('**/api/**',async route=>{
      const p=new URL(route.request().url()).pathname;
      const responses={
@@ -220,12 +220,16 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
     }else assert.equal(await page.locator('html.z-workspace-clean').count(),0,'production admin unchanged');
     await page.close();
     const staffPage=await context.newPage();
-    await staffPage.goto('https://'+host+'/staff',{waitUntil:'domcontentloaded'});
-    await staffPage.locator('#metricOpen').waitFor({state:'visible',timeout:10000});
+    const staffHtml=fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8');
+    await staffPage.route(url=>url.hostname===host&&url.pathname==='/staff',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:staffHtml}));
+    const staffResponse=await staffPage.goto('https://'+host+'/staff',{waitUntil:'domcontentloaded'});
+    assert.equal(staffResponse.status(),200);
+    assert.match(await staffResponse.text(),/id="metricOpen"/,'Staff route must serve the actual staff template');
+    await staffPage.locator('#metricOpen').waitFor({state:'visible',timeout:10000}).catch(async err=>{throw new Error('Staff layout at '+staffPage.url()+': '+(await staffPage.locator('body').innerText()).slice(0,300),{cause:err})});
     await staffPage.waitForFunction(()=>document.getElementById('metricOpen')?.textContent==='2');
     if(staged){
      await staffPage.locator('html.z-workspace-clean.z-workspace-staff').waitFor({state:'attached'});
-     const guide=page.locator('details.zw-detail').filter({hasText:'Staff guide'});
+     const guide=staffPage.locator('details.zw-detail').filter({hasText:'Staff guide'});
      assert.equal(await guide.getAttribute('open'),null);
      await guide.locator('summary').click();assert.ok(await guide.locator('.zsc-guide').first().isVisible());
      assert.ok(await staffPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'staff viewport must fit');

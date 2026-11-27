@@ -2,6 +2,8 @@
 (() => {
   if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())) return;
   const $=id=>document.getElementById(id);
+  const unified=location.hostname.toLowerCase()==='zorvi.onrender.com';
+  let workNav=null,workTabs=null,caseLoadVersion=0;
   const labels={repair:'Movie & episode repairs',support:'Member support',playback:'Playback problems',
     community:'Community moderation',homepage:'Homepage plans',playlist:'Playlist plans',
     request:'Title & feature requests',general:'General operations'};
@@ -64,6 +66,60 @@
     el.append(content,button('Open →',()=>openCase(caseItem.id)));
     return el;
   }
+  // Keep the original permission-gated pages and handlers, but give staff one work entry.
+  function setupWorkQueue(){
+    if(!unified)return;
+    const sidebar=document.querySelector('.zsc-nav');
+    workNav=sidebar?.querySelector('[data-view="cases"]');
+    if(!workNav)return;
+    const reports=sidebar.querySelector('[data-source="member_report"]'),requests=sidebar.querySelector('[data-view="requests"]'),playback=sidebar.querySelector('[data-view="playback"]');
+    workNav.id='workQueueNav';
+    workNav.innerHTML='<span>▤</span> Work queue <b id="navCases">—</b>';
+    workTabs=make('nav','zsc-work-tabs');workTabs.id='workQueueTabs';workTabs.hidden=true;workTabs.setAttribute('aria-label','Work queue categories');
+    const all=make('button','','Tasks');all.type='button';all.dataset.view='cases';all.id='workQueueTasks';workTabs.append(all);
+    for(const [node,label] of [[reports,'Reports'],[requests,'Requests'],[playback,'Playback']]){
+      if(!node)continue;node.textContent=label;workTabs.append(node);
+    }
+    $('viewCases').before(workTabs);
+    const filters=document.querySelector('#viewCases .zsc-filters');
+    if(filters){
+      const detail=make('details','zsc-work-filters'),summary=make('summary','','More filters');
+      const extra=make('div','zsc-work-extra');
+      detail.append(summary,extra);
+      // Keep search and progress visible; type, assignment and origin remain available on demand.
+      for(const id of ['caseType','caseAssigned','caseOrigin']){const label=$(id).closest('label');if(label)extra.append(label);}
+      filters.after(detail);
+      const option=new Option('Open work','open');$('caseStatus').prepend(option);$('caseStatus').value='open';
+      $('caseStatus').querySelector('option[value="all"]').textContent='All work (including done)';
+      const reset=make('button','zsc-outline','Reset filters');reset.type='button';
+      reset.addEventListener('click',()=>{resetCaseFilters($('caseOrigin').value==='member_report'?'member_report':'all');syncWorkNavigation();void loadCases().catch(e=>notice(e.message,true));});extra.append(reset);
+    }
+    const heading=$('viewCases').querySelector('h2');if(heading)heading.textContent='Tasks';
+    const guide=$('viewCases').querySelector('.zsc-panel-top p');if(guide)guide.textContent='Select a task to assign it, update progress or reply.';
+    const requestMetric=$('metricRequests').closest('article');if(requestMetric)requestMetric.dataset.permission='request';
+    const navLabel=document.querySelector('.zsc-side-label');if(navLabel)navLabel.textContent='WORKSPACE';
+  }
+  function resetCaseFilters(origin='all'){
+    $('caseOrigin').value=origin;$('caseType').value='all';$('caseStatus').value=unified?'open':'all';$('caseAssigned').value='all';
+    if(unified)$('caseSearch').value='';
+    st.casesPage=1;
+  }
+  function syncWorkNavigation(){
+    if(!workTabs)return;
+    const working=['cases','requests','playback'].includes(st.view);
+    workTabs.hidden=!working;
+    workNav.classList.toggle('active',working);
+    if(working)workNav.setAttribute('aria-current','page');else workNav.removeAttribute('aria-current');
+    workTabs.querySelectorAll('button').forEach(b=>{
+      const selected=b.dataset.view==='cases'?st.view==='cases'&&$('caseOrigin').value!=='member_report':
+        b.dataset.source==='member_report'?st.view==='cases'&&$('caseOrigin').value==='member_report':b.dataset.view===st.view;
+      b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));b.removeAttribute('aria-current');
+    });
+    const header=$('zscTitle');if(working){header.textContent='Work queue';$('currentCrumb').textContent='WORK QUEUE';$('zscSubtitle').textContent='Manage tasks, reports and requests in one place.';}
+    $('zscNewCase').hidden=!(st.view==='dashboard'||st.view==='cases');
+    const heading=$('viewCases').querySelector('h2');
+    if(heading)heading.textContent=$('caseOrigin').value==='member_report'?'Member reports':'Tasks';
+  }
   function navigate(next){
     if(!pages[next] || next==='requests'&&!permitted('request') ||
       next==='playback'&&!permitted('playback') ||
@@ -79,6 +135,7 @@
     $('zscTitle').textContent=title+'.';
     $('zscSubtitle').textContent=sub;
     $('zscNewCase').hidden=false;
+    syncWorkNavigation();
     $('zscTimestamp').textContent='Last opened '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
     const loaders={dashboard:loadDashboard,cases:loadCases,requests:loadRequests,
       playback:loadPlayback,team:loadTeam,activity:loadAudit};
@@ -107,10 +164,12 @@
     }
   }
   async function loadCases(){
+    const version=++caseLoadVersion;
     const query=new URLSearchParams({type:$('caseType').value||'all',status:$('caseStatus').value||'all',
       assigned:$('caseAssigned').value||'all',origin:$('caseOrigin').value||'all',
       q:$('caseSearch').value.trim(),page:String(st.casesPage)});
     const data=await api('/api/staff/cases?'+query.toString());
+    if(version!==caseLoadVersion)return;
     st.casesPage=data.page;st.casesPages=data.pages;
     $('casePage').textContent='Page '+data.page+' of '+data.pages+' · '+data.total+' task(s)';
     $('casePrev').disabled=data.page<=1;$('caseNext').disabled=data.page>=data.pages;
@@ -548,37 +607,31 @@
     form.reset();await openCase(c.id);notice('Reply sent to the member in their private Zorvi report inbox.');
   });
   function wire(){
+    setupWorkQueue();
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.view==='cases'){
-        $('caseOrigin').value='all';
-        $('caseType').value='all';
-        $('caseStatus').value='all';
-        $('caseAssigned').value='all';
-        st.casesPage=1;
+        resetCaseFilters('all');
       }
       navigate(b.dataset.view);
     }));
     document.querySelectorAll('[data-source]').forEach(b=>b.addEventListener('click',()=>{
-      $('caseOrigin').value=b.dataset.source;
-      $('caseType').value='all';
-      $('caseStatus').value='all';
-      $('caseAssigned').value='all';
-      st.casesPage=1;
+      resetCaseFilters(b.dataset.source);
       navigate('cases');
+      if(unified){syncWorkNavigation();return;}
       $('zscTitle').textContent='Member reports.';
       $('zscSubtitle').textContent='Member reports appear automatically. Open one to investigate or reply.';
       document.querySelectorAll('[data-view]').forEach(el=>{el.classList.remove('active');el.removeAttribute('aria-current')});
       b.classList.add('active');
       b.setAttribute('aria-current','page');
     }));
-    document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.go)));
+    document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(unified&&b.dataset.go==='cases')resetCaseFilters('all');navigate(b.dataset.go);}));
     $('refreshView').addEventListener('click',()=>navigate(st.view));
     $('zscNewCase').addEventListener('click',()=>openCreate());
     $('closeCase').addEventListener('click',closeDialog);
     $('caseDialog').addEventListener('click',e=>{if(e.target===$('caseDialog'))closeDialog()});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('caseDialog').hidden){e.preventDefault();closeDialog()}});
     const filters=['caseType','caseStatus','caseAssigned','caseOrigin'];
-    filters.forEach(k=>$(k).addEventListener('change',()=>{st.casesPage=1;loadCases().catch(e=>notice(e.message,true))}));
+    filters.forEach(k=>$(k).addEventListener('change',()=>{st.casesPage=1;syncWorkNavigation();loadCases().catch(e=>notice(e.message,true))}));
     $('caseSearchBtn').addEventListener('click',()=>{st.casesPage=1;loadCases().catch(e=>notice(e.message,true))});
     $('caseSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();st.casesPage=1;loadCases().catch(er=>notice(er.message,true))}});
     $('casePrev').addEventListener('click',()=>{if(st.casesPage>1){st.casesPage--;loadCases().catch(e=>notice(e.message,true))}});

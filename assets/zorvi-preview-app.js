@@ -122,6 +122,40 @@
       help: 'NVIDIA SHIELD and SHIELD Pro use Android TV APKs; no Roku ZIP, PC, or Android Developer Mode is normally required. If the APK reports a conflicting signature or incompatible version, do not force it. The installed Fire TV version is not yet certified for SHIELD, and some third-party embed players may not respond consistently to remote buttons.',
       external: true
     };
+    // Computer-free paths; never advertise an unapproved native package as a public app.
+    const tvBrowser=(name,icon,badge,extra,help)=>({
+      name,icon,badge,summary:'Use the TV browser now, where supported. A dedicated app is in development.',
+      notice:extra,
+      lines:['Open the Internet or Web Browser app on your TV.','Enter zorvi.live/tv using the remote or your TV’s phone keyboard if supported.','Bookmark the page if your browser offers Favorites. Sign in to your existing Zorvi account.'],
+      action:'Open Zorvi TV website',url:TV_WEBSITE,external:true,help
+    });
+    steps.lg=tvBrowser('LG Smart TV','▣','WEBOS · BROWSER ACCESS',
+      'LG webOS cannot install Android APKs. A public LG app requires LG Content Store approval; it is not available yet.',
+      'For developers only, LG Developer Mode supports IPK testing. An unofficial Android phone manager (Aphanes) may support local IPK installation; this method is not verified by Zorvi. Developer sessions expire. Do not change security settings or install untrusted files.');
+    steps.samsung=tvBrowser('Samsung Smart TV','▣','TIZEN · BROWSER ACCESS',
+      'Samsung Tizen cannot install Android APKs. Approved Samsung beta codes can install a beta on eligible 2021+ TVs, but Zorvi has no issued beta code yet.',
+      'Use the TV browser if compatible. Samsung Apps publication or an approved beta is needed for a native app. Do not download an unsigned WGT as a consumer installer.');
+    steps.roku.summary='A phone-based developer test may be possible using the Roku local installer.';
+    steps.roku.lines[0]='On your phone, download the Zorvi Roku Developer Preview ZIP below. Keep it as a ZIP; do not unzip it.';
+    steps.roku.lines[3]='Connect your phone to the same Wi-Fi as the Roku. In its web browser, enter the exact local Roku IP/URL displayed in Developer Settings. Phone browser compatibility is not yet verified.';
+    steps.roku.help='Developer Mode is for testing and supports one sideloaded app at a time. If your phone browser cannot upload the ZIP, wait for an official beta or store release. Never forward the Roku developer port to the internet.';
+    steps.roku.notice='DEVELOPER TEST ONLY. Roku does not install APKs or website downloads directly. An official beta/store release is not available yet. Only authorized native-compatible streams can play; most catalog titles are not yet playable.';
+    steps.shield.lines[2]='Download the APK on your phone and transfer it using the trusted file-transfer app, or download it directly on the SHIELD if supported. No computer is required.';
+    steps['android-tv'].lines[1]='Download the APK below on your TV if its browser supports downloads, or transfer it from your phone using a trusted local file-transfer app.';
+    steps.apple={name:'Apple TV',icon:'▣',badge:'TVOS · NOT RELEASED',summary:'A native tvOS app requires an approved release.',notice:'No public Zorvi Apple TV app or TestFlight invitation is available. APKs cannot run on Apple TV.',lines:['Once an approved release is available, open the App Store on your Apple TV.','For an official beta, install TestFlight on Apple TV and follow the invitation instructions.','For now, use Zorvi on a supported phone or other compatible TV device.'],action:'View Apple TestFlight information',url:'https://testflight.apple.com/',external:true,help:'AirPlay compatibility depends on the media and player. Zorvi has not verified an Apple TV installation or AirPlay playback.'};
+    steps.vega={name:'Fire TV · Vega OS',icon:'▣',badge:'VEGA OS · NOT RELEASED',summary:'Newer Fire TV models may use Vega rather than Android.',notice:'The existing Zorvi Fire OS APK is not compatible with Vega OS. No approved Vega package is available.',lines:['Check Settings → My Fire TV → About to identify the operating system.','If the device uses Fire OS, select the Fire TV guide instead.','If it uses Vega OS, a future Amazon Appstore release is required.'],action:'View Fire TV guide',url:'/get-app#fire-tv',external:false,help:'Do not enable Android installation settings or download an APK for Vega OS.'};
+    steps.vidaa=tvBrowser('Hisense / VIDAA TV','▣','VIDAA · BROWSER ACCESS',
+      'Some Hisense TVs use Google TV, Roku or Fire OS instead. Choose the installed operating system. No public Zorvi VIDAA app is available.',
+      'If your television does not have a compatible browser, a supported external streaming device is the current alternative.');
+    steps.vizio=tvBrowser('Vizio Smart TV','▣','VIZIO · NOT RELEASED',
+      'No native Zorvi Vizio app is available. Vizio models may not provide a general-purpose browser; the website is not a guaranteed installation option.',
+      'If your Vizio has no compatible browser, use a supported external streaming device. Manufacturer approval is required for native distribution.');
+    steps.titan=tvBrowser('Philips / Titan OS','▣','TITAN OS · NOT RELEASED',
+      'Philips models may run Google TV or another platform. No public Zorvi Titan OS app is available.',
+      'Check your TV operating system. Use a compatible TV browser if offered or a supported external streaming device.');
+    steps.tivo=tvBrowser('TiVo OS Smart TV','▣','TIVO OS · NOT RELEASED',
+      'No public Zorvi TiVo OS app is available. Browser availability varies by model.',
+      'A native app requires platform approval. Use a supported external streaming device if your television cannot open Zorvi.');
     const grid = document.getElementById('pvDevices');
     function deviceButton(key, icon, name, description) {
       const b = document.createElement('button');
@@ -145,8 +179,10 @@
       android?.insertAdjacentElement('afterend',
         deviceButton('shield','🎮','NVIDIA SHIELD TV / Pro','Android TV APK · test'));
       const other = grid.querySelector('[data-device="smart-tv"]');
-      other?.insertAdjacentElement('beforebegin',
-        deviceButton('roku','🟥','Roku TV / Roku Stick','Roku channel ZIP · developer test'));
+      for(const key of ['lg','samsung','roku','apple','vega','vidaa','vizio','titan','tivo']){
+        const info=steps[key];other?.insertAdjacentElement('beforebegin',deviceButton(key,info.icon,info.name,info.badge));
+      }
+      if(other)other.querySelector('small').textContent='Find your TV operating system';
     }
   }
   const buttons = [...document.querySelectorAll('[data-device]')];
@@ -162,9 +198,19 @@
   const normalizeKey = key => steps[key] ? key : (oldGuideAliases[key] || null);
   function recommended() {
     const ua = navigator.userAgent || '';
+    if (deviceGuidePreview && /Vega OS/i.test(ua)) return 'vega';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
     if (deviceGuidePreview && /Roku/i.test(ua)) return 'roku';
     if (deviceGuidePreview && /SHIELD Android TV|NVIDIA SHIELD/i.test(ua)) return 'shield';
+    if (deviceGuidePreview) {
+      if (/Tizen/i.test(ua)) return 'samsung';
+      if (/webOS|web0S|NetCast/i.test(ua)) return 'lg';
+      if (/VIDAA/i.test(ua)) return 'vidaa';
+      if (/Vega OS/i.test(ua)) return 'vega';
+      if (/Vizio/i.test(ua)) return 'vizio';
+      if (/Titan OS/i.test(ua)) return 'titan';
+      if (/TiVo OS/i.test(ua)) return 'tivo';
+    }
     if (/Tizen|webOS|NetCast|Roku|VIDAA/i.test(ua)) return 'smart-tv';
     if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iphone';
     if (/Android TV|GoogleTV|SHIELD Android TV/i.test(ua)) return 'android-tv';
@@ -199,9 +245,10 @@
     }
   }
   buttons.forEach(b => b.addEventListener('click',()=>draw(b.dataset.device,true)));
-  const hash=decodeURIComponent(location.hash.replace(/^#/,''));draw(normalizeKey(hash) || recommended());
+  function readHash(){try{return decodeURIComponent(location.hash.replace(/^#/,''));}catch(_){return '';}}
+  draw(normalizeKey(readHash()) || recommended());
   window.addEventListener('hashchange',() => {
-    const h=decodeURIComponent(location.hash.replace(/^#/, ''));
+    const h=readHash();
     const key=normalizeKey(h);
     if(key) draw(key);
   });

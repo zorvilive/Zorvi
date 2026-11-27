@@ -81,17 +81,20 @@ sub openLogin()
     m.loginButtons.setFocus(true)
 end sub
 sub closeLogin()
+    m.starting = false
     if m.pairTask.state = "run" then m.pairTask.control = "STOP"
     m.loginPanel.visible = false
     m.accountCode.text = ""
     m.account.setFocus(true)
 end sub
 sub loginAction()
+    m.starting = false
     i = m.loginButtons.buttonSelected
     if m.email <> "" then
         if i = 0 then
             m.email = ""
             m.account.buttons = ["Sign in","Appearance"]
+            m.pairTask.email = ""
             runPairTask("logout")
             openLogin()
         else

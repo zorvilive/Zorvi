@@ -939,6 +939,15 @@ if (!process.env.DATABASE_URL) {
     const bytes = Buffer.from(packages[name], 'base64');
     res.set('Cache-Control','no-store').attachment(name).type('application/octet-stream').send(bytes);
   });
+  // Dedicated VIDAA hosted application runtime for approved developer testing.
+  // Serve only the actual app files; do not expose the source tree or redirect to /tv.
+  app.get(['/tv-apps/vidaa/','/tv-apps/vidaa/:file'], (req,res)=>{
+    if(String(req.hostname || '').toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    const file=req.params.file||'index.html';
+    if(!['index.html','tv-native.css','tv-native.js','tv-account.js'].includes(file))return res.status(404).end();
+    res.set('Cache-Control','no-store').set('X-Robots-Tag','noindex, nofollow');
+    return res.sendFile(page('sources/vidaa-hosted/'+file));
+  });
   app.get('/get-app', (req, res) => {
     if (!enhancedWebsite(req)) return res.status(404).end();
     res.set('Cache-Control', 'no-store').sendFile(page('zorvi-preview-get-app.html'));

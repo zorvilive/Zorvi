@@ -7,7 +7,7 @@
   const ua = navigator.userAgent || '';
   const isApp = /\bZorviTV\//i.test(ua);
   const forcedPreview = hostname === 'zorvi.onrender.com' && params.get('zorviMobilePreview') === '1';
-  const tv = /(?:\bAFT[A-Z0-9]{3,}\b|Fire[ -]?TV|Android[ -]?TV|GoogleTV|SHIELD Android TV|BRAVIA|SMART[ -]?TV|HbbTV|Tizen|webOS|Roku|Vega[ -]?OS)/i.test(ua);
+  const tv = /(?:\bAFT[A-Z0-9]{3,}\b|Fire[ -]?TV|Android[ -]?TV|GoogleTV|SHIELD Android TV|BRAVIA|SMART[ -]?TV|HbbTV|Tizen|webOS|Roku|Vega[ -]?OS)/i.test(ua)||(hostname==='zorvi.onrender.com'&&(/SHIELD|web0S|NetCast|VIDAA|Vizio|Titan OS|TiVo OS|Viera/i.test(ua)||params.get('zorviSamsungApp')==='1'||params.get('tvremote')==='1'));
   const smallerScreen = Math.min(Number(screen.width) || innerWidth, Number(screen.height) || innerHeight);
   const touch = (navigator.maxTouchPoints || 0) > 0 &&
     (typeof matchMedia !== 'function' || matchMedia('(pointer: coarse)').matches);

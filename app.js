@@ -555,7 +555,7 @@ function renderWebDiscovery(force=false){
  $('catalogEyebrow').textContent=provider?'EXPLORE PROVIDERS':'EXPLORE BY GENRE';$('catalogTitle').textContent=choice?choice[0]:provider?'Subscriptions':'Genres';
  $('catalogDesc').textContent=choice?(provider?'Browse titles listed in the '+wdRegion()+' subscription catalog.':'Explore collections of '+choice[0].toLowerCase()+' titles.'):(provider?'Find movies and shows by streaming service.':'Choose a genre to discover your next watch.');
  host.replaceChildren();host.dataset.style=style;
- const attachArt=(tile,url)=>{if(!url||!valid())return;const img=wdNode('img','wd-choice-art');img.alt='';img.decoding='async';img.loading='lazy';img.addEventListener('load',()=>tile.classList.add('wd-has-art'),{once:true});img.addEventListener('error',()=>{if(url.includes('/original/')){img.src=url.replace('/original/','/w185/');img.addEventListener('error',()=>img.remove(),{once:true});}else img.remove();},{once:true});tile.prepend(img);};
+ const attachArt=(tile,url)=>{if(!url||!valid())return;const img=wdNode('img','wd-choice-art');img.alt='';img.decoding='async';img.loading='lazy';img.addEventListener('load',()=>tile.classList.add('wd-has-art'),{once:true});img.addEventListener('error',()=>{if(url.includes('/original/')){img.src=url.replace('/original/','/w185/');img.addEventListener('error',()=>img.remove(),{once:true});}else img.remove();},{once:true});tile.prepend(img);img.src=url;};
  if(!choice){
    const grid=wdNode('div','wd-choices '+(provider?'wd-provider-choices':'wd-genre-choices'));host.append(grid);
    const entries=provider?webDiscoveryProviders:webDiscoveryGenres,used=new Set(),usedTitles=new Set();

@@ -25,11 +25,11 @@ function mockPage(pageHtml,url,script,scenario={}){
     calls.push({path,method,body:options.body?JSON.parse(options.body):null});
     let body={},status=200;
     if(path==='/api/staff/me'){
-      body={role:'owner',owner:true,permissions:['repair','support','playback','community','homepage','playlist','request','general','audit','team']};
+      body={role:scenario.role||'owner',owner:!scenario.role||scenario.role==='owner',permissions:['repair','support','playback','community','homepage','playlist','request','general','audit','team']};
     } else if(path==='/api/staff/dashboard'){
       body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[current],overdue:1,new_reports:1,pending_requests:4};
     } else if(path.startsWith('/api/staff/cases?')){
-      body={cases:[current],page:1,pages:1,total:1};
+      body=path.includes('summary=1')?{total:scenario.ownerCount||0}:{cases:[current],page:1,pages:1,total:1};
     } else if(path==='/api/staff/cases'&&method==='POST'){
       body={ok:true,id:'52'};
     } else if(path==='/api/staff/cases/52'&&method==='GET'){
@@ -300,8 +300,8 @@ test('Compact support ticket keeps playback controls out and resolves without ov
     const d=w.document;
     assert.equal(d.getElementById('ticketActions').hidden,false);
     assert.equal(d.getElementById('ticketProvider'),null);
-    assert.equal(d.getElementById('editCaseForm').closest('details').open,false);
-    assert.equal(d.getElementById('noteForm').closest('details').open,false);
+    assert.equal(d.getElementById('editCaseForm').hidden,true);
+    assert.equal(d.getElementById('noteForm').hidden,true);
     assert.equal(d.getElementById('memberThread').closest('details').hidden,false);
     const note=d.getElementById('ticketResolution');note.value='Confirmed remote login works again.';note.dispatchEvent(new w.Event('input'));
     d.getElementById('ticketResolve').click();await wait(50);
@@ -332,4 +332,31 @@ test('Exact episode ticket links to existing player, requires manual verificatio
       else{assert.ok(resolved);assert.ok(calls.indexOf(write)<calls.indexOf(resolved));assert.equal(d.getElementById('caseDialog').hidden,true);}
     }finally{dom.window.close()}
   }
+});
+
+test('Staff can pass a ticket to the owner, and only the owner sees the escalation inbox',async()=>{
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{role:'support'});
+  try{
+    await wait(70);const d=w.document;
+    assert.equal(d.getElementById('ownerQueueTab').hidden,true);
+    d.querySelector('#dashboardCases button').click();await wait(40);
+    assert.equal(d.getElementById('editCaseForm').hidden,true);
+    assert.equal(d.getElementById('noteForm').hidden,true);
+    const note=d.getElementById('ticketResolution');note.value='Remote login still fails.';
+    d.getElementById('ticketPassOwner').click();await wait(50);
+    assert.deepEqual(calls.find(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH').body,{pass_to_owner:true,reason:note.value});
+    assert.equal(d.getElementById('caseDialog').hidden,true);
+  }finally{dom.window.close()}
+  const escalated={...item,owner_escalated_at:1795380000000,owner_escalation_reason:'Remote login still fails.'};
+  const owner=mockPage(html,'https://zorvi.onrender.com/staff?owner_queue=1',client,{caseItem:escalated,ownerCount:1});
+  try{
+    await wait(85);const d=owner.w.document;
+    assert.equal(d.getElementById('ownerQueueTab').hidden,false);
+    assert.ok(owner.calls.some(x=>x.path.includes('owner_queue=1')&&!x.path.includes('summary=1')));
+    assert.match(d.getElementById('caseList').textContent,/Passed to owner/);
+    assert.match(d.getElementById('caseList').textContent,/Remote login still fails/);
+    d.querySelector('#caseList button').click();await wait(40);
+    assert.equal(d.getElementById('ticketPassOwner'),null);
+    assert.ok(d.getElementById('ticketResolve'));
+  }finally{owner.dom.window.close()}
 });

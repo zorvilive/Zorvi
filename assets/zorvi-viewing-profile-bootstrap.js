@@ -13,16 +13,18 @@
   const chooser=()=>'/viewing-profiles?return='+encodeURIComponent(location.pathname+location.search+location.hash);
   let redirecting=false;
   const redirect=()=>{if(!redirecting){redirecting=true;location.replace(chooser())}};
-  let sessionJob=null,sessionCache=null;
+  let sessionJob=null,sessionCache=null,sessionEpoch=0;
+  const stagingTV=tv&&location.hostname==='zorvi.onrender.com';
   function sessionCheck(fresh=false){
-    if(sessionJob)return sessionJob;
+    if(sessionJob){if(!stagingTV||!fresh)return sessionJob;return sessionJob.catch(()=>null).then(()=>sessionCheck(true));}
     if(!fresh&&sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
-    sessionJob=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async res=>{
+    const controller=stagingTV&&typeof AbortController==='undefined'?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),8000):null;
+    const epoch=sessionEpoch;
+    sessionJob=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',...(controller?{signal:controller.signal}:{})}).then(async res=>{
       if(!res.ok)throw Object.assign(Error('Session unavailable'),{status:res.status});
       const data=await res.json();
       if(!data||!Object.prototype.hasOwnProperty.call(data,'user'))throw Error('Session response incomplete');
-      sessionCache={time:Date.now(),data};return data;
+      if(!stagingTV||epoch===sessionEpoch)sessionCache={time:Date.now(),data};return data;
     }).finally(()=>{clearTimeout(timer);sessionJob=null;});
     return sessionJob;
   }
@@ -86,10 +88,10 @@
       }
     }
     const response=await rawFetch(input,init);
-    if(response.ok&&url.pathname==='/api/tv/device/poll')sessionCache=null;
+    if(response.ok&&url.pathname==='/api/tv/device/poll'){sessionCache=null;sessionEpoch++;}
     if(response.ok&&/^\/api\/auth\/(logout|login|register)$/.test(url.pathname)){
-      sessionCache=null;verified=false;retryAt=0;clear();
-      if(!auth&&url.pathname!=='/api/auth/logout'&&shouldChoose)redirect();
+      sessionCache=null;sessionEpoch++;verified=false;retryAt=0;clear();
+      if(!auth&&url.pathname!=='/api/auth/logout'&&shouldChoose&&!(stagingTV&&window.ZorviTVPairing?.isLocked()))redirect();
     }
     return response;
   };

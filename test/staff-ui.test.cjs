@@ -82,9 +82,17 @@ test('Staff UI boots, paints action metrics and navigates specialist queues',asy
     assert.equal(w.document.querySelector('[data-view="announcements"]'),null);
     assert.match(w.document.getElementById('dashboardCases').textContent,/Account login on Fire TV/);
     assert.ok(calls.some(c=>c.path==='/api/staff/me'));
+    assert.equal(w.document.querySelector('.zsc-sidebar [data-source="member_report"]'),null);
+    assert.equal(w.document.getElementById('workQueueTabs').hidden,true);
+    w.document.getElementById('workQueueNav').click();await wait(25);
+    assert.equal(w.document.getElementById('workQueueTabs').hidden,false);
+    assert.ok(calls.some(c=>c.path.startsWith('/api/staff/cases?')&&c.path.includes('status=open')));
     const button=w.document.querySelector('[data-source="member_report"]');button.click();
     await wait(30);
     assert.equal(w.document.getElementById('caseOrigin').value,'member_report');
+    assert.equal(button.getAttribute('aria-pressed'),'true');
+    assert.equal(w.document.getElementById('workQueueNav').getAttribute('aria-current'),'page');
+    assert.ok(calls.some(c=>c.path.startsWith('/api/staff/cases?')&&c.path.includes('origin=member_report')&&c.path.includes('status=open')));
     assert.equal(w.document.getElementById('viewCases').hidden,false);
     assert.match(w.document.getElementById('caseList').textContent,/Account login on Fire TV/);
     const requests=w.document.querySelector('[data-view="requests"]');requests.click();
@@ -97,6 +105,7 @@ test('Staff UI boots, paints action metrics and navigates specialist queues',asy
     assert.match(w.document.getElementById('playbackRows').textContent,/Example Anime/);
     assert.match(w.document.getElementById('playbackRows').textContent,/VidLink/);
     const team=w.document.querySelector('[data-view="team"]');team.click();
+    assert.equal(w.document.getElementById('workQueueTabs').hidden,true);
     await wait(30);
     assert.match(w.document.getElementById('teamList').textContent,/agent@example.test/);
   }finally{dom.window.close()}
@@ -124,6 +133,7 @@ test('Live hostname starts the authenticated Staff Center',async()=>{
     await wait(75);
     assert(calls.some(c=>c.path==='/api/staff/me'));
     assert.equal(w.document.getElementById('metricOpen').textContent,'2');
+    assert.equal(w.document.getElementById('workQueueTabs'),null);
   }finally{dom.window.close()}
 });
 test('Member report page reads only the authenticated report inbox',async()=>{

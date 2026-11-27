@@ -370,6 +370,34 @@
     for(const os of ['android','fire','roku','vidaa','tivo','webos','vega','other'])steps['jvc-'+os]=steps['jvc--'+os]||steps.jvc;
   }
   if(brandGuideEnabled)installBrandGuides();
+  // New installation paths are staging-only until reviewed.
+  if(deviceGuidePreview){
+    const runtime='https://zorvi.onrender.com/tv-apps/vidaa/';
+    const vidaaTest={
+      badge:'VIDAA · DEVKIT TEST',summary:'Install the dedicated Zorvi TV application through an authorized VIDAA DevKit. The TV loads the app runtime, not the normal Zorvi website.',
+      notice:'Developer test only. Requires a compatible VIDAA TV and manufacturer-authorized DevKit access. The app is not certified for public distribution; remote, account pairing and full playback still require hardware testing.',
+      lines:['Confirm your television runs VIDAA, not Android TV or Roku.','On a supported test device, obtain VIDAA DevKit access through your VIDAA testing contact. Complete any device authorization requested by the platform; do not bypass it.','Open DevKit → App Manager. Set App Name to Zorvi, App URL to the dedicated application address below, and choose 1080p if supported.','Select Install, then launch the registered Zorvi app from the TV. Check remote navigation, account pairing and the included video test.','If DevKit or the required authorization is unavailable, this test installation cannot proceed. Public installation requires VIDAA certification.'],
+      help:'VIDAA hosted apps download their runtime files from the registered URL. A source ZIP, Android APK or browser shortcut is not an installable VIDAA package.',
+      url:null,external:false,installAddress:runtime,resources:[['VIDAA DevKit PC App Manager (authorized testers)','https://partner-doc.vidaa.com/vdocs/more/devkitweb.html'],['DevKit installation walkthrough','https://www.blackboxqa.ca/hisense-installation']]
+    };
+    const future={
+      vega:{badge:'VEGA OS · VPKG BUILD REQUIRED',summary:'Vega OS uses a compiled VPKG application, not an Android APK.',notice:'No compiled Zorvi VPKG is available. Amazon developer authorization and a compatible SDK build are required.',lines:['Confirm the TV runs Vega OS.','Once a Zorvi VPKG has been compiled and validated, use Amazon Vega CLI and authorized Developer Mode to install the VPKG from a computer on the same network.','Public distribution requires the appropriate Amazon Appstore release.'],help:'Do not use the Fire OS APK or an SDK project ZIP as a Vega installer.',url:null,external:false,resources:[['Amazon Vega SDK setup','https://developer.amazon.com/docs/vega/latest/setup-overview'],['Amazon Vega app installation','https://developer.amazon.com/docs/vega/latest/run-apps']]},
+      apple:{badge:'APPLE TV · SIGNED BUILD REQUIRED',summary:'Apple TV requires a signed tvOS app or a TestFlight beta.',notice:'No signed Zorvi tvOS package or TestFlight invitation exists yet.',lines:['For a public beta, install TestFlight from the Apple TV App Store after Zorvi has issued a valid invitation.','For registered development devices, a signed tvOS package can be installed using Apple Configurator or Xcode-supported distribution.','An unsigned IPA, Android APK or Xcode project ZIP cannot be installed on a normal Apple TV.'],help:'Zorvi must build, sign and provision the app before any installation link is offered.',url:null,external:false,resources:[['Apple registered-device distribution','https://developer.apple.com/documentation/Xcode/distributing-your-app-to-registered-devices'],['Apple TestFlight','https://testflight.apple.com/']]},
+      vizio:{badge:'VIZIO · PARTNER RELEASE REQUIRED',summary:'Vizio applications require platform onboarding and release.',notice:'No compatible Vizio app installer has been produced or approved.',lines:['Confirm the TV runs Vizio OS or SmartCast.','The publisher must onboard the app with Vizio and complete platform testing.','After publication, install or open Zorvi using the TV app catalogue.'],help:'No generic consumer APK or ZIP installer is verified for this platform.',url:null,external:false,resources:[['Vizio content partner program','https://www.vizio.com/en/content-partners']]},
+      titan:{badge:'TITAN OS · DEVVIEW / PARTNER RELEASE',summary:'Titan OS supports approved app testing through DevView.',notice:'A dedicated Zorvi Titan OS test build and partner authorization are still required.',lines:['Confirm the television runs Titan OS.','Authorized app developers use DevView and the Titan OS partner portal to test the app.','Once a compatible Zorvi release has been certified, install from the TV app catalogue.'],help:'Do not install an APK on Titan OS or register an unverified URL as a finished app.',url:null,external:false,resources:[['Titan OS DevView','https://partners.titanos.tv/appstore/devview_new'],['Titan OS partner portal','https://www.titanos.tv/partner-portal']]},
+      tivo:{badge:'TIVO OS · PARTNER RELEASE REQUIRED',summary:'TiVo OS TV applications require platform distribution.',notice:'No installable Zorvi TiVo OS package exists yet.',lines:['Confirm the TV runs TiVo OS, not Android TV.','Complete the TiVo app integration and distribution process before releasing a Zorvi installer.','Install from the platform app catalogue after approval.'],help:'Do not install an Android APK on a TiVo OS television.',url:null,external:false,resources:[['TiVo developer documentation','https://developers.tivo.com/']]},
+      xumo:{badge:'XUMO · PARTNER RELEASE REQUIRED',summary:'Xumo TV applications require the supported partner onboarding process.',notice:'No installable Zorvi Xumo package exists yet.',lines:['Confirm the TV runs Xumo OS.','The publisher must complete Xumo application integration and certification.','Use the TV app catalogue after the compatible app is released.'],help:'A source ZIP or Android APK is not a Xumo installer.',url:null,external:false,resources:[['Xumo distribution onboarding','https://docs.developer.comcast.com/docs/onboarding-process']]}
+    };
+    const overrides={vidaa:vidaaTest,...future};
+    for(const [key,guide] of Object.entries(steps)){
+      const os=key.includes('--')?key.split('--')[1]:key;
+      if(overrides[os])steps[key]={...guide,...overrides[os]};
+    }
+    for(const [key,guide] of Object.entries(overrides))if(!steps[key])steps[key]={name:key,icon:'📺',...guide};
+    // The unknown-brand path must also reach the actual compatible installer.
+    const systems=[['Android / Google TV','android-tv'],['Fire OS','fire-tv'],['Samsung Tizen','samsung--tizen'],['LG webOS','lg--webos'],['Roku OS','roku--roku'],['VIDAA','vidaa'],['Vega OS','vega'],['Titan OS','titan'],['TiVo OS','tivo'],['Xumo OS','xumo'],['Vizio OS','vizio--vizio'],['Apple TV','apple']];
+    steps['smart-tv']={...steps['smart-tv'],name:'Other TV brand',summary:'Identify your television operating system to get the matching app installer.',notice:'Only use the installer that matches your TV operating system.',lines:['Open Settings → About or Support and identify the operating system.','Select the matching system below to see the actual available package or its supported installation method.'],choices:systems,url:null,external:false};
+  }
   if(brandGuideEnabled){
     const grid=document.getElementById('pvDevices'),other=grid?.querySelector('[data-device="smart-tv"]');
     for(const [key,[brand]] of Object.entries(brandDefinitions)){
@@ -478,6 +506,15 @@
       choices.replaceChildren();
       for(const [label,target] of data.choices){const b=item('button');b.type='button';b.className='pv-secondary';b.textContent=label;b.setAttribute('aria-pressed',String(data.selectedOS===target));b.addEventListener('click',()=>draw(target,true));choices.append(b);}
     }else if(choices)choices.remove();
+    let installAddress=$('pvInstallAddress');
+    if(data.installAddress){
+      if(!installAddress){installAddress=item('div');installAddress.id='pvInstallAddress';installAddress.className='pv-installer-resources';action.parentNode.after(installAddress);}
+      installAddress.replaceChildren();
+      const label=item('strong');label.textContent='App URL for VIDAA DevKit';installAddress.append(label);
+      const value=item('code');value.textContent=data.installAddress;installAddress.append(value);
+      const copy=item('button');copy.type='button';copy.className='pv-secondary';copy.textContent='Copy app URL';
+      copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(data.installAddress);$('pvCopyFeedback').textContent='App URL copied.';}catch(_){$('pvCopyFeedback').textContent='Copy the app URL above manually.';}});installAddress.append(copy);
+    }else if(installAddress)installAddress.remove();
     let resources=$('pvInstallerResources');
     if(data.resources?.length){
       if(!resources){resources=item('div');resources.id='pvInstallerResources';resources.className='pv-installer-resources';action.parentNode.after(resources);}

@@ -20,6 +20,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate Roku API and player wiring before replacing download
+        run: node --test test/roku-native-qa.test.cjs
+      - name: Compile Roku BrightScript before replacing download
+        run: npx --yes --package brighterscript@0.73.7 bsc --root-dir sources/roku --create-package false --copy-to-staging false
       - name: Validate source package and create developer ZIP
         shell: bash
         run: |
@@ -32,6 +39,7 @@ jobs:
           required=['source/main.brs','components/ZorviScene.xml','components/ZorviScene.brs',
             'components/CatalogTask.xml','components/CatalogTask.brs',
             'components/TVPairTask.xml','components/TVPairTask.brs',
+            'components/RokuConfigTask.xml','components/RokuConfigTask.brs',
             'images/logo_fhd.jpg','images/logo_hd.jpg','images/splash_fhd.jpg','images/splash_hd.jpg']
           for name in required: assert (root/name).is_file(), f'Missing {name}'
           manifest=dict(x.split('=',1) for x in (root/'manifest').read_text().splitlines() if '=' in x)
@@ -62,7 +70,7 @@ jobs:
             'SHA256:',hashlib.sha256(out.read_bytes()).hexdigest())
           print('IMPORTANT: this checks packaging, not physical Roku runtime or full-movie playback.')
           PY
-      - name: Commit downloadable ZIP for staging guide
+      - name: Publish validated downloadable ZIP
         run: |
           git config user.name "Zorvi Roku package bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -71,5 +79,5 @@ jobs:
             echo "ZIP unchanged; no commit needed"
             exit 0
           fi
-          git commit -m "Package Roku developer preview for onrender download [skip ci]"
+          git commit -m "Publish validated Roku developer channel update [skip ci]"
           git push origin HEAD:main

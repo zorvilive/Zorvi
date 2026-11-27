@@ -75,7 +75,7 @@ test('installation center presents native builds without disguising browser acce
 
 test('developer package route is allowlisted on approved domains and returns exact bytes',()=>{
  const src=read('server.js'),start=src.indexOf("  app.get('/tv-preview/download/:filename'");
- const end=src.indexOf("  app.get('/get-app'",start);
+ const end=src.indexOf("  // Dedicated VIDAA hosted application runtime",start);
  assert.ok(start>=0&&end>start);
  let handler,reads=0;
  const fixture={'Zorvi-LG-DEVELOPER.ipk':Buffer.from('test IPK').toString('base64'),'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt':Buffer.from('test WGT').toString('base64')};

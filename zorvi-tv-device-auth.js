@@ -113,9 +113,9 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
   app.get('/api/tv/device/me',async(req,res,next)=>{
     try{const {user}=await userFromBearer(req);if(!user)return res.status(401).json({error:'Not signed in'});res.json({user})}catch(e){next(e)}
   });
-  // Roku QA only: existing account-owned profiles; never accept a client-selected owner.
+  // Roku: existing account-owned profiles; never accept a client-selected owner.
   app.get('/api/tv/device/profiles',async(req,res,next)=>{
-    if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname||'').toLowerCase()))return res.status(404).end();
     res.set('Cache-Control','no-store');
     try{
       const {user}=await userFromBearer(req);
@@ -132,11 +132,11 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
   });
   // Data-only update manifest. Never download or execute code or replace installed packages.
   app.get('/api/tv/roku/config',(req,res)=>{
-    if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname||'').toLowerCase()))return res.status(404).end();
     res.set('Cache-Control','no-store');
     // The native shell only consumes bounded data, never scripts, URLs or executable layouts.
     // All three TV appearances share this contract; new widget types require a package upgrade.
-    res.json({schema:1,revision:2,latestBuild:4,message:'Zorvi Roku test channel',
+    res.json({schema:1,revision:2,latestBuild:4,message:'Zorvi Roku',
       browse:{labels:['Trending','Movies','Series'],headings:['Trending now','Movies','Series']},
       player:{controlsSeconds:5},themes:[
       {name:'Original Zorvi',background:'0x100A20FF',panel:'0x1A1129FF',detail:'0x281938FF',accent:'0xDCA9FFFF',columns:4,posterWidth:160,posterHeight:212},

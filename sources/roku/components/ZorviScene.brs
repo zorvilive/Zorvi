@@ -43,6 +43,26 @@ sub init()
     m.detailTitle = m.top.findNode("detailTitle")
     m.availability = m.top.findNode("availability")
     m.video = m.top.findNode("video")
+    m.video.observeField("state","videoStateChanged")
+    m.video.observeField("position","videoPositionChanged")
+    m.serverPanel = m.top.findNode("serverPanel")
+    m.serverList = m.top.findNode("serverList")
+    m.serverList.observeField("itemSelected","chooseServer")
+    m.playerButtons = []
+    for each id in ["playerPlay","playerRewind","playerForward","playerSources","playerRetry","playerClose"]
+        m.playerButtons.Push(m.top.findNode(id))
+    end for
+    m.playerButtons[0].observeField("buttonSelected","togglePlayback")
+    m.playerButtons[1].observeField("buttonSelected","rewindVideo")
+    m.playerButtons[2].observeField("buttonSelected","forwardVideo")
+    m.playerButtons[3].observeField("buttonSelected","openServers")
+    m.playerButtons[4].observeField("buttonSelected","retryVideo")
+    m.playerButtons[5].observeField("buttonSelected","closePlayer")
+    m.playerIndex = 0
+    m.resumeAt = 0
+    m.switchingSource = false
+    m.triedSources = {}
+    m.playbackFailed = false
     m.chrome = m.top.findNode("playerChrome")
     m.hideTimer = m.top.findNode("playerControlsTimer")
     m.hideTimer.observeField("fire", "hideChrome")
@@ -513,11 +533,17 @@ sub startItem(item as Object)
     end if
     m.currentTitle = labelOf(item)
     m.sourceIndex = 0
+    m.resumeAt = 0
+    m.triedSources = {}
+    m.playerIndex = 0
     startSource()
 end sub
 
 sub startSource()
+    if m.sourceIndex < 0 or m.sourceIndex >= m.streams.Count() then return
     src = m.streams[m.sourceIndex]
+    m.switchingSource = true
+    m.video.control = "stop"
     c = CreateObject("roSGNode", "ContentNode")
     c.url = src.url
     c.title = m.currentTitle
@@ -526,30 +552,160 @@ sub startSource()
     else
         c.streamFormat = "mp4"
     end if
+    if m.resumeAt > 0 then c.playStart = m.resumeAt
     m.video.content = c
     m.video.visible = true
-    m.video.control = "play"
     m.active = true
-    m.isPlaying = true
+    m.playbackFailed = false
+    m.isPlaying = false
+    m.triedSources[m.sourceIndex.ToStr()] = true
     m.top.findNode("playerTitle").text = m.currentTitle + " · " + src.name
+    m.top.findNode("playerStatus").text = "Loading video..."
+    m.serverPanel.visible = false
+    m.switchingSource = false
+    m.video.control = "play"
     showChrome()
-    m.video.setFocus(true)
+    m.playerButtons[m.playerIndex].setFocus(true)
 end sub
-
+sub videoStateChanged()
+    if not m.active or m.switchingSource then return
+    state = m.video.state
+    if state = "playing" then
+        m.isPlaying = true
+        m.playbackFailed = false
+        m.playerButtons[0].text = "Pause"
+        videoPositionChanged()
+    else if state = "paused" then
+        m.isPlaying = false
+        m.playerButtons[0].text = "Play"
+        showChrome()
+    else if state = "buffering" then
+        m.top.findNode("playerStatus").text = "Buffering..."
+    else if state = "finished" then
+        closePlayer()
+    else if state = "error" then
+        m.isPlaying = false
+        m.playbackFailed = true
+        m.playerButtons[0].text = "Play"
+        if m.video.position <> invalid and m.video.position > 0 then m.resumeAt = m.video.position
+        ' Try each supplied authorized source once. Never infer stream URLs.
+        for i = 0 to m.streams.Count()-1
+            if not m.triedSources.DoesExist(i.ToStr()) then
+                m.sourceIndex = i
+                startSource()
+                return
+            end if
+        end for
+        m.top.findNode("playerStatus").text = "Playback unavailable. Choose a server or Retry."
+        m.playerIndex = 4
+        showChrome()
+        m.playerButtons[4].setFocus(true)
+    end if
+end sub
+sub videoPositionChanged()
+    if not m.active or m.playbackFailed then return
+    pos = m.video.position
+    duration = m.video.duration
+    if pos = invalid then return
+    if duration = invalid or duration <= 0 then return
+    m.top.findNode("playerStatus").text = formatTime(pos) + " / " + formatTime(duration)
+end sub
+function formatTime(seconds as Dynamic) as String
+    total = Int(seconds)
+    if total < 0 then total = 0
+    mins = Int(total/60)
+    secs = total mod 60
+    suffix = secs.ToStr()
+    if secs < 10 then suffix = "0" + suffix
+    return mins.ToStr() + ":" + suffix
+end function
+sub togglePlayback()
+    if not m.active then return
+    if m.playbackFailed then
+        retryVideo()
+    else if m.video.state = "paused" then
+        m.video.control = "resume"
+    else if m.video.state = "playing" then
+        m.video.control = "pause"
+    end if
+    showChrome()
+end sub
+sub seekBy(delta as Integer)
+    if not m.active or m.playbackFailed then return
+    if m.video.position = invalid or m.video.duration <= 0 then return
+    position = m.video.position + delta
+    if position < 0 then position = 0
+    if position > m.video.duration-1 then position = m.video.duration-1
+    if position < 0 then position = 0
+    m.video.seek = position
+    showChrome()
+end sub
+sub rewindVideo()
+    seekBy(-10)
+end sub
+sub forwardVideo()
+    seekBy(10)
+end sub
+sub retryVideo()
+    if not m.active then return
+    if m.video.position <> invalid and m.video.position > 0 then m.resumeAt = m.video.position
+    m.triedSources = {}
+    startSource()
+end sub
+sub openServers()
+    if not m.active then return
+    m.hideTimer.control = "stop"
+    root = CreateObject("roSGNode","ContentNode")
+    for each source in m.streams
+        row = root.createChild("ContentNode")
+        row.title = source.name
+    end for
+    row = root.createChild("ContentNode")
+    row.title = "Back to player"
+    m.serverList.content = root
+    m.serverPanel.visible = true
+    m.serverList.jumpToItem = m.sourceIndex
+    m.serverList.setFocus(true)
+end sub
+sub closeServers()
+    m.serverPanel.visible = false
+    m.playerIndex = 3
+    showChrome()
+    m.playerButtons[3].setFocus(true)
+end sub
+sub chooseServer()
+    i = m.serverList.itemSelected
+    if i < 0 or i >= m.streams.Count() then
+        closeServers()
+        return
+    end if
+    if i = m.sourceIndex and not m.playbackFailed then
+        closeServers()
+        return
+    end if
+    if m.video.position <> invalid and m.video.position > 0 then m.resumeAt = m.video.position
+    m.sourceIndex = i
+    m.triedSources = {}
+    startSource()
+end sub
 sub showChrome()
     m.hideTimer.control = "stop"
     m.chrome.visible = true
-    m.hideTimer.control = "start"
+    if not m.serverPanel.visible and not m.playbackFailed and m.video.state <> "paused" then m.hideTimer.control = "start"
 end sub
 sub hideChrome()
-    if m.active then m.chrome.visible = false
+    if m.active and not m.serverPanel.visible and not m.playbackFailed and m.video.state <> "paused" then
+        m.chrome.visible = false
+        m.video.setFocus(true)
+    end if
 end sub
 sub closePlayer()
+    m.active = false
     m.video.control = "stop"
     m.video.visible = false
-    m.active = false
     m.hideTimer.control = "stop"
     m.chrome.visible = false
+    m.serverPanel.visible = false
     m.grid.setFocus(true)
     applyConfig()
 end sub
@@ -568,35 +724,29 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return false
     end if
     if m.active then
+        if m.serverPanel.visible then
+            if key = "back" then closeServers():return true
+            return false
+        end if
         if key = "back" then closePlayer():return true
-        wasHidden = not m.chrome.visible
+        if key = "play" then togglePlayback():return true
+        if key = "rewind" then rewindVideo():return true
+        if key = "fastforward" then forwardVideo():return true
+        if key = "options" then openServers():return true
+        if not m.chrome.visible then
+            showChrome()
+            m.playerButtons[m.playerIndex].setFocus(true)
+            return true
+        end if
         showChrome()
-        if wasHidden then return true
-        if key = "options" then
-            if m.streams.Count()>1 then
-                m.sourceIndex=(m.sourceIndex+1) mod m.streams.Count()
-                startSource()
-            end if
-            return true
-        end if
-        if key = "play" or key = "OK" then
-            if m.isPlaying then
-                m.video.control = "pause"
-            else
-                m.video.control = "resume"
-            end if
-            m.isPlaying = not m.isPlaying
-            return true
-        end if
         if key = "left" or key = "right" then
-            delta=10
-            if key="left" then delta=-10
-            position=m.video.position + delta
-            if position < 0 then position=0
-            m.video.seek=position
+            delta = 1
+            if key = "left" then delta = -1
+            m.playerIndex = (m.playerIndex + delta + m.playerButtons.Count()) mod m.playerButtons.Count()
+            m.playerButtons[m.playerIndex].setFocus(true)
             return true
         end if
-        return true
+        return false
     end if
     if key = "back" then
         if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true

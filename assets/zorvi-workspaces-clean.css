@@ -93,3 +93,31 @@ html.z-workspace-staff .zsc-work-extra select{width:100%;min-width:0;padding:10p
  html.z-workspace-staff #viewCases .zsc-filters #caseSearchBtn{grid-column:2}
  html.z-workspace-staff .zsc-work-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Compact staff ticket: one action area and optional administrative details. */
+html.z-workspace-staff .zsc-overlay{box-sizing:border-box;grid-template-columns:minmax(0,1fr);overflow:hidden;padding:14px;align-items:center;justify-items:center}
+html.z-workspace-staff .zsc-dialog{box-sizing:border-box;min-width:0;width:min(640px,100%);max-width:100%;max-height:calc(100dvh - 28px);margin:0;padding:22px 24px;overflow:auto;overscroll-behavior:contain;border-radius:16px;background:#171a2b;border-color:#ffffff25}
+html.z-workspace-staff .zsc-dialog>header{position:sticky;top:-22px;z-index:2;background:#171a2b;padding:16px 0 12px;margin:-16px 0 14px;align-items:flex-start}
+html.z-workspace-staff .zsc-dialog>header>div{min-width:0}
+html.z-workspace-staff .zsc-dialog h2{font-size:22px;overflow-wrap:anywhere}
+html.z-workspace-staff .zsc-dialog .zsc-close{flex:none}
+html.z-workspace-staff .zsc-ticket-actions{display:grid;gap:11px;padding:15px;background:#111421;border:1px solid #c4afff2a;border-radius:12px;margin-bottom:12px}
+html.z-workspace-staff .zsc-ticket-actions h3{font:700 17px Outfit,sans-serif;margin:0}
+html.z-workspace-staff .zsc-ticket-title{margin:0;color:#e7ddff;font-weight:650;overflow-wrap:anywhere}
+html.z-workspace-staff .zsc-ticket-test{display:inline-flex;justify-self:start;align-items:center;color:#c4afff;border:1px solid #c4afff45;border-radius:8px;padding:9px 12px;font-size:13px;font-weight:650}
+html.z-workspace-staff .zsc-ticket-actions>label{display:grid;gap:6px;font-size:12px;color:#c4bfd6;font-weight:600}
+html.z-workspace-staff .zsc-ticket-actions :is(textarea,select){width:100%;min-width:0;border:1px solid #ffffff25;background:#0f1220;color:#f4f2fb;border-radius:8px;padding:10px;font:inherit;font-size:13px}
+html.z-workspace-staff .zsc-ticket-actions .zsc-ticket-check{display:flex;align-items:center;gap:8px;font-size:12px}
+html.z-workspace-staff .zsc-ticket-check input{accent-color:#c4afff;width:16px;height:16px;flex:none}
+html.z-workspace-staff .zsc-ticket-buttons{display:flex;flex-wrap:wrap;gap:8px}
+html.z-workspace-staff .zsc-ticket-status{font-size:12px;line-height:1.5;color:#bcb5d0;margin:0;overflow-wrap:anywhere}
+html.z-workspace-staff .zsc-ticket-fold{border:1px solid #ffffff15;background:#141725;border-radius:9px;padding:0 12px;margin:9px 0}
+html.z-workspace-staff .zsc-ticket-fold summary{padding:12px 0;cursor:pointer;font-weight:650;font-size:13px;color:#d7c9ef}
+html.z-workspace-staff .zsc-ticket-fold[open]{padding-bottom:12px}
+html.z-workspace-staff .zsc-ticket-fold .zsc-split-head{margin-top:4px}
+@media(max-width:500px){
+ html.z-workspace-staff .zsc-overlay{padding:8px}
+ html.z-workspace-staff .zsc-dialog{padding:16px;max-height:calc(100dvh - 16px);border-radius:13px}
+ html.z-workspace-staff .zsc-dialog>header{top:-16px}
+ html.z-workspace-staff .zsc-ticket-buttons>button{flex:1 1 100%}
+}

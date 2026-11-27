@@ -92,7 +92,7 @@ test('Brand guides retain selected brand and only offer compatible install actio
  assert.ok(start>=0&&end>start);
  for(const deviceGuidePreview of [false,true]){
   const ctx={steps:{'android-tv':{lines:[],url:'https://example.test/app.apk'},'fire-tv':{lines:[],code:true},roku:{lines:[],url:'/developer.zip'},lg:{lines:[],url:'/developer.ipk'},samsung:{lines:[],url:'/developer.wgt'}},deviceGuidePreview,DOWNLOAD:'https://example.test/app.apk'};
-  vm.runInNewContext(src.slice(start,end)+'installBrandGuides();',ctx);
+  ctx.brandGuideEnabled=false;const helperStart=src.indexOf('  const installerLinks='),helperEnd=src.indexOf('  if(brandGuideEnabled){',helperStart);vm.runInNewContext(src.slice(helperStart,helperEnd)+src.slice(start,end)+'installBrandGuides();',ctx);
   for(const key of ['jvc','sony','tcl','hisense','philips','toshiba','sharp','panasonic','insignia','onn','samsung','lg','vizio','roku','shield']){
    const guide=ctx.steps[key];assert.ok(guide);assert.equal(guide.brandKey,key);
    for(const [,target] of guide.choices){const detail=ctx.steps[target];assert.ok(detail);assert.equal(detail.brandKey,key);assert.equal(detail.selectedOS,target);assert.ok(!String(detail.url).includes('/get-app'));if(!deviceGuidePreview)assert.ok(!String(detail.url).includes('/developer.'));}
@@ -114,4 +114,15 @@ test('TV device brand logos cover each named brand, use safe HTTPS sources and r
 test('logo fallback does not depend on hidden lazy loading',()=>{
  const src=read('assets/zorvi-preview-app.js');assert.match(src,/img\.loading='eager'/);assert.match(src,/document\.createElementNS\(ns,'svg'\)/);assert.doesNotMatch(src,/img\.hidden=true/);assert.match(src,/img\.remove\(\);label\.hidden=false/);
  const html=read('zorvi-preview-get-app.html');assert.match(html,/background:#f6f7f9!important/);assert.match(html,/color:#222936!important/);
+});
+
+test('installation audit uses latest APK, separates Vega, and restores JVC legacy OS links',()=>{
+ const src=read('assets/zorvi-preview-app.js');
+ assert.match(src,/releases\/latest\/download\/Zorvi-TV\.apk/);
+ assert.doesNotMatch(src,/releases\/download\/v1\.7\.0/);
+ assert.ok(src.indexOf("if(brandGuideEnabled&&/Vega")<src.indexOf("if (/(?:\\bAFT"));
+ assert.match(src,/com\.esaba\.downloader/);
+ assert.match(src,/com\.yablio\.sendfilestotv/);
+ assert.match(src,/jvc:\['JVC',\['android','fire','roku','vidaa','tivo','webos','other'\]\]/);
+ assert.doesNotMatch(read('zorvi-preview-get-app.html'),/href="\/help">Need help\?/);
 });

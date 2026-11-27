@@ -40,7 +40,12 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final String CATALOG = "https://zorvi.live/api/tv/catalog?region=US&language=en";
     private static final String DEMO = "https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4";
-    private static final int BACKGROUND = 0xff100b1d, CARD = 0xff30213e, ACCENT = 0xffd3a6ff, WHITE=0xfff8f1ff;
+    private int BACKGROUND = 0xff100b1d, CARD = 0xff30213e, ACCENT = 0xffd3a6ff;
+    private static final int WHITE=0xfff8f1ff;
+    private int appearance=0;
+    private String accountEmail;
+    private int pairingGeneration=0;
+    private View returnFocus;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final ExecutorService imagePool = Executors.newFixedThreadPool(3);
     private final LruCache<String, Bitmap> posterCache = new LruCache<String, Bitmap>(24*1024){@Override protected int sizeOf(String key,Bitmap value){return Math.max(1,value.getByteCount()/1024);}};
@@ -66,24 +71,28 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(
         View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        root=new FrameLayout(this);root.setBackgroundColor(BACKGROUND);setContentView(root);buildPage();buildPlayer();addTestTile();renderCards();loadCatalog();}
+        appearance=getPreferences(MODE_PRIVATE).getInt("appearance",0);applyPalette();root=new FrameLayout(this);root.setBackgroundColor(BACKGROUND);setContentView(root);buildPage();buildPlayer();addTestTile();renderCards();loadCatalog();showWelcome();}
 
     private int px(float dp){return (int)(dp*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color, int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(px(13));d.setStroke(px(1),stroke);return d;}
     private TextView label(String text,int sp, boolean bold){TextView t=new TextView(this);t.setText(text);t.setTextSize(sp);t.setTextColor(WHITE);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(18);b.setTextColor(WHITE);b.setBackground(bg(CARD,0xff7c5c9e));b.setFocusable(true);b.setFocusableInTouchMode(false);b.setPadding(px(14),px(10),px(14),px(10));b.setOnFocusChangeListener((v,has)->v.setBackground(bg(has?0xff8457b2:CARD,has?ACCENT:0xff7c5c9e)));return b;}
+    private void applyPalette(){if(appearance==1){BACKGROUND=0xff141414;CARD=0xff252525;ACCENT=0xffe50914;}else if(appearance==2){BACKGROUND=0xff0b1422;CARD=0xff20364c;ACCENT=0xff8fd5ff;}else{BACKGROUND=0xff100b1d;CARD=0xff30213e;ACCENT=0xffd3a6ff;}}
+    private void showWelcome(){new android.app.AlertDialog.Builder(this).setTitle("Welcome to Zorvi").setMessage("Sign in or create an account on your phone, or continue as guest.").setPositiveButton("Sign in",(d,w)->startPairing()).setNegativeButton("Continue as guest",(d,w)->accountButton.requestFocus()).show();}
+    private void chooseAppearance(){new android.app.AlertDialog.Builder(this).setTitle("Choose your appearance").setSingleChoiceItems(new String[]{"Original Zorvi","Netflix style","Prime style"},appearance,(dialog,which)->{appearance=which;getPreferences(MODE_PRIVATE).edit().putInt("appearance",which).apply();applyPalette();dialog.dismiss();root.removeView(page);root.setBackgroundColor(BACKGROUND);buildPage();root.bringChildToFront(playerLayer);renderCards();accountButton.requestFocus();}).setNegativeButton("Back",null).show();}
     private void buildPage(){
         page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(px(40),px(24),px(40),px(20));root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        TextView logo=label("ZORVI",46,true);logo.setTextColor(ACCENT);page.addView(logo);
-        accountButton=button("Connect Zorvi account");
-        page.addView(accountButton,new LinearLayout.LayoutParams(px(310),px(56)));
+        LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.HORIZONTAL);header.setGravity(Gravity.CENTER_VERTICAL);page.addView(header);
+        TextView logo=label("ZORVI",38,true);logo.setTextColor(ACCENT);header.addView(logo,new LinearLayout.LayoutParams(0,-2,1));
+        Button appearanceButton=button("Appearance");header.addView(appearanceButton,new LinearLayout.LayoutParams(px(170),px(56)));appearanceButton.setOnClickListener(v->chooseAppearance());
+        accountButton=button(tvBearer==null?"Sign in":"Account");header.addView(accountButton,new LinearLayout.LayoutParams(px(150),px(56)));
         accountButton.setOnClickListener(v->{if(tvBearer==null)startPairing();else new android.app.AlertDialog.Builder(this).setTitle("Zorvi account").setMessage("Sign out of this TV?").setPositiveButton("Sign out",(d,w)->signOutTV()).setNegativeButton("Cancel",null).show();});
         TextView head=label("Movies & series",22,true);head.setPadding(0,px(8),0,px(12));page.addView(head);
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);page.addView(tabs);
         for(String tab:new String[]{"trending","movies","series"}){Button b=button(tab.substring(0,1).toUpperCase()+tab.substring(1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(px(172),px(54));p.setMargins(0,0,px(12),px(10));tabs.addView(b,p);b.setOnClickListener(v->{currentTab=tab;renderCards();});}
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,7));grid=new GridLayout(this);grid.setColumnCount(4);scroll.addView(grid);
-        details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(px(25),px(25),px(20),px(25));details.setBackground(bg(0xff1d142e,0xff624583));LinearLayout.LayoutParams detailLP=new LinearLayout.LayoutParams(0,-1,3);detailLP.setMargins(px(20),0,0,0);body.addView(details,detailLP);
+        ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,7));grid=new GridLayout(this);grid.setColumnCount(appearance==2?3:4);scroll.addView(grid);
+        details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(px(25),px(25),px(20),px(25));details.setBackground(bg(CARD,ACCENT));LinearLayout.LayoutParams detailLP=new LinearLayout.LayoutParams(0,-1,3);detailLP.setMargins(px(20),0,0,0);body.addView(details,detailLP);
         titleText=label("Loading catalog…",26,true);details.addView(titleText);overviewText=label("Select a title",16,false);overviewText.setPadding(0,px(16),0,px(16));details.addView(overviewText,new LinearLayout.LayoutParams(-1,0,1));
         Button selectedPlay=button("▶ Play video");details.addView(selectedPlay,new LinearLayout.LayoutParams(-1,px(70)));selectedPlay.setOnClickListener(v->{if(selected!=null)playTitle(selected);});
         Button test=button("▶ Test player controls");LinearLayout.LayoutParams testP=new LinearLayout.LayoutParams(-1,px(70));testP.setMargins(0,px(10),0,0);details.addView(test,testP);test.setOnClickListener(v->startPlayback("Zorvi playback test",DEMO,"Test video"));
@@ -112,7 +121,7 @@ public final class MainActivity extends Activity {
     private void addTestTile(){
         try{JSONObject test=new JSONObject();test.put("id",-1);test.put("title","▶ Test Zorvi TV remote & player");test.put("overview","Original test video for remote and playback controls, not a real movie.");test.put("nativeStreamUrl",DEMO);trending.add(test);movies.add(test);series.add(test);}catch(Exception ignored){}
     }
-    private String posterUrl(JSONObject item){String path=item.optString("poster_path","");if(!path.matches("/[a-zA-Z0-9_/.-]+")||path.contains(".."))return null;return "https://image.tmdb.org/t/p/w342"+path;}
+    private String posterUrl(JSONObject item){String path=appearance==2?item.optString("backdrop_path",item.optString("poster_path","")):item.optString("poster_path","");if(!path.matches("/[a-zA-Z0-9_/.-]+")||path.contains(".."))return null;return "https://image.tmdb.org/t/p/"+(appearance==2?"w500":"w342")+path;}
     private void loadPoster(ImageView view,String url){if(url==null)return;Bitmap cached=posterCache.get(url);if(cached!=null){view.setImageBitmap(cached);return;}
         view.setTag(url);imagePool.submit(()->{Bitmap image=null;HttpURLConnection con=null;try{con=(HttpURLConnection)new URL(url).openConnection();con.setConnectTimeout(5000);con.setReadTimeout(5000);con.setInstanceFollowRedirects(false);try(InputStream in=con.getInputStream()){image=BitmapFactory.decodeStream(in);} }catch(Exception ignored){}finally{if(con!=null)con.disconnect();}
             if(image!=null){posterCache.put(url,image);Bitmap done=image;runOnUiThread(()->{if(url.equals(view.getTag()))view.setImageBitmap(done);});}
@@ -124,19 +133,19 @@ public final class MainActivity extends Activity {
             JSONObject item=items.get(i);LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
             card.setFocusable(true);card.setFocusableInTouchMode(false);card.setBackground(bg(CARD,0xff75538e));card.setPadding(px(5),px(5),px(5),px(6));
             ImageView art=new ImageView(this);art.setBackgroundColor(0xff422854);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            card.addView(art,new LinearLayout.LayoutParams(-1,px(191)));loadPoster(art,posterUrl(item));
+            card.addView(art,new LinearLayout.LayoutParams(-1,px(appearance==2?100:145)));loadPoster(art,posterUrl(item));
             TextView caption=label(text(item,"title","name"),16,true);caption.setGravity(Gravity.CENTER);caption.setMaxLines(2);caption.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.setPadding(px(5),px(6),px(5),0);
             card.addView(caption,new LinearLayout.LayoutParams(-1,px(54)));
-            GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(188);p.height=px(264);p.setMargins(px(4),px(5),px(5),px(8));grid.addView(card,p);
+            GridLayout.LayoutParams p=new GridLayout.LayoutParams();int available=getResources().getDisplayMetrics().widthPixels-px(100);int columns=appearance==2?3:4;p.width=Math.max(px(65),(int)(available*.67)/columns-px(12));p.height=px(appearance==2?166:212);p.setMargins(px(4),px(5),px(5),px(8));grid.addView(card,p);
             card.setOnFocusChangeListener((v,f)->{card.setBackground(bg(f?0xff6d448f:CARD,f?ACCENT:0xff75538e));if(f)select(item);});
-            card.setOnClickListener(v->{select(item);playTitle(item);});if(i==0){select(item);card.requestFocus();}
+            card.setOnClickListener(v->{select(item);playTitle(item);});if(i==0){select(item);if(getCurrentFocus()==null)card.requestFocus();}
         }
     }
     private void select(JSONObject item){selected=item;titleText.setText(text(item,"title","name"));overviewText.setText(item.optString("overview","No description available")+"\n\nNative video playback is available only when Zorvi supplies a direct compatible stream.");}
     private boolean allowed(String link){if(link==null||!link.startsWith("https://"))return false;try{String p=new URL(link).getPath().toLowerCase();return p.matches(".*\\.(mp4|m3u8|mpd)$");}catch(Exception e){return false;}}
     private void playTitle(JSONObject item){playbackUrls.clear();playbackNames.clear();String direct=item.optString("nativeStreamUrl","");if(allowed(direct)){playbackUrls.add(direct);playbackNames.add("Zorvi video");}JSONArray list=item.optJSONArray("nativeStreams");if(list==null)list=item.optJSONArray("playbackSources");if(list!=null)for(int i=0;i<list.length();i++){JSONObject source=list.optJSONObject(i);if(source==null)continue;String stream=source.optString("url",source.optString("nativeStreamUrl",""));if(allowed(stream)){playbackUrls.add(stream);playbackNames.add(source.optString("name","Server "+(i+1)));}}
         if(playbackUrls.isEmpty()){Toast.makeText(this,"This title has no native-compatible stream yet",Toast.LENGTH_LONG).show();return;}sourceIndex=0;startPlayback(text(item,"title","name"),playbackUrls.get(0),playbackNames.get(0));}
-    private void startPlayback(String name,String url,String source){inPlayer=true;sourceIndex=0;playerLayer.setVisibility(View.VISIBLE);playerTitle.setText(name+"  ·  "+source);video.setVideoURI(Uri.parse(url));video.requestFocus();video.start();playButton.setText("Ⅱ Pause");wake();playButton.requestFocus();}
+    private void startPlayback(String name,String url,String source){if(!inPlayer)returnFocus=getCurrentFocus();inPlayer=true;sourceIndex=0;playerLayer.setVisibility(View.VISIBLE);playerTitle.setText(name+"  ·  "+source);video.setVideoURI(Uri.parse(url));video.requestFocus();video.start();playButton.setText("Ⅱ Pause");wake();playButton.requestFocus();}
     private void togglePlay(){if(!inPlayer)return;if(video.isPlaying()){video.pause();playButton.setText("▶ Play");}else{video.start();playButton.setText("Ⅱ Pause");}wake();}
     private void seekBy(int seconds){if(!inPlayer)return;int pos=video.getCurrentPosition()+seconds*1000;int length=video.getDuration();if(length>0)pos=Math.min(pos,length);video.seekTo(Math.max(0,pos));wake();}
     private void showEpisodes(){
@@ -151,7 +160,7 @@ public final class MainActivity extends Activity {
         }).setNegativeButton("Back",(d,w)->wake()).show();
     }
     private void showSources(){if(playbackUrls.size()<=1){Toast.makeText(this,"No alternate native stream configured",Toast.LENGTH_SHORT).show();wake();return;}new android.app.AlertDialog.Builder(this).setTitle("Choose stream").setItems(playbackNames.toArray(new String[0]),(dialog,which)->{sourceIndex=which;video.setVideoURI(Uri.parse(playbackUrls.get(which)));video.start();playerTitle.setText(playbackNames.get(which));wake();playButton.requestFocus();}).setNegativeButton("Cancel",(d,w)->wake()).show();}
-    private void stopPlayback(){inPlayer=false;timer.removeCallbacksAndMessages(null);video.stopPlayback();playerLayer.setVisibility(View.GONE);controlsVisible=true;page.requestFocus();}
+    private void stopPlayback(){inPlayer=false;timer.removeCallbacksAndMessages(null);video.stopPlayback();playerLayer.setVisibility(View.GONE);controlsVisible=true;if(returnFocus!=null&&returnFocus.isShown())returnFocus.requestFocus();else accountButton.requestFocus();returnFocus=null;}
     private void wake(){if(!inPlayer)return;timer.removeCallbacksAndMessages(null);controlsVisible=true;videoControls.setAlpha(1f);videoControls.setVisibility(View.VISIBLE);hideTask=()->{if(inPlayer){videoControls.animate().alpha(0f).setDuration(350).withEndAction(()->{if(inPlayer){videoControls.setVisibility(View.GONE);controlsVisible=false;video.requestFocus();}}).start();}};timer.postDelayed(hideTask,5000);}
 
     private JSONObject requestDevice(String endpoint,JSONObject body,String token) throws Exception {
@@ -167,33 +176,33 @@ public final class MainActivity extends Activity {
         finally{conn.disconnect();}
     }
     private void startPairing(){
-        if(pairingActive)return;pairingActive=true;
+        if(pairingActive)return;pairingActive=true;final int generation=++pairingGeneration;
         pairingDialog=new android.app.AlertDialog.Builder(this)
             .setTitle("Connect your Zorvi TV")
             .setMessage("Generating secure code…")
             .setNegativeButton("Cancel",(d,w)->{pairingActive=false;accountHandler.removeCallbacksAndMessages(null);})
             .create();
-        pairingDialog.setOnDismissListener(d->{pairingActive=false;accountHandler.removeCallbacksAndMessages(null);});pairingDialog.show();
+        pairingDialog.setOnDismissListener(d->{pairingActive=false;pairingGeneration++;accountHandler.removeCallbacksAndMessages(null);});pairingDialog.show();
         imagePool.submit(()->{try{JSONObject body=new JSONObject();body.put("deviceName","Android / Fire TV");
-            JSONObject result=requestDevice("/start",body,null);String secret=result.getString("deviceSecret"),code=result.getString("code");
-            runOnUiThread(()->{if(pairingActive&&pairingDialog!=null){pairingDialog.setMessage("On your phone open:\nzorvi.live/tv/activate\n\nEnter this TV code:\n\n"+code+"\n\nExpires after 10 minutes.");pollPairing(secret,System.currentTimeMillis()+600000);}});
+            JSONObject result=requestDevice("/start",body,null);String secret=result.getString("deviceSecret"),code=result.getString("code");int ttl=Math.max(1,Math.min(600,result.optInt("expiresIn",300)));
+            runOnUiThread(()->{if(pairingActive&&pairingDialog!=null&&generation==pairingGeneration){pairingDialog.setMessage("On your phone open:\nzorvi.live/tv/activate\n\nEnter this TV code:\n\n"+code+"\n\nExpires in "+ttl+" seconds.");pollPairing(secret,System.currentTimeMillis()+ttl*1000L,generation);}});
         }catch(Exception e){runOnUiThread(()->{if(pairingActive&&pairingDialog!=null)pairingDialog.setMessage("Could not connect to Zorvi. Check your network and retry.");});}});
     }
-    private void pollPairing(String secret,long expiry){
-        if(!pairingActive)return;
+    private void pollPairing(String secret,long expiry,int generation){
+        if(!pairingActive||generation!=pairingGeneration)return;
         if(System.currentTimeMillis()>expiry){pairingDialog.setMessage("Code expired. Cancel and try again.");return;}
         accountHandler.postDelayed(()->imagePool.submit(()->{
             try{JSONObject body=new JSONObject();body.put("deviceSecret",secret);JSONObject response=requestDevice("/poll",body,null);
                 if("approved".equals(response.optString("status"))){String bearer=response.getString("accessToken");JSONObject person=requestDevice("/me",null,bearer);
-                    String email=person.getJSONObject("user").getString("email");runOnUiThread(()->{if(!pairingActive)return;tvBearer=bearer;accountButton.setText("Account · "+email);pairingDialog.dismiss();Toast.makeText(this,"Zorvi account linked",Toast.LENGTH_SHORT).show();});
-                }else runOnUiThread(()->pollPairing(secret,expiry));
-            }catch(Exception e){runOnUiThread(()->{if(pairingActive&&pairingDialog!=null)pairingDialog.setMessage("Pairing failed or expired. Cancel and try again.");});}
+                    String email=person.getJSONObject("user").getString("email");runOnUiThread(()->{if(!pairingActive||generation!=pairingGeneration)return;tvBearer=bearer;accountEmail=email;accountButton.setText("Account");pairingDialog.dismiss();Toast.makeText(this,"Zorvi account linked",Toast.LENGTH_SHORT).show();});
+                }else runOnUiThread(()->pollPairing(secret,expiry,generation));
+            }catch(Exception e){runOnUiThread(()->{if(pairingActive&&pairingDialog!=null&&generation==pairingGeneration){pairingDialog.setMessage("Connection interrupted. Retrying while code is valid.");pollPairing(secret,expiry,generation);}});}
         }),4000);
     }
-    private void signOutTV(){String old=tvBearer;tvBearer=null;accountButton.setText("Connect Zorvi account");
+    private void signOutTV(){String old=tvBearer;tvBearer=null;accountEmail=null;accountButton.setText("Sign in");
         if(old!=null)imagePool.submit(()->{try{requestDevice("/logout",new JSONObject(),old);}catch(Exception ignored){}});
     }
-    @Override public boolean dispatchKeyEvent(KeyEvent event){if(event.getAction()==KeyEvent.ACTION_DOWN&&inPlayer){int code=event.getKeyCode();if(code==KeyEvent.KEYCODE_BACK||code==KeyEvent.KEYCODE_ESCAPE){stopPlayback();return true;}if(code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||code==KeyEvent.KEYCODE_MEDIA_PLAY||code==KeyEvent.KEYCODE_MEDIA_PAUSE){togglePlay();return true;}boolean nav=code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER;if(nav){boolean wasHidden=!controlsVisible;wake();if(wasHidden){playButton.requestFocus();return true;}}}return super.dispatchKeyEvent(event);}
+    @Override public boolean dispatchKeyEvent(KeyEvent event){if(event.getAction()==KeyEvent.ACTION_DOWN&&inPlayer){int code=event.getKeyCode();if(event.getRepeatCount()>0&&(code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER))return true;if(code==KeyEvent.KEYCODE_BACK||code==KeyEvent.KEYCODE_ESCAPE){stopPlayback();return true;}if(code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){togglePlay();return true;}if(code==KeyEvent.KEYCODE_MEDIA_PLAY){if(!video.isPlaying())togglePlay();return true;}if(code==KeyEvent.KEYCODE_MEDIA_PAUSE){if(video.isPlaying())togglePlay();return true;}boolean nav=code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER;if(nav){boolean wasHidden=!controlsVisible;wake();if(wasHidden){playButton.requestFocus();return true;}}}return super.dispatchKeyEvent(event);}
     @Override public void onBackPressed(){if(inPlayer)stopPlayback();else super.onBackPressed();}
     @Override protected void onPause(){super.onPause();if(inPlayer&&video.isPlaying())video.pause();}
     @Override protected void onDestroy(){timer.removeCallbacksAndMessages(null);accountHandler.removeCallbacksAndMessages(null);imagePool.shutdownNow();super.onDestroy();}

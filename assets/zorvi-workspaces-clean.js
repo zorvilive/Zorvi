@@ -35,7 +35,7 @@
    const audit=id('adminAuditPanel');
    if(audit&&id('usersPage')){
     id('usersPage').append(audit);
-    const detail=disclosure('Owner activity log',[audit]);if(detail)detail.classList.add('zw-owner-log');
+    const detail=disclosure('Owner activity log',[audit]);if(detail){detail.classList.add('zw-owner-log');const sync=()=>{detail.hidden=audit.hidden;};sync();new MutationObserver(sync).observe(audit,{attributes:true,attributeFilter:['hidden']});}
    }
    rename('[data-tab="users"]','Users');
    rename('[data-tab="homepage"]','Homepage');

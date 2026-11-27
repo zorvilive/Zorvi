@@ -348,7 +348,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const [summary,recent,due,requests,newReports]=await Promise.all([
       query(`SELECT status,priority,type,COUNT(*)::integer AS total FROM zorvi_staff_cases
         WHERE type=ANY($1::text[]) GROUP BY status,priority,type`,[types]),
-      query(`${CASE_SELECT} WHERE c.type=ANY($1::text[]) ORDER BY c.updated_at DESC,c.id DESC LIMIT 8`,[types]),
+      query(`${CASE_SELECT} WHERE c.type=ANY($1::text[])${stageHost(req)?" AND c.status NOT IN ('resolved','closed') ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, c.due_at ASC NULLS LAST, c.updated_at DESC,c.id DESC":" ORDER BY c.updated_at DESC,c.id DESC"} LIMIT 8`,[types]),
       query(`SELECT COUNT(*)::integer AS count FROM zorvi_staff_cases
         WHERE type=ANY($1::text[]) AND status NOT IN ('resolved','closed') AND
         (due_at<$2 OR (due_at IS NULL AND created_at<$3))`,[types,now,now-48*3600000]),

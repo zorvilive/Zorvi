@@ -10,9 +10,12 @@
     (function () {
       var ua = navigator.userAgent || '';
       var tv = /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}|ZorviTV\/|SHIELD Android TV|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS|CrKey/i.test(ua);
-      if (tv) document.documentElement.classList.add('zorvi-tv-device');
+      if (location.hostname.toLowerCase()==='zorvi.onrender.com') {
+        document.documentElement.classList.add('z-get-app-preview');
+        if (tv) document.documentElement.classList.add('zorvi-tv-device');
+      }
       var desktopOverride = /(?:^|[?&])desktop=1(?:&|$)/.test(location.search);
-      if (tv && !desktopOverride) location.replace('/tv');
+      if (tv && !desktopOverride && (location.hostname.toLowerCase()==='zorvi.onrender.com' || /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}/i.test(ua))) location.replace('/tv');
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -773,14 +776,14 @@ html.zstyle-preview.zs-compact-chooser.zs-mobile-sheet.zs-interface-chooser-open
 
 <style>
 /* Get App is one compact, theme-native action, never a TV navigation item. */
-html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{color:#fff;background:#202020;border-color:#545454;border-radius:5px;box-shadow:none}
-html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#333;border-color:#e5e5e5}
-html.zstyle-preview[data-zstyle=prime].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{color:#eaf6ff;background:#20374b;border:1px solid #47667e;border-radius:8px;box-shadow:none}
-html.zstyle-preview[data-zstyle=prime].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#34536b;border-color:#97cfff}
-html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .zs-cinema-get-app:focus-visible{outline:2px solid #fff;outline-offset:3px}
+html.z-get-app-preview.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{color:#fff;background:#202020;border-color:#545454;border-radius:5px;box-shadow:none}
+html.z-get-app-preview.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#333;border-color:#e5e5e5}
+html.z-get-app-preview.zstyle-preview[data-zstyle=prime].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{color:#eaf6ff;background:#20374b;border:1px solid #47667e;border-radius:8px;box-shadow:none}
+html.z-get-app-preview.zstyle-preview[data-zstyle=prime].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#34536b;border-color:#97cfff}
+html.z-get-app-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .zs-cinema-get-app:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(max-width:480px){
-html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]).zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{width:34px;min-width:34px;min-height:36px;padding:7px;margin:0;gap:0}
-html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]).zs-clean-ready .zs-cinema-get-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.z-get-app-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]).zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{width:34px;min-width:34px;min-height:36px;padding:7px;margin:0;gap:0}
+html.z-get-app-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]).zs-clean-ready .zs-cinema-get-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 html.zorvi-tv-device body .topbar .header-actions :is(.zs-cinema-get-app,.z-universal-install-trigger),html.zorvi-tv-device body a[href="/get-app"]{display:none!important}
 </style>

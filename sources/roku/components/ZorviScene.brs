@@ -1,12 +1,23 @@
 ' Native Roku SceneGraph catalog with posters, detail action panel and 5-second video chrome.
 sub init()
     m.grid = m.top.findNode("titles")
-    m.tabs = m.top.findNode("tabs")
+    m.navButtons = []
+    for each id in ["navHome","navMovies","navSeries","navSearch","navAppearance","navAccount"]
+        m.navButtons.Push(m.top.findNode(id))
+    end for
+    m.navButtons[0].observeField("buttonSelected","goHome")
+    m.navButtons[1].observeField("buttonSelected","goMovies")
+    m.navButtons[2].observeField("buttonSelected","goSeries")
+    m.navButtons[3].observeField("buttonSelected","openSearch")
+    m.navButtons[4].observeField("buttonSelected","openAppearance")
+    m.navButtons[5].observeField("buttonSelected","openAccountMenu")
+    m.searchQuery = ""
+    m.searchDialog = invalid
     m.actions = m.top.findNode("actions")
     m.episodeList = m.top.findNode("episodeList")
     m.episodeList.observeField("itemSelected", "chooseEpisode")
     m.playableEpisodes = []
-    m.account = m.top.findNode("account")
+    m.account = m.navButtons[5]
     m.accountCode = m.top.findNode("accountCode")
     m.loginPanel = m.top.findNode("loginPanel")
     m.loginButtons = m.top.findNode("loginButtons")
@@ -39,7 +50,6 @@ sub init()
     m.pairTask.observeField("restored", "pairRestored")
     m.pairTask.observeField("savedLook", "restoreLook")
     m.pairTask.observeField("profileData","profileResult")
-    m.account.observeField("buttonSelected", "connectAccount")
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
     m.availability = m.top.findNode("availability")
@@ -74,12 +84,11 @@ sub init()
     m.items = []
     m.section = 0
     m.catalog = invalid
-    m.demo = {title:"▶ Test Zorvi TV remote & player", overview:"Original seven-second MP4 video for testing controls. Not a movie.", nativeStreamUrl:"https://zorvi.live/assets/downloads/zorvi-native-video-test.mp4"}
+
     m.task = CreateObject("roSGNode", "CatalogTask")
     m.task.observeField("catalog", "gotCatalog")
     m.grid.observeField("itemFocused", "focused")
     m.grid.observeField("itemSelected", "chooseTitle")
-    m.tabs.observeField("buttonSelected", "switchTab")
     m.actions.observeField("buttonSelected", "chooseAction")
     m.task.control = "RUN"
     buildSection()
@@ -95,22 +104,66 @@ sub runPairTask(operation as String)
     m.pairTask.operation = operation
     m.pairTask.control = "RUN"
 end sub
-sub connectAccount()
-    if m.account.buttonSelected = 1 then
-        if m.email = "" then
-            openLogin()
-        else
-            openProfiles()
-        end if
-    else if m.account.buttonSelected = 2 then
-        m.appearancePanel.visible = true
-        m.appearanceButtons.focusButton = m.look
-        m.appearanceButtons.setFocus(true)
-    else if m.account.buttonSelected = 3 then
-        checkUpdate()
-        m.top.findNode("status").text = "Checking for Zorvi updates..."
-    else
+sub openAppearance()
+    m.appearancePanel.visible = true
+    m.appearanceButtons.focusButton = m.look
+    m.appearanceButtons.setFocus(true)
+end sub
+sub openAccountMenu()
+    if m.email = "" then
         openLogin()
+    else
+        openProfiles()
+    end if
+end sub
+sub goHome()
+    goPage(0)
+end sub
+sub goMovies()
+    goPage(1)
+end sub
+sub goSeries()
+    goPage(2)
+end sub
+sub goPage(pageIndex as Integer)
+    m.section = pageIndex
+    if pageIndex < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[pageIndex]
+    buildSection()
+    applyConfig()
+    focusBrowse()
+end sub
+sub focusBrowse()
+    if m.items.Count()>0 then
+        m.grid.setFocus(true)
+    else
+        idx = m.section
+        if idx>3 then idx=0
+        m.navButtons[idx].setFocus(true)
+    end if
+end sub
+sub openSearch()
+    dialog = CreateObject("roSGNode","KeyboardDialog")
+    dialog.title = "Search movies and series"
+    dialog.buttons = ["Search","Cancel"]
+    dialog.text = m.searchQuery
+    dialog.observeField("buttonSelected","searchSelected")
+    m.searchDialog = dialog
+    m.top.dialog = dialog
+end sub
+sub searchSelected()
+    dialog = m.searchDialog
+    if dialog = invalid then return
+    chosen = dialog.buttonSelected
+    if chosen = 0 then m.searchQuery = Left(dialog.text,100)
+    dialog.close = true
+    m.searchDialog = invalid
+    if chosen = 0 then
+        m.section = 3
+        m.top.findNode("browseHeading").text = "Search results"
+        buildSection()
+        focusBrowse()
+    else
+        m.navButtons[3].setFocus(true)
     end if
 end sub
 sub openLogin()
@@ -142,7 +195,7 @@ sub loginAction()
             m.email = ""
             m.selectedProfile = invalid
             m.profileRows = []
-            m.account.buttons = ["Sign in","Profiles","Appearance","Updates"]
+            m.account.text = "Sign in"
             m.pairTask.email = ""
             runPairTask("logout")
             openLogin()
@@ -166,7 +219,7 @@ sub pairRestored()
     m.starting = false
     if m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.buttons = ["Account","Profiles","Appearance","Updates"]
+        m.account.text = "Profiles"
         m.loginPanel.visible = false
         showProfiles()
     end if
@@ -182,7 +235,7 @@ sub pairStatus()
     end if
     if m.pairTask.email <> invalid and m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.buttons = ["Account","Profiles","Appearance","Updates"]
+        m.account.text = "Profiles"
         if m.loginPanel.visible and not m.starting then
             m.loginPanel.visible = false
             m.profilesPanel.visible = true
@@ -232,11 +285,13 @@ sub showProfiles()
         item.title = row.name
     end for
     item = root.createChild("ContentNode")
-    item.title = "Back / retry"
+    item.title = "Account settings"
+    backRow = root.createChild("ContentNode")
+    backRow.title = "Back"
     m.profileList.content = root
     m.profileList.jumpToItem = 0
     if m.profileRows.Count() = 0 then
-        m.top.findNode("profilesMessage").text = "Profiles unavailable. Back to Account and retry."
+        m.top.findNode("profilesMessage").text = "Could not load your profiles. Please try again."
     else
         m.top.findNode("profilesMessage").text = "Choose your viewing profile"
     end if
@@ -264,6 +319,9 @@ sub chooseProfile()
         m.appearancePanel.visible = true
         m.appearanceButtons.focusButton = m.look
         m.appearanceButtons.setFocus(true)
+    else if i = m.profileRows.Count() then
+        closeProfiles()
+        openLogin()
     else
         closeProfiles()
     end if
@@ -344,18 +402,19 @@ sub applyConfig()
         m.themes = data.themes
         m.configRevision = data.revision
         m.browseHeadings = data.browse.headings
-        m.tabs.buttons = data.browse.labels
-        m.tabs.focusButton = oldTab
+        for i = 0 to 2
+            m.navButtons[i].text = data.browse.labels[i]
+        end for
         m.appearanceButtons.buttons = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
         m.hideTimer.duration = data.player.controlsSeconds
         applyPalette()
-        m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
+        if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
         if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
     end if
     if data.latestBuild > 4 then
         m.top.findNode("status").text = "New Roku package available. Check zorvi.live/get-app on your phone."
     else
-        m.top.findNode("status").text = "Zorvi interface is up to date."
+        m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
     end if
 end sub
 sub restoreLook()
@@ -421,6 +480,11 @@ sub applyPalette()
     m.top.findNode("brandLabel").color = accent
     m.top.findNode("lookLabel").text = label
     m.top.findNode("lookLabel").color = accent
+    availableWidth = 1720
+    posterSize = m.grid.basePosterSize
+    m.grid.numColumns = Int((availableWidth+15)/(posterSize[0]+15))
+    if m.look = 1 then m.top.findNode("framePanel").color = "0x141414FF"
+    if m.look = 2 then m.top.findNode("brandLabel").color = "0xFFFFFFFF"
 end sub
 sub applyLook()
     applyPalette()
@@ -439,25 +503,31 @@ sub gotCatalog()
     m.top.findNode("status").text = "◀ ▲ ▼ ▶ Navigate  ·  OK Select  ·  Back Return"
 end sub
 
-sub switchTab()
-    selectedTab = m.tabs.buttonSelected
-    if selectedTab < 0 or selectedTab > 2 then return
-    m.section = selectedTab
-    m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
-    buildSection()
-    applyConfig()
-    m.grid.setFocus(true)
-end sub
-
 sub buildSection()
     items = []
-    items.Push(m.demo)
     if m.catalog <> invalid then
         sectionName = "trending"
         if m.section = 1 then sectionName = "movies"
         if m.section = 2 then sectionName = "series"
         more = m.catalog[sectionName]
-        if more <> invalid then
+        if m.section = 3 then
+            more = []
+            seen = {}
+            for each category in ["trending","movies","series"]
+                group = m.catalog[category]
+                if type(group) = "roArray" then
+                    for each entry in group
+                        if type(entry) = "roAssociativeArray" then
+                            if m.searchQuery <> "" and Instr(1,LCase(labelOf(entry)),LCase(m.searchQuery))>0 then
+                                key = labelOf(entry)
+                                if not seen.DoesExist(key) then more.Push(entry):seen[key]=true
+                            end if
+                        end if
+                    end for
+                end if
+            end for
+        end if
+        if type(more) = "roArray" then
             for each item in more
                 if item <> invalid then items.Push(item)
                 if items.Count() >= 60 then exit for
@@ -486,8 +556,16 @@ sub buildSection()
         end if
     end for
     m.grid.content = root
-    m.grid.jumpToItem = 0
-    showDetails(0)
+    m.actions.visible = items.Count() > 0
+    if items.Count() > 0 then
+        m.grid.jumpToItem = 0
+        showDetails(0)
+    else
+        m.detailTitle.text = "Nothing to show yet"
+        m.details.text = "Try another title or check your connection."
+        m.availability.text = ""
+        m.top.findNode("heroArt").visible = false
+    end if
 end sub
 
 sub focused()
@@ -498,6 +576,15 @@ sub showDetails(index as Integer)
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
     m.detailTitle.text = labelOf(item)
+    art = m.top.findNode("heroArt")
+    art.visible = false
+    path = item.backdrop_path
+    if shortText(path,200) then
+        if Left(path,1)="/" and Instr(1,path,"..")=0 then
+            art.uri = "https://image.tmdb.org/t/p/w1280"+path
+            art.visible = true
+        end if
+    end if
     overview = item.overview
     if overview = invalid or overview = "" then overview = "No description available."
     m.details.text = overview
@@ -507,10 +594,12 @@ sub showDetails(index as Integer)
         m.top.findNode("type").text = "MOVIE / SERIES"
     end if
     streams = streamsFor(item)
+    m.actions.buttons = ["Play"]
+    if item.media_type = "tv" then m.actions.buttons = ["Episodes"]
     if streams.Count() = 0 then
-        m.availability.text = "No native playable source for this title yet."
+        m.availability.text = "Not currently available on Roku."
     else
-        m.availability.text = "Ready for compatible MP4/HLS playback."
+        m.availability.text = ""
     end if
 end sub
 
@@ -519,14 +608,13 @@ sub chooseTitle()
 end sub
 
 sub chooseAction()
-    if m.actions.buttonSelected = 2 then
+    index = m.grid.itemFocused
+    if index < 0 or index >= m.items.Count() then return
+    item = m.items[index]
+    if item.media_type = "tv" and item.episodes <> invalid then
         showEpisodes()
-    else if m.actions.buttonSelected = 1 then
-        startItem(m.demo)
     else
-        index = m.grid.itemFocused
-        if index < 0 or index >= m.items.Count() then return
-        startItem(m.items[index])
+        startItem(item)
     end if
 end sub
 
@@ -551,7 +639,7 @@ sub showEpisodes()
         end for
     end if
     if m.playableEpisodes.Count()=0 then
-        m.availability.text="No playable native episode streams are configured for this series."
+        m.availability.text="Episodes are not currently available on Roku."
         return
     end if
     m.episodeList.content = list
@@ -588,7 +676,7 @@ end function
 sub startItem(item as Object)
     m.streams = streamsFor(item)
     if m.streams.Count()=0 then
-        m.availability.text = "Playback unavailable. Zorvi needs direct authorized HLS/MP4 streams; iframe embeds cannot play on Roku."
+        m.availability.text = "This title is not currently available on Roku. Please try another title."
         m.grid.setFocus(true)
         return
     end if
@@ -811,15 +899,26 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     if key = "back" then
         if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true
-        if m.account.isInFocusChain() then m.tabs.setFocus(true):return true
-        if m.actions.isInFocusChain() then m.grid.setFocus(true):return true
-        if m.grid.isInFocusChain() then m.tabs.setFocus(true):return true
+        if m.actions.isInFocusChain() then focusBrowse():return true
+        if m.grid.isInFocusChain() then m.navButtons[0].setFocus(true):return true
     end if
-    if key = "right" and (m.tabs.isInFocusChain() or m.account.isInFocusChain()) then m.grid.setFocus(true):return true
-    if key = "down" and m.tabs.isInFocusChain() and m.tabs.buttonFocused = 2 then m.account.setFocus(true):return true
-    if key = "up" and m.account.isInFocusChain() and m.account.buttonFocused = 0 then m.tabs.setFocus(true):return true
-    if key = "left" and m.grid.isInFocusChain() and (m.grid.itemFocused mod m.grid.numColumns) = 0 then m.tabs.setFocus(true):return true
-    if key = "right" and m.grid.isInFocusChain() and ((m.grid.itemFocused mod m.grid.numColumns) = m.grid.numColumns-1 or m.grid.itemFocused=m.items.Count()-1) then m.actions.setFocus(true):return true
-    if key = "left" and m.actions.isInFocusChain() then m.grid.setFocus(true):return true
+    for i = 0 to m.navButtons.Count()-1
+        if m.navButtons[i].isInFocusChain() then
+            if key = "left" and i>0 then m.navButtons[i-1].setFocus(true):return true
+            if key = "right" and i<m.navButtons.Count()-1 then m.navButtons[i+1].setFocus(true):return true
+            if key = "down" then
+                if m.actions.visible then m.actions.setFocus(true) else focusBrowse()
+                return true
+            end if
+        end if
+    end for
+    if m.actions.isInFocusChain() then
+        if key = "up" then m.navButtons[0].setFocus(true):return true
+        if key = "down" then focusBrowse():return true
+    end if
+    if m.grid.isInFocusChain() and key = "up" then
+        if m.actions.visible then m.actions.setFocus(true) else m.navButtons[0].setFocus(true)
+        return true
+    end if
     return false
 end function

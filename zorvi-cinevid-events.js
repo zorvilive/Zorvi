@@ -53,6 +53,7 @@ const MAX_STALE_MS = 6 * 60 * 60 * 1000;
 const MAX_RETRY_MS = 15 * 60 * 1000;
 function createEventFeed({ request = (...args) => fetch(...args), clock = Date.now, warn = (...args) => console.warn(...args) } = {}) {
   let snapshot = null, expires = 0, pending = null, retryAt = 0, failures = 0;
+  let lastAttempt = null, lastFailure = null, lastStatus = null, failedAttempts = 0, successfulAttempts = 0, recoveredAttempts = 0, cooldownRequests = 0;
   function staleResult(now) {
     const retryAfter = Math.max(1, Math.ceil((retryAt-now)/1000));
     if (!snapshot || now - Date.parse(snapshot.updatedAt) > MAX_STALE_MS)
@@ -70,13 +71,16 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
     const now = clock();
     if (pending) return pending;
     if (snapshot && expires > now) return snapshot;
-    if (retryAt > now) return staleResult(now);
+    if (retryAt > now) { cooldownRequests++; return staleResult(now); }
     pending = (async () => {
       let retryHint = 0;
+      lastAttempt = clock();
+      lastStatus = null;
       try {
         const response = await request(ORIGIN + '/api/public/events', {
           headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(6000)
         });
+        lastStatus = Number.isInteger(response.status) ? response.status : null;
         if (!response.ok) {
           const hint = response.headers?.get('retry-after');
           if (hint) {
@@ -96,9 +100,13 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
         const completed = clock();
         snapshot = {events, updatedAt:new Date(completed).toISOString(),partial:false,stale:false,unavailable:false};
         expires = completed + CACHE_MS;
+        successfulAttempts++;
+        if (failures) recoveredAttempts++;
         retryAt = 0; failures = 0;
         return snapshot;
       } catch (error) {
+        failedAttempts++;
+        lastFailure = clock();
         failures = Math.min(5,failures+1);
         const delay = Math.min(MAX_RETRY_MS,Math.max(retryHint, CACHE_MS * 2 ** (failures-1)));
         retryAt = clock() + delay;
@@ -108,6 +116,13 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
     })().finally(() => { pending = null; });
     return pending;
   }
+  loadEvents.healthSnapshot = () => {
+    const now = clock();
+    const fresh = snapshot && expires > now;
+    const stale = !fresh && failures > 0 ? staleResult(now) : null;
+    const state = pending ? 'checking' : fresh ? 'fresh' : failures > 0 ? (stale && !stale.unavailable ? 'stale' : 'unavailable') : snapshot ? 'expired' : 'not_checked';
+    return { state, last_attempt_at:lastAttempt, last_success_at:snapshot ? Date.parse(snapshot.updatedAt) : null, last_failure_at:lastFailure, upstream_status:lastStatus, retry_at:retryAt > now ? retryAt : null, successful_attempts:successfulAttempts, failed_attempts:failedAttempts, recovered_attempts:recoveredAttempts, cooldown_requests:cooldownRequests, cached_upcoming:stale?.events.length ?? 0 };
+  };
   return loadEvents;
 }
 
@@ -122,5 +137,6 @@ module.exports = function installCineVidEvents(app) {
     if (feed.stale) res.set('Cache-Control','no-store');
     res.json(feed);
   });
+  return {healthSnapshot:loadEvents.healthSnapshot};
 };
 module.exports.createEventFeed = createEventFeed;

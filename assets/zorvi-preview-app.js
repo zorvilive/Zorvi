@@ -1,7 +1,7 @@
 /* Zorvi's single, beginner-friendly install page. OnRender preview only. */
 (() => {
   'use strict';
-  const DOWNLOAD = 'https://github.com/zorvilive/Zorvi-TV-Downloads/releases/download/v1.7.0/Zorvi-TV.apk';
+  const DOWNLOAD = 'https://github.com/zorvilive/Zorvi-TV-Downloads/releases/latest/download/Zorvi-TV.apk';
   const WEBSITE = 'https://zorvi.live';
   const TV_WEBSITE = 'https://zorvi.live/tv';
   const steps = {
@@ -17,7 +17,7 @@
         'When the Zorvi TV installer opens, choose Install, then Open. Sign in using your normal Zorvi account.'
       ],
       action: 'View the official Fire TV release',
-      url: 'https://github.com/zorvilive/Zorvi-TV-Downloads/releases/tag/v1.7.0',
+      url: 'https://github.com/zorvilive/Zorvi-TV-Downloads/releases/latest',
       help: 'If Downloader cannot install, check its install permission, available storage and whether your device uses Fire OS. Some Fire OS versions restrict sideloading. Do not try this APK on Vega OS devices.',
       external: true
     },
@@ -195,8 +195,53 @@
   }
   // Brand guide data is shared, but native developer packages stay staging-only.
   const brandGuideEnabled=jvcGuideEnabled;
+  const installerLinks={
+    downloader:['Downloader by AFTVnews (Google Play)','https://play.google.com/store/apps/details?id=com.esaba.downloader'],
+    transfer:['Send files to TV by Yablio (Google Play)','https://play.google.com/store/apps/details?id=com.yablio.sendfilestotv'],
+    fireHelp:['Amazon Fire TV device / OS compatibility','https://developer.amazon.com/docs/fire-tv/fire-os-overview'],
+    roku:['Roku official developer setup','https://developer.roku.com/dev/docs/developer-setup'],
+    samsung:['Apps2Samsung · independent installer','https://apps2samsung.com/'],
+    lg:['webOS Dev Mode Manager / Aphanes · independent installer','https://symonxdd.github.io/aphanes/'],
+    lgHelp:['LG official Developer Mode guide','https://webostv.developer.lge.com/develop/getting-started/developer-mode-app']
+  };
+  function improveAndroidGuide(data,brand='your'){
+    return {...data,code:true,url:DOWNLOAD,action:'Download latest official TV APK',external:true,
+      notice:'Confirm Android TV or Google TV first. The APK is not certified for every model. Use only the official Zorvi release and trusted installers.',
+      lines:[
+        'On '+brand+' TV, open Settings → System → About (or Device Preferences → About). Confirm Android TV or Google TV and check free storage.',
+        'Method A — Downloader: open the TV Apps tab or Google Play, search Downloader by AFTVnews and install it if available. Open Downloader, enter code 6361974, and select Go. Verify the download is Zorvi-TV.apk from the official Zorvi release repository.',
+        'If prompted, open Settings → Apps → Special app access → Install unknown apps (or Security & restrictions → Unknown sources). Allow Downloader only. Return to the download and choose Install, then Open. Menu names vary by model.',
+        'Method B — Phone transfer: install Send files to TV by Yablio on an Android phone and on the TV. Put both on the same trusted Wi-Fi. Download the official Zorvi APK below on the phone. Open Send files to TV, choose Receive on the TV and Send on the phone, select the APK and the TV.',
+        'On the TV, open the received file in Downloads or a trusted file manager. Allow installation from that specific app if prompted. Choose Install, then Open.',
+        'Sign in and check playback and remote controls. Turn off temporary install permissions when finished. If the package is incompatible or sideloading is blocked, use a supported browser or external device; do not force it.'
+      ],help:'Downloader and Send files to TV are independent third-party tools, not Zorvi apps. Send files to TV transfers the APK; Android performs the installation. Check storage, package architecture, existing signing certificate and model/OS if installation fails.',resources:[installerLinks.downloader,installerLinks.transfer]};
+  }
+  function improveFireGuide(data,brand='your'){
+    return {...data,code:true,url:DOWNLOAD,action:'Download latest APK on phone / computer',external:true,notice:'Fire OS only. Vega OS cannot install Android APKs. Some Fire OS versions or managed devices restrict sideloading. Do not force an installation if unavailable.',
+      lines:[
+        'On '+brand+' Fire TV, open Settings → My Fire TV (or Device & Software) → About. Confirm Fire OS, not Vega OS.',
+        'From Find / Search, install Downloader by AFTVnews from the Amazon Appstore, if available, and open it once.',
+        'If Developer Options is hidden, highlight the device name under About and press Select seven times. Go back, open Developer Options → Install Unknown Apps and allow Downloader only, if your model provides the setting. ADB debugging is not needed.',
+        'Open Downloader, not Silk. Enter 6361974 and press Go. Verify the file is Zorvi-TV.apk from the official Zorvi release, then choose Install and Open.',
+        'If Downloader cannot install or is missing, update the device, check storage and permissions. You may transfer the official APK using a trusted compatible file-transfer app and open it with an allowed file manager, only if your Fire OS device supports this. Do not disable security protections.',
+        'Sign in, test playback, and turn off temporary installer permission when no longer needed.'
+      ],help:'Do not use the Android APK on Vega OS. If installation is restricted, use a supported device instead. The phone/computer download is an alternative, not an installation button for Silk.',resources:[installerLinks.fireHelp]};
+  }
+  if(brandGuideEnabled){
+    steps['android-tv']=improveAndroidGuide(steps['android-tv']);
+    steps['fire-tv']=improveFireGuide(steps['fire-tv']);
+    const noPackage=(name,badge,notice,resources=[])=>({name,icon:'📺',badge,summary:'No public Zorvi native app is available for this platform.',notice,lines:['Confirm the operating system and exact model in Settings → About or the device manual.','If your television has a compatible browser, use zorvi.live/tv as a website. Otherwise connect a supported Android TV or Fire OS device via HDMI.'],help:'Do not use APKs or developer packages intended for a different OS. A third-party installer cannot convert one package format into another.',url:null,external:false,resources});
+    for(const [key,name,badge,notice,resources] of [
+      ['apple','Apple TV','TVOS · NOT RELEASED','Requires a signed tvOS release or an approved TestFlight invitation. No public package is available.',[]],
+      ['vega','Fire TV · Vega OS','VEGA OS · NO APK','Vega OS requires a separate VPKG release; Android APKs cannot install.',[installerLinks.fireHelp]],
+      ['vidaa','VIDAA TV','VIDAA · NOT RELEASED','A manufacturer-approved app is required; no installable public Zorvi package is available.',[]],
+      ['titan','Titan OS TV','TITAN OS · NOT RELEASED','A platform-specific approved app is required.',[]],
+      ['tivo','TiVo OS TV','TIVO OS · NOT RELEASED','TiVo OS televisions are not the same as Android-based TiVo Stream devices.',[]],
+      ['xumo','Xumo TV','XUMO · NOT RELEASED','A platform-specific app is required; Android APKs cannot be installed.',[]]
+    ])if(!steps[key])steps[key]=noPackage(name,badge,notice,resources);
+  }
   const brandDefinitions={
-    jvc:['JVC',['android','fire','roku','vidaa','tivo','other']],
+    jvc:['JVC',['android','fire','roku','vidaa','tivo','webos','other']],
     sony:['Sony / BRAVIA',['android','other']],
     tcl:['TCL',['android','fire','roku','other']],
     hisense:['Hisense',['android','fire','roku','vidaa','other']],
@@ -215,7 +260,7 @@
     bush:['Bush',['android','vidaa','tivo','other']],
     samsung:['Samsung',['tizen','other']],
     lg:['LG',['webos','other']],
-    vizio:['Vizio',['vizio','android','other']],
+    vizio:['Vizio',['vizio','other']],
     roku:['Roku',['roku']],
     shield:['NVIDIA SHIELD',['android']]
   };
@@ -305,17 +350,24 @@
           if(os==='roku'||(os==='tizen'&&key==='samsung')||(os==='webos'&&key==='lg'))template=templates[previewOS[os]];
         }
         const detail=template?{...template,lines:[...template.lines]}:unavailable(brand,os);
-        if(os==='android'){
-          detail.lines=['Confirm your '+brand+' TV uses Android TV or Google TV. Open Settings → About or System → About.','Install Downloader from the TV app store if available, open it and enter code 6361974. Alternatively download the official Zorvi APK below on your phone and transfer it to your TV with a trusted file-transfer app.','If prompted, allow the specific installer to install unknown apps in Settings. Open the APK, choose Install, then Open.','Sign in to Zorvi and test the remote and playback. If installation fails, report the exact model and OS version.'];
-          detail.code=true;detail.url=DOWNLOAD;detail.action='Download official TV APK';detail.external=true;
+        if(os==='android')Object.assign(detail,improveAndroidGuide(detail,brand));
+        if(os==='fire')Object.assign(detail,improveFireGuide(detail,brand));
+        if(os==='tizen'){
+          detail.resources=[installerLinks.samsung];
+          if(!deviceGuidePreview){detail.notice='Apps2Samsung can install compatible signed Tizen packages, but Zorvi has no approved public Tizen package. Do not use an APK.';detail.help='The Apps2Samsung link is reference information only; Zorvi’s unsigned WGT remains developer testing only.';}
         }
-        if(os==='fire'){detail.url=DOWNLOAD;detail.action='Download official TV APK (phone transfer alternative)';detail.external=true;}
+        if(os==='webos'){
+          detail.resources=[installerLinks.lg,installerLinks.lgHelp];
+          if(!deviceGuidePreview){detail.notice='Aphanes can install compatible webOS IPK files in Developer Mode; no public Zorvi IPK is available. Do not use an APK.';detail.help='The developer tool is reference information, not a public Zorvi download.';}
+        }
+        if(os==='roku')detail.resources=[installerLinks.roku];
+        if(os==='vega')detail.resources=[installerLinks.fireHelp];
         steps[target]={...detail,name:brand+' · '+osNames[os],choices,brandKey:key,selectedOS:target};
       }
       if(choices.length===1)steps[key]={...steps[choices[0][1]],brandKey:key};
     }
-    // Preserve saved links from the previous JVC guide.
-    for(const os of ['roku','vidaa','tivo','webos','vega'])steps['jvc-'+os]=steps['jvc--'+os]||steps.jvc;
+    // Preserve saved links from previous guides.
+    for(const os of ['android','fire','roku','vidaa','tivo','webos','vega','other'])steps['jvc-'+os]=steps['jvc--'+os]||steps.jvc;
   }
   if(brandGuideEnabled)installBrandGuides();
   if(brandGuideEnabled){
@@ -325,11 +377,15 @@
       if(!b&&other){b=other.cloneNode(true);b.dataset.device=key;other.before(b);}
       if(b){b.querySelector('strong').textContent=brand+(key==='shield'?' TV':'');b.querySelector('small').textContent='Installation guide';}
     }
+    for(const key of ['apple','vega','vidaa','titan','tivo','xumo']){
+      if(!steps[key]||!other||grid.querySelector('[data-device="'+key+'"]'))continue;
+      const b=other.cloneNode(true);b.dataset.device=key;b.querySelector('strong').textContent=steps[key].name;b.querySelector('small').textContent='Platform guide';other.before(b);
+    }
     if(other){other.querySelector('strong').textContent='Other TV brand';other.querySelector('small').textContent='Find your operating system';}
   }
   // Keep TV brands separate while grouping phones and computers into their own tabs.
   let deviceGroup='tv';
-  const deviceGroups={tv:['fire-tv','android-tv',...Object.keys(brandDefinitions),'smart-tv'],mobile:['android-phone','iphone'],other:['computer','apple','vega','vidaa','titan','tivo']};
+  const deviceGroups={tv:['fire-tv','android-tv',...Object.keys(brandDefinitions),'smart-tv'],mobile:['android-phone','iphone'],other:['computer','apple','vega','vidaa','titan','tivo','xumo']};
   const buttons = [...document.querySelectorAll('[data-device]')];
   if(brandGuideEnabled)buttons.forEach(b=>{const mark=b.querySelector('.pv-device-icon');if(tvBrandLogos[b.dataset.device]){b.classList.add('pv-has-brand-logo');paintDeviceLogo(mark,b.dataset.device,mark?.textContent);}});
   function applyDeviceGroup(group){
@@ -368,8 +424,9 @@
   const normalizeKey = key => hasStep(key) ? key : (Object.prototype.hasOwnProperty.call(oldGuideAliases,key) ? oldGuideAliases[key] : null);
   function recommended() {
     const ua = navigator.userAgent || '';
+    if(brandGuideEnabled&&/Vega[\s-]*OS/i.test(ua))return 'vega';
     if(brandGuideEnabled){for(const [key,pattern] of [['jvc',/\bJVC\b/i],['sony',/BRAVIA|\bSony\b/i],['hisense',/Hisense/i],['tcl',/\bTCL\b/i],['philips',/Philips/i],['toshiba',/Toshiba/i],['sharp',/Sharp/i],['panasonic',/Panasonic/i],['insignia',/Insignia/i],['vizio',/Vizio/i],['lg',/webOS|web0S|NetCast/i],['samsung',/Tizen/i]])if(pattern.test(ua))return key;}
-    if (deviceGuidePreview && /Vega OS/i.test(ua)) return 'vega';
+    if (brandGuideEnabled && /Vega OS/i.test(ua)) return 'vega';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
     if (brandGuideEnabled && /Roku/i.test(ua)) return 'roku';
     if (brandGuideEnabled && /SHIELD Android TV|NVIDIA SHIELD/i.test(ua)) return 'shield';
@@ -382,9 +439,10 @@
       if (/Titan OS/i.test(ua)) return 'titan';
       if (/TiVo OS/i.test(ua)) return 'tivo';
     }
+    if(brandGuideEnabled){if(/VIDAA/i.test(ua))return 'vidaa';if(/Titan OS/i.test(ua))return 'titan';if(/TiVo OS/i.test(ua))return 'tivo';if(/Xumo/i.test(ua))return 'xumo';if(/AppleTV|Apple TV|tvOS/i.test(ua))return 'apple';}
     if (/Tizen|webOS|NetCast|Roku|VIDAA/i.test(ua)) return 'smart-tv';
     if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iphone';
-    if (/Android TV|GoogleTV|SHIELD Android TV/i.test(ua)) return 'android-tv';
+    if (/Android[\s-]*TV|Google[\s-]*TV|SHIELD Android TV|\bAFT[A-Z0-9]+\b/i.test(ua)) return 'android-tv';
     if (/Android/i.test(ua)) return 'android-phone';
     return 'computer';
   }
@@ -400,6 +458,7 @@
     $('pvGuideSummary').textContent = data.summary;
     $('pvGuideNotice').textContent = data.notice;
     $('pvCodePanel').hidden = !data.code;
+    const codeHint=$('pvCodePanel').querySelector('small');if(codeHint)codeHint.textContent='Enter this inside Downloader by AFTVnews, not your TV search or web browser.';
     $('pvTroubleText').textContent = data.help;
     $('pvTroubleshoot').open = false;
     $('pvCopyFeedback').textContent = '';
@@ -419,6 +478,14 @@
       choices.replaceChildren();
       for(const [label,target] of data.choices){const b=item('button');b.type='button';b.className='pv-secondary';b.textContent=label;b.setAttribute('aria-pressed',String(data.selectedOS===target));b.addEventListener('click',()=>draw(target,true));choices.append(b);}
     }else if(choices)choices.remove();
+    let resources=$('pvInstallerResources');
+    if(data.resources?.length){
+      if(!resources){resources=item('div');resources.id='pvInstallerResources';resources.className='pv-installer-resources';action.parentNode.after(resources);}
+      resources.replaceChildren();
+      const title=item('strong');title.textContent='Installer information and official instructions';resources.append(title);
+      for(const [label,url] of data.resources){const link=item('a');link.textContent=label;link.href=url;link.target='_blank';link.rel='noopener noreferrer';resources.append(link);}
+      const note=item('small');note.textContent='Independent installer links are provided for reference; only compatible, released Zorvi packages can be installed.';resources.append(note);
+    }else if(resources)resources.remove();
     let installer = $('pvGuideInstaller');
     if (deviceGuidePreview && data.installer) {
       if (!installer) {

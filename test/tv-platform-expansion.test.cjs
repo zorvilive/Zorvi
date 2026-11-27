@@ -110,3 +110,8 @@ test('TV device brand logos cover each named brand, use safe HTTPS sources and r
  assert.match(src,/img\.addEventListener\('error'/);assert.match(src,/label\.hidden=false/);assert.match(src,/paintDeviceLogo\(\$\('pvGuideIcon'\),selectedBrand/);
  assert.match(read('zorvi-preview-get-app.html'),/object-fit:contain/);
 });
+
+test('logo fallback does not depend on hidden lazy loading',()=>{
+ const src=read('assets/zorvi-preview-app.js');assert.match(src,/img\.loading='eager'/);assert.match(src,/document\.createElementNS\(ns,'svg'\)/);assert.doesNotMatch(src,/img\.hidden=true/);assert.match(src,/img\.remove\(\);label\.hidden=false/);
+ const html=read('zorvi-preview-get-app.html');assert.match(html,/background:#f6f7f9!important/);assert.match(html,/color:#222936!important/);
+});

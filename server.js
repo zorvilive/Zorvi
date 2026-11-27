@@ -929,12 +929,13 @@ if (!process.env.DATABASE_URL) {
     if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');
   });
-  // Only allow the two explicit developer packages on the staging hostname.
+  // Public opt-in developer test downloads: exact allowlist on approved website hostnames.
   app.get('/tv-preview/download/:filename', (req, res) => {
-    if (String(req.hostname || '').toLowerCase() !== 'zorvi.onrender.com') return res.status(404).end();
+    if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname || '').toLowerCase())) return res.status(404).end();
     const name = req.params.filename;
     if (!['Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Zorvi-LG-DEVELOPER.ipk'].includes(name)) return res.status(404).end();
     const packages = require('./tv-preview-packages.json');
+    if (typeof packages[name] !== 'string' || !packages[name]) return res.status(404).end();
     const bytes = Buffer.from(packages[name], 'base64');
     res.set('Cache-Control','no-store').attachment(name).type('application/octet-stream').send(bytes);
   });

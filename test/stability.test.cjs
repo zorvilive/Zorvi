@@ -101,3 +101,29 @@ test('batched member and guest daily presence preserves identity, UI, device and
   }
  }finally{await client.end();}
 });
+
+test('web discovery artwork starts loading and preserves fallback behavior',()=>{
+ const source=read('app.js');
+ const start=source.indexOf(' const attachArt=(tile,url)=>');
+ const end=source.indexOf('\n if(!choice){',start);
+ assert.ok(start>=0&&end>start);
+ let valid=true;const images=[];
+ const context={valid:()=>valid,wdNode:(tag,cls)=>{
+  const listeners=new Map();
+  const img={tag,cls,src:'',removed:false,addEventListener(type,fn){listeners.set(type,fn)},emit(type){const fn=listeners.get(type);listeners.delete(type);fn?.()},remove(){this.removed=true}};
+  images.push(img);return img;
+ }};
+ vm.runInNewContext(source.slice(start,end)+';globalThis.attach=attachArt;',context);
+ const classes=new Set(),tile={prepend(img){this.img=img},classList:{add(c){classes.add(c)}}};
+ const original='https://image.tmdb.org/t/p/original/provider.png';
+ context.attach(tile,original);
+ assert.equal(tile.img.src,original);
+ tile.img.emit('load');assert.ok(classes.has('wd-has-art'));
+ context.attach(tile,original);tile.img.emit('error');
+ assert.equal(tile.img.src,'https://image.tmdb.org/t/p/w185/provider.png');
+ tile.img.emit('error');assert.equal(tile.img.removed,true);
+ context.attach(tile,'https://image.tmdb.org/t/p/w780/genre.jpg');
+ assert.equal(tile.img.src,'https://image.tmdb.org/t/p/w780/genre.jpg');
+ tile.img.emit('error');assert.equal(tile.img.removed,true);
+ valid=false;context.attach(tile,original);assert.equal(images.length,3);
+});

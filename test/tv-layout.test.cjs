@@ -265,13 +265,15 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
      await staffPage.locator('#caseList button').first().click();
      await staffPage.locator('#ticketResolution').waitFor({state:'visible'});
-     assert.equal(await staffPage.locator('#ticketProvider').count(),0,'general support has no title controls');
+     assert.equal(await staffPage.locator('#ticketProvider').count(),0,'general support has no selected title yet');
+     assert.ok(await staffPage.locator('#ticketPlaybackTools summary').isVisible(),'playback tools are discoverable in support ticket');
      assert.equal(await staffPage.locator('#editCaseForm').isVisible(),false,'advanced fields are collapsed');
      const dialog=await staffPage.locator('.zsc-dialog').boundingBox();
      assert.ok(dialog&&dialog.x>=0&&dialog.x+dialog.width<=width+1,'ticket fits horizontally');
      assert.ok(dialog.y>=0&&dialog.y+dialog.height<=901,'ticket fits viewport vertically');
      assert.equal(await staffPage.locator('#noteForm').isVisible(),false,'notes are removed from ticket workflow');
-     assert.equal(await staffPage.locator('#ticketPassOwner').count(),owner?0:1);
+     assert.equal(await staffPage.locator('#ticketPassOwner').count(),1);
+     assert.equal(await staffPage.locator('#ticketPassOwner').textContent(),owner?'Move to owner inbox':'Pass to owner');
      await staffPage.locator('.zsc-ticket-fold').first().locator('summary').click();
      assert.ok(await staffPage.locator('#replyForm').isVisible(),'member replies remain available');
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
@@ -280,7 +282,8 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
       await staffPage.locator('#ticketProvider').waitFor({state:'visible'});
       assert.equal(await staffPage.locator('.zsc-ticket-test').getAttribute('href'),href);
       assert.ok(await staffPage.locator('#ticketSaveDefault').isVisible());
-      assert.equal(await staffPage.locator('#ticketPassOwner').count(),owner?0:1);
+      assert.equal(await staffPage.locator('#ticketPassOwner').count(),1);
+     assert.equal(await staffPage.locator('#ticketPassOwner').textContent(),owner?'Move to owner inbox':'Pass to owner');
       assert.equal(await staffPage.locator('#viewPlayback').isVisible(),false);
       assert.equal(await staffPage.locator('#viewCases').isVisible(),true);
       assert.equal(await staffPage.locator('#ticketDiagnostics').getAttribute('open'),null);

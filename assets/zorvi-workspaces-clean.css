@@ -70,3 +70,26 @@ html.z-workspace-clean .zsc-primary{background:#c4afff;border-color:#c4afff;box-
  html.z-workspace-clean .zw-search{grid-column:1/-1}
  html.z-workspace-clean .zsc-filters #caseSearchBtn{grid-column:1/-1}
 }
+
+/* Unified work queue: a single entry, specialist views in one responsive rail. */
+html.z-workspace-staff .zsc-work-tabs{display:flex;align-items:center;gap:4px;margin:0 0 16px;padding:5px;background:#141725;border:1px solid #ffffff16;border-radius:12px;overflow-x:auto;scrollbar-width:thin}
+html.z-workspace-staff .zsc-work-tabs button{flex:0 0 auto;min-height:40px;padding:9px 18px;border:1px solid transparent;background:transparent;color:#a9a8c2;font-weight:650;border-radius:8px;white-space:nowrap}
+html.z-workspace-staff .zsc-work-tabs button:hover{background:#ffffff08;color:#f4f2fb}
+html.z-workspace-staff .zsc-work-tabs button.active{background:#302844;border-color:#a98bdf38;color:#e6d6ff;box-shadow:inset 0 -2px #c4afff}
+html.z-workspace-staff .zsc-work-tabs[hidden],html.z-workspace-staff .zsc-work-tabs button[hidden]{display:none!important}
+html.z-workspace-staff #viewCases .zsc-filters{display:grid;grid-template-columns:minmax(128px,170px) minmax(140px,1fr) auto;align-items:end;gap:12px;margin-bottom:10px}
+html.z-workspace-staff #viewCases .zsc-filters label{min-width:0}
+html.z-workspace-staff #viewCases .zsc-filters input,html.z-workspace-staff #viewCases .zsc-filters select{width:100%;min-width:0}
+html.z-workspace-staff .zsc-work-filters{margin-bottom:18px;border-bottom:1px solid #ffffff12;padding:0 0 12px}
+html.z-workspace-staff .zsc-work-filters summary{font-size:13px;color:#c4afff;font-weight:600;cursor:pointer;padding:6px 0}
+html.z-workspace-staff .zsc-work-extra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:10px;padding:12px 0 0}
+html.z-workspace-staff .zsc-work-extra label{display:grid;gap:5px;font-size:12px;color:#b5b3ca;min-width:0}
+html.z-workspace-staff .zsc-work-extra select{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid #ffffff20;background:#10121f;color:#f4f2fb}
+@media(max-width:600px){
+ html.z-workspace-staff .zsc-work-tabs button{padding:9px 13px}
+ html.z-workspace-staff #viewCases .zsc-filters{grid-template-columns:minmax(0,1fr) auto}
+ html.z-workspace-staff #viewCases .zsc-filters label:first-child{grid-column:1/-1}
+ html.z-workspace-staff #viewCases .zsc-filters .zw-search{grid-column:1}
+ html.z-workspace-staff #viewCases .zsc-filters #caseSearchBtn{grid-column:2}
+ html.z-workspace-staff .zsc-work-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

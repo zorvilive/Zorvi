@@ -370,7 +370,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(type!=='all' && !permittedTypes.includes(type))return res.status(403).json({error:'Queue access denied'});
     const types=type==='all'?permittedTypes:[type];
     const status=String(req.query.status||'all');
-    if(status!=='all'&&!STATUSES.includes(status))return res.status(400).json({error:'Invalid status'});
+    if(status!=='all'&&!(stageHost(req)&&status==='open')&&!STATUSES.includes(status))return res.status(400).json({error:'Invalid status'});
     const scope=String(req.query.assigned||'all');
     if(!['all','me','unassigned'].includes(scope))return res.status(400).json({error:'Invalid assignment filter'});
     const origin=String(req.query.origin||'all');
@@ -378,7 +378,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       return res.status(400).json({error:'Invalid source filter'});
     const search=text(req.query.q,100).slice(0,100);
     const page=Math.min(500,Math.max(1,parseInt(req.query.page,10)||1));
-    const filter=`WHERE c.type=ANY($1::text[]) AND ($2::text='all' OR c.status=$2)
+    const filter=`WHERE c.type=ANY($1::text[]) AND ($2::text='all' OR c.status=$2 OR ($2='open' AND c.status NOT IN ('resolved','closed')))
       AND ($3::text='all' OR ($3='me' AND c.assigned_to=$4) OR ($3='unassigned' AND c.assigned_to IS NULL))
       AND ($5::text='' OR c.title ILIKE '%'||$5||'%' OR c.description ILIKE '%'||$5||'%')
       AND ($6::text='all' OR c.source_type=$6)`;

@@ -48,7 +48,7 @@
   if(staff){
    const panels=staff.querySelectorAll('#viewDashboard .zsc-layout-2 > .zsc-panel');
    if(panels.length===2)disclosure('Staff guide',[panels[1]]);
-   rename('[data-view="cases"]','Tasks');
+   if(!id('workQueueNav'))rename('[data-view="cases"]','Tasks');
    rename('[data-source="member_report"]','Reports');
    rename('[data-view="requests"]','Requests');
    rename('[data-view="playback"]','Playback');

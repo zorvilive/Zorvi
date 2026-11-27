@@ -42,6 +42,7 @@
 
   // Preview styles: landscape artwork when available; preserve the original poster for Zorvi.
   const stagedBrowseStyle=()=>location.hostname==='zorvi.onrender.com'&&['netflix','prime'].includes(document.documentElement.dataset.zstyle);
+  if(location.hostname==='zorvi.onrender.com')document.documentElement.classList.add('zcontinue-art-fit-preview');
   const continueArtworkCache=new Map();
   const validBackdrop=path=>typeof path==='string'&&/^\/[A-Za-z0-9_.-]+$/.test(path)?'https://image.tmdb.org/t/p/w780'+path:'';
   function cachedBackdrop(kind,id){
@@ -54,7 +55,7 @@
     const cached=cachedBackdrop(kind,id);if(cached)return Promise.resolve(cached);
     const key=kind+'-'+id;
     if(!continueArtworkCache.has(key)){
-      const request=fetch('/api/media/'+kind+'/'+id,{credentials:'same-origin',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(d=>validBackdrop(d?.backdrop_path)).catch(()=> '');
+      const request=Promise.resolve().then(()=>fetch('/api/media/'+kind+'/'+id,{credentials:'same-origin',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(6000)}:{})})).then(r=>r.ok?r.json():null).then(d=>validBackdrop(d?.backdrop_path)).catch(()=> '').then(url=>{if(!url)continueArtworkCache.delete(key);return url;});
       continueArtworkCache.set(key,request);
     }
     return continueArtworkCache.get(key);
@@ -62,7 +63,7 @@
   function updateContinueArt(card,row,art,poster){
     if(!stagedBrowseStyle()){if(poster&&art.src!==poster)art.src=poster;card.classList.remove('zcontinue-wide-art');return;}
     const immediate=validBackdrop(row.backdrop_path)||cachedBackdrop(row.media_type,Number(row.media_id));
-    const apply=url=>{if(!url||!stagedBrowseStyle()||!card.isConnected&&art.isConnected)return;art.src=url;card.classList.add('zcontinue-wide-art');};
+    const apply=url=>{if(!url||!stagedBrowseStyle()||card.zorviFailedBackdrop===url)return;if(art.src!==url)art.src=url;card.classList.add('zcontinue-wide-art');};
     if(immediate)apply(immediate);else void loadContinueBackdrop(row.media_type,Number(row.media_id)).then(apply);
   }
   function continueCard(row) {
@@ -84,7 +85,7 @@
         art.hidden=!poster;card.append(art,placeholder);
         const reveal=()=>{art.hidden=false;placeholder.hidden=true;};
         art.addEventListener('load',reveal);
-        art.addEventListener('error',()=>{if(poster&&art.src!==poster){card.classList.remove('zcontinue-wide-art');art.src=poster;}else{art.hidden=true;placeholder.hidden=false;}});
+        art.addEventListener('error',()=>{if(card.classList.contains('zcontinue-wide-art'))card.zorviFailedBackdrop=art.src;card.classList.remove('zcontinue-wide-art');if(poster&&art.src!==poster){art.src=poster;}else{art.hidden=true;placeholder.hidden=false;}});
         if(poster)art.src=poster;
         card.zorviUpdateArtwork=()=>updateContinueArt(card,row,art,poster);card.zorviUpdateArtwork();
       }else{

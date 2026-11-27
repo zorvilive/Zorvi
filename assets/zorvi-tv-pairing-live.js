@@ -3,7 +3,9 @@
   'use strict';
   // Both approved hosts use the same tested pairing logic.
   if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)) return;
-  const isApp = /\bZorviTV\//i.test(navigator.userAgent)||new URLSearchParams(location.search).get('app')==='firetv';
+  const staging=location.hostname==='zorvi.onrender.com';
+  const params=new URLSearchParams(location.search);
+  const isApp = /\bZorviTV\//i.test(navigator.userAgent)||params.get('app')==='firetv'||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|Fire[ -]?TV|\bAFT[A-Z0-9]{3,}\b|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'||params.get('tvremote')==='1'));
   const $ = id => document.getElementById(id);
   const noop = () => {};
   if (!isApp || !$('tvPairDialog')) {
@@ -54,9 +56,10 @@
   signin.hidden = false;
   signup.textContent = 'Create account on TV';
   signin.textContent = 'Sign in on TV';
-  oldRetry.hidden = true;
-  oldRetry.disabled = true;
-  oldRetry.setAttribute('aria-hidden','true');
+  oldRetry.hidden = !staging;
+  oldRetry.disabled = !staging;
+  oldRetry.setAttribute('aria-hidden',String(!staging));
+  if(staging){oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){switchMode('phone');void start();}});}
   signup.setAttribute('aria-controls', 'tvPairDirectForm');
   signin.setAttribute('aria-controls', 'tvPairDirectForm');
 
@@ -136,7 +139,7 @@
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal;})(),
+      ...(staging&&typeof AbortController==='undefined'?{}:{signal: typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal;})()}),
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined
     });
@@ -146,6 +149,15 @@
     return data;
   }
 
+  async function confirmSession(){
+    const attempts=staging?3:1;
+    for(let i=0;i<attempts;i++){
+      try{const me=window.ZorviSessionCheck?await window.ZorviSessionCheck(true):await json('/api/auth/me');if(me.user?.id)return me;}
+      catch(error){if(i===attempts-1)throw error;}
+      if(i+1<attempts)await new Promise(resolve=>setTimeout(resolve,500*(i+1)));
+    }
+    return {user:null};
+  }
   function switchMode(next) {
     mode = next;
     const direct = next !== 'phone';
@@ -158,14 +170,14 @@
       signin.setAttribute('aria-pressed', String(next === 'login'));
       message(next === 'register'
         ? 'Create an account here on your TV. Use a password with at least 12 characters.'
-        : 'Sign in using the on-screen Fire TV keyboard.');
+        : (staging?'Sign in using your TV’s on-screen keyboard.':'Sign in using the on-screen Fire TV keyboard.'));
     } else {
       signup.setAttribute('aria-pressed', 'false');
       signin.setAttribute('aria-pressed', 'false');
-      qr.src = '/assets/zorvi-tv-activate-qr.png?v=live-20261122-1';
+      qr.src = staging?'/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1':'/assets/zorvi-tv-activate-qr.png?v=live-20261122-1';
       qr.alt = 'Scan with your phone to activate Zorvi TV';
       qrCaption.textContent = 'Scan with your phone camera';
-      phoneText.textContent = 'Sign in or register on your phone, then visit zorvi.live/tv/activate and enter this code.';
+      phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?'zorvi.onrender.com':'zorvi.live')+'/tv/activate and enter this code.';
       message('Waiting for your phone to connect…');
     }
     password.value = '';
@@ -192,7 +204,7 @@
     countdown.textContent = 'Connecting…';
     if (mode === 'phone') message('Creating your secure TV code…');
     try {
-      const data = await json('/api/tv/device/start', { deviceName: 'Zorvi Fire TV', previousSecret: previous || undefined });
+      const data = await json('/api/tv/device/start', { deviceName: staging?'Zorvi TV':'Zorvi Fire TV', previousSecret: previous || undefined });
       if (current !== version || !locked) return;
       if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(data.code || '') ||
           !/^[a-f0-9]{64}$/.test(data.deviceSecret || '')) throw Error('No valid code was returned.');
@@ -223,7 +235,7 @@
       if (data.status === 'approved') {
         // Poll sets a same-origin HttpOnly session cookie on the server.
         // Keep the bearer response for existing native clients; never store it in browser JS.
-        const me = window.ZorviSessionCheck?await window.ZorviSessionCheck(true):await json('/api/auth/me');
+        const me = await confirmSession();
         if (current !== version || !locked) return;
         if (me.user?.id) { unlock(); return; }
         message('The connection succeeded, but sign-in was not saved. Sign in on this TV or try again.');
@@ -246,7 +258,7 @@
 
   async function submitAccount(event) {
     event.preventDefault();
-    if (!locked || !form.reportValidity()) return;
+    if (!locked || (staging&&submit.disabled) || !(typeof form.reportValidity==='function'?form.reportValidity():form.checkValidity())) return;
     const action = mode;
     if (action !== 'login' && action !== 'register') return;
     const emailValue = email.value.trim();
@@ -257,7 +269,7 @@
     try {
       await json(action === 'register' ? '/api/auth/register' : '/api/auth/login',
         { email: emailValue, password: pass, stayLoggedIn: true });
-      const me = window.ZorviSessionCheck?await window.ZorviSessionCheck(true):await json('/api/auth/me');
+      const me = await confirmSession();
       if (!me.user?.id) throw Error('Sign-in session was not saved. Try again.');
       password.value = '';
       unlock();
@@ -321,14 +333,15 @@
   }
 
   function focusables() {
-    return [signup, signin, email, password, submit, byPhone]
-      .filter(el => el && !el.hidden && !el.disabled && (el === signup || el === signin || !form.hidden));
+    return [signup, signin, ...(staging?[oldRetry]:[]), email, password, submit, byPhone]
+      .filter(el => el && !el.hidden && !el.disabled && (el === signup || el === signin || el===oldRetry || !form.hidden));
   }
   function handleRemote(event) {
     if (!locked) return;
     if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
     const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
       23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
+    if (staging&&(event.isComposing||event.keyCode===229)) return;
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
     if (['Escape','GoBack','BrowserBack'].includes(raw)) {
       event.preventDefault();event.stopImmediatePropagation();

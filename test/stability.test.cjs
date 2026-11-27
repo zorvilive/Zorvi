@@ -160,3 +160,37 @@ test('cold sports schedule outage is explicit and does not hammer the provider',
  assert.ok(results.every(x=>x.unavailable===true&&x.events.length===0));assert.equal(calls,1);assert.equal(results[0].retryAfter,60);
  now+=60000;const second=await load();assert.equal(calls,2);assert.equal(second.retryAfter,120);
 });
+
+
+test('sports admin diagnostics distinguish idle, fresh, stale, and recovered without probing upstream',async()=>{
+ const {createEventFeed}=require('../zorvi-cinevid-events');
+ let now=Date.parse('2026-11-27T10:00:00Z'),calls=0,fail=false;
+ const load=createEventFeed({clock:()=>now,warn:()=>{},request:async()=>{
+   calls++;
+   return fail?{ok:false,status:503,headers:new Headers()}:{
+     ok:true,status:200,json:async()=>({events:[{id:'a',title:'One vs Two',sport:'soccer',date:'2026-11-27',time:'12:00',status:'ns'}]})};
+ }});
+ assert.equal(load.healthSnapshot().state,'not_checked');assert.equal(calls,0);
+ await load();assert.equal(load.healthSnapshot().state,'fresh');assert.equal(load.healthSnapshot().successful_attempts,1);
+ now+=60001;assert.equal(load.healthSnapshot().state,'expired');
+ fail=true;await load();await load();
+ const stale=load.healthSnapshot();assert.equal(stale.state,'stale');assert.equal(stale.upstream_status,503);
+ assert.equal(stale.failed_attempts,1);assert.equal(stale.cooldown_requests,1);assert.equal(stale.cached_upcoming,1);
+ assert.equal(stale.retry_at,now+60000);assert.equal(calls,2);
+ now+=60000;fail=false;await load();
+ const recovered=load.healthSnapshot();assert.equal(recovered.state,'fresh');assert.equal(recovered.recovered_attempts,1);
+ assert.equal(recovered.retry_at,null);assert.equal(recovered.upstream_status,200);assert.equal(calls,3);
+});
+
+test('admin sports health distinguishes missing, cached, and unavailable schedule state',()=>{
+ const s=read('zorvi-admin.html'),start=s.indexOf('function simpleHealth('),end=s.indexOf('async function refreshSystemHealth',start);
+ assert.ok(start>=0&&end>start);
+ const ctx={};vm.runInNewContext(s.slice(start,end)+';globalThis.health=simpleHealth;',ctx);
+ const base={recent:{},database_pool:{waiting:0},backup:{verified:false}};
+ for(const [state,label] of [['fresh','Working normally'],['stale','Cached upcoming fixtures'],['unavailable','Provider unavailable'],['expired','Not checked recently']]){
+  const result=ctx.health({...base,sports_schedule:{state}},0);
+  assert.equal(result.rows.find(x=>x.name==='Sports schedule').value,label);
+  assert.equal(result.rows.find(x=>x.name==='Database backups').value,'Not verified');
+ }
+ assert.equal(ctx.health(base,0).rows.some(x=>x.name==='Sports schedule'),false);
+});

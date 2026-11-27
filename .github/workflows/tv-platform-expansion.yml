@@ -22,7 +22,7 @@ jobs:
           node-version: '20'
       - run: |
           node --check assets/zorvi-preview-app.js
-          for platform in lg-webos samsung-tizen; do
+          for platform in lg-webos samsung-tizen vidaa-hosted; do
             node --check "sources/$platform/tv-native.js"
             node --check "sources/$platform/tv-account.js"
           done
@@ -41,7 +41,8 @@ jobs:
           output=Path('tv-dev-builds')
           for platform,name,required in [
               ('roku','Zorvi-Roku-DEVELOPER.zip',['manifest','source/main.brs','components/ZorviScene.xml']),
-              ('samsung-tizen','Zorvi-Samsung-SIGNING-SOURCE.zip',['config.xml','index.html','icon.png','tv-native.js','tv-account.js','tv-native.css'])
+              ('samsung-tizen','Zorvi-Samsung-SIGNING-SOURCE.zip',['config.xml','index.html','icon.png','tv-native.js','tv-account.js','tv-native.css']),
+              ('vidaa-hosted','Zorvi-VIDAA-PARTNER-SOURCE.zip',['index.html','tv-native.js','tv-account.js','tv-native.css'])
           ]:
               base=Path('sources')/platform
               for file in required:

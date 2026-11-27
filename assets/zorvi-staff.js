@@ -607,7 +607,8 @@
     const exact=linked&&(type==='movie'||(Number.isInteger(season)&&Number.isInteger(episode)&&season>0&&episode>0&&season<=999&&episode<=999));
     let select,verified,change,pass,frame,previewHint,policyReady=false,testOpened=false,inlineFailed=false;
     const testProviders=new Set(['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
-    const inlineProviders=new Set([...testProviders].filter(p=>p!=='stellar'));
+    const separateTestProviders=new Set(['stellar','vidlink']);
+    const inlineProviders=new Set([...testProviders].filter(p=>!separateTestProviders.has(p)));
     const canVerify=()=>testProviders.has(select?.value)&&((inlineProviders.has(select.value)&&!inlineFailed)||testOpened);
     const status=make('p','zsc-ticket-status');status.setAttribute('role','status');
     const note=make('textarea','');note.id='ticketResolution';note.rows=2;note.maxLength=1200;note.placeholder='Briefly describe the fix or why owner help is needed';
@@ -674,22 +675,24 @@
         const blockedTest=button('Mini player not working?',()=>{
           if(!valid()||!inlineProviders.has(select.value))return;
           inlineFailed=true;testOpened=false;verified.checked=false;frame.removeAttribute('src');frame.hidden=true;
-          previewHint.hidden=false;previewHint.textContent='The protected preview may be incompatible with this server. This does not establish a playback failure for the title. Test using the regular player before confirming.';
+          previewHint.hidden=false;previewHint.textContent='The protected preview may be incompatible with this server. This does not establish a playback failure for the title. Test using the separate player before confirming.';
           blockedTest.hidden=true;fallback.hidden=false;sync();
         });blockedTest.id='ticketInlineFailed';blockedTest.className='zsc-outline';blockedTest.hidden=true;
         blockedTest.style.margin='0 12px 12px';
-        fallback.addEventListener('click',()=>{if(valid()&&select.value){testOpened=true;verified.checked=false;frame.removeAttribute('src');frame.hidden=true;blockedTest.hidden=true;previewHint.hidden=false;previewHint.textContent='Test '+namedProvider(select.value)+' in the regular player, then return to confirm actual playback.';sync();}});
+        fallback.addEventListener('click',()=>{if(valid()&&select.value){testOpened=true;verified.checked=false;frame.removeAttribute('src');frame.hidden=true;blockedTest.hidden=true;previewHint.hidden=false;previewHint.textContent='Test '+namedProvider(select.value)+' in the separate player, then return to confirm actual playback.';sync();}});
         playerBox.append(previewHint,frame,blockedTest,fallback);host.append(playerBox);
         const check=make('label','zsc-ticket-check');verified=make('input','');verified.type='checkbox';verified.id='ticketVerified';check.append(verified,document.createTextNode('I tested this source and confirmed actual playback.'));host.append(check);
         select.addEventListener('change',()=>{
           testOpened=false;inlineFailed=false;verified.checked=false;frame.removeAttribute('src');frame.hidden=true;previewHint.hidden=false;fallback.hidden=!testProviders.has(select.value);blockedTest.hidden=true;
-          if(select.value==='stellar'){
-            previewHint.textContent='Stellar does not support the protected mini player. Open the regular player and select Stellar to test this exact title. Return here to confirm playback.';
+          const q=new URLSearchParams({type,id,season:String(type==='movie'?1:season),episode:String(type==='movie'?1:episode),provider:select.value});
+          fallback.href='/staff/playback-test?'+q;
+          if(separateTestProviders.has(select.value)){
+            previewHint.textContent=namedProvider(select.value)+' has reported compatibility problems with the protected mini player. Test the exact selected source in the separate player, then confirm actual playback here.';
           }else if(inlineProviders.has(select.value)){
-            const q=new URLSearchParams({type,id,season:String(type==='movie'?1:season),episode:String(type==='movie'?1:episode),staff_test:'1',provider:select.value});
+            q.set('staff_test','1');
             frame.src='/player/preview?'+q;frame.hidden=false;previewHint.hidden=true;blockedTest.hidden=false;
           }else previewHint.textContent=select.value?'Inline test unavailable for this server. Use the full player to inspect it.':'Select a server above to test the reported title here.';
-          fallback.textContent='Test '+namedProvider(select.value)+' in regular player ↗';
+          fallback.textContent='Test '+namedProvider(select.value)+' in separate player ↗';
           sync();
         });verified.addEventListener('change',sync);
         change=button('Save default & resolve',()=>void perform(true));change.className='zsc-primary';change.id='ticketSaveDefault';change.disabled=true;

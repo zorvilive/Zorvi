@@ -12,7 +12,7 @@ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rec
 async function fixture(context){
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
-  if(url.hostname!=='zorvi.live'){if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/svg+xml',body:svg});return route.abort();}
+  if(!['zorvi.live','zorvi.onrender.com'].includes(url.hostname)){if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/svg+xml',body:svg});return route.abort();}
   const p=url.pathname;
   if(p.startsWith('/api/')){
    if(p==='/api/auth/me')return json(route,{user:null});
@@ -24,7 +24,7 @@ async function fixture(context){
    if(p==='/api/guest/ping')return json(route,{type:'guest',tag:'Guest-TEST1234'});
    return json(route,{results:movies,total_pages:1,page:1,items:[],profiles:[],rows:[],progress:[],watchlist:[],user:null});
   }
-  const file=path.resolve(root,p==='/'?'index.html':p==='/tv'?'zorvi-tv.html':'.'+p);
+  const file=path.resolve(root,p==='/'?'index.html':p==='/tv'?'zorvi-tv.html':p==='/get-app'?'zorvi-preview-get-app.html':'.'+p);
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:'Fixture not found'});
   if(p==='/')return route.fulfill({status:200,contentType:'text/html',body:require(path.join(root,'zorvi-site-experience.js')).decorate(fs.readFileSync(file,'utf8'),'browse')});
   return route.fulfill({path:file});
@@ -136,6 +136,41 @@ test('staging download center groups devices and keeps setup and theme in sync',
     await page.locator('[data-device-group="other"]').click();
     assert.equal(await page.locator('[data-device="apple"]').isVisible(),true);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile install center must not overflow horizontally');
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+});
+
+test('Get App is theme-native, accessible and absent from television navigation',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const style of ['netflix','prime']){
+   for(const width of [1440,390]){
+    const context=await browser.newContext({viewport:{width,height:900}});
+    try{
+     await fixture(context);
+     await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');},style);
+     const page=await context.newPage();await page.goto('https://zorvi.onrender.com/',{waitUntil:'domcontentloaded'});
+     const button=page.locator('.zs-cinema-get-app');
+     await button.waitFor({state:'visible'});
+     assert.equal(await button.count(),1);
+     assert.equal(await button.getAttribute('href'),'/get-app');
+     assert.equal(await button.getAttribute('aria-label'),'Get Zorvi app');
+     const rect=await button.boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=width+1,'Get App fits in header');
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal overflow');
+     await button.click();await page.waitForURL('**/get-app');
+    }finally{await context.close()}
+   }
+   const context=await browser.newContext({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Linux; Android 11; AFTDEC012E) AppleWebKit/537.36 ZorviTV/1.7'});
+   try{
+    await fixture(context);
+    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');localStorage.setItem('zorvi:tv:preferences-v1',JSON.stringify({language:'en',region:'US',audio:'en'}));},style);
+    const page=await context.newPage();await page.goto('https://zorvi.onrender.com/?desktop=1',{waitUntil:'domcontentloaded'});
+    await page.locator('html.zs-clean-ready.zorvi-tv-device').waitFor({state:'attached'});
+    assert.equal(await page.locator('.zs-cinema-get-app,.z-universal-install-trigger,a[href="/get-app"]').count(),0,'TV browser has no Get App navigation');
+    await page.goto('https://zorvi.onrender.com/tv',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.ZorviTVMainReady===true);
+    assert.equal(await page.locator('.zs-cinema-get-app,.z-universal-install-trigger,a[href="/get-app"]').count(),0,'TV app has no Get App navigation');
    }finally{await context.close()}
   }
  }finally{await browser.close()}

@@ -931,7 +931,7 @@ if (!process.env.DATABASE_URL) {
   });
   // Only allow the two explicit developer packages on the staging hostname.
   app.get('/tv-preview/download/:filename', (req, res) => {
-    if (req.hostname.toLowerCase() !== 'zorvi.onrender.com') return res.status(404).end();
+    if (String(req.hostname || '').toLowerCase() !== 'zorvi.onrender.com') return res.status(404).end();
     const name = req.params.filename;
     if (!['Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Zorvi-LG-DEVELOPER.ipk'].includes(name)) return res.status(404).end();
     const packages = require('./tv-preview-packages.json');

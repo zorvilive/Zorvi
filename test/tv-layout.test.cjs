@@ -274,7 +274,10 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      assert.equal(await staffPage.locator('#noteForm').isVisible(),false,'notes are removed from ticket workflow');
      assert.equal(await staffPage.locator('#ticketPassOwner').count(),1);
      assert.equal(await staffPage.locator('#ticketPassOwner').textContent(),owner?'Move to owner inbox':'Pass to owner');
-     await staffPage.locator('.zsc-ticket-fold').first().locator('summary').click();
+     await staffPage.locator('#ticketPlaybackTools summary').click();
+     assert.ok(await staffPage.locator('#ticketTitleSearch').isVisible());
+     await staffPage.locator('#ticketPlaybackTools summary').click();
+     await staffPage.locator('details.zsc-ticket-fold').filter({has:staffPage.locator('#memberThread')}).locator('summary').click();
      assert.ok(await staffPage.locator('#replyForm').isVisible(),'member replies remain available');
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
      for(const [name,href] of [['Example film','/watch/movie/12345'],['Example series','/watch/tv/4321?season=2&episode=4']]){

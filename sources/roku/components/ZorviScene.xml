@@ -5,7 +5,7 @@
   <Rectangle id="framePanel" translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
   <Label id="brandLabel" translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
   <Label id="lookLabel" translation="[1370,83]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" />
-  <ButtonGroup id="account" translation="[100,500]" minWidth="245" maxWidth="245" buttonHeight="62" buttons="[&quot;Sign in&quot;,&quot;Appearance&quot;]" />
+  <ButtonGroup id="account" translation="[100,500]" minWidth="255" maxWidth="255" buttonHeight="62" buttons="[&quot;Sign in&quot;,&quot;Who is watching?&quot;,&quot;Appearance&quot;,&quot;Check for updates&quot;]" />
   
   <Label translation="[389,152]" text="Discover" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
   <ButtonGroup id="tabs" translation="[100,224]" minWidth="245" maxWidth="245" buttonHeight="70" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
@@ -36,6 +36,14 @@
     <Label translation="[250,130]" width="1420" height="100" text="Choose your appearance" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
     <ButtonGroup id="appearanceButtons" translation="[660,300]" minWidth="600" maxWidth="600" buttonHeight="95" buttons="[&quot;Original Zorvi&quot;,&quot;Netflix style&quot;,&quot;Prime style&quot;,&quot;Back&quot;]" />
   </Group>
+  <Group id="profilesPanel" visible="false">
+    <Rectangle width="1920" height="1080" color="0x100A20FF" />
+    <Label translation="[250,120]" width="1420" height="100" text="Who’s watching?" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+    <Label id="profilesMessage" translation="[250,230]" width="1420" height="70" horizAlign="center" text="Choose your viewing profile" color="0xD5C4E5FF" />
+    <Poster id="profilePhoto" translation="[380,365]" width="280" height="280" loadDisplayMode="scaleToZoom" visible="false" />
+    <LabelList id="profileList" translation="[730,340]" itemSize="[650,80]" numRows="6" />
+  </Group>
+  <Timer id="updateTimer" duration="900" repeat="true" />
   <Timer id="playerControlsTimer" duration="5" repeat="false" />
 </children>
 <script type="text/brightscript" uri="pkg:/components/ZorviScene.brs" />

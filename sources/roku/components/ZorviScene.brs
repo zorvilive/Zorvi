@@ -8,10 +8,22 @@ sub init()
     m.playableEpisodes = []
     m.account = m.top.findNode("account")
     m.accountCode = m.top.findNode("accountCode")
+    m.loginPanel = m.top.findNode("loginPanel")
+    m.loginButtons = m.top.findNode("loginButtons")
+    m.loginMessage = m.top.findNode("loginMessage")
+    m.appearancePanel = m.top.findNode("appearancePanel")
+    m.appearanceButtons = m.top.findNode("appearanceButtons")
+    m.loginButtons.observeField("buttonSelected", "loginAction")
+    m.appearanceButtons.observeField("buttonSelected", "appearanceAction")
+    m.look = 0
+    m.email = ""
+    m.starting = true
     m.pairTask = CreateObject("roSGNode", "TVPairTask")
     m.pairTask.observeField("code", "pairStatus")
     m.pairTask.observeField("status", "pairStatus")
     m.pairTask.observeField("email", "pairStatus")
+    m.pairTask.observeField("restored", "pairRestored")
+    m.pairTask.observeField("savedLook", "restoreLook")
     m.account.observeField("buttonSelected", "connectAccount")
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
@@ -36,27 +48,140 @@ sub init()
     m.actions.observeField("buttonSelected", "chooseAction")
     m.task.control = "RUN"
     buildSection()
-    m.tabs.setFocus(true)
+    openLogin()
+    m.pairTask.operation = "restore"
+    m.pairTask.control = "RUN"
 end sub
 
-sub connectAccount()
-    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
-        m.top.findNode("status").text = "Signed in: " + m.pairTask.email
-        return
-    end if
+sub runPairTask(operation as String)
+    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
+    m.pairTask.operation = operation
     m.pairTask.control = "RUN"
+end sub
+sub connectAccount()
+    if m.account.buttonSelected = 1 then
+        m.appearancePanel.visible = true
+        m.appearanceButtons.focusButton = m.look
+        m.appearanceButtons.setFocus(true)
+    else
+        openLogin()
+    end if
+end sub
+sub openLogin()
+    m.loginPanel.visible = true
+    m.accountCode.text = ""
+    if m.email = "" then
+        m.loginMessage.text = "Sign in using your phone, or continue as guest."
+        m.loginButtons.buttons = ["Sign in / create account","Continue as guest","Back"]
+    else
+        m.loginMessage.text = "Connected as " + m.email
+        m.loginButtons.buttons = ["Sign out","Back"]
+    end if
+    m.loginButtons.focusButton = 0
+    m.loginButtons.setFocus(true)
+end sub
+sub closeLogin()
+    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
+    m.loginPanel.visible = false
+    m.accountCode.text = ""
+    m.account.setFocus(true)
+end sub
+sub loginAction()
+    i = m.loginButtons.buttonSelected
+    if m.email <> "" then
+        if i = 0 then
+            m.email = ""
+            m.account.buttons = ["Sign in","Appearance"]
+            runPairTask("logout")
+            openLogin()
+        else
+            closeLogin()
+        end if
+    else if i = 0 then
+        m.loginMessage.text = "Creating TV code..."
+        runPairTask("pair")
+    else
+        closeLogin()
+    end if
+end sub
+sub pairRestored()
+    if not m.starting then return
+    m.starting = false
+    if m.pairTask.email <> "" then
+        m.email = m.pairTask.email
+        m.account.buttons = ["Account","Appearance"]
+        m.loginPanel.visible = false
+        m.tabs.setFocus(true)
+    end if
 end sub
 sub pairStatus()
     code = m.pairTask.code
     if code = invalid then code = ""
-    text = m.pairTask.status
-    if text = invalid then text = ""
-    m.accountCode.text = "TV code: " + code
-    m.top.findNode("status").text = text
-    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
-        m.account.buttons = ["Account linked"]
-        m.accountCode.text = "Signed in: " + m.pairTask.email
+    message = m.pairTask.status
+    if message = invalid then message = ""
+    if m.loginPanel.visible then
+        m.accountCode.text = code
+        m.loginMessage.text = message
     end if
+    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
+        m.email = m.pairTask.email
+        m.account.buttons = ["Account","Appearance"]
+        if m.loginPanel.visible and not m.starting then
+            m.loginPanel.visible = false
+            m.tabs.setFocus(true)
+        end if
+    end if
+end sub
+sub restoreLook()
+    value = m.pairTask.savedLook
+    if value >= 0 and value <= 2 then
+        m.look = value
+        applyLook()
+    end if
+end sub
+sub appearanceAction()
+    i = m.appearanceButtons.buttonSelected
+    if i >= 0 and i <= 2 then
+        m.look = i
+        applyLook()
+        m.pairTask.savedLook = i
+        runPairTask("saveLook")
+    end if
+    m.appearancePanel.visible = false
+    m.account.setFocus(true)
+end sub
+sub applyLook()
+    bg = "0x100A20FF"
+    panel = "0x1A1129FF"
+    detail = "0x281938FF"
+    accent = "0xDCA9FFFF"
+    label = "ORIGINAL ZORVI"
+    m.grid.numColumns = 4
+    m.grid.basePosterSize = [160,212]
+    if m.look = 1 then
+        bg = "0x121212FF"
+        panel = "0x1B1B1BFF"
+        detail = "0x252525FF"
+        accent = "0xE50914FF"
+        label = "NETFLIX STYLE"
+        m.grid.numColumns = 5
+        m.grid.basePosterSize = [130,188]
+    else if m.look = 2 then
+        bg = "0x0B1422FF"
+        panel = "0x152437FF"
+        detail = "0x20364CFF"
+        accent = "0x8FD5FFFF"
+        label = "PRIME STYLE"
+        m.grid.numColumns = 3
+        m.grid.basePosterSize = [225,130]
+    end if
+    m.top.findNode("background").color = bg
+    m.top.findNode("framePanel").color = panel
+    m.top.findNode("detailPanel").color = detail
+    m.top.findNode("brandLabel").color = accent
+    m.top.findNode("lookLabel").text = label
+    m.top.findNode("lookLabel").color = accent
+    buildSection()
 end sub
 function labelOf(item as Object) as String
     title = item.title
@@ -100,8 +225,13 @@ sub buildSection()
         node.shortDescriptionLine1 = labelOf(item)
         node.shortDescriptionLine2 = "Zorvi"
         imagePath = item.poster_path
+        if m.look = 2 and item.backdrop_path <> invalid then imagePath = item.backdrop_path
         if imagePath <> invalid and Left(imagePath,1) = "/" and Instr(1,imagePath,"..")=0 then
-            node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
+            if m.look = 2 then
+                node.hdPosterUrl = "https://image.tmdb.org/t/p/w500" + imagePath
+            else
+                node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
+            end if
             node.sdPosterUrl = node.hdPosterUrl
         else
             node.hdPosterUrl = "pkg:/images/logo_fhd.jpg"
@@ -258,6 +388,14 @@ sub closePlayer()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.loginPanel.visible then
+        if key = "back" then closeLogin():return true
+        return false
+    end if
+    if m.appearancePanel.visible then
+        if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):return true
+        return false
+    end if
     if m.active then
         if key = "back" then closePlayer():return true
         wasHidden = not m.chrome.visible
@@ -291,14 +429,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     if key = "back" then
         if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true
-        if m.account.hasFocus() then m.tabs.setFocus(true):return true
-        if m.actions.hasFocus() then m.grid.setFocus(true):return true
-        if m.grid.hasFocus() then m.tabs.setFocus(true):return true
+        if m.account.isInFocusChain() then m.tabs.setFocus(true):return true
+        if m.actions.isInFocusChain() then m.grid.setFocus(true):return true
+        if m.grid.isInFocusChain() then m.tabs.setFocus(true):return true
     end if
-    if key = "right" and m.tabs.hasFocus() then m.account.setFocus(true):return true
-    if key = "left" and m.account.hasFocus() then m.tabs.setFocus(true):return true
-    if key = "down" and m.tabs.hasFocus() then m.grid.setFocus(true):return true
-    if key = "up" and m.grid.hasFocus() and m.grid.itemFocused < 5 then m.tabs.setFocus(true):return true
-    if key = "left" and m.actions.hasFocus() then m.grid.setFocus(true):return true
+    if key = "right" and (m.tabs.isInFocusChain() or m.account.isInFocusChain()) then m.grid.setFocus(true):return true
+    if key = "down" and m.tabs.isInFocusChain() and m.tabs.buttonFocused = 2 then m.account.setFocus(true):return true
+    if key = "up" and m.account.isInFocusChain() and m.account.buttonFocused = 0 then m.tabs.setFocus(true):return true
+    if key = "left" and m.grid.isInFocusChain() and (m.grid.itemFocused mod m.grid.numColumns) = 0 then m.tabs.setFocus(true):return true
+    if key = "right" and m.grid.isInFocusChain() and ((m.grid.itemFocused mod m.grid.numColumns) = m.grid.numColumns-1 or m.grid.itemFocused=m.items.Count()-1) then m.actions.setFocus(true):return true
+    if key = "left" and m.actions.isInFocusChain() then m.grid.setFocus(true):return true
     return false
 end function

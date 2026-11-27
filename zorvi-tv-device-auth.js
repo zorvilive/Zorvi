@@ -134,10 +134,14 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
   app.get('/api/tv/roku/config',(req,res)=>{
     if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
     res.set('Cache-Control','no-store');
-    res.json({schema:1,revision:1,latestBuild:4,message:'Zorvi Roku test channel',themes:[
-      {name:'Original Zorvi',background:'0x100A20FF',panel:'0x1A1129FF',detail:'0x281938FF',accent:'0xDCA9FFFF'},
-      {name:'Netflix style',background:'0x121212FF',panel:'0x1B1B1BFF',detail:'0x252525FF',accent:'0xE50914FF'},
-      {name:'Prime style',background:'0x0B1422FF',panel:'0x152437FF',detail:'0x20364CFF',accent:'0x8FD5FFFF'}
+    // The native shell only consumes bounded data, never scripts, URLs or executable layouts.
+    // All three TV appearances share this contract; new widget types require a package upgrade.
+    res.json({schema:1,revision:2,latestBuild:4,message:'Zorvi Roku test channel',
+      browse:{labels:['Trending','Movies','Series'],headings:['Trending now','Movies','Series']},
+      player:{controlsSeconds:5},themes:[
+      {name:'Original Zorvi',background:'0x100A20FF',panel:'0x1A1129FF',detail:'0x281938FF',accent:'0xDCA9FFFF',columns:4,posterWidth:160,posterHeight:212},
+      {name:'Netflix style',background:'0x121212FF',panel:'0x1B1B1BFF',detail:'0x252525FF',accent:'0xE50914FF',columns:5,posterWidth:130,posterHeight:188},
+      {name:'Prime style',background:'0x0B1422FF',panel:'0x152437FF',detail:'0x20364CFF',accent:'0x8FD5FFFF',columns:3,posterWidth:225,posterHeight:130}
     ]});
   });
   app.post('/api/tv/device/logout',async(req,res,next)=>{

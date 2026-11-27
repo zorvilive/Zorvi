@@ -18,7 +18,7 @@ function accountHarness(platform,initialToken=null){
  function tick(){const next=timers.entries().next().value;assert.ok(next);timers.delete(next[0]);now+=next[1].ms;next[1].fn()}
  return {api:ctx.window.ZorviTVAccount,calls,timers,saved,node,reply,tick,advance:ms=>now+=ms};
 }
-for(const platform of ['lg-webos','samsung-tizen']){
+for(const platform of ['lg-webos','samsung-tizen','vidaa-hosted']){
  test(platform+' pairing honors five-minute expiry, retries and cancellation',()=>{
   const h=accountHarness(platform),secret='a'.repeat(64),token='b'.repeat(64);
   h.api.open();h.api.start();h.api.start();assert.equal(h.calls.length,1);

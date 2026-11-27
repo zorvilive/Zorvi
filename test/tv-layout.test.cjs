@@ -77,6 +77,10 @@ test('native TV previews support all three appearances and consistent remote bro
     const url='https://zorvi.live/sources/'+platform+'/index.html';
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.locator('#items .tile').first().waitFor();
+    await page.locator('#account-dialog.open').waitFor({state:'visible'});
+    assert.equal(await page.locator('#account-close').textContent(),'Continue as guest');
+    await page.locator('#account-close').focus();await page.keyboard.press('Enter');
+    await page.locator('#account-dialog').waitFor({state:'hidden'});
     for(const look of ['zorvi','netflix','prime']){
      await page.locator('#appearance-open').focus();await page.keyboard.press('Enter');
      await page.locator('#appearance-dialog').waitFor({state:'visible'});
@@ -127,6 +131,8 @@ test('staging download center groups devices and keeps setup and theme in sync',
     assert.equal(await page.locator('[data-device="samsung"]').isVisible(),true);
     assert.equal(await page.locator('[data-device="iphone"]').isVisible(),false);
     await page.locator('[data-device="samsung"]').click();
+    await page.getByRole('button',{name:'Tizen',exact:true}).click();
+    assert.equal(await page.locator('[data-device="samsung"]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#pvGuideAction').getAttribute('href'),'/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt');
     assert.equal(await page.locator('#pvGuideInstaller').getAttribute('href'),'https://apps2samsung.com/');
     await page.locator('[data-device-group="mobile"]').click();
@@ -283,7 +289,9 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      for(const [name,href] of [['Example film','/watch/movie/12345'],['Example series','/watch/tv/4321?season=2&episode=4']]){
       await staffPage.locator('#caseList .zsc-item').filter({hasText:name}).getByRole('button',{name:'Open →'}).click();
       await staffPage.locator('#ticketProvider').waitFor({state:'visible'});
-      assert.equal(await staffPage.locator('.zsc-ticket-test').getAttribute('href'),href);
+      const visiblePlaybackLink=staffPage.locator('.zsc-ticket-test:visible');
+      assert.equal(await visiblePlaybackLink.count(),1,'one visible playback action');
+      assert.equal(await visiblePlaybackLink.getAttribute('href'),href);
       assert.ok(await staffPage.locator('#ticketSaveDefault').isVisible());
       assert.equal(await staffPage.locator('#ticketPassOwner').count(),1);
      assert.equal(await staffPage.locator('#ticketPassOwner').textContent(),owner?'Move to owner inbox':'Pass to owner');

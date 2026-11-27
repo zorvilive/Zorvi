@@ -8,9 +8,11 @@
   if(nativeOnly)document.documentElement.classList.add('zorvi-native-cinema');
   const embedded=nativeOnly&&input.searchParams.get('embedded')==='1'&&window.parent!==window;
   if(embedded)document.documentElement.classList.add('zorvi-native-embedded');
-  const staffTest=!nativeOnly&&input.searchParams.get('staff_test')==='1'&&window.parent!==window;
+  const staffInline=!nativeOnly&&input.searchParams.get('staff_test')==='1'&&window.parent!==window;
+  const staffStandalone=input.pathname==='/staff/playback-test'&&window.parent===window;
+  const staffTest=staffInline||staffStandalone;
   const requestedProvider=staffTest?input.searchParams.get('provider'):null;
-  if(staffTest)document.documentElement.classList.add('zorvi-staff-test');
+  if(staffInline)document.documentElement.classList.add('zorvi-staff-test');
   const routeMovie = /^\/embed\/movie\/([1-9]\d{0,9})\/?$/.exec(input.pathname);
   const routeTV = /^\/embed\/tv\/([1-9]\d{0,9})\/([1-9]\d{0,2})\/([1-9]\d{0,2})\/?$/.exec(input.pathname);
   const demo = input.searchParams.get('demo') === '1' && !routeMovie && !routeTV;
@@ -464,7 +466,8 @@
       $('returnLink').href='/';
       $('aboutTitle').textContent='Try the original Zorvi player';
     } else {
-      $('returnLink').href='/#'+type+'-'+id;
+      $('returnLink').href=staffStandalone?'/staff':'/#'+type+'-'+id;
+      if(staffStandalone)$('returnLink').textContent='← Staff Center';
       $('title').textContent='Loading title details…';
     }
     const jobs=[getJson('/api/player/native-preview'+(demo?'?demo=1':'?type='+type+'&id='+id+'&season='+season+'&episode='+episode))];
@@ -488,7 +491,7 @@
     }
     if(staffTest){
       $('tryDemo').hidden=true;
-      if(demo||!valid||result[3]?.status!=='fulfilled'){setStatus('Unable to verify title settings.');$('screenHeadline').textContent='Test unavailable';$('screenHint').textContent='Check the ticket and try again.';return;}
+      if(demo||!valid||result[3]?.status!=='fulfilled'||(staffInline&&['stellar','vidlink'].includes(requestedProvider))){setStatus('Unable to verify title settings.');$('screenHeadline').textContent='Test unavailable';$('screenHint').textContent='Check the ticket and try again.';return;}
       renderSources();
       const exactSource=sourceOptions.find(s=>s.id===requestedProvider&&(!s.premium||signedIn));
       if(exactSource)choose(exactSource);else{$('screenHeadline').textContent='Selected server unavailable';$('screenHint').textContent='Choose another server in the ticket.';setStatus('No playback started.');}

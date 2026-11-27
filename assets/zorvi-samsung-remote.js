@@ -12,6 +12,8 @@
               417:'MediaFastForward', 412:'MediaRewind', 413:'MediaStop' };
   // Samsung Back is keyCode 10009, not a regular Escape / browser-history key.
   document.addEventListener('keydown', function (event) {
+    // The pairing dialog handles raw remote key codes itself; do not synthesize a second click.
+    if(location.hostname==='zorvi.onrender.com'&&window.ZorviTVPairing&&window.ZorviTVPairing.isLocked())return;
     if (event.keyCode === 10009) {
       event.preventDefault();
       event.stopImmediatePropagation();

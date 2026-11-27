@@ -25,7 +25,7 @@ function mockPage(pageHtml,url,script,scenario={}){
     calls.push({path,method,body:options.body?JSON.parse(options.body):null});
     let body={},status=200;
     if(path==='/api/staff/me'){
-      body={role:scenario.role||'owner',owner:!scenario.role||scenario.role==='owner',permissions:['repair','support','playback','community','homepage','playlist','request','general','audit','team']};
+      body={role:scenario.role||'owner',owner:!scenario.role||scenario.role==='owner',permissions:scenario.permissions||['repair','support','playback','community','homepage','playlist','request','general','audit','team']};
     } else if(path==='/api/staff/dashboard'){
       body={summary:[{status:'new',priority:'high',type:'support',total:2}],recent:[current],overdue:1,new_reports:1,pending_requests:4};
     } else if(path.startsWith('/api/staff/cases?')){
@@ -430,4 +430,25 @@ test('One ticket queue opens playback and support reports without switching menu
    assert.equal(calls.some(x=>x.path.startsWith('/api/staff/playback?')),false);
   }finally{dom.window.close();}
  }
+});
+
+test('Owner sees playback tools and move-to-inbox on an ordinary support ticket',async()=>{
+ const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
+ try{
+  await wait(70);const d=w.document;d.getElementById('workQueueNav').click();await wait(30);d.querySelector('#caseList button').click();await wait(40);
+  const tools=d.getElementById('ticketPlaybackTools');assert.ok(tools);assert.equal(tools.open,false);assert.equal(d.getElementById('ticketProvider'),null);
+  assert.equal(d.getElementById('ticketPassOwner').textContent,'Move to owner inbox');
+  tools.open=true;d.getElementById('ticketTitleSearch').value='Example Film';d.getElementById('ticketSearchButton').click();await wait(30);
+  [...d.querySelectorAll('#ticketTitleResults button')].find(x=>x.textContent.includes('Example Film')).click();
+  d.getElementById('ticketLinkTitle').click();await wait(70);
+  assert.ok(d.getElementById('ticketProvider'));assert.ok(d.getElementById('ticketSaveDefault'));assert.equal(d.getElementById('viewPlayback').hidden,true);
+  assert.ok(calls.some(x=>x.path==='/api/staff/cases/52/media'&&x.body.link_support_playback===true));
+  assert.equal(d.getElementById('ticketPassOwner').textContent,'Move to owner inbox');
+  d.getElementById('ticketPassOwner').click();await wait(50);
+  assert.ok(calls.some(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH'&&x.body.owner_review===true));
+ }finally{dom.window.close()}
+});
+test('Support ticket does not offer playback tools to moderator without playback permission',async()=>{
+ const {dom,w}=mockPage(html,'https://zorvi.onrender.com/staff',client,{role:'moderator',permissions:['support','community']});
+ try{await wait(70);const d=w.document;d.querySelector('#dashboardCases button').click();await wait(40);assert.equal(d.getElementById('ticketPlaybackTools'),null);assert.ok(d.getElementById('ticketPassOwner'));}finally{dom.window.close()}
 });

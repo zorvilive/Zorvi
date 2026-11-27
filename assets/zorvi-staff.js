@@ -562,7 +562,7 @@
       if(selected.media_type==='tv'&&(!Number.isInteger(s)||!Number.isInteger(e)||s<1||s>999||e<1||e>999)){message.textContent='Enter the exact reported season and episode.';return;}
       ticketSaving=true;link.disabled=true;$('closeCase').disabled=true;
       try{
-        await api('/api/staff/cases/'+c.id+'/media','PATCH',{...selected,season:s,episode:e});
+        await api('/api/staff/cases/'+c.id+'/media','PATCH',{...selected,season:s,episode:e,...(c.type==='support'?{link_support_playback:true}:{})});
         ticketSaving=false;$('closeCase').disabled=false;
         if(valid())await openCase(c.id);
       }catch(e){if(valid())message.textContent=e.message;}
@@ -599,7 +599,9 @@
     if(c.owner_escalated_at)host.append(make('p','zsc-ticket-status','Passed to owner'+(c.owner_escalation_reason?' · '+c.owner_escalation_reason:'')));
     if(handedOff)return;
     const type=c.media_type,id=String(c.media_id||''),season=Number(c.season_number||0),episode=Number(c.episode_number||0);
-    const playbackReport=['repair','playback'].includes(c.type)&&(permitted('repair')||permitted('playback'));
+    const playbackAccess=permitted('repair')||permitted('playback');
+    const supportReport=c.type==='support'&&c.source_type==='member_report';
+    const playbackReport=playbackAccess&&(['repair','playback'].includes(c.type)||(supportReport&&Boolean(c.media_type&&c.media_id)));
     const linked=playbackReport&&
       ['movie','tv'].includes(type)&&/^[1-9]\d{0,9}$/.test(id)&&Number(id)<=2147483647;
     const exact=linked&&(type==='movie'||(Number.isInteger(season)&&Number.isInteger(episode)&&season>0&&episode>0&&season<=999&&episode<=999));
@@ -642,6 +644,11 @@
     const heading=make('h3','',playbackReport?'Playback repair':'Resolve ticket');host.append(heading);
     if(playbackReport)host.append(make('p','zsc-ticket-status','Reported server: '+(c.reported_provider?namedProvider(c.reported_provider):'Not identified')));
     if(playbackReport&&!exact&&!closed&&c.source_type==='member_report')host.append(ticketTitlePicker(c,version));
+    if(supportReport&&playbackAccess&&!playbackReport&&!closed){
+      const section=make('details','zsc-ticket-fold');section.id='ticketPlaybackTools';
+      const summary=make('summary','','Playback tools — link a film or episode');
+      section.append(summary,make('p','zsc-ticket-status','Use only if this report concerns a specific film or episode. General TV app or login problems do not need a server change.'),ticketTitlePicker(c,version));host.append(section);
+    }
     if(linked){
       const title=make('p','zsc-ticket-title',c.media_title||c.title);
       if(type==='tv'&&exact)title.append(document.createTextNode(' · Season '+season+', episode '+episode));
@@ -660,14 +667,15 @@
     const row=make('div','zsc-ticket-buttons');
     const resolve=button('Resolve ticket',()=>void perform(false));resolve.className=change?'zsc-outline':'zsc-primary';resolve.id='ticketResolve';
     if(change)row.append(change);row.append(resolve);
-    if(st.role!=='owner'&&!closed){
-      pass=button('Pass to owner',async()=>{
+    if(!c.owner_escalated_at&&!closed){
+      const ownerReview=st.role==='owner';
+      pass=button(ownerReview?'Move to owner inbox':'Pass to owner',async()=>{
         if(!valid()||ticketSaving)return;
-        if(!confirm('Pass this unresolved ticket to the owner?'))return;
+        if(!confirm(ownerReview?'Move this unresolved ticket to your owner inbox?':'Pass this unresolved ticket to the owner?'))return;
         ticketSaving=true;sync();$('closeCase').disabled=true;
         try{
-          await api('/api/staff/cases/'+c.id,'PATCH',{pass_to_owner:true,reason:note.value.trim().slice(0,350)});
-          ticketSaving=false;$('closeCase').disabled=false;closeDialog();notice('Ticket passed to the owner.');
+          await api('/api/staff/cases/'+c.id,'PATCH',{pass_to_owner:true,reason:note.value.trim().slice(0,350),...(ownerReview?{owner_review:true}:{})});
+          ticketSaving=false;$('closeCase').disabled=false;closeDialog();notice(ownerReview?'Ticket moved to your owner inbox.':'Ticket passed to the owner.');
           try{if(st.view==='cases')await loadCases();else if(st.view==='playback')await loadPlayback();await loadDashboard();}
           catch(e){notice('Ticket passed to owner. Refresh to update the queue.',true);}
         }catch(e){if(valid())status.textContent=e.message;notice(e.message,true);}

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const install=require('../zorvi-staff-routes');
 process.env.ZORVI_ADMIN_EMAIL='owner@example.test';
 process.env.ZORVI_ADMIN_USER_ID='42';
-function setup({caseType='support',alreadyClosed=false}={}){
+function setup({caseType='support',mediaCaseType='playback',staffRole=null,alreadyClosed=false}={}){
   const routes=[];
   const app={};
   for(const verb of ['get','post','patch','put','delete'])
@@ -19,7 +19,7 @@ function setup({caseType='support',alreadyClosed=false}={}){
     if(sql.includes('SELECT provider,season,episode FROM zorvi_staff_source_defaults'))
       return {rows:[{provider:'vidlink',season:0,episode:0}],rowCount:1};
     if(sql.includes("SELECT type,source_type FROM zorvi_staff_cases WHERE id=$1"))
-      return {rows:[{type:'playback',source_type:'member_report'}],rowCount:1};
+      return {rows:[{type:mediaCaseType,source_type:'member_report'}],rowCount:1};
     if(sql.includes("SELECT id,title,description,status,created_at,media_type,media_id,"))
       return {rows:[{id:'55',title:'Film is buffering',description:'Tested on phone',
         status:'new',created_at:1795380000000,media_type:'movie',media_id:12345,
@@ -27,7 +27,7 @@ function setup({caseType='support',alreadyClosed=false}={}){
     if(sql.includes("FROM zorvi_playback_events")&&sql.includes("GROUP BY media_type,media_id"))
       return {rows:[{media_type:'tv',media_id:555,season:1,episode:3,provider:'vidlink',
         device:'web',viewer_reports:2,provider_errors:1,last_seen:1795380000000}],rowCount:1};
-    if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
+    if(sql.includes('SELECT role FROM zorvi_staff_roles'))return staffRole?{rows:[{role:staffRole}],rowCount:1}:{rows:[],rowCount:0};
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:caseType}],rowCount:1};
     if(sql.includes("UPDATE zorvi_staff_cases SET status='resolved',resolution=$2,updated_at=$3"))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'52'}],rowCount:1};
@@ -386,4 +386,25 @@ test('Linking media in staged report tickets cannot modify a closed or owner-han
  assert.match(write.sql,/status NOT IN \('resolved','closed'\) AND owner_escalated_at IS NULL/);
  const closed=await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id/media',{user:staff,params:{id:'55'},body});
  assert.equal(closed.res.statusCode,409);
+});
+
+test('Support tickets allow explicit title linking only on staging and only with both permissions',async()=>{
+ const params={id:'55'},body={media_type:'movie',media_id:'12345',season:0,episode:0,media_title:'Example Film',link_support_playback:true};
+ for(const [opts,setupOpts,code] of [
+  [{user:owner},{},200],[{user:staff},{},200],[{user:member},{},403],[{user:staff},{staffRole:'moderator'},403],
+  [{user:staff,host:'zorvi.live'},{},403],[{user:staff,body:{...body,link_support_playback:false}},{},403],[{user:staff},{alreadyClosed:true},409]
+ ]){
+  const ctx=setup({mediaCaseType:'support',...setupOpts});
+  const result=await ctx.run('patch','/api/staff/cases/:id/media',{params,body,...opts});
+  assert.equal(result.res.statusCode,code);
+  if(code===200){const write=ctx.queries.find(x=>x.sql.includes('SET media_type=$2'));assert.ok(write);assert.doesNotMatch(write.sql,/SET type=/);}
+ }
+});
+test('Owner can explicitly move an unresolved ticket to own inbox',async()=>{
+ const params={id:'52'},body={pass_to_owner:true,owner_review:true,reason:'Needs further investigation'};
+ const ctx=setup();
+ assert.equal((await ctx.run('patch','/api/staff/cases/:id',{user:owner,params,body})).res.statusCode,200);
+ assert.ok(ctx.queries.some(x=>x.sql.includes('INSERT INTO zorvi_staff_audit')&&x.args.includes('Owner flagged for follow-up')));
+ assert.equal((await setup().run('patch','/api/staff/cases/:id',{user:staff,params,body})).res.statusCode,403);
+ assert.equal((await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id',{user:owner,params,body})).res.statusCode,409);
 });

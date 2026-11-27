@@ -733,6 +733,13 @@
     else if(affected.some(x=>x.state==='unavailable'))add('Live TV listings','Issues detected','high','Some country guides are unavailable: '+affected.map(x=>x.country).join(', ')+'.');
     else if(affected.length)add('Live TV listings','Some issues','medium','Some country guides have incomplete or stale listings: '+affected.map(x=>x.country).join(', ')+'.');
     else add('Live TV listings','Working normally','ok');
+    const schedule=data.sports_schedule;
+    if(schedule){
+      if(schedule.state==='unavailable')add('Sports schedule','Provider unavailable','high','The schedule provider failed. Automatic retry is active; other website functions may still be healthy.');
+      else if(schedule.state==='stale')add('Sports schedule','Cached upcoming fixtures','medium','Showing last known upcoming fixtures while the provider recovers.');
+      else if(schedule.state==='fresh')add('Sports schedule','Working normally','ok');
+      else add('Sports schedule',schedule.state==='checking'?'Checking':'Not checked recently','neutral');
+    }
     if(data.backup?.verified===true)add('Database backups','Verified','ok');
     else add('Database backups','Not verified','medium','Verify your database backup plan in Render.');
     const overall=rows.some(r=>r.level==='high')?'NEEDS ATTENTION':rows.some(r=>r.level==='medium')?'CHECK NEEDED':rows.some(r=>r.level==='neutral')?'COLLECTING DATA':'ALL CHECKS OK';
@@ -759,6 +766,13 @@
       p(technical,'Metadata: '+(data.metadata_cache?.hits||0)+' cache hits; '+(data.recovery?.recovered||0)+' successful retries since server start.');
       p(technical,'Database: '+(data.database_pool?.waiting??'unknown')+' queued requests; indexes '+(data.maintenance?.indexes_ready?'ready':'not confirmed')+'.');
       for(const [name,g] of view.groups)if(g.errors||g.slow)p(technical,name+': '+g.errors+' errors, '+g.slow+' slow requests.');
+      const schedule=data.sports_schedule;
+      if(schedule){
+        const stamp=value=>Number.isFinite(value)?new Date(value).toLocaleString():'Not recorded';
+        p(technical,'Sports schedule: '+schedule.state+'; last success '+stamp(schedule.last_success_at)+'; last failure '+stamp(schedule.last_failure_at)+'.');
+        p(technical,'Sports provider: HTTP '+(schedule.upstream_status??'unknown')+'; '+schedule.failed_attempts+' failed attempts; '+schedule.recovered_attempts+' recoveries; '+schedule.cooldown_requests+' requests served during retry cooldown.');
+        if(schedule.retry_at)p(technical,'Next sports retry eligible at '+stamp(schedule.retry_at)+'.');
+      }
       for(const country of view.live)p(technical,'Live TV '+country.country+': '+country.state+'; '+(country.without_source??'unknown')+' without a configured source; checked '+new Date(country.checked_at).toLocaleTimeString()+'.');
       status.textContent=view.overall;status.style.color=colors[view.overall==='NEEDS ATTENTION'?'high':view.overall==='CHECK NEEDED'?'medium':view.overall==='COLLECTING DATA'?'neutral':'ok'];
     }catch{status.textContent='UNAVAILABLE';status.style.color=colors.high;metrics.replaceChildren();issues.replaceChildren();technical.replaceChildren();p(issues,'System health could not be loaded. Refresh to try again.').className='health-action';}

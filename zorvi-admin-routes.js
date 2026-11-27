@@ -662,6 +662,9 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       FROM identities GROUP BY 1`, [lastFive], warnings)
     ]);
 
+    const retention = req.hostname.toLowerCase()==='zorvi.onrender.com'
+      ? await optionalMetrics('audience_retention',require('./zorvi-audience-retention').retentionSql,[],warnings) : null;
+
     // The detailed breakdown is optional; do not block basic dashboard counts.
     const interfaceHistory=await optionalMetrics('interface_history',`WITH records AS (
       SELECT 'm:'||user_id::text AS identity, day, ui, device FROM zorvi_member_ui_daily
@@ -716,6 +719,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       },
       appearances: appearances ?? null,
       interface_history: interfaceHistory ?? null,
+      ...(req.hostname.toLowerCase()==='zorvi.onrender.com'?{audience_retention:retention?.[0]??null}:{}),
       client_health: clientHealth ?? null,
       daily: daily || [],
       popular: popular || [],

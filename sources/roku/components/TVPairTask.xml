@@ -4,6 +4,9 @@
   <field id="code" type="string" />
   <field id="status" type="string" />
   <field id="email" type="string" />
+  <field id="operation" type="string" value="restore" />
+  <field id="restored" type="boolean" value="false" />
+  <field id="savedLook" type="integer" value="0" />
  </interface>
  <script type="text/brightscript" uri="pkg:/components/TVPairTask.brs" />
 </component>

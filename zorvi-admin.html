@@ -116,7 +116,7 @@
 <link rel="stylesheet" href="/assets/zorvi-workspaces-clean.css?v=20261127-1">
 <script src="/assets/zorvi-workspaces-clean.js?v=20261127-1" defer></script>
 </head><body class="zresp zresp-admin">
-<div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button><button type="button" class="nav-action" data-tab="playback"><span>▶</span> Playback</button><button type="button" class="nav-action" data-tab="homepage"><span>✦</span> Homepage</button><button type="button" class="nav-action" data-tab="requests"><span>✧</span> Requests <b id="requestNavCount" class="request-nav-count" hidden>0</b></button><a id="zscStaffLink" class="nav-action" href="/staff" hidden><span>◈</span> Staff Center</a></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
+<div class="shell"><aside class="sidebar" aria-label="Admin navigation"><a class="brand" href="/" aria-label="Zorvi homepage"><span class="brand-orb">✦</span>ZORVI<span class="brand-dot">.</span></a><div class="sidebar-kicker">YOUR PRIVATE SPACE</div><div class="admin-ident"><span class="icon-shield">✧</span><span><strong>Admin studio</strong><small>Authorized account only</small></span></div><div class="sidebar-label">ANALYTICS</div><nav id="adminNav" class="section-nav"><button type="button" class="nav-action selected" data-tab="overview" aria-current="page"><span>▧</span> Overview</button><button type="button" class="nav-action" data-tab="users"><span>♙</span> Users & activity</button><button type="button" class="nav-action" data-tab="playback"><span>▶</span> Playback</button><button type="button" class="nav-action" data-tab="homepage"><span>✦</span> Homepage</button><button type="button" class="nav-action" data-tab="requests"><span>✧</span> Requests <b id="requestNavCount" class="request-nav-count" hidden>0</b></button><a id="zscStaffLink" class="nav-action" href="/staff" hidden><span>◈</span> Staff Center</a><a id="ownerInboxLink" class="nav-action" href="/staff?owner_queue=1" hidden><span>!</span> Owner inbox <b id="ownerInboxCount"></b></a></nav><div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="serviceStatus">Connecting to Zorvi</span></div><a class="back-link" href="/profile">← Back to your profile</a><a class="back-link" href="/">← Go to Zorvi</a></div></aside>
 <div class="main"><div class="topbar"><div class="path">ZORVI <span>/</span> ADMIN STUDIO <span>/</span> <span id="breadcrumb">OVERVIEW</span></div><div class="top-actions"><span class="private-label"><span class="status-dot"></span> PRIVATE ACCESS</span><button class="refresh" id="refreshBtn" type="button">↻ Refresh</button></div></div>
 <header class="page-header"><div><div class="eyebrow">INSIDE YOUR UNIVERSE <span>✦</span> REAL-TIME INSIGHTS</div><h1 id="pageTitle">Control room<em>.</em></h1><p id="pageSubtitle">Your audience at a glance: accounts, guest visitors and activity.</p></div><div class="updated"><span class="pulse-dot"></span><span id="lastUpdated">Loading live data…</span></div></header><div class="error" id="error" role="alert" hidden></div>
 <section id="overviewPage" aria-label="Admin dashboard overview"><div class="stat-grid">
@@ -874,7 +874,18 @@
     finally{requestBadgePending=false;}
   }
   void updateRequestBadge();
-  setInterval(()=>{if(document.visibilityState==='visible'){void refresh();void updateRequestBadge();}},30000);
+  let ownerInboxPending=false;
+  async function updateOwnerInbox(){
+    if(location.hostname.toLowerCase()!=='zorvi.onrender.com'||ownerInboxPending)return;
+    await state.adminReady;
+    if(!state.owner||ownerInboxPending)return;
+    ownerInboxPending=true;
+    try{const data=await api('/api/staff/cases?owner_queue=1&summary=1');$('ownerInboxLink').hidden=false;$('ownerInboxCount').textContent=data.total?String(data.total):'';}
+    catch{$('ownerInboxLink').hidden=true;}
+    finally{ownerInboxPending=false;}
+  }
+  void updateOwnerInbox();
+  setInterval(()=>{if(document.visibilityState==='visible'){void refresh();void updateRequestBadge();void updateOwnerInbox();}},30000);
   void refresh();
 })();
 

@@ -70,6 +70,8 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     reporter_guest:Boolean(row.reporter_guest_id),
     created_by_email:row.created_by_email||null,
     resolution:row.resolution||'',
+    owner_escalated_at:row.owner_escalated_at==null?null:Number(row.owner_escalated_at),
+    owner_escalation_reason:row.owner_escalation_reason||'',
     created_at:Number(row.created_at),updated_at:Number(row.updated_at),
     due_at:row.due_at==null?null:Number(row.due_at)
   });
@@ -147,10 +149,11 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     for(const column of [
       'media_type TEXT','media_id BIGINT','season_number INTEGER NOT NULL DEFAULT 0',
       'episode_number INTEGER NOT NULL DEFAULT 0','media_title TEXT NOT NULL DEFAULT \'\'',
-      'reported_provider TEXT',
+      'reported_provider TEXT','owner_escalated_at BIGINT','owner_escalation_reason TEXT NOT NULL DEFAULT \'\'',
       'reporter_guest_id TEXT REFERENCES zorvi_guests(id) ON DELETE SET NULL']){
       await query('ALTER TABLE zorvi_staff_cases ADD COLUMN IF NOT EXISTS '+column);
     }
+    await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_owner_pending ON zorvi_staff_cases(owner_escalated_at DESC) WHERE owner_escalated_at IS NOT NULL AND status NOT IN ('resolved','closed')`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_queue ON zorvi_staff_cases(status,priority,updated_at DESC)`);
     await query(`CREATE INDEX IF NOT EXISTS zorvi_staff_assignee ON zorvi_staff_cases(assigned_to,status,updated_at DESC)`);
     await query(`CREATE UNIQUE INDEX IF NOT EXISTS zorvi_staff_title_request_link
@@ -345,18 +348,19 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
   app.get('/api/staff/dashboard',...staff,asyncHandler(async(req,res)=>{
     const types=(ROLE_PERMISSIONS[req.staffRole]||[]).filter(x=>CASE_TYPES.includes(x));
     const now=Date.now();
+    const regular=stageHost(req)?' AND owner_escalated_at IS NULL':'';
     const [summary,recent,due,requests,newReports]=await Promise.all([
       query(`SELECT status,priority,type,COUNT(*)::integer AS total FROM zorvi_staff_cases
-        WHERE type=ANY($1::text[]) GROUP BY status,priority,type`,[types]),
-      query(`${CASE_SELECT} WHERE c.type=ANY($1::text[])${stageHost(req)?" AND c.status NOT IN ('resolved','closed') ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, c.due_at ASC NULLS LAST, c.updated_at DESC,c.id DESC":" ORDER BY c.updated_at DESC,c.id DESC"} LIMIT 8`,[types]),
+        WHERE type=ANY($1::text[])${regular} GROUP BY status,priority,type`,[types]),
+      query(`${CASE_SELECT} WHERE c.type=ANY($1::text[])${stageHost(req)?" AND c.owner_escalated_at IS NULL AND c.status NOT IN ('resolved','closed') ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, c.due_at ASC NULLS LAST, c.updated_at DESC,c.id DESC":" ORDER BY c.updated_at DESC,c.id DESC"} LIMIT 8`,[types]),
       query(`SELECT COUNT(*)::integer AS count FROM zorvi_staff_cases
-        WHERE type=ANY($1::text[]) AND status NOT IN ('resolved','closed') AND
+        WHERE type=ANY($1::text[])${regular} AND status NOT IN ('resolved','closed') AND
         (due_at<$2 OR (due_at IS NULL AND created_at<$3))`,[types,now,now-48*3600000]),
       permitted(req.staffRole,'request')?query(`SELECT COUNT(*)::integer AS count
         FROM zorvi_title_requests WHERE status='pending'`):Promise.resolve({rows:[{count:null}]}),
       query(`SELECT COUNT(*)::integer AS count FROM zorvi_staff_cases
         WHERE source_type='member_report' AND status='new'
-          AND type=ANY($1::text[])`,[types])
+          AND type=ANY($1::text[])${regular}`,[types])
     ]);
     res.json({summary:summary.rows,recent:recent.rows.map(safeCase),
       overdue:Number(due.rows[0]?.count)||0,
@@ -364,6 +368,8 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       pending_requests:requests.rows[0]?.count==null?null:Number(requests.rows[0].count)});
   }));
   app.get('/api/staff/cases',...staff,asyncHandler(async(req,res)=>{
+    const ownerQueue=req.query.owner_queue==='1';
+    if(ownerQueue&&(!stageHost(req)||req.staffRole!=='owner'))return res.status(stageHost(req)?403:404).json({error:'Owner inbox unavailable'});
     const permittedTypes=(ROLE_PERMISSIONS[req.staffRole]||[]).filter(x=>CASE_TYPES.includes(x));
     const type=String(req.query.type||'all');
     if(type!=='all' && !CASE_TYPES.includes(type))return res.status(400).json({error:'Invalid queue'});
@@ -381,8 +387,12 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     const filter=`WHERE c.type=ANY($1::text[]) AND ($2::text='all' OR c.status=$2 OR ($2='open' AND c.status NOT IN ('resolved','closed')))
       AND ($3::text='all' OR ($3='me' AND c.assigned_to=$4) OR ($3='unassigned' AND c.assigned_to IS NULL))
       AND ($5::text='' OR c.title ILIKE '%'||$5||'%' OR c.description ILIKE '%'||$5||'%')
-      AND ($6::text='all' OR c.source_type=$6)`;
+      AND ($6::text='all' OR c.source_type=$6)${stageHost(req)?(ownerQueue?" AND c.owner_escalated_at IS NOT NULL AND c.status NOT IN ('resolved','closed')":" AND (c.owner_escalated_at IS NULL OR c.status IN ('resolved','closed'))"):''}`;
     const args=[types,status,scope,req.user.id,search,origin];
+    if(ownerQueue&&req.query.summary==='1'){
+      const count=await query(`SELECT COUNT(*)::integer AS n FROM zorvi_staff_cases c ${filter}`,args);
+      return res.json({total:Number(count.rows[0]?.n)||0});
+    }
     const [counts,rows]=await Promise.all([
       query(`SELECT COUNT(*)::integer AS n FROM zorvi_staff_cases c ${filter}`,args),
       query(`${CASE_SELECT} ${filter} ORDER BY
@@ -458,6 +468,27 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(!found.rowCount)return res.status(404).json({error:'Case not found'});
     if(!allowType(req,res,found.rows[0].type))return;
     const body=req.body||{},status=body.status,priority=body.priority;
+    if(stageHost(req)&&body.pass_to_owner===true){
+      if(req.staffRole==='owner')return res.status(400).json({error:'You are already the owner'});
+      const reason=text(body.reason||'',350);
+      if(reason.length>350)return res.status(400).json({error:'Keep the escalation reason under 350 characters'});
+      const result=await query(`UPDATE zorvi_staff_cases SET owner_escalated_at=$2,owner_escalation_reason=$3,updated_at=$2 WHERE id=$1 AND owner_escalated_at IS NULL AND status NOT IN ('resolved','closed') RETURNING id`,[id,Date.now(),reason]);
+      if(!result.rowCount)return res.status(409).json({error:'Ticket has already been passed or resolved'});
+      await audit(req,'case_passed_to_owner',id,'Owner attention requested');
+      return res.json({ok:true,id:String(result.rows[0].id)});
+    }
+    const ownerGuard=stageHost(req)&&req.staffRole!=='owner'?' AND owner_escalated_at IS NULL':'';
+    // Quick resolution never overwrites an existing assignee, priority or due date.
+    if(stageHost(req)&&body.quick_resolve===true){
+      const resolution=text(body.resolution||'',1200);
+      if(status!=='resolved'||resolution.length<8||resolution.length>1200)
+        return res.status(400).json({error:'Enter a resolution of 8–1200 characters'});
+      const result=await query(`UPDATE zorvi_staff_cases SET status='resolved',resolution=$2,updated_at=$3
+        WHERE id=$1 AND status NOT IN ('resolved','closed')${ownerGuard} RETURNING id`,[id,resolution,Date.now()]);
+      if(!result.rowCount)return res.status(409).json({error:'Ticket already resolved or closed. Refresh the ticket.'});
+      await audit(req,'case_updated',id,'resolved/quick');
+      return res.json({ok:true,id:String(result.rows[0].id)});
+    }
     if(!STATUSES.includes(status)||!PRIORITIES.includes(priority))
       return res.status(400).json({error:'Choose a valid status and priority'});
     let assigned=null;
@@ -482,8 +513,9 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
         return res.status(400).json({error:'Invalid due date'});
     }
     const result=await query(`UPDATE zorvi_staff_cases SET status=$2,priority=$3,
-      assigned_to=$4,resolution=$5,due_at=$6,updated_at=$7 WHERE id=$1 RETURNING id`,
+      assigned_to=$4,resolution=$5,due_at=$6,updated_at=$7 WHERE id=$1${ownerGuard} RETURNING id`,
       [id,status,priority,assigned,resolution,dueAt,Date.now()]);
+    if(!result.rowCount)return res.status(409).json({error:'Ticket is awaiting the owner'});
     await audit(req,'case_updated',id,status+'/'+priority);
     res.json({ok:true,id:String(result.rows[0].id)});
   }));
@@ -683,7 +715,7 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
           reporter_guest_id IS NOT NULL AS reporter_guest
         FROM zorvi_staff_cases
         WHERE type IN ('playback','repair') AND source_type='member_report'
-          AND (created_at >= $1 OR status NOT IN ('resolved','closed'))
+          AND (created_at >= $1 OR status NOT IN ('resolved','closed'))${stageHost(req)?" AND owner_escalated_at IS NULL AND status NOT IN ('resolved','closed')":""}
         ORDER BY created_at DESC LIMIT 36`,[since]),
       query(`SELECT media_type,media_id,season,episode,provider,device,
           COUNT(*) FILTER(WHERE event='reported_failure')::integer AS viewer_reports,

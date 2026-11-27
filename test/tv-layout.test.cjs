@@ -185,6 +185,7 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
     await fixture(context);
     await context.route('**/admin',route=>route.fulfill({path:path.join(root,'zorvi-admin.html')}));
     await context.route('**/workspace-fixture/staff',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8')}));
+    const ticket={id:'52',type:'support',title:'TV app login report',description:'Remote cannot select login.',status:'new',priority:'normal',source_type:'member_report',reporter_email:'fixture@example.test',assigned_to:null,due_at:null,created_at:Date.now(),updated_at:Date.now()};
     await context.route('**/api/**',async route=>{
      const p=new URL(route.request().url()).pathname;
      const responses={
@@ -197,8 +198,10 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
       '/api/admin/users':{users:[],total:0,page:1,pages:1},
       '/api/admin/audit':{events:[]},
       '/api/staff/me':{role:owner?'owner':'support',owner,permissions:owner?['repair','support','playback','community','homepage','playlist','request','general','audit','team']:['support']},
-      '/api/staff/dashboard':{summary:[{status:'new',priority:'high',total:2}],recent:[],new_reports:1,pending_requests:owner?3:null},
-      '/api/staff/cases':{cases:[],page:1,pages:1,total:0}
+      '/api/staff/dashboard':{summary:[{status:'new',priority:'high',total:2}],recent:[ticket],new_reports:1,pending_requests:owner?3:null},
+      '/api/staff/cases':{cases:[ticket],page:1,pages:1,total:1},
+      '/api/staff/cases/52':{case:ticket,notes:[],messages:[]},
+      '/api/staff/team':{team:[],owner}
      };
      if(Object.hasOwn(responses,p))return json(route,responses[p]);return route.fallback();
     });
@@ -247,13 +250,25 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      assert.equal(await staffPage.locator('[data-source="member_report"]').getAttribute('aria-pressed'),'true');
      assert.equal(await staffPage.locator('#workQueueNav').getAttribute('aria-current'),'page');
      await staffPage.locator('.zsc-work-filters summary').click();
-     assert.ok(await staffPage.locator('#caseAssigned').isVisible());
-     await staffPage.locator('#caseAssigned').selectOption('me');
+     assert.equal(await staffPage.locator('#caseAssigned').isVisible(),false);
+     await staffPage.locator('#caseType').selectOption('support');
      await staffPage.locator('#workQueueTasks').click();
      assert.equal(await staffPage.locator('#caseOrigin').inputValue(),'all');
-     assert.equal(await staffPage.locator('#caseAssigned').inputValue(),'all');
+     assert.equal(await staffPage.locator('#caseType').inputValue(),'all');
      assert.ok(await staffPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'unified work queue must fit viewport');
      await staffPage.locator('#zscNewCase').click();await staffPage.locator('#caseDialog').waitFor({state:'visible'});
+     await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
+     await staffPage.locator('#caseList button').first().click();
+     await staffPage.locator('#ticketResolution').waitFor({state:'visible'});
+     assert.equal(await staffPage.locator('#ticketProvider').count(),0,'general support has no title controls');
+     assert.equal(await staffPage.locator('#editCaseForm').isVisible(),false,'advanced fields are collapsed');
+     const dialog=await staffPage.locator('.zsc-dialog').boundingBox();
+     assert.ok(dialog&&dialog.x>=0&&dialog.x+dialog.width<=width+1,'ticket fits horizontally');
+     assert.ok(dialog.y>=0&&dialog.y+dialog.height<=901,'ticket fits viewport vertically');
+     assert.equal(await staffPage.locator('#noteForm').isVisible(),false,'notes are removed from ticket workflow');
+     assert.equal(await staffPage.locator('#ticketPassOwner').count(),owner?0:1);
+     await staffPage.locator('.zsc-ticket-fold').first().locator('summary').click();
+     assert.ok(await staffPage.locator('#replyForm').isVisible(),'member replies remain available');
      await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
     }else assert.equal(await staffPage.locator('html.z-workspace-clean').count(),0,'production staff unchanged');
    }finally{await context.close();}

@@ -605,7 +605,8 @@
     const linked=playbackReport&&
       ['movie','tv'].includes(type)&&/^[1-9]\d{0,9}$/.test(id)&&Number(id)<=2147483647;
     const exact=linked&&(type==='movie'||(Number.isInteger(season)&&Number.isInteger(episode)&&season>0&&episode>0&&season<=999&&episode<=999));
-    let select,verified,change,pass,policyReady=false;
+    let select,verified,change,pass,frame,previewHint,policyReady=false;
+    const inlineProviders=new Set(['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
     const status=make('p','zsc-ticket-status');status.setAttribute('role','status');
     const note=make('textarea','');note.id='ticketResolution';note.rows=2;note.maxLength=1200;note.placeholder='Briefly describe the fix or why owner help is needed';
     note.value=c.resolution||'';
@@ -614,13 +615,14 @@
       if(!valid())return;
       resolve.disabled=closed||ticketSaving||note.value.trim().length<8;
       if(pass)pass.disabled=closed||ticketSaving;
-      if(change)change.disabled=closed||ticketSaving||!policyReady||!select.value||!verified.checked||note.value.trim().length<8||note.value.trim().length>350;
+      if(verified)verified.disabled=!select.value||!inlineProviders.has(select.value)||ticketSaving;
+      if(change)change.disabled=closed||ticketSaving||!policyReady||!inlineProviders.has(select.value)||!verified.checked||note.value.trim().length<8||note.value.trim().length>350;
     };
     const perform=async(saveDefault)=>{
       if(!valid()||ticketSaving||closed)return;
       const reason=note.value.trim();
       if(reason.length<8)return;
-      if(saveDefault&&(!policyReady||!select?.value||!verified?.checked||reason.length>350))return;
+      if(saveDefault&&(!policyReady||!inlineProviders.has(select?.value)||!verified?.checked||reason.length>350))return;
       const provider=saveDefault?select.value:null;
       if(!confirm(saveDefault?'Save the tested default for this '+(type==='movie'?'film':'episode')+' and resolve ticket #'+c.id+'?':'Mark ticket #'+c.id+' resolved?'))return;
       ticketSaving=true;sync();
@@ -652,14 +654,29 @@
     if(linked){
       const title=make('p','zsc-ticket-title',c.media_title||c.title);
       if(type==='tv'&&exact)title.append(document.createTextNode(' · Season '+season+', episode '+episode));
-      host.append(title);
-      const link=make('a','zsc-ticket-test',exact?'Open reported title to test ↗':'Open series details ↗');
+      const titleCard=make('div','zsc-ticket-media');
+      const poster=make('img','zsc-ticket-poster');poster.alt='';poster.hidden=true;poster.loading='lazy';poster.addEventListener('error',()=>{poster.hidden=true;});
+      const titleCopy=make('div','');titleCopy.append(make('small','','REPORTED '+(type==='movie'?'MOVIE':'SERIES')),title);
+      titleCard.append(poster,titleCopy);host.append(titleCard);
+      void api('/api/media/'+type+'/'+id).then(data=>{if(!valid())return;const path=String(data?.poster_path||'');if(/^\/[a-zA-Z0-9_.-]{1,200}$/.test(path)){poster.src='https://image.tmdb.org/t/p/w185'+path;poster.hidden=false;}}).catch(()=>{});
+      const link=make('a','zsc-ticket-test',exact?'Open full player ↗':'Open series details ↗');
       link.href=exact?('/watch/'+type+'/'+id+(type==='tv'?'?'+new URLSearchParams({season:String(season),episode:String(episode)}):'')):('/series/'+id);
       link.target='_blank';link.rel='noopener noreferrer';host.append(link);
       if(exact&&!closed){
-        const label=make('label','','Working default');select=make('select','');select.id='ticketProvider';select.append(new Option('Choose after testing',''));label.append(select);host.append(label);
-        const check=make('label','zsc-ticket-check');verified=make('input','');verified.type='checkbox';verified.id='ticketVerified';check.append(verified,document.createTextNode('I tested this source and confirmed playback.'));host.append(check);
-        select.addEventListener('change',()=>{verified.checked=false;sync();});verified.addEventListener('change',sync);
+        const label=make('label','','Test playback server');select=make('select','');select.id='ticketProvider';select.append(new Option('Select a server to test',''));label.append(select);host.append(label);
+        const playerBox=make('div','zsc-ticket-player');
+        previewHint=make('p','zsc-ticket-player-hint','Select a server above to test the reported title here.');
+        frame=make('iframe','zsc-ticket-frame');frame.id='ticketTestPlayer';frame.title='Playback test: '+(c.media_title||c.title);frame.hidden=true;frame.setAttribute('allow','autoplay; fullscreen; encrypted-media; picture-in-picture');frame.setAttribute('allowfullscreen','');frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');
+        playerBox.append(previewHint,frame);host.append(playerBox);
+        const check=make('label','zsc-ticket-check');verified=make('input','');verified.type='checkbox';verified.id='ticketVerified';check.append(verified,document.createTextNode('I tested this source and confirmed actual playback.'));host.append(check);
+        select.addEventListener('change',()=>{
+          verified.checked=false;frame.removeAttribute('src');frame.hidden=true;previewHint.hidden=false;
+          if(inlineProviders.has(select.value)){
+            const q=new URLSearchParams({type,id,season:String(type==='movie'?1:season),episode:String(type==='movie'?1:episode),staff_test:'1',provider:select.value});
+            frame.src='/player/preview?'+q;frame.hidden=false;previewHint.hidden=true;
+          }else previewHint.textContent=select.value?'Inline test unavailable for this server. Use the full player to inspect it.':'Select a server above to test the reported title here.';
+          sync();
+        });verified.addEventListener('change',sync);
         change=button('Save default & resolve',()=>void perform(true));change.className='zsc-primary';change.id='ticketSaveDefault';change.disabled=true;
       }else if(!exact)host.append(make('p','zsc-muted','An exact episode is not attached. Confirm the affected season and episode above before changing a default.'));
     }
@@ -696,7 +713,7 @@
         policyReady=select.options.length>1;
         const defaults=(settings.defaults||[]).filter(applicable);
         const current=defaults.find(x=>Number(x.season)===season&&Number(x.episode)===episode)||defaults[0];
-        status.textContent=policyReady?'Current default: '+(current?namedProvider(current.provider):'Zorvi automatic selection')+'. Choose a tested source in the regular player.':'No configured, available default choices for this title.';
+        status.textContent=policyReady?'Current default: '+(current?namedProvider(current.provider):'Zorvi automatic selection')+'. Select a server to test it above.':'No configured, available default choices for this title.';
       }catch(e){if(valid())status.textContent='Could not load title settings. '+e.message;}
       sync();
     }
@@ -706,12 +723,13 @@
     $('caseDialog').hidden=false;document.body.style.overflow='hidden';
     $('newCasePanel').hidden=mode!=='new';$('editCasePanel').hidden=mode!=='edit';
     $('dialogTitle').textContent=mode==='new'?'Create a staff task':'Staff case details';
-    if(unified){$('ticketActions').hidden=true;$('editCasePanel').querySelectorAll('.zsc-ticket-fold').forEach(d=>d.open=false);}
+    if(unified){$('ticketActions').replaceChildren();$('ticketActions').hidden=true;$('editCasePanel').querySelectorAll('.zsc-ticket-fold').forEach(d=>d.open=false);}
     $('closeCase').focus({preventScroll:true});
   }
   function closeDialog(){
     if(ticketSaving)return;
     ++ticketVersion;
+    if(unified)$('ticketTestPlayer')?.remove();
     $('caseDialog').hidden=true;document.body.style.overflow='';
     $('createCaseForm').reset();st.currentCase=null;
     if(st.lastFocus?.isConnected)st.lastFocus.focus({preventScroll:true});

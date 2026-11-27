@@ -454,10 +454,12 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
       (type==='movie'&&(season!==0||episode!==0))||
       (type==='tv'&&((season===0)!==(episode===0))))
       return res.status(400).json({error:'Choose a valid film or episode'});
-    await query(`UPDATE zorvi_staff_cases
+    const guard=stageHost(req)?(req.staffRole==='owner'?" AND status NOT IN ('resolved','closed')":" AND status NOT IN ('resolved','closed') AND owner_escalated_at IS NULL"):'';
+    const result=await query(`UPDATE zorvi_staff_cases
       SET media_type=$2,media_id=$3,season_number=$4,episode_number=$5,
-        media_title=$6,updated_at=$7 WHERE id=$1`,
+        media_title=$6,updated_at=$7 WHERE id=$1${guard} RETURNING id`,
       [caseId,type,id,season,episode,mediaTitle,Date.now()]);
+    if(!result.rowCount)return res.status(409).json({error:'Ticket is closed or awaiting the owner. Refresh before changing it.'});
     await audit(req,'report_title_linked',caseId,type+'-'+id+(season?'-s'+season+'e'+episode:''));
     res.json({ok:true,media_type:type,media_id:id,season,episode});
   }));

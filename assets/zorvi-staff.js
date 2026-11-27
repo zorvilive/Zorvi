@@ -551,8 +551,8 @@
         await api('/api/staff/cases/'+c.id,'PATCH',{quick_resolve:true,status:'resolved',resolution:reason});
         ticketSaving=false;$('closeCase').disabled=false;
         closeDialog();notice(defaultSaved?'Default saved and ticket resolved.':'Ticket resolved.');
-        if(st.view==='cases')await loadCases();else if(st.view==='playback')await loadPlayback();
-        await loadDashboard();
+        try{if(st.view==='cases')await loadCases();else if(st.view==='playback')await loadPlayback();await loadDashboard();}
+        catch(e){notice('Ticket resolved. Refresh the queue to see the updated status.',true);}
       }catch(e){
         if(valid())status.textContent=(defaultSaved?'Default was saved, but the ticket is still open. Use Resolve ticket to retry. ':'')+e.message;
         notice(defaultSaved?'Default saved; ticket resolution needs retry.':e.message,true);

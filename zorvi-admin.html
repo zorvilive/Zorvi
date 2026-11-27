@@ -862,7 +862,7 @@
   state.adminReady=api('/api/admin/me').then(info=>{state.owner=Boolean(info.owner);$('memberActionsHeading').hidden=!state.owner;$('adminAuditPanel').hidden=!state.owner;}).catch(e=>{error(`Could not check account role: ${e.message}`);});
   let requestBadgePending=false;
   async function updateRequestBadge(){
-    const preview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+    const preview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
     if(preview&&(requestBadgePending||state.tab==='requests'))return;
     requestBadgePending=true;
     try{

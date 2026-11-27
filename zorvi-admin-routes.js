@@ -314,6 +314,12 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
   }));
 
   app.get('/api/admin/title-requests', noCache, requireUser, requireAdmin, asyncHandler(async (req,res)=>{
+    if(req.hostname.toLowerCase()==='zorvi.onrender.com' && req.query.summary==='1'){
+      const counts=await query('SELECT status,COUNT(*)::integer AS count FROM zorvi_title_requests GROUP BY status');
+      const summary={pending:0,planned:0,added:0,declined:0};
+      for(const row of counts.rows||[]) if(Object.prototype.hasOwnProperty.call(summary,row.status)) summary[row.status]=Number(row.count)||0;
+      return res.json({counts:summary});
+    }
     const allowed=['pending','planned','added','declined','all'];
     const status=typeof req.query.status==='string' && allowed.includes(req.query.status) ? req.query.status : 'pending';
     const page=Math.min(10000,Math.max(1,Number.parseInt(String(req.query.page||'1'),10)||1));
@@ -662,6 +668,9 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       FROM identities GROUP BY 1`, [lastFive], warnings)
     ]);
 
+    const retention = req.hostname.toLowerCase()==='zorvi.onrender.com'
+      ? await optionalMetrics('audience_retention',require('./zorvi-audience-retention').retentionSql,[],warnings) : null;
+
     // The detailed breakdown is optional; do not block basic dashboard counts.
     const interfaceHistory=await optionalMetrics('interface_history',`WITH records AS (
       SELECT 'm:'||user_id::text AS identity, day, ui, device FROM zorvi_member_ui_daily
@@ -716,6 +725,7 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
       },
       appearances: appearances ?? null,
       interface_history: interfaceHistory ?? null,
+      ...(req.hostname.toLowerCase()==='zorvi.onrender.com'?{audience_retention:retention?.[0]??null}:{}),
       client_health: clientHealth ?? null,
       daily: daily || [],
       popular: popular || [],

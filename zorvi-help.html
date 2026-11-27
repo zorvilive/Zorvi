@@ -60,6 +60,14 @@
       <span>Report an issue to Zorvi staff<small style="display:block;color:#beb4cf;font-size:11px;font-weight:500;margin-top:3px">Get help with movies, playback, accounts and Watch Together.</small></span>
       <span aria-hidden="true" style="margin-left:auto">→</span>
     </a>
+    <section id="zFeedbackCenter" class="zhelp-card" hidden style="margin-top:18px;padding:18px 20px">
+      <h2 style="margin:0 0 8px;font-size:19px">Help improve Zorvi</h2>
+      <p style="margin:0 0 14px">Choose the right place to send your feedback. Your suggestions and reports go to the existing Zorvi team queues.</p>
+      <div style="display:grid;gap:10px">
+        <a href="/?request=1" style="display:block;padding:12px;border:1px solid currentColor;border-radius:8px;text-decoration:none"><strong>Suggest a feature or request a title</strong><br><small>Sign in to submit an idea or request content.</small></a>
+        <a href="/report-issue" style="display:block;padding:12px;border:1px solid currentColor;border-radius:8px;text-decoration:none"><strong>Report a bug or share a concern</strong><br><small>Describe the affected screen, device or unexpected behaviour.</small></a>
+      </div>
+    </section>
     <details id="image-attribution" class="zhelp-card" style="margin-top:18px;padding:18px 20px;font-size:13px;line-height:1.6">
       <summary style="cursor:pointer;font-weight:700">Image and metadata attribution</summary>
       <p>Image and cast sources: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a> (not endorsed or certified by TMDB), <a href="https://www.tvmaze.com/api" target="_blank" rel="noopener">TVmaze</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA data</a>), and <a href="https://jikan.moe/" target="_blank" rel="noopener">Jikan / MyAnimeList</a>. Images remain subject to their respective rights.</p>
@@ -68,5 +76,6 @@
   </main>
   <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
 <script>if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){const link=document.getElementById('zscReportLink');link.hidden=false;link.style.display='flex';}</script>
+<script>if(location.hostname.toLowerCase()==='zorvi.onrender.com')document.getElementById('zFeedbackCenter').hidden=false;</script>
 </body>
 </html>

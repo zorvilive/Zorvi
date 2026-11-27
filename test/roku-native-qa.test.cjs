@@ -39,9 +39,13 @@ test('Roku update config is staged and contains only bounded theme data',async()
  const h=harness(null),route='/api/tv/roku/config';
  assert.equal((await h.call(route,'zorvi.live')).status,404);
  const r=await h.call(route,'zorvi.onrender.com');
- assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.latestBuild,4);
+ assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.equal(r.body.latestBuild,4);
  assert.equal(r.body.themes.length,3);
  for(const t of r.body.themes)for(const k of ['background','panel','detail','accent'])assert.match(t[k],/^0x[A-F0-9]{8}$/);
+ assert.deepEqual(r.body.browse.labels,['Trending','Movies','Series']);
+ assert.equal(r.body.browse.headings.length,3);
+ assert.ok(r.body.player.controlsSeconds>=3&&r.body.player.controlsSeconds<=15);
+ for(const t of r.body.themes){assert.ok(t.columns>=3&&t.columns<=5);assert.ok(t.posterWidth>=110&&t.posterWidth<=225);assert.ok(t.posterHeight>=110&&t.posterHeight<=220);assert.ok(t.columns*t.posterWidth+(t.columns-1)*15<=720);}
  assert.ok(!JSON.stringify(r.body).includes('https://'));
 });
 test('Roku player controls and UI panels are wired to native functions',()=>{
@@ -53,4 +57,13 @@ test('Roku player controls and UI panels are wired to native functions',()=>{
  assert.match(brs,/m.video.state = "playing"/);
  assert.match(xml,/Netflix style/);assert.match(xml,/Prime style/);
  assert.match(read('sources/roku/manifest'),/build_version=4/);
+});
+
+test('live layout configuration defers changes and keeps existing native controls',()=>{
+ const brs=read('sources/roku/components/ZorviScene.brs');
+ assert.match(brs,/if m.active or m.loginPanel.visible or m.appearancePanel.visible or m.profilesPanel.visible or m.episodeList.visible then return/);
+ assert.match(brs,/theme.columns \* theme.posterWidth \+ \(theme.columns-1\)\*15 > 720/);
+ assert.match(brs,/m.hideTimer.duration = data.player.controlsSeconds/);
+ assert.match(brs,/m.grid.jumpToItem = oldItem/);
+ assert.doesNotMatch(brs,/\bpos\s*=/i);
 });

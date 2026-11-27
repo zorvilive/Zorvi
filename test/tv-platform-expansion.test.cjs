@@ -87,10 +87,14 @@ test('developer package route is allowlisted, staging-only and returns exact byt
  for(const name of Object.keys(fixture)){const out=call('zorvi.onrender.com',name);assert.equal(out.code,200);assert.equal(out.filename,name);assert.equal(out.headers['Cache-Control'],'no-store');assert.deepEqual(out.data,Buffer.from(fixture[name],'base64'))}
 });
 
-test('JVC guide is OS-specific, offers no incompatible universal APK and links valid choices',()=>{
- const src=read('assets/zorvi-preview-app.js'),start=src.indexOf('    steps.jvc={'),end=src.indexOf('    const grid =',start);
- assert.ok(start>=0&&end>start);const ctx={steps:{}};vm.runInNewContext(src.slice(start,end),ctx);
- const guide=ctx.steps.jvc;assert.equal(guide.url,null);assert.match(guide.notice,/No universal JVC installer/);assert.match(guide.lines.join(' '),/6361974/);assert.match(guide.lines.join(' '),/no published Zorvi Roku channel/);assert.match(guide.lines.join(' '),/do not download the APK/);
- assert.equal(guide.choices.length,8);for(const [,key] of guide.choices)assert.ok(src.includes("'"+key+"'")||src.includes('steps.'+key));
- assert.match(src,/tv:\['fire-tv','android-tv','jvc'/);assert.match(src,/deviceGuidePreview && \/\\bJVC\\b\/i.test\(ua\)/);
+test('JVC guide is available on both domains without publishing unrelated developer builds',()=>{
+ const src=read('assets/zorvi-preview-app.js'),start=src.indexOf('  const jvcGuideEnabled='),end=src.indexOf('  if (deviceGuidePreview) {\n    steps.roku',start);
+ assert.ok(start>=0&&end>start);
+ for(const host of ['zorvi.live','www.zorvi.live','zorvi.onrender.com']){
+  const ctx={steps:{},location:{hostname:host},deviceGuidePreview:host==='zorvi.onrender.com',TV_WEBSITE:'https://zorvi.live/tv'};
+  vm.runInNewContext(src.slice(start,end),ctx);
+  const guide=ctx.steps.jvc;assert.equal(guide.url,null);assert.match(guide.notice,/No universal JVC installer/);assert.match(guide.lines.join(' '),/6361974/);assert.match(guide.lines.join(' '),/no published Zorvi Roku channel/);assert.equal(guide.choices.length,8);
+  if(!ctx.deviceGuidePreview){for(const [,key] of guide.choices.filter(([,key])=>key.startsWith('jvc-'))){assert.ok(ctx.steps[key]);assert.ok(!String(ctx.steps[key].url).includes('.apk'));assert.ok(!String(ctx.steps[key].url).includes('tv-preview'));}}
+ }
+ assert.match(src,/tv:\['fire-tv','android-tv','jvc'/);assert.match(read('zorvi-preview-get-app.html'),/data-device="jvc"/);
 });

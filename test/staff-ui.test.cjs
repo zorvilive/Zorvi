@@ -336,7 +336,7 @@ test('Exact episode ticket links to existing player, requires manual verificatio
       assert.ok(write);assert.equal(write.body.media_id,'12345');assert.equal(write.body.season,2);assert.equal(write.body.episode,3);
       const resolved=calls.find(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH');
       if(scenario.failDefault){assert.equal(resolved,undefined);assert.equal(d.getElementById('caseDialog').hidden,false);}
-      else if(scenario.failResolve){assert.ok(resolved);assert.equal(d.getElementById('caseDialog').hidden,false);assert.match(d.querySelector('.zsc-ticket-status').textContent,/Default was saved, but the ticket is still open/);}
+      else if(scenario.failResolve){assert.ok(resolved);assert.equal(d.getElementById('caseDialog').hidden,false);assert.match(d.querySelector('#ticketActions [role="status"]:last-child').textContent,/Default was saved, but the ticket is still open/);}
       else{assert.ok(resolved);assert.ok(calls.indexOf(write)<calls.indexOf(resolved));assert.equal(d.getElementById('caseDialog').hidden,true);}
     }finally{dom.window.close()}
   }

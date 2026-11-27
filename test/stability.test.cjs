@@ -212,9 +212,9 @@ test('audience retention counts completed LA periods without double-counting con
  }finally{await client.end();}
 });
 
-test('retention dashboard is staging-only and renders missing denominators as unavailable',()=>{
+test('retention dashboard supports approved hosts and renders missing denominators as unavailable',()=>{
  const routes=read('zorvi-admin-routes.js'),html=read('zorvi-admin.html');
- assert.match(routes,/req\.hostname\.toLowerCase\(\)==='zorvi\.onrender\.com'\s*\? await optionalMetrics\('audience_retention'/);
+ assert.match(routes,/\['zorvi\.onrender\.com','zorvi\.live','www\.zorvi\.live'\]\.includes\(req\.hostname\.toLowerCase\(\)\)\s*\? await optionalMetrics\('audience_retention'/);
  assert.match(html,/id="audienceRetention" hidden/);
  const helper=html.match(/function showReturnRate\([\s\S]*?\n    \}/)?.[0];assert.ok(helper);
  const nodes={rate:{},count:{}};
@@ -228,21 +228,23 @@ test('retention dashboard is staging-only and renders missing denominators as un
 
 test('admin request summary uses a single aggregate query and does not overlap request list polling',async()=>{
  const routes=read('zorvi-admin-routes.js'),html=read('zorvi-admin.html');
- const summary=routes.match(/if\(req\.hostname\.toLowerCase\(\)==='zorvi\.onrender\.com' && req\.query\.summary==='1'\)\{([\s\S]*?)\n    \}/)?.[1];
+ const summary=routes.match(/if\(\['zorvi\.onrender\.com','zorvi\.live','www\.zorvi\.live'\]\.includes\(req\.hostname\.toLowerCase\(\)\) && req\.query\.summary==='1'\)\{([\s\S]*?)\n    \}/)?.[1];
  assert.ok(summary);assert.equal((summary.match(/await query\(/g)||[]).length,1);assert.doesNotMatch(summary,/requester_email/);
+ for(const hostname of ['zorvi.onrender.com','zorvi.live','www.zorvi.live']){
  const calls=[],state={tab:'overview'};let resolve;
- const context={location:{hostname:'zorvi.onrender.com'},state,api:url=>{calls.push(url);return new Promise(r=>{resolve=r})},renderRequestSummary:()=>{}};
+ const context={location:{hostname},state,api:url=>{calls.push(url);return new Promise(r=>{resolve=r})},renderRequestSummary:()=>{}};
  const badge=html.match(/let requestBadgePending=false;[\s\S]*?\n  \}\n  void updateRequestBadge\(\);/)?.[0]?.replace(/\n  void updateRequestBadge\(\);$/,'');assert.ok(badge);
  vm.createContext(context);vm.runInContext(badge,context);
  const first=context.updateRequestBadge();await context.updateRequestBadge();assert.equal(calls.length,1);
  resolve({counts:{pending:1}});await first;
  state.tab='requests';await context.updateRequestBadge();assert.equal(calls.length,1);
  assert.equal(calls[0],'/api/admin/title-requests?summary=1');
+ }
 });
-test('preview feedback hub reuses existing request and staff reporting routes',()=>{
+test('feedback hub reuses existing request and staff reporting routes on approved hosts',()=>{
  const help=read('zorvi-help.html');
  const hub=help.match(/<section id="zFeedbackCenter"[\s\S]*?<\/section>/)?.[0];assert.ok(hub);
  assert.match(hub,/\bhidden\b/);
  assert.match(hub,/href="\/\?request=1"/);assert.match(hub,/href="\/report-issue"/);
- assert.match(help,/location\.hostname\.toLowerCase\(\)==='zorvi\.onrender\.com'\)document\.getElementById\('zFeedbackCenter'\)\.hidden=false/);
+ assert.match(help,/\['zorvi\.onrender\.com','zorvi\.live','www\.zorvi\.live'\]\.includes\(location\.hostname\.toLowerCase\(\)\)\)document\.getElementById\('zFeedbackCenter'\)\.hidden=false/);
 });

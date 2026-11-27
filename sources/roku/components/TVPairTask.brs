@@ -5,7 +5,7 @@ sub init()
 end sub
 function requestDevice(path as String, body as Object, token = "" as String) as Dynamic
     t = CreateObject("roUrlTransfer")
-    t.SetUrl("https://zorvi.live/api/tv/device" + path)
+    t.SetUrl("https://zorvi.onrender.com/api/tv/device" + path)
     t.SetCertificatesFile("common:/certs/ca-bundle.crt")
     t.InitClientCertificates()
     t.AddHeader("Accept", "application/json")
@@ -35,6 +35,10 @@ sub runOperation()
         if token <> "" then requestDevice("/logout",{},token)
         m.top.status = "Signed out. Sign in or continue as guest."
         return
+    else if operation = "profiles" then
+        token = reg.Read("tv_account_token")
+        if token <> "" then loadProfiles(token)
+        return
     else if operation = "restore" then
         look = reg.Read("appearance")
         if look = "1" or look = "2" then m.top.savedLook = Val(look)
@@ -48,6 +52,11 @@ sub runOperation()
     end if
     pair()
 end sub
+sub loadProfiles(token as String)
+    data = requestDevice("/profiles",invalid,token)
+    if data = invalid then data = {profiles:[]}
+    m.top.profileData = data
+end sub
 sub pair()
     m.top.code = ""
     m.top.status = "Creating secure TV code..."
@@ -57,7 +66,7 @@ sub pair()
         return
     end if
     m.top.code = result.code
-    m.top.status = "Go to zorvi.live/tv/activate on your phone."
+    m.top.status = "Go to zorvi.onrender.com/tv/activate on your phone."
     secret = result.deviceSecret
     maxPoll = 75
     if result.expiresIn <> invalid then maxPoll = Int(result.expiresIn / 4)
@@ -80,6 +89,7 @@ sub pair()
                 m.top.email = me.user.email
                 m.top.code = ""
                 m.top.status = "Account connected"
+                loadProfiles(token)
                 return
             end if
         end if

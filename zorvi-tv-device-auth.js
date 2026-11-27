@@ -113,6 +113,33 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
   app.get('/api/tv/device/me',async(req,res,next)=>{
     try{const {user}=await userFromBearer(req);if(!user)return res.status(401).json({error:'Not signed in'});res.json({user})}catch(e){next(e)}
   });
+  // Roku QA only: existing account-owned profiles; never accept a client-selected owner.
+  app.get('/api/tv/device/profiles',async(req,res,next)=>{
+    if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    res.set('Cache-Control','no-store');
+    try{
+      const {user}=await userFromBearer(req);
+      if(!user)return res.status(401).json({error:'Not signed in'});
+      const [settings,profiles]=await Promise.all([
+        query('SELECT display_name,viewing_avatar FROM zorvi_profile_settings WHERE user_id=$1',[user.id]),
+        query('SELECT id,name,avatar,avatar_choice FROM zorvi_viewing_profiles WHERE owner_id=$1 ORDER BY id LIMIT 4',[user.id])
+      ]);
+      const avatars=require('./assets/zorvi-avatar-catalog');
+      const serialize=(id,name,avatar)=>({id:String(id),name:String(name).slice(0,24),avatarUrl:avatars.parse(avatar||'nova')?.image||null});
+      const main=settings.rows[0]||{};
+      res.json({profiles:[serialize('main',main.display_name?.trim()||String(user.email).split('@')[0],main.viewing_avatar),...profiles.rows.map(p=>serialize(p.id,p.name,p.avatar_choice||p.avatar))]});
+    }catch(e){next(e)}
+  });
+  // Data-only update manifest. Never download or execute code or replace installed packages.
+  app.get('/api/tv/roku/config',(req,res)=>{
+    if(String(req.hostname||'').toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    res.set('Cache-Control','no-store');
+    res.json({schema:1,revision:1,latestBuild:4,message:'Zorvi Roku test channel',themes:[
+      {name:'Original Zorvi',background:'0x100A20FF',panel:'0x1A1129FF',detail:'0x281938FF',accent:'0xDCA9FFFF'},
+      {name:'Netflix style',background:'0x121212FF',panel:'0x1B1B1BFF',detail:'0x252525FF',accent:'0xE50914FF'},
+      {name:'Prime style',background:'0x0B1422FF',panel:'0x152437FF',detail:'0x20364CFF',accent:'0x8FD5FFFF'}
+    ]});
+  });
   app.post('/api/tv/device/logout',async(req,res,next)=>{
     try{const {token}=await userFromBearer(req);if(token)await query('DELETE FROM sessions WHERE token_hash=$1',[h(token)]);res.json({ok:true})}catch(e){next(e)}
   });

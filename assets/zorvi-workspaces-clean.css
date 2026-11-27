@@ -1,0 +1,72 @@
+/* Shared, quieter workspace layout. Enabled only by the hostname-gated script. */
+html.z-workspace-clean{min-width:320px;background:#0b0d18}
+html.z-workspace-clean body{min-width:320px;background:#0b0d18;color:#f4f2fb}
+html.z-workspace-clean body:before,html.z-workspace-clean body:after{display:none}
+html.z-workspace-clean :is(.shell,.zsc-app){grid-template-columns:218px minmax(0,1fr)}
+html.z-workspace-clean :is(.sidebar,.zsc-sidebar){background:#10121f;box-shadow:none;padding:20px 14px;overflow:auto}
+html.z-workspace-clean :is(.main,.zsc-main){padding:0 clamp(16px,3vw,36px) 30px;max-width:1500px}
+html.z-workspace-clean :is(.topbar,.zsc-topbar){height:54px}
+html.z-workspace-clean :is(.page-header,.zsc-header){background:transparent;border:0;box-shadow:none;padding:0;margin:22px 0 20px;border-radius:0;overflow:visible}
+html.z-workspace-clean :is(.page-header,.zsc-header):after{display:none}
+html.z-workspace-clean :is(.page-header,.zsc-header) h1{font-size:clamp(26px,3vw,36px);margin:0 0 6px;line-height:1.15}
+html.z-workspace-clean .zsc-header>p{margin-bottom:12px}
+html.z-workspace-clean :is(.page-header .eyebrow,.zsc-header>.zsc-eyebrow,.sidebar-kicker,.private-label,.zsc-stage,.zsc-preview-note,.panel-heading .small-kicker,.zsc-panel-top>div>small,.zsc-quick-guide,.stat-line,.zsc-metric>i,.stat-symbol,.foot,.zw-redundant){display:none!important}
+html.z-workspace-clean .admin-ident{margin-top:20px;background:none;border:0;padding:5px 10px}
+html.z-workspace-clean .sidebar-label,html.z-workspace-clean .zsc-side-label{margin:24px 10px 8px;letter-spacing:.08em}
+html.z-workspace-clean :is(.nav-action,.zsc-nav button){min-height:40px;padding:9px 10px;border-radius:8px;gap:9px;font-size:13px}
+html.z-workspace-clean :is(.nav-action.selected,.zsc-nav button.active){background:#27243a;box-shadow:inset 2px 0 0 #bba2ff}
+html.z-workspace-clean :is(.stat-card,.zsc-metric,.panel,.zsc-panel){background:#141725;border:1px solid #ffffff12;box-shadow:none;border-radius:12px}
+html.z-workspace-clean :is(.stat-card,.zsc-metric){min-height:112px;padding:15px 16px}
+html.z-workspace-clean .stat-card:after{display:none}
+html.z-workspace-clean :is(.stat-number,.zsc-metric strong){font-size:clamp(26px,2.6vw,34px);margin:10px 0 5px}
+html.z-workspace-clean :is(.stat-top,.zsc-metric>span){letter-spacing:.035em;font-size:11px}
+html.z-workspace-clean :is(.panel,.zsc-panel){padding:18px;min-width:0}
+html.z-workspace-clean :is(.panel-heading,.zsc-panel-top) h2{font-size:19px;margin:0 0 5px}
+html.z-workspace-clean :is(.panel-heading,.zsc-panel-top){margin-bottom:14px}
+html.z-workspace-clean :is(.content-grid,.stat-grid,.zsc-metrics){gap:12px}
+html.z-workspace-clean .content-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin:14px 0}
+html.z-workspace-clean #systemHealthPanel{margin:14px 0}
+html.z-workspace-clean #systemHealthPanel .health-summary{margin-top:0}
+html.z-workspace-clean #systemHealthPanel .zw-detail{margin:10px 0}
+html.z-workspace-clean .zw-detail{border:1px solid #ffffff15;border-radius:10px;margin:12px 0;background:#141725;min-width:0}
+html.z-workspace-clean .zw-detail>summary{cursor:pointer;font-size:14px;font-weight:650;padding:13px 16px;color:#e1dced;list-style:revert}
+html.z-workspace-clean .zw-detail>summary:hover{background:#ffffff05}
+html.z-workspace-clean .zw-detail>summary:focus-visible{outline:2px solid #a9ddd7;outline-offset:2px}
+html.z-workspace-clean .zw-detail[open]>summary{border-bottom:1px solid #ffffff12}
+html.z-workspace-clean .zw-detail-body{padding:12px;min-width:0}
+html.z-workspace-clean .zw-detail-body>:is(.panel,.zsc-panel){margin:0 0 12px!important;border:0;background:transparent;padding:10px}
+html.z-workspace-clean .zw-detail-body>:last-child{margin-bottom:0!important}
+html.z-workspace-clean .zw-owner-log:has(#adminAuditPanel[hidden]){display:none!important}
+html.z-workspace-clean .zsc-layout-2{grid-template-columns:minmax(0,1fr);gap:0}
+html.z-workspace-clean .zsc-layout-2>.zw-detail{margin-top:12px}
+html.z-workspace-clean .zsc-header-actions{gap:8px}
+html.z-workspace-clean .zsc-metrics{margin:0 0 14px}
+html.z-workspace-clean .zsc-filters{gap:10px}
+html.z-workspace-clean :is(.zsc-card-list,.top-content-list){min-width:0}
+html.z-workspace-clean :is(.refresh,.zsc-outline,.zsc-link-btn){border-radius:8px;box-shadow:none}
+html.z-workspace-clean .zsc-primary{background:#c4afff;border-color:#c4afff;box-shadow:none}
+@media(max-width:1100px){html.z-workspace-clean .content-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:850px){
+ html.z-workspace-clean :is(.shell,.zsc-app){display:block}
+ html.z-workspace-clean :is(.sidebar,.zsc-sidebar){position:relative;height:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 14px;overflow:visible}
+ html.z-workspace-clean :is(.brand,.zsc-brand){align-self:flex-start}
+ html.z-workspace-clean :is(.section-nav,.zsc-nav){display:flex;gap:4px;overflow-x:auto;max-width:100%;width:100%;padding:2px 0 6px;scrollbar-width:thin;flex-wrap:nowrap}
+ html.z-workspace-clean :is(.nav-action,.zsc-nav button){width:auto;flex:0 0 auto;white-space:nowrap;padding:8px 10px}
+ html.z-workspace-clean :is(.sidebar-bottom,.zsc-sidebar-bottom){display:flex;gap:14px;flex-wrap:wrap;margin:0;padding:5px 0;border:0}
+ html.z-workspace-clean .sidebar-bottom .back-link{display:inline}
+ html.z-workspace-clean :is(.sidebar-bottom .connection,.zsc-identity){display:none}
+ html.z-workspace-clean :is(.main,.zsc-main){padding:0 14px 24px}
+ html.z-workspace-clean :is(.topbar,.zsc-topbar){height:46px}
+ html.z-workspace-clean :is(.page-header,.zsc-header){margin:16px 0}
+ html.z-workspace-clean :is(.panel,.zsc-panel){padding:14px}
+}
+@media(max-width:460px){
+ html.z-workspace-clean :is(.stat-card,.zsc-metric){padding:12px;min-height:104px}
+ html.z-workspace-clean :is(.stat-grid,.zsc-metrics){gap:8px}
+ html.z-workspace-clean :is(.path,.zsc-breadcrumb){letter-spacing:0;font-size:10px}
+ html.z-workspace-clean .zsc-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ html.z-workspace-clean .zsc-filters label{min-width:0}
+ html.z-workspace-clean .zsc-filters :is(select,input){width:100%;min-width:0;max-width:100%}
+ html.z-workspace-clean .zw-search{grid-column:1/-1}
+ html.z-workspace-clean .zsc-filters #caseSearchBtn{grid-column:1/-1}
+}

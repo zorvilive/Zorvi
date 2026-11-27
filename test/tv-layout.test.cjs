@@ -175,3 +175,72 @@ test('Get App is theme-native, accessible and absent from television navigation'
   }
  }finally{await browser.close()}
 });
+
+test('clean admin and staff workspaces preserve navigation, roles and tools without overflowing mobile',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const [host,width,owner] of [['zorvi.onrender.com',1440,true],['zorvi.onrender.com',390,false],['zorvi.live',1440,true]]){
+   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+   try{
+    await fixture(context);
+    await context.route('**/admin',route=>route.fulfill({path:path.join(root,'zorvi-admin.html')}));
+    await context.route('**/workspace-fixture/staff',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8')}));
+    await context.route('**/api/**',async route=>{
+     const p=new URL(route.request().url()).pathname;
+     const responses={
+      '/api/auth/me':{user:{id:owner?1:2,email:'staff@example.test',role:'admin'}},
+      '/api/profile/language':{language:'en',shouldPrompt:false},
+      '/api/admin/me':{owner},
+      '/api/admin/overview':{as_of:Date.now(),counts:{registered_users:2,active_today:1},daily:[],popular:[],appearances:[],interface_history:[],client_health:[],audience_retention:{day_base:2,day_returned:1,week_base:2,week_returned:1,week_active:2}},
+      '/api/admin/backend-health':{recent:{},backup:{verified:false}},
+      '/api/admin/title-requests':{counts:{pending:1},requests:[],pages:1,page:1},
+      '/api/admin/users':{users:[],total:0,page:1,pages:1},
+      '/api/admin/audit':{events:[]},
+      '/api/staff/me':{role:owner?'owner':'support',owner,permissions:owner?['repair','support','playback','community','homepage','playlist','request','general','audit','team']:['support']},
+      '/api/staff/dashboard':{summary:[{status:'new',priority:'high',total:2}],recent:[],new_reports:1,pending_requests:owner?3:null},
+      '/api/staff/cases':{cases:[],page:1,pages:1,total:0}
+     };
+     if(Object.hasOwn(responses,p))return json(route,responses[p]);return route.fallback();
+    });
+    const page=await context.newPage();
+    await page.goto('https://'+host+'/admin',{waitUntil:'domcontentloaded'});
+    const staged=host==='zorvi.onrender.com';
+    if(staged){
+     await page.locator('html.z-workspace-clean.z-workspace-admin').waitFor({state:'attached'});
+     await page.locator('#systemHealthPanel').waitFor({state:'visible'});
+     const detail=page.locator('details.zw-detail').filter({has:page.locator('#interfaceUsage')});
+     assert.equal(await detail.count(),1);
+     assert.equal(await detail.getAttribute('open'),null);
+     await detail.locator('summary').click();await page.locator('#interfaceUsage').waitFor({state:'visible'});
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'admin viewport must fit');
+     await page.locator('[data-tab="users"]').click();
+     await page.locator('#usersPage').waitFor({state:'visible'});
+     await page.locator('[data-audience="activity"]').click();
+     await page.locator('#audienceRetention').waitFor({state:'visible'});
+     assert.equal(await page.locator('.zw-owner-log').isVisible(),owner,'owner audit disclosure follows authenticated role');
+     if(owner){await page.locator('.zw-owner-log summary').click();await page.locator('#adminAuditPanel').waitFor({state:'visible'});}
+    }else assert.equal(await page.locator('html.z-workspace-clean').count(),0,'production admin unchanged');
+    await page.close();
+    const staffPage=await context.newPage();
+    const staffResponse=await staffPage.goto('https://'+host+'/workspace-fixture/staff',{waitUntil:'domcontentloaded'});
+    assert.equal(staffResponse.status(),200);
+    assert.match(await staffResponse.text(),/id="metricOpen"/,'Authenticated staff layout fixture must serve the actual staff template');
+    await staffPage.locator('#metricOpen').waitFor({state:'visible',timeout:10000}).catch(async err=>{throw new Error('Staff layout at '+staffPage.url()+': '+(await staffPage.locator('body').innerText()).slice(0,300),{cause:err})});
+    await staffPage.waitForFunction(()=>document.getElementById('metricOpen')?.textContent==='2');
+    if(staged){
+     await staffPage.locator('html.z-workspace-clean.z-workspace-staff').waitFor({state:'attached'});
+     const guide=staffPage.locator('details.zw-detail').filter({hasText:'Staff guide'});
+     assert.equal(await guide.getAttribute('open'),null);
+     await guide.locator('summary').click();assert.ok(await guide.locator('.zsc-guide').first().isVisible());
+     assert.ok(await staffPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'staff viewport must fit');
+     assert.equal(await staffPage.locator('[data-view="requests"]').isVisible(),owner);
+     await staffPage.locator('[data-source="member_report"]').click();
+     await staffPage.locator('#viewCases').waitFor({state:'visible'});
+     assert.equal(await staffPage.locator('#caseOrigin').inputValue(),'member_report');
+     await staffPage.locator('#zscNewCase').click();await staffPage.locator('#caseDialog').waitFor({state:'visible'});
+     await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
+    }else assert.equal(await staffPage.locator('html.z-workspace-clean').count(),0,'production staff unchanged');
+   }finally{await context.close();}
+  }
+ }finally{await browser.close();}
+});

@@ -194,3 +194,34 @@ test('admin sports health distinguishes missing, cached, and unavailable schedul
  }
  assert.equal(ctx.health(base,0).rows.some(x=>x.name==='Sports schedule'),false);
 });
+
+test('audience retention counts completed LA periods without double-counting converted guests', {skip:!process.env.TEST_DATABASE_URL},async()=>{
+ const {Client}=require('pg');
+ const {retentionSql}=require('../zorvi-audience-retention');
+ const client=new Client({connectionString:process.env.TEST_DATABASE_URL});
+ await client.connect();
+ try{
+  await client.query(`CREATE TEMP TABLE zorvi_user_activity_pacific_daily(user_id bigint,day date,PRIMARY KEY(user_id,day));
+  CREATE TEMP TABLE zorvi_guests(id text PRIMARY KEY,converted_user_id bigint);
+  CREATE TEMP TABLE zorvi_guest_pacific_daily(guest_id text,day date,PRIMARY KEY(guest_id,day));`);
+  assert.deepEqual((await client.query(retentionSql)).rows[0],{day_base:0,day_returned:0,week_base:0,week_returned:0,week_active:0});
+  await client.query(`INSERT INTO zorvi_guests VALUES ('repeat',NULL),('converted',1),('lost',NULL),('new',NULL);
+  INSERT INTO zorvi_user_activity_pacific_daily SELECT user_id,(now() AT TIME ZONE 'America/Los_Angeles')::date-age FROM (VALUES (1,14),(1,8),(1,2),(1,1),(2,9),(2,2),(3,1),(4,0),(5,15)) AS v(user_id,age);
+  INSERT INTO zorvi_guest_pacific_daily SELECT guest_id,(now() AT TIME ZONE 'America/Los_Angeles')::date-age FROM (VALUES ('repeat',8),('repeat',2),('repeat',1),('converted',8),('converted',2),('converted',1),('lost',7),('lost',8),('lost',2),('new',1)) AS v(guest_id,age);`);
+  assert.deepEqual((await client.query(retentionSql)).rows[0],{day_base:4,day_returned:2,week_base:4,week_returned:4,week_active:6});
+ }finally{await client.end();}
+});
+
+test('retention dashboard is staging-only and renders missing denominators as unavailable',()=>{
+ const routes=read('zorvi-admin-routes.js'),html=read('zorvi-admin.html');
+ assert.match(routes,/req\.hostname\.toLowerCase\(\)==='zorvi\.onrender\.com'\s*\? await optionalMetrics\('audience_retention'/);
+ assert.match(html,/id="audienceRetention" hidden/);
+ const helper=html.match(/function showReturnRate\([\s\S]*?\n    \}/)?.[0];assert.ok(helper);
+ const nodes={rate:{},count:{}};
+ const ctx={ $:id=>nodes[id], integer:String };
+ vm.createContext(ctx);vm.runInContext(helper,ctx);
+ ctx.showReturnRate('rate','count',2,4);assert.equal(nodes.rate.textContent,'50.0%');assert.equal(nodes.count.textContent,'2 of 4 returned');
+ ctx.showReturnRate('rate','count',0,0);assert.equal(nodes.rate.textContent,'—');
+ ctx.showReturnRate('rate','count',undefined,undefined);assert.equal(nodes.count.textContent,'Unavailable');
+ ctx.showReturnRate('rate','count',0,4);assert.equal(nodes.rate.textContent,'0.0%');
+});

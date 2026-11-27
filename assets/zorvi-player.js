@@ -1210,9 +1210,9 @@
     video.focus();
     scheduleSourceCheck(source, video);
   }
-  // Staging: avoid the toolbar's transformed/clipped ancestors and keep the
+  // Avoid the toolbar's transformed/clipped ancestors and keep the
   // source list wholly inside the visible viewport at every zoom and window size.
-  const fittedSourceMenu=location.hostname.toLowerCase()==='zorvi.onrender.com'&&!tvPlayback;
+  const fittedSourceMenu=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())&&!tvPlayback;
   let sourceMenuCleanup=null;
   function sourceMenuBounds(anchor,viewport,preferredWidth=330,preferredHeight=390){
     const gutter=12,gap=8;

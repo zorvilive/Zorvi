@@ -1,0 +1,65 @@
+name: TV platform expansion QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sources/**'
+      - 'assets/zorvi-preview-app.js'
+      - 'zorvi-preview-get-app.html'
+      - 'test/tv-platform-expansion.test.cjs'
+      - '.github/workflows/tv-platform-expansion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  developer-packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          node --check assets/zorvi-preview-app.js
+          for platform in lg-webos samsung-tizen; do
+            node --check "sources/$platform/tv-native.js"
+            node --check "sources/$platform/tv-account.js"
+          done
+          node --test test/tv-platform-expansion.test.cjs
+      - name: Package LG developer IPK with official webOS CLI
+        run: |
+          npm install --global @webos-tools/cli@3.2.5
+          mkdir -p "$PWD/tv-dev-builds"
+          ares-package -o "$PWD/tv-dev-builds" sources/lg-webos
+          test -n "$(find tv-dev-builds -maxdepth 1 -name '*.ipk' -print -quit)"
+      - name: Package Roku developer channel and Samsung signing source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile, xml.etree.ElementTree as ET
+          output=Path('tv-dev-builds')
+          for platform,name,required in [
+              ('roku','Zorvi-Roku-DEVELOPER.zip',['manifest','source/main.brs','components/ZorviScene.xml']),
+              ('samsung-tizen','Zorvi-Samsung-SIGNING-SOURCE.zip',['config.xml','index.html','icon.png','tv-native.js','tv-account.js','tv-native.css'])
+          ]:
+              base=Path('sources')/platform
+              for file in required:
+                  assert (base/file).is_file(), file
+              for xml in base.rglob('*.xml'):
+                  ET.parse(xml)
+              with zipfile.ZipFile(output/name,'w',zipfile.ZIP_DEFLATED) as archive:
+                  for file in sorted(base.rglob('*')):
+                      if file.is_file() and not any(part.startswith('.') for part in file.relative_to(base).parts):
+                          archive.write(file,file.relative_to(base))
+              with zipfile.ZipFile(output/name) as archive:
+                  assert archive.testzip() is None
+                  assert all(file in archive.namelist() for file in required)
+          PY
+          (cd tv-dev-builds && sha256sum *.ipk *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-TV-DEVELOPER-PACKAGES-NOT-PUBLIC
+          path: tv-dev-builds/
+          if-no-files-found: error
+          retention-days: 14

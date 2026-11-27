@@ -195,7 +195,8 @@
     samsung:'smart-tv',lg:'smart-tv',roku:deviceGuidePreview?'roku':'smart-tv',shield:deviceGuidePreview?'shield':'android-tv',apple:'smart-tv',
     vega:'smart-tv',other:'smart-tv'
   };
-  const normalizeKey = key => steps[key] ? key : (oldGuideAliases[key] || null);
+  const hasStep=key=>Object.prototype.hasOwnProperty.call(steps,key);
+  const normalizeKey = key => hasStep(key) ? key : (Object.prototype.hasOwnProperty.call(oldGuideAliases,key) ? oldGuideAliases[key] : null);
   function recommended() {
     const ua = navigator.userAgent || '';
     if (deviceGuidePreview && /Vega OS/i.test(ua)) return 'vega';
@@ -218,7 +219,7 @@
     return 'computer';
   }
   function draw(key, userAction = false) {
-    const selected = steps[key] ? key : recommended();
+    const selected = hasStep(key) ? key : recommended();
     const data = steps[selected];
     buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === selected)));
     $('pvGuideIcon').textContent = data.icon;

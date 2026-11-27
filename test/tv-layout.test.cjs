@@ -65,3 +65,78 @@ test('TV header, discovery and remote navigation at representative resolutions',
  try{for(const [width,height] of [[960,540],[1280,720],[1920,1080]])for(const style of ['zorvi','netflix','prime'])await testTv(browser,style,width,height);}
  finally{await browser.close();}
 });
+
+test('native TV previews support all three appearances and consistent remote browsing',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const platform of ['lg-webos','samsung-tizen','vidaa-hosted']){
+   const context=await browser.newContext({viewport:{width:960,height:540}});
+   try{
+    await fixture(context);
+    const page=await context.newPage();
+    const url='https://zorvi.live/sources/'+platform+'/index.html';
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    await page.locator('#items .tile').first().waitFor();
+    for(const look of ['zorvi','netflix','prime']){
+     await page.locator('#appearance-open').focus();await page.keyboard.press('Enter');
+     await page.locator('#appearance-dialog').waitFor({state:'visible'});
+     await page.locator('[data-look="'+look+'"]').focus();await page.keyboard.press('Enter');
+     assert.equal(await page.locator('html').getAttribute('data-tv-experience'),look);
+     assert.equal(await page.evaluate(()=>document.activeElement.id),'appearance-open');
+     await page.locator('[data-tab="movies"]').focus();await page.keyboard.press('Enter');
+     assert.equal(await page.locator('#section-title').textContent(),'Movies');
+     await page.locator('#items .tile').first().focus();await page.keyboard.press('ArrowRight');
+     assert.equal(await page.evaluate(()=>document.activeElement.classList.contains('tile')),true);
+     const nav=await page.locator('.top .nav').boundingBox(),appearance=await page.locator('#appearance-open').boundingBox(),account=await page.locator('#account-open').boundingBox();
+     assert.ok(nav.x+nav.width<=appearance.x+2,'native nav cannot overlap appearance');
+     assert.ok(account.x+account.width<=961,'account stays on screen');
+     await page.locator('[data-tab="search"]').focus();await page.keyboard.press('Enter');
+     await page.locator('#search-text').fill('Fixture Movie 1');await page.locator('#search-text').press('Enter');
+     await page.locator('#items .tile').first().waitFor();
+     assert.match(await page.locator('#items .tile').first().getAttribute('aria-label'),/Fixture Movie 1/);
+     await page.locator('[data-tab="series"]').focus();await page.keyboard.press('Enter');
+     assert.equal(await page.locator('#section-title').textContent(),'Series');
+     await page.locator('#appearance-open').focus();await page.keyboard.press('Enter');await page.keyboard.press('Escape');
+     assert.equal(await page.locator('#appearance-dialog').isVisible(),false);
+    }
+    await page.reload({waitUntil:'domcontentloaded'});await page.locator('#items .tile').first().waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-tv-experience'),'prime','appearance must persist after restart');
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+});
+
+test('staging download center groups devices and keeps setup and theme in sync',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const style of ['zorvi','netflix','prime']){
+   const context=await browser.newContext({viewport:{width:390,height:844}});
+   try{
+    await context.addInitScript(style=>localStorage.setItem('zorvi:browse-style:v1',style),style);
+    await context.route('**/*',async route=>{
+      const u=new URL(route.request().url());
+      if(u.hostname!=='zorvi.onrender.com')return route.abort();
+      const file=path.resolve(root,u.pathname==='/get-app'?'zorvi-preview-get-app.html':'.'+u.pathname);
+      if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});
+      return route.fulfill({path:file});
+    });
+    const page=await context.newPage();await page.goto('https://zorvi.onrender.com/get-app',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-device-group="tv"]').waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-pv-look'),style);
+    await page.locator('[data-device-group="tv"]').click();
+    assert.equal(await page.locator('[data-device="samsung"]').isVisible(),true);
+    assert.equal(await page.locator('[data-device="iphone"]').isVisible(),false);
+    await page.locator('[data-device="samsung"]').click();
+    assert.equal(await page.locator('#pvGuideAction').getAttribute('href'),'/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt');
+    assert.equal(await page.locator('#pvGuideInstaller').getAttribute('href'),'https://apps2samsung.com/');
+    await page.locator('[data-device-group="mobile"]').click();
+    assert.equal(await page.locator('[data-device="android-phone"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#pvGuideInstaller').count(),0);
+    assert.equal(await page.locator('[data-device="samsung"]').isVisible(),false);
+    await page.locator('[data-device-group="other"]').click();
+    assert.equal(await page.locator('[data-device="apple"]').isVisible(),true);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile install center must not overflow horizontally');
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+});

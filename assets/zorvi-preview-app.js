@@ -409,6 +409,35 @@
     const systems=[['Android / Google TV','android-tv'],['Fire OS','fire-tv'],['Samsung Tizen','samsung--tizen'],['LG webOS','lg--webos'],['Roku OS','roku--roku'],['VIDAA','vidaa'],['Vega OS','vega'],['Titan OS','titan'],['TiVo OS','tivo'],['Xumo OS','xumo'],['Vizio OS','vizio--vizio'],['Apple TV','apple']];
     steps['smart-tv']={...steps['smart-tv'],name:'Other TV brand',summary:'Identify your television operating system to get the matching app installer.',notice:'Only use the installer that matches your TV operating system.',lines:['Open Settings → About or Support and identify the operating system.','Select the matching system below to see the actual available package or its supported installation method.'],choices:systems,url:null,external:false};
   }
+  // Package-first consumer guides. SDK setup belongs in internal engineering docs.
+  if(brandGuideEnabled){
+    const alternativeLinks={
+      rokuBeta:['Roku beta access-code distribution','https://developer.roku.com/dev/docs/channel-publishing-guide'],
+      lgDesktop:['webOS Dev Manager (Windows / macOS / Linux)','https://github.com/webosbrew/dev-manager-desktop/releases/latest'],
+      apple:['Sideloadly (Apple TV IPA installer)','https://sideloadly.io/'],
+      appleBeta:['TestFlight','https://testflight.apple.com/'],
+      amazonCloud:['Amazon Cloud App Program','https://developer.amazon.com/docs/cloud-app-program/amazon-cap'],
+      philipsUsb:['Philips official Android TV USB installation instructions','https://tv-sound-monitors.philips.com/s/article/How-to-install-a-third-party-app-APK-on-a-Philips-Android-TV-2015-and-newer-1720105991912?language=en_US']
+    };
+    for(const [key,data] of Object.entries(steps)){
+      const os=key.includes('--')?key.split('--')[1]:key.startsWith('jvc-')?key.slice(4):key;
+      if(data.url&&/\.zip$/i.test(data.url)&&/roku/i.test(data.url)){
+        steps[key]={...data,resources:[installerLinks.roku,alternativeLinks.rokuBeta],help:data.help+' Roku also supports beta access codes without manual ZIP installation; no Zorvi beta code has been issued yet.'};
+      }else if(data.url&&/\.ipk$/i.test(data.url)){
+        steps[key]={...data,lines:[...data.lines,'Computer alternative: download webOS Dev Manager from the link below, pair the TV using its Developer Mode address and passphrase, then install the downloaded IPK. No LG SDK is needed.'],resources:[...(data.resources||[]),alternativeLinks.lgDesktop]};
+      }else if(data.url&&/\.wgt$/i.test(data.url)){
+        steps[key]={...data,lines:[...data.lines,'On a computer, Apps2Samsung also supports custom WGT installation. Its own-source feature can accept a direct WGT link; use the official Zorvi WGT download address only. Signing and TV authorization are still required.']};
+      }else if(key==='philips--android'){
+        steps[key]={...data,lines:[...data.lines,'USB alternative on supported Philips Android TVs: copy the APK to a USB drive, connect it to the TV, and open it using a compatible file explorer. Allow that installer if prompted.'],resources:[...(data.resources||[]),alternativeLinks.philipsUsb]};
+      }else if(os==='vidaa'){
+        steps[key]={...data,badge:'VIDAA · STORE RELEASE REQUIRED',summary:'Zorvi’s VIDAA app is awaiting a supported customer installation route.',notice:'VIDAA uses its own app store. There is no verified universal file installer for ordinary VIDAA users.',lines:['Confirm your TV runs VIDAA. Models using Google TV, Android TV or Roku can use their respective Zorvi download.','Zorvi must complete VIDAA publication before customers can install it from the TV app store.'],help:'No Android APK or source ZIP is suitable for VIDAA. The internal hosted test app is not a consumer download.',url:null,installAddress:null,external:false,resources:[]};
+      }else if(os==='apple'){
+        steps[key]={...data,badge:'APPLE TV · IPA NOT YET AVAILABLE',summary:'A compatible tvOS IPA can be installed using a supported signing installer, or distributed through TestFlight.',notice:'Zorvi has not yet produced a tvOS IPA or TestFlight release.',lines:['For a future compatible IPA, Sideloadly supports Apple TV pairing and signing from a computer. Follow its supported pairing flow using your own Apple account.','Alternatively install through TestFlight when a Zorvi invitation is available.'],help:'No unsigned source archive or Android APK can be installed as a tvOS app. Signing, device compatibility and expiry rules apply.',url:null,external:false,resources:[alternativeLinks.apple,alternativeLinks.appleBeta]};
+      }else if(os==='vega'){
+        steps[key]={...data,badge:'VEGA OS · APP RELEASE REQUIRED',summary:'Amazon offers an Appstore route for Vega apps and eligible Fire OS cloud apps.',notice:'No compatible Zorvi VPKG or approved cloud-app release is currently available.',lines:['Confirm the TV runs Vega OS rather than Fire OS.','Zorvi must publish a compatible Vega application or qualify for Amazon’s Cloud App Program. Ordinary viewers would then install the app from Amazon Appstore.'],help:'Do not download the Fire OS APK onto Vega OS. No verified Downloader-style VPKG installer is available.',url:null,external:false,resources:[alternativeLinks.amazonCloud]};
+      }
+    }
+  }
   if(brandGuideEnabled){
     const grid=document.getElementById('pvDevices'),other=grid?.querySelector('[data-device="smart-tv"]');
     for(const [key,[brand]] of Object.entries(brandDefinitions)){

@@ -458,6 +458,17 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     if(!found.rowCount)return res.status(404).json({error:'Case not found'});
     if(!allowType(req,res,found.rows[0].type))return;
     const body=req.body||{},status=body.status,priority=body.priority;
+    // Quick resolution never overwrites an existing assignee, priority or due date.
+    if(stageHost(req)&&body.quick_resolve===true){
+      const resolution=text(body.resolution||'',1200);
+      if(status!=='resolved'||resolution.length<8||resolution.length>1200)
+        return res.status(400).json({error:'Enter a resolution of 8–1200 characters'});
+      const result=await query(`UPDATE zorvi_staff_cases SET status='resolved',resolution=$2,updated_at=$3
+        WHERE id=$1 AND status NOT IN ('resolved','closed') RETURNING id`,[id,resolution,Date.now()]);
+      if(!result.rowCount)return res.status(409).json({error:'Ticket already resolved or closed. Refresh the ticket.'});
+      await audit(req,'case_updated',id,'resolved/quick');
+      return res.json({ok:true,id:String(result.rows[0].id)});
+    }
     if(!STATUSES.includes(status)||!PRIORITIES.includes(priority))
       return res.status(400).json({error:'Choose a valid status and priority'});
     let assigned=null;

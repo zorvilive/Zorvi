@@ -139,18 +139,29 @@ jobs:
           path: ${{ runner.temp }}/ZorviTVRemoteTests.xcresult
           if-no-files-found: warn
   vega-vpkg:
-    if: github.event_name == 'workflow_dispatch' && inputs.build_vega
-    runs-on: [self-hosted, vega-sdk]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Build a real Vega SDK package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install official Vega SDK for CI
+        env:
+          NONINTERACTIVE: 'true'
+          VEGA_SDK_VERSION: '2.0.10945'
+          SKIP_VVD_INSTALL: 'true'
+        run: |
+          curl -fsSL --retry 3 https://sdk-installer.vega.labcollab.net/get_vvm.sh -o "$RUNNER_TEMP/vega-sdk-installer.sh"
+          bash "$RUNNER_TEMP/vega-sdk-installer.sh"
+          echo "$HOME/vega/bin" >> "$GITHUB_PATH"
+      - name: Compile and validate actual Vega app package
         working-directory: sources/vega-os
         run: |
-          command -v vega
+          source "$HOME/vega/env"
           vega --version
           bash prepare-vega.sh
-          test -n "$(find ZorviVega/build -name '*.vpkg' -print -quit)"
+          test -n "$(find ZorviVega/build -name '*.vpkg' -type f -size +0c -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
           name: Zorvi-Vega-QA-VPKG

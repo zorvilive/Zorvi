@@ -149,7 +149,7 @@ test('Get App is theme-native, accessible and absent from television navigation'
     const context=await browser.newContext({viewport:{width,height:900}});
     try{
      await fixture(context);
-     await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','1');},style);
+     await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');},style);
      const page=await context.newPage();await page.goto('https://zorvi.onrender.com/',{waitUntil:'domcontentloaded'});
      const button=page.locator('.zs-cinema-get-app');
      await button.waitFor({state:'visible'});
@@ -164,7 +164,7 @@ test('Get App is theme-native, accessible and absent from television navigation'
    const context=await browser.newContext({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Linux; Android 11; AFTDEC012E) AppleWebKit/537.36 ZorviTV/1.7'});
    try{
     await fixture(context);
-    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','1');localStorage.setItem('zorvi:tv:preferences-v1',JSON.stringify({language:'en',region:'US',audio:'en'}));},style);
+    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');localStorage.setItem('zorvi:tv:preferences-v1',JSON.stringify({language:'en',region:'US',audio:'en'}));},style);
     const page=await context.newPage();await page.goto('https://zorvi.onrender.com/?desktop=1',{waitUntil:'domcontentloaded'});
     await page.locator('html.zs-clean-ready.zorvi-tv-device').waitFor({state:'attached'});
     assert.equal(await page.locator('.zs-cinema-get-app,.z-universal-install-trigger,a[href="/get-app"]').count(),0,'TV browser has no Get App navigation');

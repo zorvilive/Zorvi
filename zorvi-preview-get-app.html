@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <script src="/assets/zorvi-site-language.js?v=global-profile-pictures-20261125" defer></script>
-  <script>if(location.hostname.toLowerCase()==='zorvi.onrender.com')document.documentElement.classList.add('pv-test-install');</script>
+  <script>if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase()))document.documentElement.classList.add('pv-brand-install');if(location.hostname.toLowerCase()==='zorvi.onrender.com')document.documentElement.classList.add('pv-test-install');</script>
   <style>.pv-test-install .pv-action-row>a.pv-secondary[href="/help"],#pvGuideAction[hidden]{display:none!important}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0918">
@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/assets/zorvi-preview-pages.css?v=logo-preview-20261122-3">
   <link rel="stylesheet" href="/assets/zorvi-planet-preview.css?v=profile-single-svg-20261122-1">
   <link rel="stylesheet" href="/assets/zorvi-updates-preview.css?v=icons-v2-onrender-20261122">
-  <script src="/assets/zorvi-preview-app.js?v=jvc-tv-setup-live-20261127-2" defer></script>
+  <script src="/assets/zorvi-preview-app.js?v=brand-specific-tv-setup-20261127-3" defer></script>
   <script src="/assets/zorvi-planet-preview.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-updates-preview.js?v=language-announcement-20261123-v1" defer></script>
 <script>
@@ -26,12 +26,12 @@
   }
 </script>
 <style>
-.pv-test-install .pv-device[hidden]{display:none!important}
-.pv-jvc-choices{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.pv-jvc-choices button{font:inherit;cursor:pointer;min-height:44px;white-space:normal;text-align:left}.pv-jvc-choices button:focus-visible{outline:3px solid white;outline-offset:3px}
-.pv-test-install .pv-device-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.pv-test-install .pv-device-tabs button{font:inherit;font-size:14px;font-weight:700;padding:12px 18px;border-radius:10px;border:1px solid #827294;background:#241c36;color:#fff;cursor:pointer}
-.pv-test-install .pv-device-tabs button[aria-pressed=true]{background:#cba8ff;color:#191021;border-color:#cba8ff}
-.pv-test-install .pv-device:focus-visible,.pv-test-install .pv-device-tabs button:focus-visible,.pv-test-install .pv-action-row a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pv-brand-install .pv-device[hidden]{display:none!important}
+.pv-jvc-choices{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.pv-jvc-choices button{font:inherit;cursor:pointer;min-height:44px;white-space:normal;text-align:left}.pv-jvc-choices button:focus-visible{outline:3px solid white;outline-offset:3px}.pv-jvc-choices button[aria-pressed=true]{background:#d2b5ff;color:#160d28;border-color:#d2b5ff}.pv-brand-install .pv-device-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px}.pv-brand-install .pv-device{min-width:0}.pv-brand-install .pv-device-copy{min-width:0;overflow-wrap:anywhere}@media(max-width:510px){.pv-brand-install .pv-device-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-brand-install .pv-device{min-height:92px;padding:10px;gap:6px}.pv-brand-install .pv-device-copy strong{font-size:13px}.pv-brand-install .pv-device-copy small{font-size:11px}}
+.pv-brand-install .pv-device-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.pv-brand-install .pv-device-tabs button{font:inherit;font-size:14px;font-weight:700;padding:12px 18px;border-radius:10px;border:1px solid #827294;background:#241c36;color:#fff;cursor:pointer}
+.pv-brand-install .pv-device-tabs button[aria-pressed=true]{background:#cba8ff;color:#191021;border-color:#cba8ff}
+.pv-test-install .pv-device:focus-visible,.pv-brand-install .pv-device-tabs button:focus-visible,.pv-test-install .pv-action-row a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .pv-test-install .pv-guide-badge{white-space:normal;text-align:center;max-width:46%}
 .pv-test-install .pv-device-copy{padding-right:10px}
 .pv-test-install .pv-guide:focus{outline:none}
@@ -43,7 +43,7 @@
 .pv-test-install[data-pv-look=prime] .pv-device,.pv-test-install[data-pv-look=prime] .pv-guide{background:#152437;border-color:#405770}
 .pv-test-install[data-pv-look=prime] .pv-device[aria-pressed=true]{background:#20364c;box-shadow:none;border-color:#81d5ff!important}
 .pv-test-install[data-pv-look=prime] .pv-device-tabs button[aria-pressed=true],.pv-test-install[data-pv-look=prime] .pv-primary{background:#a9e3ff;color:#0a2033;border-color:#a9e3ff}
-@media(max-width:510px){.pv-test-install .pv-device-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pv-test-install .pv-device{min-height:104px;padding:12px;align-items:flex-start;flex-direction:column;gap:7px}.pv-test-install .pv-device-icon{width:30px;height:30px;flex-basis:30px;font-size:16px}.pv-test-install .pv-device-copy strong{font-size:13px}.pv-test-install .pv-device-copy small{font-size:11px}.pv-test-install .pv-device-tabs button{font-size:12px;padding:10px 12px}.pv-test-install .pv-guide-top{align-items:flex-start}}
+@media(max-width:510px){.pv-test-install .pv-device-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pv-test-install .pv-device{min-height:104px;padding:12px;align-items:flex-start;flex-direction:column;gap:7px}.pv-test-install .pv-device-icon{width:30px;height:30px;flex-basis:30px;font-size:16px}.pv-test-install .pv-device-copy strong{font-size:13px}.pv-test-install .pv-device-copy small{font-size:11px}.pv-brand-install .pv-device-tabs button{font-size:12px;padding:10px 12px}.pv-test-install .pv-guide-top{align-items:flex-start}}
 </style></head>
 <body class="pv-page pv-app-page">
   <div class="pv-sky" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -71,7 +71,7 @@
         <button class="pv-device" data-device="android-phone" type="button" aria-pressed="false"><span class="pv-device-icon" aria-hidden="true">📱</span><span class="pv-device-copy"><strong>Android phone / tablet</strong><small>Samsung, Pixel and more</small></span><span class="pv-device-check" aria-hidden="true">✓</span></button>
         <button class="pv-device" data-device="iphone" type="button" aria-pressed="false"><span class="pv-device-icon" aria-hidden="true">🍎</span><span class="pv-device-copy"><strong>iPhone / iPad</strong><small>Apple mobile devices</small></span><span class="pv-device-check" aria-hidden="true">✓</span></button>
         <button class="pv-device" data-device="computer" type="button" aria-pressed="false"><span class="pv-device-icon" aria-hidden="true">💻</span><span class="pv-device-copy"><strong>Computer / Chromebook</strong><small>Windows, Mac, ChromeOS</small></span><span class="pv-device-check" aria-hidden="true">✓</span></button>
-        <button class="pv-device" data-device="smart-tv" type="button" aria-pressed="false"><span class="pv-device-icon" aria-hidden="true">🌐</span><span class="pv-device-copy"><strong>Other Smart TVs</strong><small>Samsung Tizen, LG, Roku</small></span><span class="pv-device-check" aria-hidden="true">✓</span></button>
+        <button class="pv-device" data-device="smart-tv" type="button" aria-pressed="false"><span class="pv-device-icon" aria-hidden="true">🌐</span><span class="pv-device-copy"><strong>Other Smart TVs</strong><small>Identify your TV system</small></span><span class="pv-device-check" aria-hidden="true">✓</span></button>
       </div>
     </section>
 

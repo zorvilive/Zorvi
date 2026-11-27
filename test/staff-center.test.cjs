@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const install=require('../zorvi-staff-routes');
 process.env.ZORVI_ADMIN_EMAIL='owner@example.test';
 process.env.ZORVI_ADMIN_USER_ID='42';
-function setup(){
+function setup({caseType='support',alreadyClosed=false}={}){
   const routes=[];
   const app={};
   for(const verb of ['get','post','patch','put','delete'])
@@ -29,7 +29,8 @@ function setup(){
         device:'web',viewer_reports:2,provider_errors:1,last_seen:1795380000000}],rowCount:1};
     if(sql.includes('SELECT role FROM zorvi_staff_roles'))return {rows:[],rowCount:0};
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
-    if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:'support'}],rowCount:1};
+    if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:caseType}],rowCount:1};
+    if(sql.includes("UPDATE zorvi_staff_cases SET status='resolved',resolution=$2,updated_at=$3"))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'52'}],rowCount:1};
     if(sql.includes('INSERT INTO zorvi_staff_cases'))return {rows:[{id:'52'}],rowCount:1};
     if(sql.trimStart().startsWith('SELECT COUNT(*) FROM zorvi_staff_cases'))return {rows:[{count:0}],rowCount:1};
     return {rows:[],rowCount:0};
@@ -325,4 +326,27 @@ test('Staff can attach a title to an unlinked member report, with an audit entry
   const notAllowed=await ctx.run('patch','/api/staff/cases/:id/media',{user:member,params:{id:'55'},body:{
     media_type:'tv',media_id:'555',season:1,episode:3}});
   assert.equal(notAllowed.res.statusCode,403);
+});
+
+test('Quick resolve preserves assignment, priority and due date, enforces staff role and stays staging-only',async()=>{
+  const body={quick_resolve:true,status:'resolved',resolution:'Verified fix with the member.'},params={id:'52'};
+  const s=setup();
+  const ok=await s.run('patch','/api/staff/cases/:id',{user:staff,body,params});
+  assert.equal(ok.res.statusCode,200);
+  const write=s.queries.find(q=>q.sql.includes("UPDATE zorvi_staff_cases SET status='resolved'"));
+  assert.ok(write);assert.doesNotMatch(write.sql,/assigned_to|due_at|priority/);
+  assert.match(write.sql,/status NOT IN \('resolved','closed'\)/);
+  assert.equal(write.args[1],body.resolution);
+  assert.ok(s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_staff_audit')&&q.args.includes('resolved/quick')));
+  for(const [opts,code] of [
+    [{user:member},403],[{user:null},401],[{user:owner,host:'zorvi.live'},400],
+    [{user:owner,body:{...body,resolution:'short'}},400],[{user:owner,body:{...body,status:'new'}},400]
+  ]){
+    const t=setup();const out=await t.run('patch','/api/staff/cases/:id',{params,body,...opts});
+    assert.equal(out.res.statusCode,code);assert.ok(!t.queries.some(q=>q.sql.includes("UPDATE zorvi_staff_cases SET status='resolved'")));
+  }
+  const denied=await setup({caseType:'homepage'}).run('patch','/api/staff/cases/:id',{user:staff,body,params});
+  assert.equal(denied.res.statusCode,403);
+  const closed=await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id',{user:owner,body,params});
+  assert.equal(closed.res.statusCode,409);
 });

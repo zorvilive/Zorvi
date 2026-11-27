@@ -15,7 +15,7 @@ const item={
 };
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function mockPage(pageHtml,url,script,scenario={}){
-  const current=scenario.caseItem||item;
+  let current=scenario.caseItem||item;
   const dom=new JSDOM(pageHtml,{url,runScripts:'outside-only',pretendToBeVisual:true});
   const calls=[],w=dom.window;
   if(!w.AbortSignal.timeout)w.AbortSignal.timeout=()=>undefined;
@@ -62,6 +62,10 @@ function mockPage(pageHtml,url,script,scenario={}){
       body={case:item,messages:[{id:'1',sender_kind:'staff',body:'Please restart the app.',created_at:1795380000000}]};
     } else if(path==='/api/staff/report'&&method==='POST'){
       body={ok:true,reference:'52'};
+    } else if(path==='/api/staff/cases/52/media'&&method==='PATCH'){
+      const selected=JSON.parse(options.body);
+      if(scenario.failLink){status=409;body={error:'Ticket unavailable'};}
+      else{current={...current,media_type:selected.media_type,media_id:selected.media_id,media_title:selected.media_title,season_number:selected.season,episode_number:selected.episode};body={ok:true};}
     } else if(path==='/api/staff/source-default'&&method==='PUT'&&scenario.failDefault){
       status=409;body={error:'Default save rejected'};
     } else if(path==='/api/staff/cases/52'&&method==='PATCH'&&scenario.failResolve){
@@ -359,4 +363,38 @@ test('Staff can pass a ticket to the owner, and only the owner sees the escalati
     assert.equal(d.getElementById('ticketPassOwner'),null);
     assert.ok(d.getElementById('ticketResolve'));
   }finally{owner.dom.window.close()}
+});
+
+test('Open on an older playback report identifies the title within the same ticket',async()=>{
+ const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{role:'support',caseItem:{...item,type:'playback',title:'Playback issue: Example Film',media_type:null,media_id:null,reported_provider:'stellar'}});
+ try{
+  await wait(70);const d=w.document;d.querySelector('#dashboardCases button').click();await wait(40);
+  assert.equal(d.getElementById('ticketTitleSearch').value,'Example Film');
+  assert.equal(d.getElementById('ticketPassOwner').disabled,false);
+  d.getElementById('ticketSearchButton').click();await wait(30);
+  [...d.querySelectorAll('#ticketTitleResults button')].find(x=>x.textContent.includes('Example Film')).click();
+  d.getElementById('ticketLinkTitle').click();await wait(70);
+  assert.equal(d.querySelector('.zsc-ticket-test').getAttribute('href'),'/watch/movie/12345');
+  assert.ok(d.getElementById('ticketProvider'));assert.ok(d.getElementById('ticketSaveDefault'));
+  assert.equal(d.getElementById('caseDialog').hidden,false);
+  assert.equal(d.getElementById('viewPlayback').hidden,true);
+  assert.equal(d.getElementById('editCaseForm').hidden,true);
+  assert.deepEqual(calls.find(x=>x.path==='/api/staff/cases/52/media').body,{media_type:'movie',media_id:'12345',media_title:'Example Film',season:0,episode:0});
+ }finally{dom.window.close()}
+});
+test('Series ticket without an episode requires explicit episode selection; failed link does not switch menus',async()=>{
+ for(const failLink of [false,true]){
+ const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{failLink,caseItem:{...item,type:'playback',media_type:'tv',media_id:'4321',media_title:'Sample Anime',season_number:0,episode_number:0}});
+ try{
+  await wait(70);const d=w.document;d.querySelector('#dashboardCases button').click();await wait(40);
+  assert.equal(d.getElementById('ticketProvider'),null);
+  d.getElementById('ticketLinkTitle').click();await wait(15);
+  assert.equal(calls.some(x=>x.path==='/api/staff/cases/52/media'),false);
+  d.getElementById('ticketSeason').value='3';d.getElementById('ticketEpisode').value='8';d.getElementById('ticketLinkTitle').click();await wait(65);
+  assert.equal(d.getElementById('viewPlayback').hidden,true);
+  assert.equal(d.getElementById('caseDialog').hidden,false);
+  if(failLink){assert.match(d.getElementById('ticketTitlePicker').textContent,/Ticket unavailable/);assert.equal(d.getElementById('ticketProvider'),null);}
+  else{assert.equal(d.querySelector('.zsc-ticket-test').getAttribute('href'),'/watch/tv/4321?season=3&episode=8');assert.ok(d.getElementById('ticketProvider'));}
+ }finally{dom.window.close()}
+ }
 });

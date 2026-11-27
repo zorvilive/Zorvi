@@ -146,12 +146,7 @@ sub pairRestored()
         m.email = m.pairTask.email
         m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
         m.loginPanel.visible = false
-        if m.profileRows.Count()>0 then
-            showProfiles()
-        else
-            m.wantProfiles = true
-            openProfiles()
-        end if
+        showProfiles()
     end if
 end sub
 sub pairStatus()
@@ -248,17 +243,22 @@ sub closeProfiles()
     m.wantProfiles = false
     m.profilesPanel.visible = false
     m.account.setFocus(true)
+    applyConfig()
 end sub
 sub checkUpdate()
-    if m.updateTask <> invalid and m.updateTask.state = "run" then return
+    if m.updateTask <> invalid then
+        if m.updateTask.state = "run" then return
+    end if
     m.updateTask = CreateObject("roSGNode","RokuConfigTask")
     m.updateTask.observeField("config","configReady")
     m.updateTask.control = "RUN"
 end sub
 sub configReady()
     data = m.updateTask.config
-    if data = invalid or data.schema <> 1 or data.revision = invalid then return
-    if data.themes = invalid or data.themes.Count() <> 3 then return
+    if data = invalid then return
+    if data.schema <> 1 or data.revision = invalid then return
+    if type(data.themes) <> "roArray" then return
+    if data.themes.Count() <> 3 then return
     if data.revision < m.configRevision then return
     m.updatePending = data
     if not m.active and not m.loginPanel.visible and not m.appearancePanel.visible and not m.profilesPanel.visible then applyConfig()
@@ -282,7 +282,7 @@ sub applyConfig()
     m.configRevision = data.revision
     applyPalette()
     if data.latestBuild <> invalid and data.latestBuild > 4 then
-        m.top.findNode("status").text = "New Roku package available. Check zorvi.live/get-app on your phone."
+        m.top.findNode("status").text = "New Roku package available. Check zorvi.onrender.com/get-app on your phone."
     else
         m.top.findNode("status").text = "Zorvi interface is up to date."
     end if

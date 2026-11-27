@@ -426,6 +426,13 @@ html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page #detailOverlay .he
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #detailOverlay #detailTitle{font-size:clamp(25px,7vw,41px)!important}
 }
 </style>
+<style id="zorvi-continue-art-fit-preview">
+/* Only the themed wide Continue Watching cards, not the original poster cards. */
+html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zorvi-continue-card img:not([hidden]){width:100%!important;height:auto!important;aspect-ratio:16/9;object-fit:cover!important;object-position:50% 36%;display:block!important}
+html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zorvi-continue-card.zcontinue-wide-art img:not([hidden]){object-position:center}
+html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zorvi-continue-card img[hidden],html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zcontinue-art-placeholder[hidden]{display:none!important}
+html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zcontinue-art-placeholder:not([hidden]){display:grid;place-items:center;box-sizing:border-box;width:100%;aspect-ratio:16/9;padding:15px;text-align:center;font-weight:700;color:#fff;background:linear-gradient(135deg,#27384e,#111824);overflow:hidden}
+</style>
 <style id="zorvi-style-continue-watching">
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zcontinue-card-wrap{flex:0 0 clamp(200px,23vw,330px)!important;min-width:0}
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zorvi-continue-card{position:relative;display:flex!important;flex-direction:column;align-items:stretch;gap:0!important;padding:0!important;min-height:0!important;overflow:hidden;border:1px solid var(--zs-line)!important;border-radius:var(--zs-radius)!important;background:var(--zs-panel)!important;box-shadow:none!important;transform:none}
@@ -1025,7 +1032,7 @@ html.zorvi-tv-device body .topbar .header-actions :is(.zs-cinema-get-app,.z-univ
   <script src="/assets/zorvi-retention.js?v=maintenance-notices-live-20261126" defer></script>
   <script src="/assets/zorvi-player.js?v=playback-menu-viewport-live-20261127" defer></script>
   <script src="/assets/zorvi-routes.js?v=ui-audit-20261126" defer></script>
-  <script src="/assets/zorvi-progress.js?v=styled-continue-art-20261126" defer></script>
+  <script src="/assets/zorvi-progress.js?v=continue-art-fit-20261127" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
   <script src="/assets/zorvi-nav-fix.js" defer></script>
   <style>.zorvi-guest-tag:not([hidden]){display:block;margin:12px 0;color:#d9c1ff;background:#4226605c;border:1px solid #b88ee84a;border-radius:12px;padding:9px 12px;font-size:12px;font-weight:650}</style>

@@ -107,17 +107,18 @@
     $('refresh').disabled=true;notice('Updating live schedule and broadcast listings…');
     const urls=[['curated','/api/live/catalog'],['raptor','/api/sports/raptor'],['fixtures','/api/sports/events']];
     const results=await Promise.allSettled(urls.map(async ([name,path])=>({ name, data:await request(path) })));
-    const loaded=[];const failed=[];
+    const loaded=[];const failed=[];let staleSchedule=false;
     for(let i=0;i<results.length;i++){
       const outcome=results[i];
       if(outcome.status!=='fulfilled'){failed.push(urls[i][0]);continue;}
       const {name,data}=outcome.value;
+      if(name==='fixtures'&&data.stale)staleSchedule=true;
       const rows=name==='fixtures'?data.events:data.entries;
       if(Array.isArray(rows))for(const row of rows){const item=normalize(row,name);if(item)loaded.push(item);}
     }
     if(!failed.length || loaded.length || !state.entries.length)state.entries=loaded;
     state.busy=false;$('refresh').disabled=false;
-    notice(failed.length?`Some listing feeds are unavailable (${failed.join(', ')}). Showing available results.`:
+    notice(staleSchedule?'Showing last known upcoming fixtures. Live scores may be unavailable.':failed.length?`Some listing feeds are unavailable (${failed.join(', ')}). Showing available results.`:
       `Updated ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · Video availability depends on provider permissions.`);
     draw();
   }

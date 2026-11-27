@@ -169,7 +169,7 @@ if (!process.env.DATABASE_URL) {
   const failureLogTimes=new Map();
   app.use('/api',(req,res,next)=>{
     const start=performance.now(),section=req.path.split('/')[1]||'other';
-    const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health'].includes(section)?section:'other';
+    const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health','sports'].includes(section)?section:'other';
     ops.active++;ops.peak=Math.max(ops.peak,ops.active);let done=false;
     const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
       const ms=performance.now()-start,code=res.statusCode;

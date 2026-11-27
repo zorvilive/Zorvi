@@ -84,11 +84,11 @@
     }
   };
 
-  // Roku and NVIDIA SHIELD are separately supported installation choices in staging.
-  // Live keeps its approved device guide until the new Roku channel is tested.
+  // Native test packages are available on both approved Zorvi domains.
   const deviceGuidePreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
   const jvcGuideEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
-  if (deviceGuidePreview) {
+  const nativeTestDownloadsEnabled=jvcGuideEnabled;
+  if (nativeTestDownloadsEnabled) {
     steps.roku = {
       name: 'Roku TV / Roku Stick', icon: '🟥', badge: 'ROKU OS · DEVELOPER TEST',
       summary: 'Download the Zorvi Roku channel ZIP and sideload it for testing with a computer.',
@@ -143,9 +143,9 @@
     steps.samsung.external=false;steps.samsung.installer=['Get Apps2Samsung (Android)','https://apps2samsung.com/'];
     steps.roku.summary='Install the standalone Roku developer channel from a phone, if its browser supports the local installer.';
     steps.roku.lines[0]='On your phone, download the Zorvi Roku Developer Preview ZIP below. Keep it as a ZIP; do not unzip it.';
-    steps.roku.lines[3]='Connect your phone to the same Wi-Fi as the Roku. In its web browser, enter the exact local Roku IP/URL displayed in Developer Settings. Phone browser compatibility is not yet verified.';
+    steps.roku.lines[3]='Connect your phone to the same Wi-Fi as the Roku. In its web browser, enter the exact local Roku IP/URL displayed in Developer Settings. If the phone browser cannot upload the ZIP, use a computer on the same trusted network.';
     steps.roku.help='Developer Mode is for testing and supports one sideloaded app at a time. If your phone browser cannot upload the ZIP, wait for an official beta or store release. Never forward the Roku developer port to the internet.';
-    steps.roku.notice='DEVELOPER TEST ONLY. No official beta/store release yet. Only authorized native-compatible streams can play; most catalog titles are not yet playable.';
+    steps.roku.notice='DEVELOPER TEST ONLY. Downloadable test build requires Roku Developer Mode. Not a store release; hardware and full catalog playback remain unverified. Only authorized native-compatible streams can play.';
     steps.shield.lines[2]='Download the APK on your phone and transfer it using a trusted file-transfer app, or download it directly on SHIELD if supported. No computer is required.';
     steps['android-tv'].lines[1]='Download the APK below on your TV if supported, or transfer it from your phone using a trusted local file-transfer app.';
     steps.apple=native('Apple TV','TVOS · SOURCE PROJECT','A dedicated tvOS project exists; compilation, signing and TestFlight approval are pending.',
@@ -193,7 +193,7 @@
       if(other)other.querySelector('small').textContent='Find your TV operating system';
     }
   }
-  // Brand guide data is shared, but native developer packages stay staging-only.
+  // Existing native test builds are offered on both approved Zorvi domains.
   const brandGuideEnabled=jvcGuideEnabled;
   const installerLinks={
     downloader:['Downloader by AFTVnews (Google Play)','https://play.google.com/store/apps/details?id=com.esaba.downloader'],
@@ -230,7 +230,7 @@
   if(brandGuideEnabled){
     steps['android-tv']=improveAndroidGuide(steps['android-tv']);
     steps['fire-tv']=improveFireGuide(steps['fire-tv']);
-    const noPackage=(name,badge,notice,resources=[])=>({name,icon:'📺',badge,summary:'No public Zorvi native app is available for this platform.',notice,lines:['Confirm the operating system and exact model in Settings → About or the device manual.','If your television has a compatible browser, use zorvi.live/tv as a website. Otherwise connect a supported Android TV or Fire OS device via HDMI.'],help:'Do not use APKs or developer packages intended for a different OS. A third-party installer cannot convert one package format into another.',url:null,external:false,resources});
+    const noPackage=(name,badge,notice,resources=[])=>({name,icon:'📺',badge,summary:'No public Zorvi native app is available for this platform.',notice,lines:['Confirm the operating system and exact model in Settings → About or the device manual.','A platform-specific build, signing or publication is still required. No compatible installer is ready for this platform.'],help:'Do not use APKs or developer packages intended for a different OS. A third-party installer cannot convert one package format into another.',url:null,external:false,resources});
     for(const [key,name,badge,notice,resources] of [
       ['apple','Apple TV','TVOS · NOT RELEASED','Requires a signed tvOS release or an approved TestFlight invitation. No public package is available.',[]],
       ['vega','Fire TV · Vega OS','VEGA OS · NO APK','Vega OS requires a separate VPKG release; Android APKs cannot install.',[installerLinks.fireHelp]],
@@ -332,7 +332,7 @@
       name:brand+' · '+osNames[os],icon:'📺',badge:osNames[os]+' · NO APK',
       summary:'No public Zorvi native installer is available for this operating system.',
       notice:'Do not install an Android APK unless the TV is confirmed to run a compatible Android-based system.',
-      lines:os==='other'?['Check Settings → About, System or Support for the TV model and operating system.','Choose the matching operating system above the instructions once identified.','If your TV has a compatible web browser, enter zorvi.live/tv. Otherwise connect a supported Android TV or Fire OS streaming device via HDMI.']:['Your '+brand+' TV uses '+osNames[os]+', not the Android APK runtime.','If your TV has a compatible browser, enter zorvi.live/tv. This is website access, not a native app installation.','If the browser is unavailable or playback fails, connect a compatible Android TV or Fire OS device using HDMI.'],
+      lines:os==='other'?['Check Settings → About, System or Support for the TV model and operating system.','Choose the matching operating system above the instructions once identified.','If your TV has a compatible web browser, enter zorvi.live/tv. Otherwise connect a supported Android TV or Fire OS streaming device via HDMI.']:['Your '+brand+' TV uses '+osNames[os]+', not the Android APK runtime.','A platform-specific build or manufacturer approval is still required.','No compatible installer is ready for this model; do not download an incompatible package.'],
       help:'Check the model and operating system in the TV manual. Do not force incompatible packages.',
       url:null,external:false
     });
@@ -345,7 +345,7 @@
       for(const [,target] of choices){
         const os=target.split('--')[1];
         let template=os==='android'?templates['android-tv']:os==='fire'?templates['fire-tv']:null;
-        if(!template&&deviceGuidePreview&&previewOS[os]){
+        if(!template&&nativeTestDownloadsEnabled&&previewOS[os]){
           // Only use a developer package for the actual manufacturer / platform it was built for.
           if(os==='roku'||(os==='tizen'&&key==='samsung')||(os==='webos'&&key==='lg'))template=templates[previewOS[os]];
         }
@@ -354,13 +354,13 @@
         if(os==='fire')Object.assign(detail,improveFireGuide(detail,brand));
         if(os==='tizen'){
           detail.resources=[installerLinks.samsung];
-          if(!deviceGuidePreview){detail.notice='Apps2Samsung can install compatible signed Tizen packages, but Zorvi has no approved public Tizen package. Do not use an APK.';detail.lines=['For a future compatible Zorvi WGT release, obtain Apps2Samsung from its official project website.','Follow its instructions to enable Samsung developer access on your TV and connect the phone or computer on the same trusted network.','Use the installer’s Samsung certificate sign-in flow and Custom WGT/TPK option with a supported package. Do not use root or bypass signing.','Zorvi’s unsigned development WGT is not a public installation package. Until a compatible release is available, use the TV website if supported.'];detail.help='The Apps2Samsung link is reference information only; Zorvi’s unsigned WGT remains developer testing only.';}
+          if(!template){detail.notice='Apps2Samsung can install compatible signed Tizen packages, but Zorvi has no approved public Tizen package. Do not use an APK.';detail.lines=['For a future compatible Zorvi WGT release, obtain Apps2Samsung from its official project website.','Follow its instructions to enable Samsung developer access on your TV and connect the phone or computer on the same trusted network.','Use the installer’s Samsung certificate sign-in flow and Custom WGT/TPK option with a supported package. Do not use root or bypass signing.','Zorvi’s unsigned development WGT is not a public installation package. Until a compatible release is available, use the TV website if supported.'];detail.help='The Apps2Samsung link is reference information only; Zorvi’s unsigned WGT remains developer testing only.';}
         }
         if(os==='webos'){
           detail.resources=[installerLinks.lg,installerLinks.lgHelp];
-          if(!deviceGuidePreview){detail.notice='Aphanes can install compatible webOS IPK files in Developer Mode; no public Zorvi IPK is available. Do not use an APK.';detail.lines=['For a future compatible Zorvi IPK, install LG Developer Mode from the TV’s app store and sign in with your LG developer account. Enable Developer Mode and restart when prompted.','Install webOS Dev Mode Manager (Aphanes) from its official project on your Android phone. Connect the phone and TV to the same trusted Wi-Fi.','Enable Key Server in the TV Developer Mode app and use the TV IP and passphrase to pair Aphanes.','Use its local IPK installation option only when a compatible Zorvi release is available. The development IPK is not a public installer. Developer Mode may expire.'];detail.help='The developer tool is reference information, not a public Zorvi download.';}
+          if(!template){detail.notice='Aphanes can install compatible webOS IPK files in Developer Mode; no public Zorvi IPK is available. Do not use an APK.';detail.lines=['For a future compatible Zorvi IPK, install LG Developer Mode from the TV’s app store and sign in with your LG developer account. Enable Developer Mode and restart when prompted.','Install webOS Dev Mode Manager (Aphanes) from its official project on your Android phone. Connect the phone and TV to the same trusted Wi-Fi.','Enable Key Server in the TV Developer Mode app and use the TV IP and passphrase to pair Aphanes.','Use its local IPK installation option only when a compatible Zorvi release is available. The development IPK is not a public installer. Developer Mode may expire.'];detail.help='The developer tool is reference information, not a public Zorvi download.';}
         }
-        if(os==='roku'){detail.resources=[installerLinks.roku];if(!deviceGuidePreview){detail.notice='Roku’s Developer Application Installer can sideload test ZIP files, but no public Zorvi Roku channel is available.';detail.lines=['Roku cannot install Android APKs. An independent Android installer cannot change that.','Developers can use Roku’s official Developer Mode and local web installer to test compatible channel ZIPs on their own devices.','No public Zorvi channel is ready for regular viewers. Use a compatible Android TV or Fire OS streaming device instead.'];}}
+        if(os==='roku'){detail.resources=[installerLinks.roku];if(!template){detail.notice='Roku’s Developer Application Installer can sideload test ZIP files, but no public Zorvi Roku channel is available.';detail.lines=['Roku cannot install Android APKs. An independent Android installer cannot change that.','Developers can use Roku’s official Developer Mode and local web installer to test compatible channel ZIPs on their own devices.','No public Zorvi channel is ready for regular viewers. Use a compatible Android TV or Fire OS streaming device instead.'];}}
         if(os==='vega')detail.resources=[installerLinks.fireHelp];
         steps[target]={...detail,name:brand+' · '+osNames[os],choices,brandKey:key,selectedOS:target};
       }
@@ -375,7 +375,7 @@
     for(const [key,[brand]] of Object.entries(brandDefinitions)){
       let b=grid?.querySelector('[data-device="'+key+'"]');
       if(!b&&other){b=other.cloneNode(true);b.dataset.device=key;other.before(b);}
-      if(b){b.querySelector('strong').textContent=brand+(key==='shield'?' TV':'');b.querySelector('small').textContent='Installation guide';}
+      if(b){b.querySelector('strong').textContent=brand+(key==='shield'?' TV':'');b.querySelector('small').textContent=key==='samsung'?'WGT · test install':key==='lg'?'IPK · test install':key==='roku'?'ZIP · test install':key==='shield'?'Android APK':'Installation guide';}
     }
     for(const key of ['apple','vega','vidaa','titan','tivo','xumo']){
       if(!steps[key]||!other||grid.querySelector('[data-device="'+key+'"]'))continue;
@@ -454,7 +454,7 @@
     buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === selectedBrand)));
     paintDeviceLogo($('pvGuideIcon'),selectedBrand,data.icon,false);
     $('pvDeviceName').textContent = data.name;
-    $('pvGuideBadge').textContent = deviceGuidePreview&&data.installer?'TEST APP · PHONE INSTALL':data.badge;
+    $('pvGuideBadge').textContent = nativeTestDownloadsEnabled&&data.installer?'TEST APP · PHONE INSTALL':data.badge;
     $('pvGuideSummary').textContent = data.summary;
     $('pvGuideNotice').textContent = data.notice;
     $('pvCodePanel').hidden = !data.code;
@@ -484,10 +484,10 @@
       resources.replaceChildren();
       const title=item('strong');title.textContent='Installer information and official instructions';resources.append(title);
       for(const [label,url] of data.resources){const link=item('a');link.textContent=label;link.href=url;link.target='_blank';link.rel='noopener noreferrer';resources.append(link);}
-      const note=item('small');note.textContent='Independent installer links are provided for reference; only compatible, released Zorvi packages can be installed.';resources.append(note);
+      const note=item('small');note.textContent='Use the matching package and trusted installer for your TV. Developer builds are optional tests, not certified store releases.';resources.append(note);
     }else if(resources)resources.remove();
     let installer = $('pvGuideInstaller');
-    if (deviceGuidePreview && data.installer) {
+    if (nativeTestDownloadsEnabled && data.installer) {
       if (!installer) {
         installer = item('a');installer.id='pvGuideInstaller';installer.className='pv-secondary';
         installer.target='_blank';installer.rel='noopener noreferrer';action.after(installer);

@@ -121,3 +121,6 @@ html.z-workspace-staff .zsc-ticket-fold .zsc-split-head{margin-top:4px}
  html.z-workspace-staff .zsc-dialog>header{top:-16px}
  html.z-workspace-staff .zsc-ticket-buttons>button{flex:1 1 100%}
 }
+
+html.z-workspace-staff .zsc-ticket-retired,html.z-workspace-staff #viewCases label[hidden]{display:none!important}
+html.z-workspace-staff #ownerQueueTab b:not(:empty),html.z-workspace-admin #ownerInboxCount:not(:empty){margin-left:6px;padding:2px 6px;border-radius:7px;background:#bfa4ff;color:#171127;font-size:11px}

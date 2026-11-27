@@ -65,7 +65,7 @@ test('installation center presents native builds without disguising browser acce
  assert.equal(ctx.steps.samsung.installer[1],'https://apps2samsung.com/');
  assert.match(ctx.steps.samsung.lines[3],/Custom WGT\/TPK/);
  for(const key of ['vidaa','vizio','titan','tivo','smart-tv'])assert.equal(ctx.steps[key].url,null);
- assert.match(ctx.steps.roku.lines[3],/phone/);assert.match(ctx.steps.roku.notice,/DEVELOPER TEST ONLY/);
+ assert.match(ctx.steps.roku.lines[3],/phone/);assert.match(ctx.steps.roku.notice,/Developer Mode/);
  assert.match(ctx.steps.vega.notice,/do not run/);assert.match(ctx.steps.apple.notice,/No installable/);
  assert.match(src,/action.hidden = !data.url/);
  assert.match(src,/nativeTestDownloadsEnabled && data.installer/);
@@ -137,4 +137,16 @@ test('VIDAA hosted test runtime serves only allowlisted app files on staging',()
   const valid=hostname==='zorvi.onrender.com'&&[undefined,'index.html','tv-native.css','tv-native.js','tv-account.js'].includes(file);
   if(valid)assert.equal(out.path,'sources/vidaa-hosted/'+(file||'index.html'));else assert.equal(out.status,404);
  }
+});
+
+test('Roku is a file-first ZIP guide with no separate SDK requirement',()=>{
+ const src=read('assets/zorvi-preview-app.js');
+ const start=src.indexOf('    Object.assign(steps.roku,{'),end=src.indexOf('    steps.shield.lines[2]',start);
+ const ctx={steps:{roku:{}}};vm.runInNewContext(src.slice(start,end),ctx);
+ assert.match(ctx.steps.roku.action,/\.zip/);
+ assert.match(ctx.steps.roku.summary,/No separate SDK or DevKit/);
+ assert.match(ctx.steps.roku.lines.join(' '),/rokudev/);
+ assert.match(ctx.steps.roku.notice,/Developer Mode/);
+ assert.match(src,/action\.setAttribute\('download',fileName\)/);
+ assert.match(src,/action\.removeAttribute\('download'\)/);
 });

@@ -329,6 +329,9 @@ test('Exact episode ticket links to existing player, requires manual verificatio
       const provider=d.getElementById('ticketProvider'),verify=d.getElementById('ticketVerified'),note=d.getElementById('ticketResolution'),save=d.getElementById('ticketSaveDefault');
       assert.equal([...provider.options].some(x=>x.value==='stellar'),false);
       provider.value='cinesrc';provider.dispatchEvent(new w.Event('change'));
+      const frame=d.getElementById('ticketTestPlayer');assert.ok(frame);assert.equal(frame.hidden,false);
+      const url=new URL(frame.src);assert.equal(url.pathname,'/player/preview');assert.equal(url.searchParams.get('provider'),'cinesrc');assert.equal(url.searchParams.get('id'),'12345');assert.equal(url.searchParams.get('season'),'2');assert.equal(url.searchParams.get('episode'),'3');assert.equal(url.searchParams.get('staff_test'),'1');
+      assert.match(d.querySelector('.zsc-ticket-media').textContent,/Fixture series/);
       note.value='Confirmed playback on selected source.';note.dispatchEvent(new w.Event('input'));
       assert.equal(save.disabled,true);verify.checked=true;verify.dispatchEvent(new w.Event('change'));assert.equal(save.disabled,false);
       save.click();await wait(50);
@@ -337,7 +340,7 @@ test('Exact episode ticket links to existing player, requires manual verificatio
       const resolved=calls.find(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH');
       if(scenario.failDefault){assert.equal(resolved,undefined);assert.equal(d.getElementById('caseDialog').hidden,false);}
       else if(scenario.failResolve){assert.ok(resolved);assert.equal(d.getElementById('caseDialog').hidden,false);assert.match(d.querySelector('#ticketActions [role="status"]:last-child').textContent,/Default was saved, but the ticket is still open/);}
-      else{assert.ok(resolved);assert.ok(calls.indexOf(write)<calls.indexOf(resolved));assert.equal(d.getElementById('caseDialog').hidden,true);}
+      else{assert.ok(resolved);assert.ok(calls.indexOf(write)<calls.indexOf(resolved));assert.equal(d.getElementById('caseDialog').hidden,true);assert.equal(d.getElementById('ticketTestPlayer'),null);}
     }finally{dom.window.close()}
   }
 });

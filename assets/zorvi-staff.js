@@ -61,6 +61,7 @@
     tags.append(tag(source),tag(name(caseItem.type)),tag(progressName[caseItem.status]||caseItem.status,caseItem.status),tag(caseItem.priority,caseItem.priority));
     content.append(tags);
     if(caseItem.description)content.append(make('p','zsc-item-description',caseItem.description.slice(0,200)+(caseItem.description.length>200?'…':'')));
+    if(unified&&caseItem.media_type==='tv'&&Number(caseItem.season_number)>0&&Number(caseItem.episode_number)>0)content.append(make('div','zsc-item-sub','Season '+caseItem.season_number+' · Episode '+caseItem.episode_number));
     if(unified&&caseItem.owner_escalated_at){content.append(tag('Passed to owner','urgent'));if(caseItem.owner_escalation_reason)content.append(make('p','zsc-item-description',caseItem.owner_escalation_reason));}
     if(unified&&(caseItem.reported_provider||['repair','playback'].includes(caseItem.type)))content.append(make('div','zsc-item-sub','Reported server: '+(caseItem.reported_provider?namedProvider(caseItem.reported_provider):'Not identified')));
     content.append(make('div','zsc-item-sub',(unified?'':'Assigned: '+(caseItem.assigned_email||'Unassigned')+' · ')+'Updated '+fmt(caseItem.updated_at)));
@@ -77,10 +78,19 @@
     workNav.id='workQueueNav';
     workNav.innerHTML='<span>▤</span> Work queue <b id="navCases">—</b>';
     workTabs=make('nav','zsc-work-tabs');workTabs.id='workQueueTabs';workTabs.hidden=true;workTabs.setAttribute('aria-label','Work queue categories');
-    const all=make('button','','Tasks');all.type='button';all.dataset.view='cases';all.id='workQueueTasks';workTabs.append(all);
-    for(const [node,label] of [[reports,'Reports'],[requests,'Requests'],[playback,'Playback']]){
-      if(!node)continue;node.textContent=label;workTabs.append(node);
-    }
+    const all=make('button','','Tickets');all.type='button';all.dataset.view='cases';all.id='workQueueTasks';workTabs.append(all);
+    // Reports are tickets, not another list of the same records.
+    reports?.remove();playback?.remove();
+    if(requests){requests.textContent='Requests';workTabs.append(requests);}
+    // Keep non-ticket telemetry and existing maintenance tools available on demand,
+    // without displaying viewer reports twice or navigating to another workspace.
+    const diagnostics=make('details','zsc-ticket-diagnostics');diagnostics.id='ticketDiagnostics';diagnostics.hidden=true;
+    diagnostics.append(make('summary','','Advanced playback diagnostics'));
+    const body=make('div','zsc-diagnostics-body');
+    const range=$('playbackDays').closest('label');body.append(range,$('playbackSignals'),$('sourcePolicyManager'));
+    diagnostics.append(body);$('viewCases').append(diagnostics);
+    diagnostics.addEventListener('toggle',()=>{if(diagnostics.open&&!diagnostics.hidden)void loadPlayback().catch(e=>notice(e.message,true));});
+    $('playbackReports').closest('.zsc-panel').hidden=true;
     const ownerTab=make('button','','Owner inbox');ownerTab.type='button';ownerTab.id='ownerQueueTab';ownerTab.hidden=true;ownerTab.append(make('b','',''));ownerTab.addEventListener('click',()=>{if(st.role!=='owner')return;resetCaseFilters('all');st.ownerQueue=true;navigate('cases');});workTabs.append(ownerTab);
     $('viewCases').before(workTabs);
     const filters=document.querySelector('#viewCases .zsc-filters');
@@ -90,15 +100,16 @@
       detail.append(summary,extra);
       // Keep search and progress visible; type, assignment and origin remain available on demand.
       $('caseAssigned').closest('label').hidden=true;
-      for(const id of ['caseType','caseOrigin']){const label=$(id).closest('label');if(label)extra.append(label);}
+      for(const id of ['caseOrigin']){const label=$(id).closest('label');if(label)extra.append(label);}
       filters.after(detail);
       const option=new Option('Open work','open');$('caseStatus').prepend(option);$('caseStatus').value='open';
       $('caseStatus').querySelector('option[value="all"]').textContent='All work (including done)';
       const reset=make('button','zsc-outline','Reset filters');reset.type='button';
       reset.addEventListener('click',()=>{const ownerQueue=st.ownerQueue;resetCaseFilters($('caseOrigin').value==='member_report'?'member_report':'all');st.ownerQueue=ownerQueue;syncWorkNavigation();void loadCases().catch(e=>notice(e.message,true));});extra.append(reset);
     }
-    const heading=$('viewCases').querySelector('h2');if(heading)heading.textContent='Tasks';
-    const guide=$('viewCases').querySelector('.zsc-panel-top p');if(guide)guide.textContent='Open a task to resolve it, reply, or pass it to the owner.';
+    const heading=$('viewCases').querySelector('h2');if(heading)heading.textContent='All tickets';
+    $('caseType').closest('label').classList.add('zsc-ticket-type');
+    const guide=$('viewCases').querySelector('.zsc-panel-top p');if(guide)guide.textContent='Every report and task is here. Open a ticket to handle it; use the type filter to narrow the list.';
     const dashboardGuide=$('viewDashboard').querySelector('.zsc-panel-top p');if(dashboardGuide)dashboardGuide.textContent='Open a ticket, fix it or pass it to the owner.';
     const requestMetric=$('metricRequests').closest('article');if(requestMetric)requestMetric.dataset.permission='request';
     const navLabel=document.querySelector('.zsc-side-label');if(navLabel)navLabel.textContent='WORKSPACE';
@@ -116,17 +127,18 @@
     workNav.classList.toggle('active',working);
     if(working)workNav.setAttribute('aria-current','page');else workNav.removeAttribute('aria-current');
     workTabs.querySelectorAll('button').forEach(b=>{
-      const selected=b.id==='ownerQueueTab'?st.view==='cases'&&st.ownerQueue:b.dataset.view==='cases'?st.view==='cases'&&!st.ownerQueue&&$('caseOrigin').value!=='member_report':
-        b.dataset.source==='member_report'?st.view==='cases'&&!st.ownerQueue&&$('caseOrigin').value==='member_report':b.dataset.view===st.view;
+      const selected=b.id==='ownerQueueTab'?st.view==='cases'&&st.ownerQueue:b.dataset.view==='cases'?st.view==='cases'&&!st.ownerQueue:b.dataset.view===st.view;
       b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));b.removeAttribute('aria-current');
     });
     const header=$('zscTitle');if(working){header.textContent='Work queue';$('currentCrumb').textContent='WORK QUEUE';$('zscSubtitle').textContent='Manage tasks, reports and requests in one place.';}
     $('zscNewCase').hidden=!(st.view==='dashboard'||(st.view==='cases'&&!st.ownerQueue));
     const heading=$('viewCases').querySelector('h2');
-    if(heading)heading.textContent=st.ownerQueue?'Owner inbox':$('caseOrigin').value==='member_report'?'Member reports':'Tasks';
+    if(heading)heading.textContent=st.ownerQueue?'Owner inbox':'All tickets';
+    const diagnostics=$('ticketDiagnostics');if(diagnostics){diagnostics.hidden=st.ownerQueue||!(permitted('playback')||permitted('repair'));if(diagnostics.hidden)diagnostics.open=false;}
     if(st.ownerQueue&&st.view==='cases')$('zscSubtitle').textContent='Reports escalated to you for further attention.';
   }
   function navigate(next){
+    if(unified&&next==='playback'){resetCaseFilters('all');next='cases';}
     if(!pages[next] || next==='requests'&&!permitted('request') ||
       next==='playback'&&!permitted('playback') ||
       next==='activity'&&!permitted('audit'))return;
@@ -314,11 +326,12 @@
     const data=await api('/api/staff/playback?days='+$('playbackDays').value);
     const reports=$('playbackReports'),signals=$('playbackRows');
     reports.replaceChildren();signals.replaceChildren();
-    const reportRows=Array.isArray(data.reports)?data.reports:[];
+    const reportRows=!unified&&Array.isArray(data.reports)?data.reports:[];
     const issueRows=Array.isArray(data.issues)?data.issues:[];
     $('playbackReportCount').textContent=reportRows.length+' report'+(reportRows.length===1?'':'s');
     $('playbackSignalCount').textContent=issueRows.length?'('+issueRows.length+')':'';
-    if(!reportRows.length)showEmpty(reports,'No viewer playback reports for this period.');
+    if(unified){$('playbackSignals').open=true;}
+    else if(!reportRows.length)showEmpty(reports,'No viewer playback reports for this period.');
     else reportRows.forEach(item=>reports.append(playbackCard(item,'report')));
     if(!issueRows.length)showEmpty(signals,'No reported player errors in this period.');
     else issueRows.forEach(item=>signals.append(playbackCard(item,'signal')));
@@ -626,7 +639,8 @@
         notice(defaultSaved?'Default saved; ticket resolution needs retry.':e.message,true);
       }finally{ticketSaving=false;$('closeCase').disabled=false;sync();}
     };
-    const heading=make('h3','',playbackReport?'Resolve playback report':'Resolve ticket');host.append(heading);
+    const heading=make('h3','',playbackReport?'Playback repair':'Resolve ticket');host.append(heading);
+    if(playbackReport)host.append(make('p','zsc-ticket-status','Reported server: '+(c.reported_provider?namedProvider(c.reported_provider):'Not identified')));
     if(playbackReport&&!exact&&!closed&&c.source_type==='member_report')host.append(ticketTitlePicker(c,version));
     if(linked){
       const title=make('p','zsc-ticket-title',c.media_title||c.title);

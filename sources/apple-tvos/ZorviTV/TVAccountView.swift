@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Security
 
-private struct TVPairStart: Decodable { let code: String; let deviceSecret: String }
+private struct TVPairStart: Decodable { let code: String; let deviceSecret: String; let expiresIn: Int? }
 private struct TVPairPoll: Decodable { let status: String; let accessToken: String? }
 private struct TVAccountResult: Decodable { struct User: Decodable { let email: String }; let user: User }
 
@@ -12,6 +12,8 @@ private struct TVAccountResult: Decodable { struct User: Decodable { let email: 
     @Published var code = ""
     @Published var status = "Select Connect to display a code."
     private var polling: Task<Void, Never>?
+    @Published var connecting = false
+    private var generation = 0
     private let key = "com.zorvi.tv.accountBearer"
     private let base = "https://zorvi.live/api/tv/device"
 
@@ -27,7 +29,8 @@ private struct TVAccountResult: Decodable { struct User: Decodable { let email: 
             request.setValue("application/json", forHTTPHeaderField:"Content-Type")
         }
         let (data,response) = try await URLSession.shared.data(for:request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard (200..<300).contains(http.statusCode) else { throw NSError(domain:"ZorviTVHTTP",code:http.statusCode) }
         return data
     }
     private func readToken() -> String? {
@@ -51,37 +54,59 @@ private struct TVAccountResult: Decodable { struct User: Decodable { let email: 
         do {
             let data = try await request("/me",bearer:token)
             email = try JSONDecoder().decode(TVAccountResult.self,from:data).user.email
-        } catch { saveToken(nil);email=nil }
+        } catch {
+            let e=error as NSError
+            if e.domain == "ZorviTVHTTP" && (e.code == 401 || e.code == 403) { saveToken(nil);email=nil }
+            else { status="Connection temporarily unavailable. Your saved account is retained." }
+        }
+    }
+    func cancelPairing() {
+        generation += 1
+        polling?.cancel(); polling=nil; connecting=false; code=""
     }
     func connect() {
-        polling?.cancel();code="";status="Creating TV code…"
+        cancelPairing()
+        let current=generation
+        connecting=true;status="Creating TV code…"
         polling=Task {
+            defer { if current==generation { connecting=false } }
             do {
                 let data=try await request("/start",payload:["deviceName":"Apple TV"])
+                try Task.checkCancellation()
+                guard current==generation else { return }
                 let pair=try JSONDecoder().decode(TVPairStart.self,from:data)
                 code=pair.code
+                let deadline=Date().addingTimeInterval(Double(max(1,min(600,pair.expiresIn ?? 300))))
                 status="Open zorvi.live/tv/activate on your phone and enter this code."
-                for _ in 0..<150 {
-                    try Task.checkCancellation()
+                while Date()<deadline {
                     try await Task.sleep(nanoseconds:4_000_000_000)
-                    let poll=try await request("/poll",payload:["deviceSecret":pair.deviceSecret])
-                    let result=try JSONDecoder().decode(TVPairPoll.self,from:poll)
-                    if result.status == "approved", let token=result.accessToken {
-                        saveToken(token)
-                        let info=try await request("/me",bearer:token)
-                        email=try JSONDecoder().decode(TVAccountResult.self,from:info).user.email
-                        status="TV connected."
-                        code=""
-                        return
+                    guard current==generation else { return }
+                    do {
+                        let poll=try await request("/poll",payload:["deviceSecret":pair.deviceSecret])
+                        try Task.checkCancellation()
+                        guard current==generation else { return }
+                        let result=try JSONDecoder().decode(TVPairPoll.self,from:poll)
+                        if result.status=="approved",let token=result.accessToken {
+                            let info=try await request("/me",bearer:token)
+                            try Task.checkCancellation()
+                            guard current==generation else { return }
+                            email=try JSONDecoder().decode(TVAccountResult.self,from:info).user.email
+                            saveToken(token);code="";status="TV connected.";return
+                        }
+                    } catch is CancellationError { return }
+                    catch {
+                        let e=error as NSError
+                        if e.domain=="ZorviTVHTTP" && (e.code==410 || e.code==400) { break }
+                        status="Connection interrupted. Retrying while the code is valid."
                     }
                 }
-                status="Code expired. Select Connect to try again."
+                code="";status="Code expired. Select Sign in to try again."
             } catch is CancellationError { }
-            catch {status="Unable to connect. Check your internet connection and retry."}
+            catch { if current==generation { code="";status="Unable to connect. Check your internet connection and retry." } }
         }
     }
     func signOut() {
-        polling?.cancel()
+        cancelPairing()
         if let token=readToken() {Task{_ = try? await request("/logout",payload:[:],bearer:token)}}
         saveToken(nil);email=nil;code="";status="Signed out of this TV."
     }
@@ -90,6 +115,9 @@ private struct TVAccountResult: Decodable { struct User: Decodable { let email: 
 struct TVAccountView: View {
     @ObservedObject var model:TVLinkModel
     @Environment(\.dismiss) private var dismiss
+    var onGuest: () -> Void = {}
+    var onLinked: () -> Void = {}
+    @FocusState private var signInFocus: Bool
     var body:some View {
         ZStack {
             Color(red:0.065,green:0.03,blue:0.13).ignoresSafeArea()
@@ -101,10 +129,15 @@ struct TVAccountView: View {
                 Text(model.status).font(.title3).multilineTextAlignment(.center)
                 if model.email == nil {
                     Text("On your phone: zorvi.live/tv/activate").font(.title2).foregroundStyle(.white)
-                    Button("Connect TV") {model.connect()}.buttonStyle(.borderedProminent)
+                    Button(model.connecting ? "Get new code" : "Sign in / create account") {model.connect()}.buttonStyle(.borderedProminent).focused($signInFocus)
+                    Button("Continue as guest") {onGuest();dismiss()}.buttonStyle(.bordered)
                 } else {Button("Sign out") {model.signOut()}.buttonStyle(.bordered)}
                 Button("Back") {dismiss()}.buttonStyle(.bordered)
             }.padding(60).frame(maxWidth:900)
         }
+        .onAppear { signInFocus = model.email == nil }
+        .onChange(of:model.email) { value in if value != nil { onLinked();dismiss() } }
+        .onDisappear { model.cancelPairing() }
+        .onExitCommand { dismiss() }
     }
 }

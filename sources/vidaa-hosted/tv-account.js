@@ -1,18 +1,79 @@
 (function(){'use strict';
-var BASE='https://zorvi.live/api/tv/device';
-var tokenKey='zorvi_tv_access_token';
-var token=null,pollTimer=null,expiresAt=0,secret=null,alive=true;
+var BASE='https://zorvi.live/api/tv/device',KEY='zorvi_tv_access_token';
+var token=null,secret=null,expires=0,timer=null,generation=0,active=false,busy=false;
 var $=function(id){return document.getElementById(id)};
-function message(t){$('account-message').textContent=t}
-function showEmail(email){$('account-open').textContent=email?'Account · '+email:'Sign in';$('account-pair').hidden=!!email;$('account-signout').hidden=!email}
-async function req(route,body,authorization){var r=await fetch(BASE+route,{method:body?'POST':'GET',mode:'cors',headers:Object.assign({'Accept':'application/json'},body?{'Content-Type':'application/json'}:{},authorization?{'Authorization':'Bearer '+authorization}:{}),body:body?JSON.stringify(body):undefined});var j=await r.json();if(!r.ok&&r.status!==202)throw Error(j.error||'Connection failed');return {status:r.status,data:j}}
-function clearPoll(){if(pollTimer){clearTimeout(pollTimer);pollTimer=null}}
-function open(){$('account-dialog').classList.add('open');$('account-close').focus();if(token)message('Checking linked account…');else message('Connect Zorvi using your phone or computer.');}
-function close(){$('account-dialog').classList.remove('open');$('account-open').focus()}
-async function resume(){var t=null;try{t=localStorage.getItem(tokenKey)}catch(_){ }if(!t)return;try{var r=await req('/me',null,t);token=t;showEmail(r.data.user.email);message('Connected as '+r.data.user.email)}catch(_){try{localStorage.removeItem(tokenKey)}catch(_){};token=null;showEmail(null)}}
-async function start(){if(!alive)return;clearPoll();secret=null;message('Creating a one-time TV code…');$('pair-code').textContent='…';try{var r=await req('/start',{deviceName:'Zorvi TV'});secret=r.data.deviceSecret;expiresAt=Date.now()+600000;$('pair-code').textContent=r.data.code;message('On your phone, sign in at zorvi.live/tv/activate and enter this code. It expires in ten minutes.');pollTimer=setTimeout(poll,4000)}catch(e){message(e.message);$('pair-code').textContent='—'}}
-async function poll(){if(!secret||Date.now()>expiresAt){message('The TV code expired. Choose Show TV code to try again.');return}try{var r=await req('/poll',{deviceSecret:secret});if(r.data.status==='approved'){token=r.data.accessToken;secret=null;try{localStorage.setItem(tokenKey,token)}catch(_){};var a=await req('/me',null,token);showEmail(a.data.user.email);message('Signed in successfully.');$('pair-code').textContent='Connected';return} }catch(e){message(e.message);secret=null;return}pollTimer=setTimeout(poll,4000)}
-async function signout(){clearPoll();secret=null;var old=token;token=null;try{localStorage.removeItem(tokenKey)}catch(_){};showEmail(null);$('pair-code').textContent='—';message('Signed out of this TV.');if(old)try{await req('/logout',{},old)}catch(_){} }
-function setup(){if(!$('account-open'))return;$('account-open').addEventListener('click',open);$('account-close').addEventListener('click',close);$('account-pair').addEventListener('click',start);$('account-signout').addEventListener('click',signout);resume();}
+function say(t){$('account-message').textContent=t}
+function showUser(email){$('account-open').textContent=email?'Account · '+email:'Sign in';$('account-pair').hidden=!!token;$('account-signout').hidden=!token}
+function store(value){try{if(value)localStorage.setItem(KEY,value);else localStorage.removeItem(KEY)}catch(_){}}
+function cancel(){generation++;clearTimeout(timer);timer=null;secret=null;expires=0;busy=false;$('account-pair').disabled=false}
+function request(route,body,auth,done){
+ var xhr=new XMLHttpRequest(),finished=false;
+ function finish(status,data){if(finished)return;finished=true;done(status,data||{})}
+ xhr.open(body?'POST':'GET',BASE+route,true);xhr.timeout=12000;
+ xhr.setRequestHeader('Accept','application/json');
+ if(body)xhr.setRequestHeader('Content-Type','application/json');
+ if(auth)xhr.setRequestHeader('Authorization','Bearer '+auth);
+ xhr.onload=function(){var data;try{data=JSON.parse(xhr.responseText)}catch(_){}finish(xhr.status,data)};
+ xhr.onerror=xhr.ontimeout=xhr.onabort=function(){finish(0,{})};
+ try{xhr.send(body?JSON.stringify(body):null)}catch(_){finish(0,{})}
+}
+function checkAccount(current){
+ var saved=token;if(!saved)return;
+ request('/me',null,saved,function(status,data){
+  if(current!==generation||token!==saved)return;
+  if(status===200&&data.user&&data.user.email){showUser(data.user.email);say('Connected as '+data.user.email)}
+  else if(status===401||status===403){token=null;store(null);showUser(null);say('Your session expired. Connect your TV again.')}
+  else{showUser(null);$('account-open').textContent='Account';say('Connection temporarily unavailable. Your account is still saved. Close and reopen to retry.')}
+ });
+}
+function open(){active=true;$('account-dialog').classList.add('open');$('account-close').focus();if(token){say('Checking linked account…');checkAccount(generation)}else if(!busy)say('Connect your TV with your phone. No password needed on the TV.')}
+function close(){active=false;cancel();$('pair-code').textContent='—';$('account-dialog').classList.remove('open');$('account-open').focus()}
+function expired(){cancel();$('pair-code').textContent='—';say('Code expired. Select Show TV code to get a new one.')}
+function schedule(current,delay){clearTimeout(timer);if(current===generation&&active&&secret)timer=setTimeout(function(){poll(current)},delay)}
+function poll(current){
+ if(current!==generation||!active||!secret)return;
+ if(Date.now()>=expires){expired();return}
+ request('/poll',{deviceSecret:secret},null,function(status,data){
+  if(current!==generation||!active)return;
+  if(status===200&&data.status==='approved'&&/^[a-f0-9]{64}$/i.test(data.accessToken||'')){
+   token=data.accessToken;store(token);cancel();showUser(null);$('account-open').textContent='Account';$('pair-code').textContent='Connected';say('Checking linked account…');checkAccount(generation);return;
+  }
+  if(status===410||status===400||Date.now()>=expires){expired();return}
+  if(status===202){schedule(current,4000);return}
+  say('Connection interrupted. Your code remains active until it expires. Retrying…');
+  schedule(current,status===429?10000:4000);
+ });
+}
+function start(){
+ if(!active||busy||token)return;
+ var previous=secret;cancel();var current=generation;busy=true;$('account-pair').disabled=true;
+ say('Creating a secure TV code…');$('pair-code').textContent='…';
+ var body={deviceName:'VIDAA TV'};if(previous)body.previousSecret=previous;
+ request('/start',body,null,function(status,data){
+  if(current!==generation||!active)return;
+  busy=false;$('account-pair').disabled=false;
+  if(status!==201||!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(data.code||'')||!/^[a-f0-9]{64}$/i.test(data.deviceSecret||'')){
+   $('pair-code').textContent='—';say(status===429?'Too many attempts. Try again later.':'Could not connect. Select Show TV code to retry.');return;
+  }
+  secret=data.deviceSecret;var seconds=Number(data.expiresIn);if(!isFinite(seconds)||seconds<=0)seconds=300;
+  expires=Date.now()+Math.min(600,seconds)*1000;$('pair-code').textContent=data.code;
+  say('On your phone, sign in at zorvi.live/tv/activate and enter this code. It expires in '+Math.ceil(Math.min(600,seconds)/60)+' minutes.');
+  schedule(current,Math.max(4000,Math.min(10000,(Number(data.pollAfter)||4)*1000)));
+ });
+}
+function signout(){
+ if(!token)return;
+ var old=token;cancel();token=null;store(null);showUser(null);$('pair-code').textContent='—';say('Signed out on this TV.');
+ var current=generation;
+ request('/logout',{},old,function(status){if(current===generation&&status!==200)say('Signed out locally. Server sign-out could not be confirmed.');});
+}
+function setup(){
+ if(!$('account-open'))return;
+ $('account-open').addEventListener('click',open);$('account-close').addEventListener('click',close);
+ $('account-pair').addEventListener('click',start);$('account-signout').addEventListener('click',signout);
+ try{var saved=localStorage.getItem(KEY);if(/^[a-f0-9]{64}$/i.test(saved||''))token=saved}catch(_){}
+ showUser(null);if(token){$('account-open').textContent='Account';checkAccount(generation)}
+}
 window.ZorviTVAccount={open:open,close:close,start:start,signout:signout};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();})();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+})();

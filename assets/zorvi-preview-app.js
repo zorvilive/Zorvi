@@ -208,7 +208,7 @@
     const picker=document.createElement('div');picker.className='pv-device-tabs';picker.setAttribute('role','group');picker.setAttribute('aria-label','Device categories');
     for(const [id,label] of [['tv','Smart TVs'],['mobile','Phones & tablets'],['other','More devices']]){
       const tab=document.createElement('button');tab.type='button';tab.dataset.deviceGroup=id;tab.textContent=label;
-      tab.addEventListener('click',()=>applyDeviceGroup(id));picker.append(tab);
+      tab.addEventListener('click',()=>{const current=buttons.find(button=>button.getAttribute('aria-pressed')==='true');if(current&&groupFor(current.dataset.device)===id){applyDeviceGroup(id);return;}const key=deviceGroups[id][0];draw(key);history.replaceState(history.state,'','#'+encodeURIComponent(key));});picker.append(tab);
     }
     grid.before(picker);
     try{

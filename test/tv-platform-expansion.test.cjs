@@ -86,3 +86,11 @@ test('developer package route is allowlisted, staging-only and returns exact byt
  assert.equal(reads,0);
  for(const name of Object.keys(fixture)){const out=call('zorvi.onrender.com',name);assert.equal(out.code,200);assert.equal(out.filename,name);assert.equal(out.headers['Cache-Control'],'no-store');assert.deepEqual(out.data,Buffer.from(fixture[name],'base64'))}
 });
+
+test('JVC guide is OS-specific, offers no incompatible universal APK and links valid choices',()=>{
+ const src=read('assets/zorvi-preview-app.js'),start=src.indexOf('    steps.jvc={'),end=src.indexOf('    const grid =',start);
+ assert.ok(start>=0&&end>start);const ctx={steps:{}};vm.runInNewContext(src.slice(start,end),ctx);
+ const guide=ctx.steps.jvc;assert.equal(guide.url,null);assert.match(guide.notice,/No universal JVC installer/);assert.match(guide.lines.join(' '),/6361974/);assert.match(guide.lines.join(' '),/no published Zorvi Roku channel/);assert.match(guide.lines.join(' '),/do not download the APK/);
+ assert.equal(guide.choices.length,8);for(const [,key] of guide.choices)assert.ok(src.includes("'"+key+"'")||src.includes('steps.'+key));
+ assert.match(src,/tv:\['fire-tv','android-tv','jvc'/);assert.match(src,/deviceGuidePreview && \/\\bJVC\\b\/i.test\(ua\)/);
+});

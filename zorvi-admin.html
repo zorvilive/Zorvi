@@ -860,7 +860,17 @@
   $('refreshBtn').addEventListener('click',()=>{void refresh();});
   $('auditRefresh').addEventListener('click',()=>{void loadAudit();});
   state.adminReady=api('/api/admin/me').then(info=>{state.owner=Boolean(info.owner);$('memberActionsHeading').hidden=!state.owner;$('adminAuditPanel').hidden=!state.owner;}).catch(e=>{error(`Could not check account role: ${e.message}`);});
-  async function updateRequestBadge(){try{const data=await api('/api/admin/title-requests?status=pending&page=1');renderRequestSummary(data.counts||{});}catch{/* Noncritical badge; Requests tab still shows errors. */}}
+  let requestBadgePending=false;
+  async function updateRequestBadge(){
+    const preview=location.hostname.toLowerCase()==='zorvi.onrender.com';
+    if(preview&&(requestBadgePending||state.tab==='requests'))return;
+    requestBadgePending=true;
+    try{
+      const data=await api(preview?'/api/admin/title-requests?summary=1':'/api/admin/title-requests?status=pending&page=1');
+      if(!preview||state.tab!=='requests')renderRequestSummary(data.counts||{});
+    }catch{/* Noncritical badge; Requests tab still shows errors. */}
+    finally{requestBadgePending=false;}
+  }
   void updateRequestBadge();
   setInterval(()=>{if(document.visibilityState==='visible'){void refresh();void updateRequestBadge();}},30000);
   void refresh();

@@ -135,3 +135,12 @@ html.z-workspace-staff .zsc-ticket-results{display:grid;gap:5px}
 html.z-workspace-staff .zsc-ticket-results:empty{display:none}
 html.z-workspace-staff .zsc-ticket-results button{text-align:left;overflow-wrap:anywhere}
 html.z-workspace-staff .zsc-ticket-picker [hidden]{display:none!important}
+
+/* One queue: category is a filter, not another list. */
+html.z-workspace-staff #viewCases .zsc-filters{grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) minmax(140px,1.5fr) auto}
+html.z-workspace-staff .zsc-ticket-diagnostics{margin-top:16px;padding:0 14px;border:1px solid #ffffff15;border-radius:12px;background:#141725}
+html.z-workspace-staff .zsc-ticket-diagnostics>summary{padding:14px 0;cursor:pointer;font-size:13px;font-weight:650;color:#c4bfd6}
+html.z-workspace-staff .zsc-diagnostics-body{display:grid;gap:14px;padding:0 0 14px}
+html.z-workspace-staff .zsc-diagnostics-body>label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#c4bfd6}
+html.z-workspace-staff .zsc-diagnostics-body>label select{padding:8px;border:1px solid #ffffff25;background:#10121f;color:#f4f2fb;border-radius:8px}
+@media(max-width:700px){html.z-workspace-staff #viewCases .zsc-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html.z-workspace-staff #viewCases .zsc-filters label:first-child{grid-column:auto}html.z-workspace-staff #viewCases .zsc-filters .zw-search{grid-column:1}html.z-workspace-staff #viewCases .zsc-filters #caseSearchBtn{grid-column:2}}

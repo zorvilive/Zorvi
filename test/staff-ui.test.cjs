@@ -96,10 +96,12 @@ test('Staff UI boots, paints action metrics and navigates specialist queues',asy
     w.document.getElementById('workQueueNav').click();await wait(25);
     assert.equal(w.document.getElementById('workQueueTabs').hidden,false);
     assert.ok(calls.some(c=>c.path.startsWith('/api/staff/cases?')&&c.path.includes('status=open')));
-    const button=w.document.querySelector('[data-source="member_report"]');button.click();
+    assert.equal(w.document.querySelector('[data-source="member_report"]'),null);
+    assert.equal(w.document.querySelector('[data-view="playback"]'),null);
+    const origin=w.document.getElementById('caseOrigin');origin.value='member_report';origin.dispatchEvent(new w.Event('change'));
     await wait(30);
-    assert.equal(w.document.getElementById('caseOrigin').value,'member_report');
-    assert.equal(button.getAttribute('aria-pressed'),'true');
+    assert.equal(origin.value,'member_report');
+    assert.equal(w.document.getElementById('workQueueTasks').getAttribute('aria-pressed'),'true');
     assert.equal(w.document.getElementById('workQueueNav').getAttribute('aria-current'),'page');
     assert.ok(calls.some(c=>c.path.startsWith('/api/staff/cases?')&&c.path.includes('origin=member_report')&&c.path.includes('status=open')));
     assert.equal(w.document.getElementById('viewCases').hidden,false);
@@ -107,10 +109,10 @@ test('Staff UI boots, paints action metrics and navigates specialist queues',asy
     const requests=w.document.querySelector('[data-view="requests"]');requests.click();
     await wait(30);
     assert.match(w.document.getElementById('requestList').textContent,/Example series/);
-    const playback=w.document.querySelector('[data-view="playback"]');playback.click();
-    await wait(30);
-    assert.match(w.document.getElementById('playbackReports').textContent,/The Example Film/);
-    assert.match(w.document.getElementById('playbackReports').textContent,/CineSrc/);
+    w.document.getElementById('workQueueTasks').click();await wait(25);
+    const diagnostics=w.document.getElementById('ticketDiagnostics');assert.equal(diagnostics.open,false);diagnostics.open=true;
+    await wait(40);
+    assert.equal(w.document.getElementById('playbackReports').children.length,0);
     assert.match(w.document.getElementById('playbackRows').textContent,/Example Anime/);
     assert.match(w.document.getElementById('playbackRows').textContent,/VidLink/);
     const team=w.document.querySelector('[data-view="team"]');team.click();
@@ -179,7 +181,8 @@ test('Content manager can save an existing provider restriction without source c
   const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client);
   try{
     await wait(75);
-    w.document.querySelector('[data-view="playback"]').click();
+    w.document.getElementById('workQueueNav').click();await wait(20);
+    w.document.getElementById('ticketDiagnostics').open=true;
     await wait(40);
     assert.equal(w.document.getElementById('sourcePolicyManager').hidden,false);
     w.document.getElementById('policyId').value='12345';
@@ -253,7 +256,8 @@ test('A player error identifies the anime, exact episode, and failing server',as
   const {dom,w}=mockPage(html,'https://zorvi.onrender.com/staff',client);
   try{
     await wait(65);
-    w.document.querySelector('[data-view="playback"]').click();
+    w.document.getElementById('workQueueNav').click();await wait(20);
+    w.document.getElementById('ticketDiagnostics').open=true;
     await wait(45);
     const card=w.document.querySelector('#playbackRows .zsc-playback-card');
     assert.match(card.textContent,/Example Anime/);
@@ -332,7 +336,7 @@ test('Exact episode ticket links to existing player, requires manual verificatio
       assert.ok(write);assert.equal(write.body.media_id,'12345');assert.equal(write.body.season,2);assert.equal(write.body.episode,3);
       const resolved=calls.find(x=>x.path==='/api/staff/cases/52'&&x.method==='PATCH');
       if(scenario.failDefault){assert.equal(resolved,undefined);assert.equal(d.getElementById('caseDialog').hidden,false);}
-      else if(scenario.failResolve){assert.ok(resolved);assert.equal(d.getElementById('caseDialog').hidden,false);assert.match(d.querySelector('.zsc-ticket-status').textContent,/Default was saved, but the ticket is still open/);}
+      else if(scenario.failResolve){assert.ok(resolved);assert.equal(d.getElementById('caseDialog').hidden,false);assert.match(d.querySelector('#ticketActions [role="status"]:last-child').textContent,/Default was saved, but the ticket is still open/);}
       else{assert.ok(resolved);assert.ok(calls.indexOf(write)<calls.indexOf(resolved));assert.equal(d.getElementById('caseDialog').hidden,true);}
     }finally{dom.window.close()}
   }
@@ -396,5 +400,34 @@ test('Series ticket without an episode requires explicit episode selection; fail
   if(failLink){assert.match(d.getElementById('ticketTitlePicker').textContent,/Ticket unavailable/);assert.equal(d.getElementById('ticketProvider'),null);}
   else{assert.equal(d.querySelector('.zsc-ticket-test').getAttribute('href'),'/watch/tv/4321?season=3&episode=8');assert.ok(d.getElementById('ticketProvider'));}
  }finally{dom.window.close()}
+ }
+});
+
+test('One ticket queue opens playback and support reports without switching menus',async()=>{
+ const film={...item,type:'playback',media_type:'movie',media_id:'12345',media_title:'Example Film',reported_provider:'stellar'};
+ const series={...item,type:'playback',media_type:'tv',media_id:'4321',media_title:'Sample Anime',season_number:2,episode_number:4,reported_provider:'cinesrc'};
+ for(const report of [film,series,item]){
+  const {dom,w,calls}=mockPage(html,'https://zorvi.onrender.com/staff',client,{role:'support',caseItem:report});
+  try{
+   await wait(70);const d=w.document;
+   d.getElementById('workQueueNav').click();await wait(30);
+   assert.equal(d.getElementById('caseOrigin').value,'all');
+   assert.equal(d.getElementById('caseType').value,'all');
+   assert.equal(d.querySelector('[data-view="playback"]'),null);
+   assert.equal(d.querySelector('[data-source="member_report"]'),null);
+   assert.equal(d.getElementById('ticketDiagnostics').open,false);
+   d.querySelector('#caseList button').click();await wait(45);
+   assert.equal(d.getElementById('viewCases').hidden,false);
+   assert.equal(d.getElementById('viewPlayback').hidden,true);
+   assert.equal(d.getElementById('caseDialog').hidden,false);
+   assert.ok(d.getElementById('ticketPassOwner'));
+   assert.equal(d.getElementById('editCaseForm').hidden,true);
+   if(report.type==='playback'){
+    assert.ok(d.getElementById('ticketProvider'));assert.ok(d.getElementById('ticketSaveDefault'));
+    assert.match(d.getElementById('ticketActions').textContent,/Reported server:/);
+    assert.equal(d.querySelector('.zsc-ticket-test').getAttribute('href'),report.media_type==='movie'?'/watch/movie/12345':'/watch/tv/4321?season=2&episode=4');
+   }else assert.equal(d.getElementById('ticketProvider'),null);
+   assert.equal(calls.some(x=>x.path.startsWith('/api/staff/playback?')),false);
+  }finally{dom.window.close();}
  }
 });

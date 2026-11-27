@@ -70,8 +70,9 @@
       appLink.href = '/get-app'; appLink.textContent = '✦ Get Zorvi App';
       const updatesLink = document.createElement('a');
       updatesLink.href = '/?updates=1'; updatesLink.dataset.zorviUpdatesOpen = ''; updatesLink.textContent = '✦ Recent Updates';
-      links.insertBefore(appLink, anchor);
-      links.insertBefore(updatesLink, appLink);
+      const tvDevice=location.hostname.toLowerCase()==='zorvi.onrender.com' && (document.documentElement.classList.contains('zorvi-tv-device') || /^\/tv(?:\/|$)/.test(location.pathname) || /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}|ZorviTV\/|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS|CrKey/i.test(navigator.userAgent || ''));
+      if(!tvDevice)links.insertBefore(appLink, anchor);
+      links.insertBefore(updatesLink, tvDevice?anchor:appLink);
     }
   }
 

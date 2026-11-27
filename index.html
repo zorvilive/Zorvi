@@ -9,9 +9,13 @@
   <script>
     (function () {
       var ua = navigator.userAgent || '';
-      var tv = /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}/i.test(ua);
+      var tv = /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}|ZorviTV\/|SHIELD Android TV|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS|CrKey/i.test(ua);
+      if (location.hostname.toLowerCase()==='zorvi.onrender.com') {
+        document.documentElement.classList.add('z-get-app-preview');
+        if (tv) document.documentElement.classList.add('zorvi-tv-device');
+      }
       var desktopOverride = /(?:^|[?&])desktop=1(?:&|$)/.test(location.search);
-      if (tv && !desktopOverride) location.replace('/tv');
+      if (tv && !desktopOverride && (location.hostname.toLowerCase()==='zorvi.onrender.com' || /SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android TV|Fire TV|AFT[A-Z0-9]{3,}/i.test(ua))) location.replace('/tv');
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -74,7 +78,7 @@
 <script src="/assets/zorvi-install.js" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-mobile.css?v=donate-all-devices-20261122">
 <link rel="stylesheet" href="/assets/zorvi-universal-install.css?v=1">
-<script src="/assets/zorvi-universal-install.js?v=web-live-rollout-20261122-1" defer></script>
+<script src="/assets/zorvi-universal-install.js?v=get-app-visibility-20261127-1" defer></script>
 <link rel="stylesheet" href="/assets/zorvi-tv-downloads.css?v=updates-preview-20261122-1">
 <script src="/assets/zorvi-tv-downloads-config.js?v=1" defer></script>
 <script src="/assets/zorvi-tv-downloads.js?v=web-live-rollout-20261122-1" defer></script>
@@ -769,6 +773,20 @@ html.zstyle-preview.zs-compact-chooser.zs-mobile-sheet.zs-interface-chooser-open
 html.zstyle-preview.zs-compact-chooser.zs-mobile-sheet.zs-interface-chooser-open body.zorvi-browse-page #zorvi-style-panel :is(.zstyle-keep,.zstyle-foot){display:none!important}
 @media(max-width:360px){html.zstyle-preview.zs-compact-chooser.zs-mobile-sheet.zs-interface-chooser-open body.zorvi-browse-page > #zorvi-style-panel[open]{padding-left:14px!important;padding-right:14px!important}html.zstyle-preview.zs-compact-chooser.zs-mobile-sheet.zs-interface-chooser-open body.zorvi-browse-page #zorvi-style-panel .zstyle-option{gap:9px!important;padding:10px!important;grid-template-columns:64px minmax(0,1fr) 18px!important}}
 </style>
+
+<style>
+/* Get App is one compact, theme-native action, never a TV navigation item. */
+html.z-get-app-preview.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{color:#fff;background:#202020;border-color:#545454;border-radius:5px;box-shadow:none}
+html.z-get-app-preview.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#333;border-color:#e5e5e5}
+html.z-get-app-preview.zstyle-preview[data-zstyle=prime].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{color:#eaf6ff;background:#20374b;border:1px solid #47667e;border-radius:8px;box-shadow:none}
+html.z-get-app-preview.zstyle-preview[data-zstyle=prime].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app:is(:hover,:focus-visible){background:#34536b;border-color:#97cfff}
+html.z-get-app-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) .zs-cinema-get-app:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:480px){
+html.z-get-app-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]).zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{width:34px;min-width:34px;min-height:36px;padding:7px;margin:0;gap:0}
+html.z-get-app-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]).zs-clean-ready .zs-cinema-get-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+html.zorvi-tv-device body .topbar .header-actions :is(.zs-cinema-get-app,.z-universal-install-trigger),html.zorvi-tv-device body a[href="/get-app"]{display:none!important}
+</style>
 </head>
 <body class="zorvi-browse-page zresp zresp-home">
   <section id="zorvi-load-error" role="alert">
@@ -1139,11 +1157,11 @@ if(header){
   const support=group('Zorvi');
   action(support,'Recent updates',()=>{const b=document.querySelector('.ztd-updates-launch');if(b)b.click();else location.assign('/?updates=1');});
   action(support,'Request a title',()=>{const b=document.querySelector('[data-zrequest-open]');if(b)b.click();else location.assign('/?request=1');});
-  link(support,'Get the app','/get-app');link(support,'Help center','/help');link(support,'Donate','/support');
+  if(!root.classList.contains('zorvi-tv-device'))link(support,'Get the app','/get-app');link(support,'Help center','/help');link(support,'Donate','/support');
   const christmasAction=action(support,'Christmas mode',()=>{const control=document.querySelector('.zchristmas-toggle');if(control)control.click();});christmasAction.hidden=true;
   const getApp=make('a','zs-cinema-get-app');getApp.href='/get-app';getApp.setAttribute('aria-label','Get Zorvi app');getApp.title='Get Zorvi app';
   getApp.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Get App</span>';
-  menu.append(summary,list);header.append(getApp,menu);root.classList.add('zs-clean-ready');
+  menu.append(summary,list);if(!root.classList.contains('zorvi-tv-device'))header.append(getApp);header.append(menu);root.classList.add('zs-clean-ready');
   menu.addEventListener('toggle',()=>{summary.setAttribute('aria-expanded',String(menu.open));if(menu.open){const control=document.querySelector('.zchristmas-toggle');christmasAction.hidden=!control||control.disabled;}});
   menu.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.open=false;summary.focus();}});
   document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});

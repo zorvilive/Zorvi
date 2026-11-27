@@ -195,6 +195,18 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
     res.set('Cache-Control','private, no-store');
     return res.sendFile(path.join(__dirname,'zorvi-staff.html'));
   }));
+  // Separate staff diagnostics use the existing provider adapter without exposing staff credentials or changing public playback.
+  app.get('/staff/playback-test',...staff,asyncHandler(async(req,res)=>{
+    if(!stageHost(req))return res.status(404).end();
+    if(!permitted(req.staffRole,'repair')&&!permitted(req.staffRole,'playback'))return res.status(403).json({error:'Playback access required'});
+    const type=String(req.query.type||''),id=numId(req.query.id),provider=String(req.query.provider||'');
+    const season=Number(req.query.season||1),episode=Number(req.query.episode||1);
+    if(!['movie','tv'].includes(type)||!id||Number(id)>2147483647||!STREAM_PROVIDERS.has(provider)||req.query.demo!==undefined||
+      !Number.isInteger(season)||!Number.isInteger(episode)||season<1||episode<1||season>999||episode>999||
+      (type==='movie'&&(season!==1||episode!==1)))return res.status(400).json({error:'Invalid playback test'});
+    res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"frame-ancestors 'none'");
+    return res.sendFile(path.join(__dirname,'zorvi-native-player-preview.html'));
+  }));
   // Public read-only policy for the existing player. No admin data or repair reason is exposed.
   app.get('/api/player/source-policy',asyncHandler(async(req,res)=>{
     res.set('Cache-Control','public, max-age=15');

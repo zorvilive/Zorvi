@@ -58,6 +58,7 @@ end sub
 sub loadProfiles(token as String)
     data = requestDevice("/profiles",invalid,token)
     if data = invalid then data = {profiles:[]}
+    if type(data) <> "roAssociativeArray" then data = {profiles:[]}
     m.top.profileData = data
 end sub
 sub pair()

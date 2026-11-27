@@ -219,6 +219,60 @@
     roku:['Roku',['roku']],
     shield:['NVIDIA SHIELD',['android']]
   };
+  // Brand artwork is used for device identification only. Wikimedia Commons files
+  // and the respective retailer/manual brand images are unmodified.
+  const tvBrandLogos={
+  "jvc": "https://upload.wikimedia.org/wikipedia/commons/0/06/JVC_Logo.svg",
+  "sony": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Sony_logo.svg",
+  "tcl": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Logo_of_the_TCL_Corporation.svg",
+  "hisense": "https://upload.wikimedia.org/wikipedia/commons/d/da/Hisense_logo.svg",
+  "philips": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Philips_logo.svg",
+  "toshiba": "https://upload.wikimedia.org/wikipedia/commons/0/01/Toshiba_logo.svg",
+  "sharp": "https://upload.wikimedia.org/wikipedia/commons/3/31/Sharp_logo.svg",
+  "panasonic": "https://upload.wikimedia.org/wikipedia/commons/9/95/Panasonic_logo.svg",
+  "onn": "https://upload.wikimedia.org/wikipedia/commons/7/79/Onn_2025.svg",
+  "xiaomi": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Xiaomi_logo_%282021-%29.svg",
+  "element": "https://upload.wikimedia.org/wikipedia/commons/9/98/Element_electronics_logo.png",
+  "westinghouse": "https://upload.wikimedia.org/wikipedia/commons/6/65/WestinghouseLogo.svg",
+  "rca": "https://upload.wikimedia.org/wikipedia/commons/3/34/RCA_Electronics_logo.svg",
+  "hitachi": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Hitachi.svg",
+  "pioneer": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Pioneer_logo.svg",
+  "samsung": "https://upload.wikimedia.org/wikipedia/commons/a/a7/Samsung_logo.svg",
+  "lg": "https://upload.wikimedia.org/wikipedia/commons/a/a2/LG_logo_%282023%29.svg",
+  "vizio": "https://upload.wikimedia.org/wikipedia/commons/8/86/Vizio_logo.svg",
+  "roku": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Roku_logo.svg",
+  "shield": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Nvidia_Shield_logo.png",
+  "fire-tv": "https://upload.wikimedia.org/wikipedia/commons/9/98/Amazon_Fire_TV_2024.svg",
+  "android-tv": "https://upload.wikimedia.org/wikipedia/commons/4/41/Google_TV_logo.svg",
+  "android-phone": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Android_logo_2023.svg",
+  "iphone": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Apple_Logo.svg",
+  "apple": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Apple_TV_logo.svg",
+  "vidaa": "https://upload.wikimedia.org/wikipedia/commons/c/c6/NEW-VIDAA-LOGO.png",
+  "tivo": "https://upload.wikimedia.org/wikipedia/commons/f/f7/TiVo_logo.png",
+  "bush": "https://static-data2.manualslib.com/brand/03c/642/bush-logo.png",
+  "insignia": "https://pisces.bbystatic.com/image2/BestBuy_US/dam/SOL-112075-insignia-pol-der-539dfa2f-5577-4868-9e73-d28838f995f2.jpg"
+};
+  function paintDeviceLogo(mark,key,fallback,lazy=true){
+    if(!mark)return;
+    mark.replaceChildren();
+    mark.classList.remove('pv-brand-logo');
+    const url=tvBrandLogos[key];
+    if(!url){mark.textContent=fallback||'📺';return;}
+    mark.classList.add('pv-brand-logo');
+    const label=document.createElement('span');label.className='pv-logo-fallback';
+    label.textContent=brandDefinitions[key]?.[0]||({'fire-tv':'Fire TV','android-tv':'Google TV','android-phone':'Android',iphone:'Apple',apple:'Apple TV',vidaa:'VIDAA',tivo:'TiVo'})[key]||fallback;
+    const img=document.createElement('img');img.alt='';img.decoding='async';img.loading=lazy?'lazy':'eager';img.referrerPolicy='no-referrer';img.hidden=true;
+    img.addEventListener('load',()=>{img.hidden=false;label.hidden=true;},{once:true});
+    img.addEventListener('error',()=>{
+      // Commons file renames can invalidate the original upload hash. Use the
+      // canonical file resolver once, then leave a readable text fallback.
+      if(url.startsWith('https://upload.wikimedia.org/')&&!img.dataset.retried){
+        img.dataset.retried='1';img.src='https://commons.wikimedia.org/wiki/Special:FilePath/'+url.split('/').pop();return;
+      }
+      img.hidden=true;label.hidden=false;
+    });
+    mark.append(label,img);img.src=url;
+  }
   const osNames={android:'Android / Google TV',fire:'Fire OS',roku:'Roku TV',vidaa:'VIDAA',tivo:'TiVo OS',titan:'Titan OS',webos:'webOS',tizen:'Tizen',vizio:'Vizio OS / SmartCast',xumo:'Xumo TV',vega:'Vega OS',other:'Other / not sure'};
   function installBrandGuides(){
     const templates={...steps};
@@ -270,6 +324,7 @@
   let deviceGroup='tv';
   const deviceGroups={tv:['fire-tv','android-tv',...Object.keys(brandDefinitions),'smart-tv'],mobile:['android-phone','iphone'],other:['computer','apple','vega','vidaa','titan','tivo']};
   const buttons = [...document.querySelectorAll('[data-device]')];
+  if(brandGuideEnabled)buttons.forEach(b=>{const mark=b.querySelector('.pv-device-icon');if(tvBrandLogos[b.dataset.device]){b.classList.add('pv-has-brand-logo');paintDeviceLogo(mark,b.dataset.device,mark?.textContent);}});
   function applyDeviceGroup(group){
     deviceGroup=group;
     if(!brandGuideEnabled)return;
@@ -332,7 +387,7 @@
     const selectedBrand=data.brandKey||selected;
     if(brandGuideEnabled)applyDeviceGroup(groupFor(selectedBrand));
     buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === selectedBrand)));
-    $('pvGuideIcon').textContent = data.icon;
+    paintDeviceLogo($('pvGuideIcon'),selectedBrand,data.icon,false);
     $('pvDeviceName').textContent = data.name;
     $('pvGuideBadge').textContent = deviceGuidePreview&&data.installer?'TEST APP · PHONE INSTALL':data.badge;
     $('pvGuideSummary').textContent = data.summary;

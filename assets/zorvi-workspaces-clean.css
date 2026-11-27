@@ -124,3 +124,14 @@ html.z-workspace-staff .zsc-ticket-fold .zsc-split-head{margin-top:4px}
 
 html.z-workspace-staff .zsc-ticket-retired,html.z-workspace-staff #viewCases label[hidden]{display:none!important}
 html.z-workspace-staff #ownerQueueTab b:not(:empty),html.z-workspace-admin #ownerInboxCount:not(:empty){margin-left:6px;padding:2px 6px;border-radius:7px;background:#bfa4ff;color:#171127;font-size:11px}
+
+html.z-workspace-staff .zsc-ticket-picker{display:grid;gap:9px;border:1px solid #c4afff26;border-radius:10px;background:#15192a;padding:12px;min-width:0}
+html.z-workspace-staff .zsc-ticket-picker h4{margin:0;font:650 14px Outfit,sans-serif}
+html.z-workspace-staff .zsc-ticket-picker label{font-size:12px;color:#c4bfd6}
+html.z-workspace-staff .zsc-ticket-picker input{min-width:0;width:100%;padding:9px 10px;border-radius:8px;border:1px solid #ffffff25;background:#0f1220;color:#f4f2fb;font:inherit}
+html.z-workspace-staff .zsc-ticket-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+html.z-workspace-staff .zsc-ticket-search button,html.z-workspace-staff .zsc-ticket-results button{background:#28233d;border:1px solid #bda4ef38;color:#e6d6ff;border-radius:8px;padding:9px 11px;cursor:pointer}
+html.z-workspace-staff .zsc-ticket-results{display:grid;gap:5px}
+html.z-workspace-staff .zsc-ticket-results:empty{display:none}
+html.z-workspace-staff .zsc-ticket-results button{text-align:left;overflow-wrap:anywhere}
+html.z-workspace-staff .zsc-ticket-picker [hidden]{display:none!important}

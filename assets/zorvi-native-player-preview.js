@@ -8,6 +8,9 @@
   if(nativeOnly)document.documentElement.classList.add('zorvi-native-cinema');
   const embedded=nativeOnly&&input.searchParams.get('embedded')==='1'&&window.parent!==window;
   if(embedded)document.documentElement.classList.add('zorvi-native-embedded');
+  const staffTest=!nativeOnly&&input.searchParams.get('staff_test')==='1'&&window.parent!==window;
+  const requestedProvider=staffTest?input.searchParams.get('provider'):null;
+  if(staffTest)document.documentElement.classList.add('zorvi-staff-test');
   const routeMovie = /^\/embed\/movie\/([1-9]\d{0,9})\/?$/.exec(input.pathname);
   const routeTV = /^\/embed\/tv\/([1-9]\d{0,9})\/([1-9]\d{0,2})\/([1-9]\d{0,2})\/?$/.exec(input.pathname);
   const demo = input.searchParams.get('demo') === '1' && !routeMovie && !routeTV;
@@ -27,7 +30,7 @@
   let generation=0,retryUsed=false,retryTimer=null,resetting=false,nativeStarted=false,attemptId='',attemptStart=0,failureSent=false,recoveryPosition=0;
   let preferred={audio:'',subtitle:''};
   const storageRead=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
-  const storageWrite=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
+  const storageWrite=(key,value)=>{if(staffTest)return;try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
   const prefKey=()=> 'zorvi:native:preferences:'+ (accountId?accountId+':'+profileId:'guest');
   const sourceKey=()=> 'zorvi:native:success:'+ (accountId?accountId+':'+profileId:'guest')+':'+titleKey;
   const guestResumeKey=()=> 'zorvi:native:resume:guest:'+titleKey;
@@ -37,7 +40,7 @@
   function trackIndex(tracks,wanted){if(!wanted||!tracks)return -1;const values=Array.from(tracks,t=>lang(t.lang||t.language));const exact=values.indexOf(wanted);return exact>=0?exact:values.findIndex(x=>x&&x.split('-')[0]===wanted.split('-')[0]);}
   function remember(kind,value){preferred[kind]=value;storageWrite(prefKey(),preferred);}
   function telemetry(event){
-    if(!selected?.native||selected.demo||!attemptId)return;
+    if(staffTest||!selected?.native||selected.demo||!attemptId)return;
     const body={provider:'zorvi-native',native_source:selected.rawId,event,device:matchMedia('(max-width:768px)').matches?'mobile':'web',media_type:type,media_id:Number(id),season:type==='tv'?season:0,episode:type==='tv'?episode:0,attempt_id:attemptId,startup_ms:Math.min(300000,Math.max(0,Math.round(performance.now()-attemptStart)))};
     void fetch('/api/playback/events',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:true}).catch(()=>{});
   }
@@ -55,7 +58,7 @@
     try{const q=new URLSearchParams({type,id,season:String(season),episode:String(episode)});const r=await fetch('/api/progress/native-resume?'+q,{credentials:'same-origin',cache:'no-store',headers:profileHeaders(),signal:AbortSignal.timeout(5000)});if(!r.ok)return;const data=await r.json();resumeRevision=Number(data.record?.last_watched_at||0);resumePosition=data.record&&!Number(data.record.completed)?Number(data.record.position_seconds)||0:0;}catch{}
   }
   async function saveResume(final=false){
-    if(!selected?.native||selected.demo||!nativeStarted||resumeConflict||savePending)return;
+    if(staffTest||!selected?.native||selected.demo||!nativeStarted||resumeConflict||savePending)return;
     const time=video.currentTime,duration=video.duration;
     if(!Number.isFinite(duration)||duration<1||duration>86400||!Number.isFinite(time)||time<5||time>duration+2)return;
     if(!signedIn){if(!accountId)storageWrite(guestResumeKey(),video.ended||time/duration>=.93?0:time);return;}
@@ -161,6 +164,7 @@
         sourceOptions.push(Object.assign({category:provider.premium?'PREMIUM':'EXTERNAL',native:false},provider));
       }
     }
+    if(staffTest)sourceOptions=sourceOptions.filter(s=>!s.native&&s.id===requestedProvider);
     $('sourceCount').textContent=String(sourceOptions.length);
     if(nativeOnly){const toggle=$('nativeOptionsToggle');toggle.hidden=sourceOptions.length<2;if(sourceOptions.length<2){$('nativeSourcesPanel').hidden=true;toggle.setAttribute('aria-expanded','false');}}
     if(!sourceOptions.length){
@@ -192,7 +196,7 @@
     if(!entry||(nativeOnly&&!entry.native))return;
     if(!recovering){retryUsed=false;recoveryPosition=0;void saveResume(true);}
     stopping();selected=entry;nativeStarted=false;failureSent=false;attemptId=globalThis.crypto?.randomUUID?.()||'';attemptStart=performance.now();renderSources();show($('retry'),true);
-    if(!entry.demo&&!entry.native) {try{localStorage.setItem('zorvi:preview-player-source:'+titleKey,entry.id)}catch(_){}}
+    if(!staffTest&&!entry.demo&&!entry.native) {try{localStorage.setItem('zorvi:preview-player-source:'+titleKey,entry.id)}catch(_){}}
     if(entry.native){telemetry('selected');return void startNative(entry);}
     const url='https://'+entry.host+entry.link();
     const destination=new URL(url);
@@ -476,11 +480,19 @@
       if(signedIn&&!profileId){profileId='';}
     }
     preferred=storageRead(prefKey(),{audio:'',subtitle:''});if(!preferred||typeof preferred!=='object')preferred={audio:'',subtitle:''};
-    if(!demo){if(signedIn)await loadResume();else if(result[2]?.status==='fulfilled')resumePosition=Number(storageRead(guestResumeKey(),0))||0;}
+    if(!demo&&!staffTest){if(signedIn)await loadResume();else if(result[2]?.status==='fulfilled')resumePosition=Number(storageRead(guestResumeKey(),0))||0;}
     if(!demo && result[3]?.status==='fulfilled'){
       const p=result[3].value;
       blocked=new Set(Array.isArray(p.blocked)?p.blocked:[]);
       staffDefault=typeof p.default_provider==='string'?p.default_provider:'';
+    }
+    if(staffTest){
+      $('tryDemo').hidden=true;
+      if(demo||!valid||result[3]?.status!=='fulfilled'){setStatus('Unable to verify title settings.');$('screenHeadline').textContent='Test unavailable';$('screenHint').textContent='Check the ticket and try again.';return;}
+      renderSources();
+      const exactSource=sourceOptions.find(s=>s.id===requestedProvider&&(!s.premium||signedIn));
+      if(exactSource)choose(exactSource);else{$('screenHeadline').textContent='Selected server unavailable';$('screenHint').textContent='Choose another server in the ticket.';setStatus('No playback started.');}
+      return;
     }
     if(nativeOnly&&blocked.has('zorvi-native'))nativeOptions=[];
     renderSources();

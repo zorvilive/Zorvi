@@ -408,3 +408,15 @@ test('Owner can explicitly move an unresolved ticket to own inbox',async()=>{
  assert.equal((await setup().run('patch','/api/staff/cases/:id',{user:staff,params,body})).res.statusCode,403);
  assert.equal((await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id',{user:owner,params,body})).res.statusCode,409);
 });
+
+test('Separate playback test is staging-only, staff-authorized, exact-title and non-frameable',async()=>{
+  const s=setup(),q={type:'tv',id:'12345',season:'2',episode:'3',provider:'vidlink'};
+  for(const provider of ['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']){
+    const {res}=await s.run('get','/staff/playback-test',{user:owner,query:{...q,provider}});
+    assert.equal(res.statusCode,200);assert.match(res.file,/zorvi-native-player-preview\.html$/);assert.equal(res.headers['X-Frame-Options'],'DENY');
+  }
+  for(const [args,status] of [[{user:null},401],[{user:member},403],[{user:owner,host:'zorvi.live'},404],[{user:owner,query:{...q,provider:'unknown'}},400],[{user:owner,query:{...q,episode:'0'}},400],[{user:owner,query:{...q,demo:'1'}},400]]){
+    const {res}=await s.run('get','/staff/playback-test',{query:q,...args});assert.equal(res.statusCode,status);
+  }
+  const limited=setup({staffRole:'moderator'});assert.equal((await limited.run('get','/staff/playback-test',{user:staff,query:q})).res.statusCode,403);
+});

@@ -31,6 +31,8 @@ function setup({caseType='support',alreadyClosed=false}={}){
     if(sql.includes('SELECT 1 FROM zorvi_admin_grants'))return {rows:args[0]==='9'?[{exists:1}]:[],rowCount:args[0]==='9'?1:0};
     if(sql.includes('SELECT type FROM zorvi_staff_cases WHERE id'))return {rows:[{type:caseType}],rowCount:1};
     if(sql.includes("UPDATE zorvi_staff_cases SET status='resolved',resolution=$2,updated_at=$3"))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'52'}],rowCount:1};
+    if(sql.includes('UPDATE zorvi_staff_cases SET owner_escalated_at='))return alreadyClosed?{rows:[],rowCount:0}:{rows:[{id:'52'}],rowCount:1};
+    if(sql.includes('SELECT COUNT(*)::integer AS n FROM zorvi_staff_cases c')&&sql.includes('c.owner_escalated_at IS NOT NULL'))return {rows:[{n:1}],rowCount:1};
     if(sql.includes('INSERT INTO zorvi_staff_cases'))return {rows:[{id:'52'}],rowCount:1};
     if(sql.trimStart().startsWith('SELECT COUNT(*) FROM zorvi_staff_cases'))return {rows:[{count:0}],rowCount:1};
     return {rows:[],rowCount:0};
@@ -349,4 +351,28 @@ test('Quick resolve preserves assignment, priority and due date, enforces staff 
   assert.equal(denied.res.statusCode,403);
   const closed=await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id',{user:owner,body,params});
   assert.equal(closed.res.statusCode,409);
+});
+
+test('Owner escalation is audited, restricted by role and isolated from regular work',async()=>{
+ const s=setup(),params={id:'52'},body={pass_to_owner:true,reason:'Unable to resolve the login issue'};
+ const result=await s.run('patch','/api/staff/cases/:id',{user:staff,params,body});
+ assert.equal(result.res.statusCode,200);
+ const update=s.queries.find(q=>q.sql.includes('UPDATE zorvi_staff_cases SET owner_escalated_at='));
+ assert.ok(update);assert.match(update.sql,/owner_escalated_at IS NULL/);assert.equal(update.args[2],body.reason);
+ assert.ok(s.queries.some(q=>q.sql.includes('INSERT INTO zorvi_staff_audit')&&q.args.includes('case_passed_to_owner')));
+ const denied=await s.run('get','/api/staff/cases',{user:staff,query:{owner_queue:'1',summary:'1'}});
+ assert.equal(denied.res.statusCode,403);
+ const badge=await s.run('get','/api/staff/cases',{user:owner,query:{owner_queue:'1',summary:'1'}});
+ assert.deepEqual(badge.res.body,{total:1});
+ const regular=await s.run('get','/api/staff/cases',{user:staff,query:{status:'open'}});
+ assert.equal(regular.res.statusCode,200);
+ assert.ok(s.queries.some(q=>q.sql.includes('c.owner_escalated_at IS NULL OR c.status IN')));
+ for(const [opts,expected] of [[{user:member},403],[{user:owner},400],[{user:staff,host:'zorvi.live'},400]]){
+   const t=setup(),res=await t.run('patch','/api/staff/cases/:id',{params,body,...opts});
+   assert.equal(res.res.statusCode,expected);assert.ok(!t.queries.some(q=>q.sql.includes('SET owner_escalated_at=')));
+ }
+ const duplicate=await setup({alreadyClosed:true}).run('patch','/api/staff/cases/:id',{user:staff,params,body});
+ assert.equal(duplicate.res.statusCode,409);
+ const forbidden=await setup({caseType:'homepage'}).run('patch','/api/staff/cases/:id',{user:staff,params,body});
+ assert.equal(forbidden.res.statusCode,403);
 });

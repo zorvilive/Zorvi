@@ -184,7 +184,7 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
    try{
     await fixture(context);
     await context.route('**/admin',route=>route.fulfill({path:path.join(root,'zorvi-admin.html')}));
-    await context.route('**/staff',route=>route.fulfill({path:path.join(root,'zorvi-staff.html')}));
+    await context.route('**/staff',route=>route.fulfill({contentType:'text/html',path:path.join(root,'zorvi-staff.html')}));
     await context.route('**/api/**',async route=>{
      const p=new URL(route.request().url()).pathname;
      const responses={
@@ -218,21 +218,24 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
      assert.equal(await page.locator('.zw-owner-log').isVisible(),owner,'owner audit disclosure follows authenticated role');
      if(owner){await page.locator('.zw-owner-log summary').click();await page.locator('#adminAuditPanel').waitFor({state:'visible'});}
     }else assert.equal(await page.locator('html.z-workspace-clean').count(),0,'production admin unchanged');
-    await page.goto('https://'+host+'/staff',{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>document.getElementById('metricOpen').textContent==='2');
+    await page.close();
+    const staffPage=await context.newPage();
+    await staffPage.goto('https://'+host+'/staff',{waitUntil:'domcontentloaded'});
+    await staffPage.locator('#metricOpen').waitFor({state:'visible',timeout:10000});
+    await staffPage.waitForFunction(()=>document.getElementById('metricOpen')?.textContent==='2');
     if(staged){
-     await page.locator('html.z-workspace-clean.z-workspace-staff').waitFor({state:'attached'});
+     await staffPage.locator('html.z-workspace-clean.z-workspace-staff').waitFor({state:'attached'});
      const guide=page.locator('details.zw-detail').filter({hasText:'Staff guide'});
      assert.equal(await guide.getAttribute('open'),null);
      await guide.locator('summary').click();assert.ok(await guide.locator('.zsc-guide').first().isVisible());
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'staff viewport must fit');
-     assert.equal(await page.locator('[data-view="requests"]').isVisible(),owner);
-     await page.locator('[data-source="member_report"]').click();
-     await page.locator('#viewCases').waitFor({state:'visible'});
-     assert.equal(await page.locator('#caseOrigin').inputValue(),'member_report');
-     await page.locator('#zscNewCase').click();await page.locator('#caseDialog').waitFor({state:'visible'});
-     await page.keyboard.press('Escape');await page.locator('#caseDialog').waitFor({state:'hidden'});
-    }else assert.equal(await page.locator('html.z-workspace-clean').count(),0,'production staff unchanged');
+     assert.ok(await staffPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'staff viewport must fit');
+     assert.equal(await staffPage.locator('[data-view="requests"]').isVisible(),owner);
+     await staffPage.locator('[data-source="member_report"]').click();
+     await staffPage.locator('#viewCases').waitFor({state:'visible'});
+     assert.equal(await staffPage.locator('#caseOrigin').inputValue(),'member_report');
+     await staffPage.locator('#zscNewCase').click();await staffPage.locator('#caseDialog').waitFor({state:'visible'});
+     await staffPage.keyboard.press('Escape');await staffPage.locator('#caseDialog').waitFor({state:'hidden'});
+    }else assert.equal(await staffPage.locator('html.z-workspace-clean').count(),0,'production staff unchanged');
    }finally{await context.close();}
   }
  }finally{await browser.close();}

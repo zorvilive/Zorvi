@@ -88,39 +88,6 @@
   // Live keeps its approved device guide until the new Roku channel is tested.
   const deviceGuidePreview = location.hostname.toLowerCase() === 'zorvi.onrender.com';
   const jvcGuideEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
-  if(jvcGuideEnabled){
-    steps.jvc={
-      name:'JVC Smart TV',icon:'📺',badge:'JVC · CHECK TV SYSTEM',
-      summary:'Choose your JVC TV’s operating system for the correct Zorvi installation guide.',
-      notice:'JVC is a TV brand, not an operating system. Only compatible Android TV, Google TV and Android-based Fire OS models can use our APK. No universal JVC installer exists.',
-      lines:[
-        'Press Home on your JVC remote. Open Settings → About, System, Device Preferences or Support. Check the model number and operating system; the label on the back of the TV or its manual can also identify the model.',
-        'Android TV or Google TV: look for Google Play or the Google TV Apps tab. Choose the Android / Google TV guide below. If Downloader is available, you can enter 6361974; otherwise transfer the official APK from your phone and allow only the installer to install apps.',
-        'Fire TV Edition: if Home shows the Amazon Fire TV interface, check About for Fire OS, then use the Fire TV guide and Downloader code 6361974. Vega OS is not compatible with the Android APK.',
-        'Roku TV: there is no published Zorvi Roku channel for ordinary viewers; Android APKs do not work on Roku. Use a compatible external Android TV or Fire OS device instead.',
-        'VIDAA, TiVo, webOS or older JVC smart systems: do not download the APK. Select the matching platform guide if listed, try zorvi.live/tv in a compatible browser, or connect a supported Android TV / Fire OS device via HDMI.'
-      ],
-      help:'If installation is denied, check free storage, the exact model, OS version and the installer’s permission. Some models prohibit sideloading or do not support the APK architecture. Do not disable security checks or force an incompatible package. Zorvi has not been hardware-tested on every JVC model.',
-      url:null,external:false,
-      choices:[['Android / Google TV','android-tv'],['Fire TV Edition','fire-tv'],['Roku TV',deviceGuidePreview?'roku':'jvc-roku'],['VIDAA',deviceGuidePreview?'vidaa':'jvc-vidaa'],['TiVo OS',deviceGuidePreview?'tivo':'jvc-tivo'],['webOS',deviceGuidePreview?'lg':'jvc-webos'],['Vega OS',deviceGuidePreview?'vega':'jvc-vega'],['Other / not sure','smart-tv']]
-    };
-    if(!deviceGuidePreview){
-      const unsupported=(name,system,browser)=>({
-        name:'JVC · '+name,icon:'📺',badge:system+' · NO ANDROID APK',
-        summary:'No public Zorvi native app is available for this TV system.',
-        notice:'Do not download the Android APK for this operating system.',
-        lines:browser?['Open your TV web browser, if available.','Visit zorvi.live/tv and check whether navigation and playback work.','If the browser is incompatible, connect a supported Android TV or Fire OS device via HDMI.']:['A native Zorvi release is not available for this TV system.','Connect a supported Android TV or Fire OS device via HDMI.','Choose the relevant installation guide on this page.'],
-        help:'Installation support depends on the exact model and operating system. Do not force an incompatible APK.',
-        url:browser?TV_WEBSITE:null,action:browser?'Open Zorvi TV website':'',external:browser,
-        choices:[['Back to JVC guide','jvc'],['Android / Google TV','android-tv'],['Fire TV / Fire Stick','fire-tv']]
-      });
-      steps['jvc-roku']=unsupported('Roku TV','ROKU OS',false);
-      steps['jvc-vidaa']=unsupported('VIDAA','VIDAA',true);
-      steps['jvc-tivo']=unsupported('TiVo OS','TIVO OS',true);
-      steps['jvc-webos']=unsupported('webOS','WEBOS',true);
-      steps['jvc-vega']=unsupported('Vega OS','VEGA OS',false);
-    }
-  }
   if (deviceGuidePreview) {
     steps.roku = {
       name: 'Roku TV / Roku Stick', icon: '🟥', badge: 'ROKU OS · DEVELOPER TEST',
@@ -188,7 +155,7 @@
     steps.vega=native('Fire TV · Vega OS','VEGA OS · SOURCE PROJECT','A separate Vega app project exists and requires a Vega SDK build.',
       'Fire OS APKs do not run on Vega OS. No approved Vega package is available.',
       ['Confirm the operating system in Settings → My Fire TV → About.','If the TV uses Fire OS, select the Fire TV guide.','Vega users will install the approved app from Amazon Appstore when it is released.'],
-      'View Fire OS guide','/get-app#fire-tv','Do not enable Android installation settings on Vega OS.');steps.vega.external=false;
+      null,null,'Do not enable Android installation settings on Vega OS.');steps.vega.external=false;
     const partner=(name,badge,summary,notice)=>native(name,badge,summary,notice,
       ['Confirm the operating system in your TV settings.','Zorvi must complete the manufacturer’s app integration and certification.','After publication, install Zorvi directly from the TV’s app catalogue.'],
       null,null,'A native app is not available for installation yet. No browser shortcut or incompatible APK is presented as a native app.');
@@ -226,21 +193,94 @@
       if(other)other.querySelector('small').textContent='Find your TV operating system';
     }
   }
-  // A compact, phone-first device picker; the live site's guide remains unchanged.
+  // Brand guide data is shared, but native developer packages stay staging-only.
+  const brandGuideEnabled=jvcGuideEnabled;
+  const brandDefinitions={
+    jvc:['JVC',['android','fire','roku','vidaa','tivo','other']],
+    sony:['Sony / BRAVIA',['android','other']],
+    tcl:['TCL',['android','fire','roku','other']],
+    hisense:['Hisense',['android','fire','roku','vidaa','other']],
+    philips:['Philips',['android','roku','titan','other']],
+    toshiba:['Toshiba',['fire','android','vidaa','tivo','other']],
+    sharp:['Sharp',['android','roku','tivo','other']],
+    panasonic:['Panasonic',['fire','android','tivo','other']],
+    insignia:['Insignia',['fire','roku','other']],
+    onn:['onn.',['android','roku','other']],
+    xiaomi:['Xiaomi / Mi',['android','other']],
+    element:['Element',['roku','fire','xumo','other']],
+    westinghouse:['Westinghouse',['roku','fire','xumo','other']],
+    rca:['RCA',['roku','android','other']],
+    hitachi:['Hitachi',['android','roku','vidaa','other']],
+    pioneer:['Pioneer',['fire','xumo','other']],
+    bush:['Bush',['android','vidaa','tivo','other']],
+    samsung:['Samsung',['tizen','other']],
+    lg:['LG',['webos','other']],
+    vizio:['Vizio',['vizio','android','other']],
+    roku:['Roku',['roku']],
+    shield:['NVIDIA SHIELD',['android']]
+  };
+  const osNames={android:'Android / Google TV',fire:'Fire OS',roku:'Roku TV',vidaa:'VIDAA',tivo:'TiVo OS',titan:'Titan OS',webos:'webOS',tizen:'Tizen',vizio:'Vizio OS / SmartCast',xumo:'Xumo TV',vega:'Vega OS',other:'Other / not sure'};
+  function installBrandGuides(){
+    const templates={...steps};
+    const unavailable=(brand,os)=>({
+      name:brand+' · '+osNames[os],icon:'📺',badge:osNames[os]+' · NO APK',
+      summary:'No public Zorvi native installer is available for this operating system.',
+      notice:'Do not install an Android APK unless the TV is confirmed to run a compatible Android-based system.',
+      lines:os==='other'?['Check Settings → About, System or Support for the TV model and operating system.','Choose the matching operating system above the instructions once identified.','If your TV has a compatible web browser, enter zorvi.live/tv. Otherwise connect a supported Android TV or Fire OS streaming device via HDMI.']:['Your '+brand+' TV uses '+osNames[os]+', not the Android APK runtime.','If your TV has a compatible browser, enter zorvi.live/tv. This is website access, not a native app installation.','If the browser is unavailable or playback fails, connect a compatible Android TV or Fire OS device using HDMI.'],
+      help:'Check the model and operating system in the TV manual. Do not force incompatible packages.',
+      url:null,external:false
+    });
+    const previewOS={roku:'roku',tizen:'samsung',webos:'lg',vidaa:'vidaa',tivo:'tivo',titan:'titan',vizio:'vizio'};
+    for(const [key,[brand,systems]] of Object.entries(brandDefinitions)){
+      const choices=systems.map(os=>[osNames[os],key+'--'+os]);
+      if(systems.includes('fire'))choices.splice(choices.length-1,0,['Vega OS',key+'--vega']);
+      const name=brand+(key==='shield'?' TV':' Smart TV');
+      steps[key]={name,icon:'📺',badge:'CHOOSE TV SYSTEM',summary:'Get the installation steps for your '+brand+' model without leaving this guide.',notice:'Confirm the operating system before downloading. Models and regions can differ.',lines:['On your '+brand+' remote, press Home and open Settings → About, System, Device Preferences or Support.','Look for the operating system name on the home screen or in the TV manual. Select it below to display the correct steps.'],help:'Use the model number on the back of the TV if you cannot identify the system. No universal installer exists for every TV model.',url:null,external:false,choices,brandKey:key};
+      for(const [,target] of choices){
+        const os=target.split('--')[1];
+        let template=os==='android'?templates['android-tv']:os==='fire'?templates['fire-tv']:null;
+        if(!template&&deviceGuidePreview&&previewOS[os]){
+          // Only use a developer package for the actual manufacturer / platform it was built for.
+          if(os==='roku'||(os==='tizen'&&key==='samsung')||(os==='webos'&&key==='lg'))template=templates[previewOS[os]];
+        }
+        const detail=template?{...template,lines:[...template.lines]}:unavailable(brand,os);
+        if(os==='android'){
+          detail.lines=['Confirm your '+brand+' TV uses Android TV or Google TV. Open Settings → About or System → About.','Install Downloader from the TV app store if available, open it and enter code 6361974. Alternatively download the official Zorvi APK below on your phone and transfer it to your TV with a trusted file-transfer app.','If prompted, allow the specific installer to install unknown apps in Settings. Open the APK, choose Install, then Open.','Sign in to Zorvi and test the remote and playback. If installation fails, report the exact model and OS version.'];
+          detail.code=true;detail.url=DOWNLOAD;detail.action='Download official TV APK';detail.external=true;
+        }
+        if(os==='fire'){detail.url=DOWNLOAD;detail.action='Download official TV APK (phone transfer alternative)';detail.external=true;}
+        steps[target]={...detail,name:brand+' · '+osNames[os],choices,brandKey:key,selectedOS:target};
+      }
+      if(choices.length===1)steps[key]={...steps[choices[0][1]],brandKey:key};
+    }
+    // Preserve saved links from the previous JVC guide.
+    for(const os of ['roku','vidaa','tivo','webos','vega'])steps['jvc-'+os]=steps['jvc--'+os]||steps.jvc;
+  }
+  if(brandGuideEnabled)installBrandGuides();
+  if(brandGuideEnabled){
+    const grid=document.getElementById('pvDevices'),other=grid?.querySelector('[data-device="smart-tv"]');
+    for(const [key,[brand]] of Object.entries(brandDefinitions)){
+      let b=grid?.querySelector('[data-device="'+key+'"]');
+      if(!b&&other){b=other.cloneNode(true);b.dataset.device=key;other.before(b);}
+      if(b){b.querySelector('strong').textContent=brand+(key==='shield'?' TV':'');b.querySelector('small').textContent='Installation guide';}
+    }
+    if(other){other.querySelector('strong').textContent='Other TV brand';other.querySelector('small').textContent='Find your operating system';}
+  }
+  // Keep TV brands separate while grouping phones and computers into their own tabs.
   let deviceGroup='tv';
-  const deviceGroups={tv:['fire-tv','android-tv','jvc','samsung','lg','roku','shield'],mobile:['android-phone','iphone'],other:['computer','apple','vega','vidaa','vizio','titan','tivo','smart-tv']};
+  const deviceGroups={tv:['fire-tv','android-tv',...Object.keys(brandDefinitions),'smart-tv'],mobile:['android-phone','iphone'],other:['computer','apple','vega','vidaa','titan','tivo']};
   const buttons = [...document.querySelectorAll('[data-device]')];
   function applyDeviceGroup(group){
     deviceGroup=group;
-    if(!deviceGuidePreview)return;
+    if(!brandGuideEnabled)return;
     buttons.forEach(button=>button.hidden=!deviceGroups[group].includes(button.dataset.device));
     document.querySelectorAll('[data-device-group]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.deviceGroup===group)));
   }
   function groupFor(key){return Object.keys(deviceGroups).find(group=>deviceGroups[group].includes(key))||'other';}
-  if(deviceGuidePreview){
+  if(brandGuideEnabled){
     const grid=document.getElementById('pvDevices');
     const picker=document.createElement('div');picker.className='pv-device-tabs';picker.setAttribute('role','group');picker.setAttribute('aria-label','Device categories');
-    for(const [id,label] of [['tv','Smart TVs'],['mobile','Phones & tablets'],['other','More devices']]){
+    for(const [id,label] of [['tv','TV brands & devices'],['mobile','Phones & tablets'],['other','More devices']]){
       const tab=document.createElement('button');tab.type='button';tab.dataset.deviceGroup=id;tab.textContent=label;
       tab.addEventListener('click',()=>{const current=buttons.find(button=>button.getAttribute('aria-pressed')==='true');if(current&&groupFor(current.dataset.device)===id){applyDeviceGroup(id);return;}const key=deviceGroups[id][0];draw(key);history.replaceState(history.state,'','#'+encodeURIComponent(key));});picker.append(tab);
     }
@@ -249,7 +289,7 @@
       const style=localStorage.getItem('zorvi:browse-style:v1');
       document.documentElement.dataset.pvLook=['zorvi','netflix','prime'].includes(style)?style:'zorvi';
     }catch(_){document.documentElement.dataset.pvLook='zorvi';}
-    const shortcuts={'fire-tv':'Install with Downloader','android-tv':'Download APK','samsung':'Install with your phone','lg':'Install with your phone','roku':'Install from your phone','shield':'Download APK','jvc':'Choose your TV system'};
+    const shortcuts={'fire-tv':'Install with Downloader','android-tv':'Download APK'};
     buttons.forEach(button=>{const desc=button.querySelector('.pv-device-copy small');if(desc&&shortcuts[button.dataset.device])desc.textContent=shortcuts[button.dataset.device];});
     applyDeviceGroup('tv');
   }
@@ -266,11 +306,11 @@
   const normalizeKey = key => hasStep(key) ? key : (Object.prototype.hasOwnProperty.call(oldGuideAliases,key) ? oldGuideAliases[key] : null);
   function recommended() {
     const ua = navigator.userAgent || '';
-    if (jvcGuideEnabled && /\bJVC\b/i.test(ua)) return 'jvc';
+    if(brandGuideEnabled){for(const [key,pattern] of [['jvc',/\bJVC\b/i],['sony',/BRAVIA|\bSony\b/i],['hisense',/Hisense/i],['tcl',/\bTCL\b/i],['philips',/Philips/i],['toshiba',/Toshiba/i],['sharp',/Sharp/i],['panasonic',/Panasonic/i],['insignia',/Insignia/i],['vizio',/Vizio/i],['lg',/webOS|web0S|NetCast/i],['samsung',/Tizen/i]])if(pattern.test(ua))return key;}
     if (deviceGuidePreview && /Vega OS/i.test(ua)) return 'vega';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
-    if (deviceGuidePreview && /Roku/i.test(ua)) return 'roku';
-    if (deviceGuidePreview && /SHIELD Android TV|NVIDIA SHIELD/i.test(ua)) return 'shield';
+    if (brandGuideEnabled && /Roku/i.test(ua)) return 'roku';
+    if (brandGuideEnabled && /SHIELD Android TV|NVIDIA SHIELD/i.test(ua)) return 'shield';
     if (deviceGuidePreview) {
       if (/Tizen/i.test(ua)) return 'samsung';
       if (/webOS|web0S|NetCast/i.test(ua)) return 'lg';
@@ -289,8 +329,9 @@
   function draw(key, userAction = false) {
     const selected = hasStep(key) ? key : recommended();
     const data = steps[selected];
-    if(deviceGuidePreview)applyDeviceGroup(groupFor(selected));
-    buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === (selected.startsWith('jvc-')?'jvc':selected))));
+    const selectedBrand=data.brandKey||selected;
+    if(brandGuideEnabled)applyDeviceGroup(groupFor(selectedBrand));
+    buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === selectedBrand)));
     $('pvGuideIcon').textContent = data.icon;
     $('pvDeviceName').textContent = data.name;
     $('pvGuideBadge').textContent = deviceGuidePreview&&data.installer?'TEST APP · PHONE INSTALL':data.badge;
@@ -311,10 +352,10 @@
       action.target = '_blank'; action.rel = 'noopener noreferrer';
     } else { action.target = '_self'; action.removeAttribute('rel'); }
     let choices=$('pvGuideChoices');
-    if(jvcGuideEnabled&&data.choices){
-      if(!choices){choices=item('div');choices.id='pvGuideChoices';choices.className='pv-jvc-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label','Choose your JVC operating system');ol.after(choices);}
+    if(brandGuideEnabled&&data.choices){
+      if(!choices){choices=item('div');choices.id='pvGuideChoices';choices.className='pv-jvc-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label','Choose your TV operating system');ol.before(choices);}
       choices.replaceChildren();
-      for(const [label,target] of data.choices){const b=item('button');b.type='button';b.className='pv-secondary';b.textContent=label;b.addEventListener('click',()=>draw(target,true));choices.append(b);}
+      for(const [label,target] of data.choices){const b=item('button');b.type='button';b.className='pv-secondary';b.textContent=label;b.setAttribute('aria-pressed',String(data.selectedOS===target));b.addEventListener('click',()=>draw(target,true));choices.append(b);}
     }else if(choices)choices.remove();
     let installer = $('pvGuideInstaller');
     if (deviceGuidePreview && data.installer) {
@@ -326,7 +367,7 @@
     } else if(installer) { installer.remove(); }
     if (userAction) {
       history.replaceState(history.state,'','#'+encodeURIComponent(selected));
-      if(deviceGuidePreview){$('pvGuide').setAttribute('tabindex','-1');$('pvGuide').focus({preventScroll:true});}
+      if(brandGuideEnabled){$('pvGuide').setAttribute('tabindex','-1');$('pvGuide').focus({preventScroll:true});}
       $('pvGuide').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'});
     }
   }

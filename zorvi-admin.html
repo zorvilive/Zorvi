@@ -873,6 +873,7 @@
     }catch{/* Noncritical badge; Requests tab still shows errors. */}
     finally{requestBadgePending=false;}
   }
+  void updateRequestBadge();
   let ownerInboxPending=false;
   async function updateOwnerInbox(){
     if(location.hostname.toLowerCase()!=='zorvi.onrender.com'||ownerInboxPending)return;
@@ -884,7 +885,6 @@
     finally{ownerInboxPending=false;}
   }
   void updateOwnerInbox();
-  void updateRequestBadge();
   setInterval(()=>{if(document.visibilityState==='visible'){void refresh();void updateRequestBadge();void updateOwnerInbox();}},30000);
   void refresh();
 })();

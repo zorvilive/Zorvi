@@ -56,13 +56,33 @@ test('installation center presents native builds without disguising browser acce
  assert.ok(start>=0&&end>start);
  const ctx={steps:{roku:{lines:['','','','','','']},shield:{lines:['','','']},'android-tv':{lines:['','']}}};
  vm.runInNewContext(src.slice(start,end),ctx);
- assert.match(ctx.steps.lg.url,/actions\/runs\/45945647289\/artifacts\/15174418427/);
+ assert.equal(ctx.steps.lg.url,'/tv-preview/download/Zorvi-LG-DEVELOPER.ipk');
+ assert.equal(ctx.steps.lg.installer[1],'https://symonxdd.github.io/aphanes/');
  assert.match(ctx.steps.lg.notice,/Developer preview only/);
  assert.match(ctx.steps.lg.lines[1],/Android phone/);
- assert.match(ctx.steps.samsung.notice,/not an installable Samsung app/);
- assert.match(ctx.steps.samsung.lines[1],/activation code/);
+ assert.match(ctx.steps.samsung.notice,/must be signed/);
+ assert.equal(ctx.steps.samsung.url,'/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt');
+ assert.equal(ctx.steps.samsung.installer[1],'https://apps2samsung.com/');
+ assert.match(ctx.steps.samsung.lines[3],/Custom WGT\/TPK/);
  for(const key of ['vidaa','vizio','titan','tivo','smart-tv'])assert.equal(ctx.steps[key].url,null);
  assert.match(ctx.steps.roku.lines[3],/phone/);assert.match(ctx.steps.roku.notice,/DEVELOPER TEST ONLY/);
  assert.match(ctx.steps.vega.notice,/do not run/);assert.match(ctx.steps.apple.notice,/No installable/);
  assert.match(src,/action.hidden = !data.url/);
+ assert.match(src,/deviceGuidePreview && data.installer/);
+ const server=read('server.js');
+ assert.match(server,/String\(req.hostname \|\| ''\).toLowerCase\(\) !== 'zorvi.onrender.com'/);
+});
+
+test('developer package route is allowlisted, staging-only and returns exact bytes',()=>{
+ const src=read('server.js'),start=src.indexOf("  app.get('/tv-preview/download/:filename'");
+ const end=src.indexOf("  app.get('/get-app'",start);
+ assert.ok(start>=0&&end>start);
+ let handler,reads=0;
+ const fixture={'Zorvi-LG-DEVELOPER.ipk':Buffer.from('test IPK').toString('base64'),'Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt':Buffer.from('test WGT').toString('base64')};
+ vm.runInNewContext(src.slice(start,end),{app:{get(_path,fn){handler=fn}},Buffer,require(name){assert.equal(name,'./tv-preview-packages.json');reads++;return fixture}});
+ function call(hostname,filename){const out={code:200,headers:{}};const res={status(code){out.code=code;return this},end(){return this},set(k,v){out.headers[k]=v;return this},attachment(name){out.filename=name;return this},type(v){out.type=v;return this},send(v){out.data=v;return this}};handler({hostname,params:{filename}},res);return out}
+ for(const host of ['zorvi.live','www.zorvi.live',undefined,'evil.test'])assert.equal(call(host,'Zorvi-LG-DEVELOPER.ipk').code,404);
+ assert.equal(call('zorvi.onrender.com','../server.js').code,404);
+ assert.equal(reads,0);
+ for(const name of Object.keys(fixture)){const out=call('zorvi.onrender.com',name);assert.equal(out.code,200);assert.equal(out.filename,name);assert.equal(out.headers['Cache-Control'],'no-store');assert.deepEqual(out.data,Buffer.from(fixture[name],'base64'))}
 });

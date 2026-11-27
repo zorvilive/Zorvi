@@ -123,21 +123,23 @@
       external: true
     };
     // Native app availability, not browser shortcuts. Only verified public releases are consumer downloads.
-    const builds='https://github.com/zorvilive/Zorvi/actions/runs/45945647289/artifacts/15174418427';
     const native=(name,badge,summary,notice,lines,action,url,help)=>({name,icon:'▣',badge,summary,notice,lines,action,url,external:true,help});
-    steps.lg=native('LG Smart TV','WEBOS · DEVELOPER APP BUILT','A standalone Zorvi webOS application has been packaged using LG’s official tools.',
-      'Developer preview only. Requires a compatible TV in LG Developer Mode. The build archive requires GitHub access; not yet an LG Content Store release.',
-      ['On the TV, install LG’s Developer Mode app and sign in with your own LG developer account. Enable Developer Mode and follow its restart instructions.',
-       'On an Android phone, download the developer build archive below and extract the IPK. The unofficial Aphanes app supports local IPK installation; review its source and instructions before using it.',
-       'Connect the phone and TV to the same trusted home network. Follow the installer’s LG Developer Mode connection instructions and select the extracted IPK.',
-       'Launch Zorvi from the TV’s app list and test remote navigation, account linking and the included video test. Full catalog playback is not verified.'],
-      'Get LG developer build archive',builds,'The phone installer is not supplied or verified by Zorvi. Do not root the TV. Developer Mode is temporary; permanent computer-free installation requires LG Content Store approval. Official instructions: webostv.developer.lge.com.');
-    steps.samsung=native('Samsung Smart TV','TIZEN · SIGNING REQUIRED','A standalone Tizen application source package is available.',
-      'The unsigned source is not an installable Samsung app. Zorvi has no Samsung-issued beta code yet.',
-      ['The Zorvi publisher must sign the application using Samsung’s supported certificate tools and submit it to TV Seller Office.',
-       'After approval for closed beta testing, eligible testers on supported 2021+ TVs can install using a Samsung-issued activation code without a computer.',
-       'A public store release will allow viewers to search for Zorvi in Samsung Apps and install directly.'],
-      'Get Samsung signing source (publisher)',builds,'Do not attempt to install an unsigned WGT or Android APK on a Samsung TV. A valid publisher certificate, model-specific testing, distribution regions and approval are required.');
+    steps.lg=native('LG Smart TV','WEBOS · PHONE INSTALL TEST','Install the standalone Zorvi IPK using Aphanes (webOS Dev Mode Manager) on Android.',
+      'Developer preview only. Requires a compatible LG TV in Developer Mode. Physical installation and full catalog playback are not verified.',
+      ['On the TV, install LG Developer Mode from LG Content Store, sign in to your LG developer account, enable Developer Mode and follow the restart prompts.',
+       'On your Android phone, download the Zorvi IPK below and install Aphanes from its official project page.',
+       'Connect both devices to the same trusted home network. Enable Key Server in the TV Developer Mode app. Pair using the displayed TV IP and passphrase in Aphanes.',
+       'In Aphanes, install a local IPK and select the downloaded Zorvi file. Open Zorvi from your TV app list and test the remote, account pairing and included video test.'],
+      'Download Zorvi IPK','/tv-preview/download/Zorvi-LG-DEVELOPER.ipk','Aphanes is independent of LG and Zorvi. Do not root the TV or expose Developer Mode to the internet. Developer Mode is temporary and may require renewal.');
+    steps.lg.external=false;steps.lg.installer=['Get Aphanes (Android)','https://symonxdd.github.io/aphanes/'];
+    steps.samsung=native('Samsung Smart TV','TIZEN · PHONE INSTALL TEST','Use Apps2Samsung on a phone to sign and install the standalone Zorvi WGT.',
+      'Developer preview only. Zorvi currently targets Tizen 6.0 and newer. The WGT must be signed by the installer for your TV; physical installation and playback are not verified.',
+      ['Download the Zorvi WGT below to your Android phone. Install Apps2Samsung from its official project page.',
+       'Connect phone and TV to the same trusted home network. Open Samsung Apps, enter 12345 to access Developer Mode on supported models, enable it and enter your phone IP as the host. Restart the TV if prompted.',
+       'Open Apps2Samsung and discover or add your TV. Complete the Samsung certificate sign-in flow using your own account.',
+       'Choose the Custom WGT/TPK option and select the downloaded Zorvi WGT. Let the installer sign and install it. Open Zorvi from your TV app list and test the remote and included video test.'],
+      'Download Zorvi WGT','/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt','Apps2Samsung is an independent installer, not an official Samsung app. Its standard developer mechanism requires a valid device certificate. Do not use root options or bypass certificate verification. Older Tizen models may reject the package.');
+    steps.samsung.external=false;steps.samsung.installer=['Get Apps2Samsung (Android)','https://apps2samsung.com/'];
     steps.roku.summary='Install the standalone Roku developer channel from a phone, if its browser supports the local installer.';
     steps.roku.lines[0]='On your phone, download the Zorvi Roku Developer Preview ZIP below. Keep it as a ZIP; do not unzip it.';
     steps.roku.lines[3]='Connect your phone to the same Wi-Fi as the Roku. In its web browser, enter the exact local Roku IP/URL displayed in Developer Settings. Phone browser compatibility is not yet verified.';
@@ -246,6 +248,14 @@
     if (data.external) {
       action.target = '_blank'; action.rel = 'noopener noreferrer';
     } else { action.target = '_self'; action.removeAttribute('rel'); }
+    let installer = $('pvGuideInstaller');
+    if (deviceGuidePreview && data.installer) {
+      if (!installer) {
+        installer = item('a');installer.id='pvGuideInstaller';installer.className='pv-secondary';
+        installer.target='_blank';installer.rel='noopener noreferrer';action.after(installer);
+      }
+      installer.hidden=false;installer.textContent=data.installer[0];installer.href=data.installer[1];
+    } else if(installer) { installer.remove(); }
     if (userAction) {
       history.replaceState(history.state,'','#'+encodeURIComponent(selected));
       $('pvGuide').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block:'start'});

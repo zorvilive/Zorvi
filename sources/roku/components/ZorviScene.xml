@@ -1,28 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="ZorviScene" extends="Scene">
 <children>
-  <Rectangle width="1920" height="1080" color="0x100A20FF" />
-  <Rectangle translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
-  <Label translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
-  <Label translation="[1430,83]" text="TV EXPERIENCE" color="0xC6A5E3FF" width="390" height="45" />
-  <ButtonGroup id="account" translation="[1430,145]" buttons="[&quot;Connect account&quot;]" />
-  <Label id="accountCode" translation="[1100,866]" width="700" height="50" text="" color="0xEAC5FFFF" font="font:MediumBoldSystemFont" />
-  <Label translation="[105,153]" text="Discover" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
-  <ButtonGroup id="tabs" translation="[102,214]" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
-  <PosterGrid id="titles" translation="[102,313]" basePosterSize="[175,228]" itemSpacing="[15,40]" numColumns="5" numRows="2" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
-  <Rectangle translation="[1120,290]" width="684" height="598" color="0x281938FF" />
-  <Label id="type" translation="[1161,322]" text="MOVIE / SERIES" color="0xD6A2FBFF" width="595" height="48" />
-  <Label id="detailTitle" translation="[1161,374]" text="Select a title" color="0xFFFFFFFF" width="592" height="80" font="font:MediumBoldSystemFont" wrap="true" />
-  <Label id="detail" translation="[1161,475]" text="Loading catalog..." width="585" height="236" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
-  <Label id="availability" translation="[1161,717]" text="" width="585" height="52" color="0xCEB0E6FF" wrap="true" />
-  <ButtonGroup id="actions" translation="[1150,780]" buttons="[&quot;Play video&quot;,&quot;Test player&quot;,&quot;Episodes&quot;]" />
-  <LabelList id="episodeList" translation="[1161,760]" itemSize="[610,50]" numRows="3" visible="false" />
+  <Rectangle id="background" width="1920" height="1080" color="0x100A20FF" />
+  <Rectangle id="framePanel" translation="[78,56]" width="1764" height="952" color="0x1A1129FF" />
+  <Label id="brandLabel" translation="[103,61]" text="ZORVI" color="0xDCA9FFFF" width="420" height="90" font="font:LargeBoldSystemFont" />
+  <Label id="lookLabel" translation="[1370,83]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" />
+  <ButtonGroup id="account" translation="[100,500]" minWidth="245" maxWidth="245" buttonHeight="62" buttons="[&quot;Sign in&quot;,&quot;Appearance&quot;]" />
+  
+  <Label translation="[389,152]" text="Discover" color="0xFFFFFFFF" width="900" height="65" font="font:MediumBoldSystemFont" />
+  <ButtonGroup id="tabs" translation="[100,224]" minWidth="245" maxWidth="245" buttonHeight="70" buttons="[&quot;Trending&quot;,&quot;Movies&quot;,&quot;Series&quot;]" />
+  <PosterGrid id="titles" translation="[380,240]" basePosterSize="[160,212]" itemSpacing="[15,40]" numColumns="4" numRows="2" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
+  <Rectangle id="detailPanel" translation="[1120,220]" width="684" height="690" color="0x281938FF" />
+  <Label id="type" translation="[1161,252]" text="MOVIE / SERIES" color="0xD6A2FBFF" width="595" height="48" />
+  <Label id="detailTitle" translation="[1161,310]" text="Select a title" color="0xFFFFFFFF" width="592" height="80" font="font:MediumBoldSystemFont" wrap="true" />
+  <Label id="detail" translation="[1161,410]" text="Loading catalog..." width="585" height="185" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
+  <Label id="availability" translation="[1161,610]" text="" width="585" height="52" color="0xCEB0E6FF" wrap="true" />
+  <ButtonGroup id="actions" translation="[1150,690]" minWidth="600" maxWidth="600" buttonHeight="60" buttons="[&quot;Play video&quot;,&quot;Test player&quot;,&quot;Episodes&quot;]" />
+  <LabelList id="episodeList" translation="[1161,695]" itemSize="[610,50]" numRows="3" visible="false" />
   <Label id="status" translation="[106,925]" text="OK Select  •  Back Return  •  ▲ Tabs" color="0xBCA7CBFF" width="1710" height="55" />
   <Video id="video" width="1920" height="1080" visible="false" enableUI="false" />
   <Group id="playerChrome" visible="false">
     <Rectangle translation="[46,888]" width="1828" height="170" color="0x1B1131F5" />
     <Label id="playerTitle" translation="[88,910]" width="1600" height="50" text="Zorvi video" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
     <Label id="playerStatus" translation="[88,969]" width="1730" height="52" text="OK Play/Pause  •  ◀ / ▶ Seek 10s  •  * Next Server  •  Back" color="0xE8D1FFFF" />
+  </Group>
+  <Group id="loginPanel" visible="false">
+    <Rectangle width="1920" height="1080" color="0x100A20FF" />
+    <Label translation="[250,100]" width="1420" height="90" text="Welcome to Zorvi" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+    <Label id="loginMessage" translation="[250,215]" width="1420" height="120" wrap="true" horizAlign="center" text="Sign in using your phone, or continue as guest." color="0xD5C4E5FF" />
+    <Label id="accountCode" translation="[250,355]" width="1420" height="95" text="" horizAlign="center" color="0xEAC5FFFF" font="font:LargeBoldSystemFont" />
+    <ButtonGroup id="loginButtons" translation="[660,495]" minWidth="600" maxWidth="600" buttonHeight="80" buttons="[&quot;Sign in / create account&quot;,&quot;Continue as guest&quot;,&quot;Back&quot;]" />
+  </Group>
+  <Group id="appearancePanel" visible="false">
+    <Rectangle width="1920" height="1080" color="0x100A20FF" />
+    <Label translation="[250,130]" width="1420" height="100" text="Choose your appearance" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+    <ButtonGroup id="appearanceButtons" translation="[660,300]" minWidth="600" maxWidth="600" buttonHeight="95" buttons="[&quot;Original Zorvi&quot;,&quot;Netflix style&quot;,&quot;Prime style&quot;,&quot;Back&quot;]" />
   </Group>
   <Timer id="playerControlsTimer" duration="5" repeat="false" />
 </children>

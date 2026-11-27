@@ -354,13 +354,13 @@
         if(os==='fire')Object.assign(detail,improveFireGuide(detail,brand));
         if(os==='tizen'){
           detail.resources=[installerLinks.samsung];
-          if(!deviceGuidePreview){detail.notice='Apps2Samsung can install compatible signed Tizen packages, but Zorvi has no approved public Tizen package. Do not use an APK.';detail.help='The Apps2Samsung link is reference information only; Zorvi’s unsigned WGT remains developer testing only.';}
+          if(!deviceGuidePreview){detail.notice='Apps2Samsung can install compatible signed Tizen packages, but Zorvi has no approved public Tizen package. Do not use an APK.';detail.lines=['For a future compatible Zorvi WGT release, obtain Apps2Samsung from its official project website.','Follow its instructions to enable Samsung developer access on your TV and connect the phone or computer on the same trusted network.','Use the installer’s Samsung certificate sign-in flow and Custom WGT/TPK option with a supported package. Do not use root or bypass signing.','Zorvi’s unsigned development WGT is not a public installation package. Until a compatible release is available, use the TV website if supported.'];detail.help='The Apps2Samsung link is reference information only; Zorvi’s unsigned WGT remains developer testing only.';}
         }
         if(os==='webos'){
           detail.resources=[installerLinks.lg,installerLinks.lgHelp];
-          if(!deviceGuidePreview){detail.notice='Aphanes can install compatible webOS IPK files in Developer Mode; no public Zorvi IPK is available. Do not use an APK.';detail.help='The developer tool is reference information, not a public Zorvi download.';}
+          if(!deviceGuidePreview){detail.notice='Aphanes can install compatible webOS IPK files in Developer Mode; no public Zorvi IPK is available. Do not use an APK.';detail.lines=['For a future compatible Zorvi IPK, install LG Developer Mode from the TV’s app store and sign in with your LG developer account. Enable Developer Mode and restart when prompted.','Install webOS Dev Mode Manager (Aphanes) from its official project on your Android phone. Connect the phone and TV to the same trusted Wi-Fi.','Enable Key Server in the TV Developer Mode app and use the TV IP and passphrase to pair Aphanes.','Use its local IPK installation option only when a compatible Zorvi release is available. The development IPK is not a public installer. Developer Mode may expire.'];detail.help='The developer tool is reference information, not a public Zorvi download.';}
         }
-        if(os==='roku')detail.resources=[installerLinks.roku];
+        if(os==='roku'){detail.resources=[installerLinks.roku];if(!deviceGuidePreview){detail.notice='Roku’s Developer Application Installer can sideload test ZIP files, but no public Zorvi Roku channel is available.';detail.lines=['Roku cannot install Android APKs. An independent Android installer cannot change that.','Developers can use Roku’s official Developer Mode and local web installer to test compatible channel ZIPs on their own devices.','No public Zorvi channel is ready for regular viewers. Use a compatible Android TV or Fire OS streaming device instead.'];}}
         if(os==='vega')detail.resources=[installerLinks.fireHelp];
         steps[target]={...detail,name:brand+' · '+osNames[os],choices,brandKey:key,selectedOS:target};
       }
@@ -400,7 +400,7 @@
     const picker=document.createElement('div');picker.className='pv-device-tabs';picker.setAttribute('role','group');picker.setAttribute('aria-label','Device categories');
     for(const [id,label] of [['tv','TV brands & devices'],['mobile','Phones & tablets'],['other','More devices']]){
       const tab=document.createElement('button');tab.type='button';tab.dataset.deviceGroup=id;tab.textContent=label;
-      tab.addEventListener('click',()=>{const current=buttons.find(button=>button.getAttribute('aria-pressed')==='true');if(current&&groupFor(current.dataset.device)===id){applyDeviceGroup(id);return;}const key=deviceGroups[id][0];draw(key);history.replaceState(history.state,'','#'+encodeURIComponent(key));});picker.append(tab);
+      tab.addEventListener('click',()=>{const current=buttons.find(button=>button.getAttribute('aria-pressed')==='true');if(current&&groupFor(current.dataset.device)===id){applyDeviceGroup(id);return;}const key=deviceGroups[id][0];draw(key);try{history.replaceState(history.state,'','#'+encodeURIComponent(key));}catch(_){}});picker.append(tab);
     }
     grid.before(picker);
     try{
@@ -424,7 +424,7 @@
   const normalizeKey = key => hasStep(key) ? key : (Object.prototype.hasOwnProperty.call(oldGuideAliases,key) ? oldGuideAliases[key] : null);
   function recommended() {
     const ua = navigator.userAgent || '';
-    if(brandGuideEnabled&&/Vega[\s-]*OS/i.test(ua))return 'vega';
+    if(brandGuideEnabled&&/Vega[\s-]*OS|\bAFTCR001\b/i.test(ua))return 'vega';
     if(brandGuideEnabled){for(const [key,pattern] of [['jvc',/\bJVC\b/i],['sony',/BRAVIA|\bSony\b/i],['hisense',/Hisense/i],['tcl',/\bTCL\b/i],['philips',/Philips/i],['toshiba',/Toshiba/i],['sharp',/Sharp/i],['panasonic',/Panasonic/i],['insignia',/Insignia/i],['vizio',/Vizio/i],['lg',/webOS|web0S|NetCast/i],['samsung',/Tizen/i]])if(pattern.test(ua))return key;}
     if (brandGuideEnabled && /Vega OS/i.test(ua)) return 'vega';
     if (/(?:\bAFT[A-Z0-9]+\b|Fire TV|Silk\/|ZorviTV\/)/i.test(ua)) return 'fire-tv';
@@ -495,7 +495,7 @@
       installer.hidden=false;installer.textContent=data.installer[0];installer.href=data.installer[1];
     } else if(installer) { installer.remove(); }
     if (userAction) {
-      history.replaceState(history.state,'','#'+encodeURIComponent(selected));
+      try{history.replaceState(history.state,'','#'+encodeURIComponent(selected));}catch(_){/* embedded TV browsers may reject history updates */}
       if(brandGuideEnabled){$('pvGuide').setAttribute('tabindex','-1');$('pvGuide').focus({preventScroll:true});}
       $('pvGuide').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'});
     }

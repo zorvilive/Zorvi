@@ -101,3 +101,12 @@ test('Brand guides retain selected brand and only offer compatible install actio
  }
  assert.match(src,/ol.before\(choices\)/);assert.match(src,/const selectedBrand=data.brandKey\|\|selected/);
 });
+
+test('TV device brand logos cover each named brand, use safe HTTPS sources and retain readable fallback',()=>{
+ const src=read('assets/zorvi-preview-app.js'),start=src.indexOf('  const tvBrandLogos='),end=src.indexOf('  function paintDeviceLogo',start);
+ const brandsStart=src.indexOf('  const brandDefinitions='),brandsEnd=src.indexOf('  // Brand artwork',brandsStart);
+ const ctx={};vm.runInNewContext(src.slice(brandsStart,brandsEnd)+src.slice(start,end)+';globalThis.logos=tvBrandLogos;globalThis.brands=brandDefinitions;',ctx);
+ for(const key of Object.keys(ctx.brands))assert.match(ctx.logos[key],/^https:\/\//,key);
+ assert.match(src,/img\.addEventListener\('error'/);assert.match(src,/label\.hidden=false/);assert.match(src,/paintDeviceLogo\(\$\('pvGuideIcon'\),selectedBrand/);
+ assert.match(read('zorvi-preview-get-app.html'),/object-fit:contain/);
+});

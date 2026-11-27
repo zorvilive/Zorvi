@@ -188,6 +188,8 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
     await context.route('**/api/**',async route=>{
      const p=new URL(route.request().url()).pathname;
      const responses={
+      '/api/auth/me':{user:{id:owner?1:2,email:'staff@example.test',role:'admin'}},
+      '/api/profile/language':{language:'en',shouldPrompt:false},
       '/api/admin/me':{owner},
       '/api/admin/overview':{as_of:Date.now(),counts:{registered_users:2,active_today:1},daily:[],popular:[],appearances:[],interface_history:[],client_health:[],audience_retention:{day_base:2,day_returned:1,week_base:2,week_returned:1,week_active:2}},
       '/api/admin/backend-health':{recent:{},backup:{verified:false}},
@@ -221,10 +223,10 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
     await page.close();
     const staffPage=await context.newPage();
     const staffHtml=fs.readFileSync(path.join(root,'zorvi-staff.html'),'utf8');
-    await staffPage.route(url=>url.hostname===host&&url.pathname==='/staff',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:staffHtml}));
-    const staffResponse=await staffPage.goto('https://'+host+'/staff',{waitUntil:'domcontentloaded'});
+    await staffPage.route(url=>url.hostname===host&&url.pathname==='/zorvi-staff.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:staffHtml}));
+    const staffResponse=await staffPage.goto('https://'+host+'/zorvi-staff.html',{waitUntil:'domcontentloaded'});
     assert.equal(staffResponse.status(),200);
-    assert.match(await staffResponse.text(),/id="metricOpen"/,'Staff route must serve the actual staff template');
+    assert.match(await staffResponse.text(),/id="metricOpen"/,'Authenticated staff layout fixture must serve the actual staff template');
     await staffPage.locator('#metricOpen').waitFor({state:'visible',timeout:10000}).catch(async err=>{throw new Error('Staff layout at '+staffPage.url()+': '+(await staffPage.locator('body').innerText()).slice(0,300),{cause:err})});
     await staffPage.waitForFunction(()=>document.getElementById('metricOpen')?.textContent==='2');
     if(staged){

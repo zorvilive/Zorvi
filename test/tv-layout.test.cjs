@@ -12,7 +12,7 @@ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rec
 async function fixture(context){
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
-  if(url.hostname!=='zorvi.live'){if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/svg+xml',body:svg});return route.abort();}
+  if(!['zorvi.live','zorvi.onrender.com'].includes(url.hostname)){if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/svg+xml',body:svg});return route.abort();}
   const p=url.pathname;
   if(p.startsWith('/api/')){
    if(p==='/api/auth/me')return json(route,{user:null});
@@ -149,8 +149,8 @@ test('Get App is theme-native, accessible and absent from television navigation'
     const context=await browser.newContext({viewport:{width,height:900}});
     try{
      await fixture(context);
-     await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');},style);
-     const page=await context.newPage();await page.goto('https://zorvi.live/',{waitUntil:'domcontentloaded'});
+     await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','1');},style);
+     const page=await context.newPage();await page.goto('https://zorvi.onrender.com/',{waitUntil:'domcontentloaded'});
      const button=page.locator('.zs-cinema-get-app');
      await button.waitFor({state:'visible'});
      assert.equal(await button.count(),1);
@@ -164,11 +164,11 @@ test('Get App is theme-native, accessible and absent from television navigation'
    const context=await browser.newContext({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Linux; Android 11; AFTDEC012E) AppleWebKit/537.36 ZorviTV/1.7'});
    try{
     await fixture(context);
-    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:tv:preferences-v1',JSON.stringify({language:'en',region:'US',audio:'en'}));},style);
-    const page=await context.newPage();await page.goto('https://zorvi.live/?desktop=1',{waitUntil:'domcontentloaded'});
+    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','1');localStorage.setItem('zorvi:tv:preferences-v1',JSON.stringify({language:'en',region:'US',audio:'en'}));},style);
+    const page=await context.newPage();await page.goto('https://zorvi.onrender.com/?desktop=1',{waitUntil:'domcontentloaded'});
     await page.locator('html.zs-clean-ready.zorvi-tv-device').waitFor({state:'attached'});
     assert.equal(await page.locator('.zs-cinema-get-app,.z-universal-install-trigger,a[href="/get-app"]').count(),0,'TV browser has no Get App navigation');
-    await page.goto('https://zorvi.live/tv',{waitUntil:'domcontentloaded'});
+    await page.goto('https://zorvi.onrender.com/tv',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.ZorviTVMainReady===true);
     assert.equal(await page.locator('.zs-cinema-get-app,.z-universal-install-trigger,a[href="/get-app"]').count(),0,'TV app has no Get App navigation');
    }finally{await context.close()}

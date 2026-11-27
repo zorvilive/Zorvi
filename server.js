@@ -894,7 +894,7 @@ if (!process.env.DATABASE_URL) {
       database_pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},
       memory_mb:Math.round(process.memoryUsage().rss/1048576),maintenance:maintenanceState,
       ...(healthPreviewHost(req)?{recent:recentHealthSummary(),recovery:{retried:recovery.retried,recovered:recovery.recovered,failed:recovery.failed,paused:recovery.circuitUntil>Date.now()},
-        live_tv:require('./zorvi-web-live-routes').healthSnapshot(),...(req.hostname.toLowerCase()==='zorvi.onrender.com'?{sports_schedule:sportsMetadata.healthSnapshot()}:{}),backup:{verified:false,message:'Managed backups must be confirmed in the Render database dashboard.'}}:{})});
+        live_tv:require('./zorvi-web-live-routes').healthSnapshot(),sports_schedule:sportsMetadata.healthSnapshot(),backup:{verified:false,message:'Managed backups must be confirmed in the Render database dashboard.'}}:{})});
   }));
   const staffCenter = require('./zorvi-staff-routes')({
     app, query, transaction, requireUser, userFromRequest,

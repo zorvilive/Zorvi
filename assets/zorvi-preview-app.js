@@ -192,7 +192,33 @@
       if(other)other.querySelector('small').textContent='Find your TV operating system';
     }
   }
+  // A compact, phone-first device picker; the live site's guide remains unchanged.
+  let deviceGroup='tv';
+  const deviceGroups={tv:['fire-tv','android-tv','samsung','lg','roku','shield'],mobile:['android-phone','iphone'],other:['computer','apple','vega','vidaa','vizio','titan','tivo','smart-tv']};
   const buttons = [...document.querySelectorAll('[data-device]')];
+  function applyDeviceGroup(group){
+    deviceGroup=group;
+    if(!deviceGuidePreview)return;
+    buttons.forEach(button=>button.hidden=!deviceGroups[group].includes(button.dataset.device));
+    document.querySelectorAll('[data-device-group]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.deviceGroup===group)));
+  }
+  function groupFor(key){return Object.keys(deviceGroups).find(group=>deviceGroups[group].includes(key))||'other';}
+  if(deviceGuidePreview){
+    const grid=document.getElementById('pvDevices');
+    const picker=document.createElement('div');picker.className='pv-device-tabs';picker.setAttribute('role','group');picker.setAttribute('aria-label','Device categories');
+    for(const [id,label] of [['tv','Smart TVs'],['mobile','Phones & tablets'],['other','More devices']]){
+      const tab=document.createElement('button');tab.type='button';tab.dataset.deviceGroup=id;tab.textContent=label;
+      tab.addEventListener('click',()=>{const current=buttons.find(button=>button.getAttribute('aria-pressed')==='true');if(current&&groupFor(current.dataset.device)===id){applyDeviceGroup(id);return;}const key=deviceGroups[id][0];draw(key);history.replaceState(history.state,'','#'+encodeURIComponent(key));});picker.append(tab);
+    }
+    grid.before(picker);
+    try{
+      const style=localStorage.getItem('zorvi:browse-style:v1');
+      document.documentElement.dataset.pvLook=['zorvi','netflix','prime'].includes(style)?style:'zorvi';
+    }catch(_){document.documentElement.dataset.pvLook='zorvi';}
+    const shortcuts={'fire-tv':'Install with Downloader','android-tv':'Download APK','samsung':'Install with your phone','lg':'Install with your phone','roku':'Install from your phone','shield':'Download APK'};
+    buttons.forEach(button=>{const desc=button.querySelector('.pv-device-copy small');if(desc&&shortcuts[button.dataset.device])desc.textContent=shortcuts[button.dataset.device];});
+    applyDeviceGroup('tv');
+  }
   const $ = id => document.getElementById(id);
   const item = tag => document.createElement(tag);
   const options = Object.keys(steps);
@@ -228,10 +254,11 @@
   function draw(key, userAction = false) {
     const selected = hasStep(key) ? key : recommended();
     const data = steps[selected];
+    if(deviceGuidePreview)applyDeviceGroup(groupFor(selected));
     buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.device === selected)));
     $('pvGuideIcon').textContent = data.icon;
     $('pvDeviceName').textContent = data.name;
-    $('pvGuideBadge').textContent = data.badge;
+    $('pvGuideBadge').textContent = deviceGuidePreview&&data.installer?'TEST APP · PHONE INSTALL':data.badge;
     $('pvGuideSummary').textContent = data.summary;
     $('pvGuideNotice').textContent = data.notice;
     $('pvCodePanel').hidden = !data.code;
@@ -258,12 +285,13 @@
     } else if(installer) { installer.remove(); }
     if (userAction) {
       history.replaceState(history.state,'','#'+encodeURIComponent(selected));
-      $('pvGuide').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block:'start'});
+      if(deviceGuidePreview){$('pvGuide').setAttribute('tabindex','-1');$('pvGuide').focus({preventScroll:true});}
+      $('pvGuide').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'});
     }
   }
   buttons.forEach(b => b.addEventListener('click',()=>draw(b.dataset.device,true)));
   function readHash(){try{return decodeURIComponent(location.hash.replace(/^#/,''));}catch(_){return '';}}
-  draw(normalizeKey(readHash()) || recommended());
+  draw(normalizeKey(readHash()) || (deviceGuidePreview&&['computer','android-phone','iphone'].includes(recommended())?'fire-tv':recommended()));
   window.addEventListener('hashchange',() => {
     const h=readHash();
     const key=normalizeKey(h);

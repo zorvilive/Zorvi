@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/assets/zorvi-preview-pages.css?v=logo-preview-20261122-3">
   <link rel="stylesheet" href="/assets/zorvi-planet-preview.css?v=profile-single-svg-20261122-1">
   <link rel="stylesheet" href="/assets/zorvi-updates-preview.css?v=icons-v2-onrender-20261122">
-  <script src="/assets/zorvi-preview-app.js?v=tv-phone-sideload-20261127-1" defer></script>
+  <script src="/assets/zorvi-preview-app.js?v=tv-simple-navigation-20261127-1" defer></script>
   <script src="/assets/zorvi-planet-preview.js?v=web-live-rollout-20261122-1" defer></script>
   <script src="/assets/zorvi-updates-preview.js?v=language-announcement-20261123-v1" defer></script>
 <script>
@@ -25,7 +25,25 @@
     }, { once: true });
   }
 </script>
-</head>
+<style>
+.pv-test-install .pv-device[hidden]{display:none!important}
+.pv-test-install .pv-device-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.pv-test-install .pv-device-tabs button{font:inherit;font-size:14px;font-weight:700;padding:12px 18px;border-radius:10px;border:1px solid #827294;background:#241c36;color:#fff;cursor:pointer}
+.pv-test-install .pv-device-tabs button[aria-pressed=true]{background:#cba8ff;color:#191021;border-color:#cba8ff}
+.pv-test-install .pv-device:focus-visible,.pv-test-install .pv-device-tabs button:focus-visible,.pv-test-install .pv-action-row a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pv-test-install .pv-guide-badge{white-space:normal;text-align:center;max-width:46%}
+.pv-test-install .pv-device-copy{padding-right:10px}
+.pv-test-install .pv-guide:focus{outline:none}
+.pv-test-install[data-pv-look=netflix] body{background:#101010}.pv-test-install[data-pv-look=netflix] .pv-sky{display:none}
+.pv-test-install[data-pv-look=netflix] .pv-device,.pv-test-install[data-pv-look=netflix] .pv-guide{background:#202020;border-color:#464646;border-radius:8px}
+.pv-test-install[data-pv-look=netflix] .pv-device[aria-pressed=true]{background:#282828;box-shadow:none;border-color:#fff!important}
+.pv-test-install[data-pv-look=netflix] .pv-device-tabs button[aria-pressed=true],.pv-test-install[data-pv-look=netflix] .pv-primary{background:#b90d19;color:white;border-color:#e50914}
+.pv-test-install[data-pv-look=prime] body{background:#0b1422}.pv-test-install[data-pv-look=prime] .pv-sky{display:none}
+.pv-test-install[data-pv-look=prime] .pv-device,.pv-test-install[data-pv-look=prime] .pv-guide{background:#152437;border-color:#405770}
+.pv-test-install[data-pv-look=prime] .pv-device[aria-pressed=true]{background:#20364c;box-shadow:none;border-color:#81d5ff!important}
+.pv-test-install[data-pv-look=prime] .pv-device-tabs button[aria-pressed=true],.pv-test-install[data-pv-look=prime] .pv-primary{background:#a9e3ff;color:#0a2033;border-color:#a9e3ff}
+@media(max-width:510px){.pv-test-install .pv-device-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pv-test-install .pv-device{min-height:104px;padding:12px;align-items:flex-start;flex-direction:column;gap:7px}.pv-test-install .pv-device-icon{width:30px;height:30px;flex-basis:30px;font-size:16px}.pv-test-install .pv-device-copy strong{font-size:13px}.pv-test-install .pv-device-copy small{font-size:11px}.pv-test-install .pv-device-tabs button{font-size:12px;padding:10px 12px}.pv-test-install .pv-guide-top{align-items:flex-start}}
+</style></head>
 <body class="pv-page pv-app-page">
   <div class="pv-sky" aria-hidden="true"><span></span><span></span><span></span></div>
   <header class="pv-top">

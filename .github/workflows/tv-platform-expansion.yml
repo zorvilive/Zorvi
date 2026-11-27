@@ -70,7 +70,7 @@ jobs:
           assert json.loads(actual[pkg])==json.loads(reference[pkg])
           with tarfile.open(fileobj=io.BytesIO(ar_member(ipk,'control.tar.gz')),mode='r:gz') as t:
               info=t.extractfile('control').read().decode()
-              assert 'Package: com.zorvi.tv\n' in info and 'Version: 1.2.0\n' in info
+              assert 'Package: com.zorvi.tv\n' in info and 'Version: 1.2.1\n' in info
           print('Verified package contents, archive integrity and LG CLI payload parity')
           PY
       - name: Package Roku developer channel and Samsung signing source

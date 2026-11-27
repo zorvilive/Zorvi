@@ -353,7 +353,7 @@ test('Stellar uses a regular-player fallback without weakening the inline sandbo
     const d=w.document,provider=d.getElementById('ticketProvider'),verify=d.getElementById('ticketVerified'),save=d.getElementById('ticketSaveDefault'),frame=d.getElementById('ticketTestPlayer'),fallback=d.getElementById('ticketExternalTest');
     provider.value='stellar';provider.dispatchEvent(new w.Event('change'));
     assert.equal(frame.hidden,true);assert.equal(frame.getAttribute('src'),null);assert.ok(frame.hasAttribute('sandbox'));
-    assert.equal(fallback.hidden,false);assert.equal(fallback.getAttribute('href'),'/watch/tv/12345?season=2&episode=3');assert.equal(verify.disabled,true);
+    assert.equal(fallback.hidden,false);const target=new URL(fallback.href);assert.equal(target.pathname,'/staff/playback-test');assert.equal(target.searchParams.get('provider'),'stellar');assert.equal(target.searchParams.get('id'),'12345');assert.equal(target.searchParams.get('season'),'2');assert.equal(target.searchParams.get('episode'),'3');assert.equal(verify.disabled,true);
     fallback.addEventListener('click',e=>e.preventDefault());fallback.click();assert.equal(verify.disabled,false);assert.equal(save.disabled,true);
     verify.checked=true;verify.dispatchEvent(new w.Event('change'));const note=d.getElementById('ticketResolution');note.value='Actual playback verified in regular player.';note.dispatchEvent(new w.Event('input'));assert.equal(save.disabled,false);
     provider.value='cinesrc';provider.dispatchEvent(new w.Event('change'));assert.equal(verify.checked,false);assert.equal(save.disabled,true);assert.equal(frame.hidden,false);
@@ -370,7 +370,8 @@ test('All configured servers preserve title selection, sandbox isolation and man
     for(const p of providers){
       select.value=p;select.dispatchEvent(new w.Event('change'));assert.equal(check.checked,false);assert.ok(frame.hasAttribute('sandbox'));
       assert.equal(fallback.hidden,false);
-      if(p!=='stellar'){
+      const target=new URL(fallback.href);assert.equal(target.pathname,'/staff/playback-test');assert.equal(target.searchParams.get('provider'),p);assert.equal(target.searchParams.get('id'),'12345');assert.equal(target.searchParams.get('season'),'2');assert.equal(target.searchParams.get('episode'),'3');
+      if(!['stellar','vidlink'].includes(p)){
         const url=new URL(frame.src);assert.equal(url.searchParams.get('provider'),p);assert.equal(url.searchParams.get('id'),'12345');assert.equal(url.searchParams.get('season'),'2');assert.equal(url.searchParams.get('episode'),'3');assert.equal(failed.hidden,false);
         failed.click();assert.equal(frame.hidden,true);assert.equal(check.disabled,true);
       }else{assert.equal(frame.hidden,true);assert.equal(check.disabled,true);}

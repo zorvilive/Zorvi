@@ -127,3 +127,36 @@ test('web discovery artwork starts loading and preserves fallback behavior',()=>
  tile.img.emit('error');assert.equal(tile.img.removed,true);
  valid=false;context.attach(tile,original);assert.equal(images.length,3);
 });
+
+
+test('sports schedule outage preserves only future fixture metadata and respects backoff',async()=>{
+ const {createEventFeed}=require('../zorvi-cinevid-events');
+ let now=Date.parse('2026-11-27T10:00:00Z'),calls=0,fail=false,logs=0;
+ const rows=[
+  {id:'a',title:'One vs Two',sport:'soccer',date:'2026-11-27',time:'12:00',status:'ns',score:'1:0'},
+  {id:'b',title:'Three vs Four',sport:'soccer',date:'2026-11-27',time:'09:00',status:'live',score:'2:1'}
+ ];
+ const load=createEventFeed({clock:()=>now,warn:()=>logs++,request:async()=>{
+  calls++;
+  if(fail)return {ok:false,status:503,headers:new Headers({'Retry-After':'120'})};
+  return {ok:true,json:async()=>({events:rows})};
+ }});
+ const fresh=await Promise.all([load(),load()]);assert.equal(calls,1);assert.equal(fresh[0].events.length,2);
+ now+=60001;fail=true;
+ const stale=await load();assert.equal(stale.stale,true);assert.equal(stale.partial,true);assert.equal(stale.unavailable,false);
+ assert.equal(stale.events.length,1);assert.equal(stale.events[0].id,'cinevid:a');assert.equal(stale.events[0].video,false);assert.equal(stale.events[0].home.score,undefined);
+ assert.equal(stale.retryAfter,120);assert.equal(calls,2);assert.equal(logs,1);
+ await Promise.all(Array.from({length:30},()=>load()));assert.equal(calls,2);
+ now+=119999;await load();assert.equal(calls,2);
+ now+=1;fail=false;const recovered=await load();assert.equal(calls,3);assert.equal(recovered.stale,false);assert.equal(recovered.partial,false);
+ now+=7*60*60*1000;fail=true;const expired=await load();assert.equal(expired.unavailable,true);assert.equal(expired.events.length,0);
+});
+
+test('cold sports schedule outage is explicit and does not hammer the provider',async()=>{
+ const {createEventFeed}=require('../zorvi-cinevid-events');
+ let now=Date.parse('2026-11-27T10:00:00Z'),calls=0;
+ const load=createEventFeed({clock:()=>now,warn:()=>{},request:async()=>{calls++;return {ok:false,status:503,headers:new Headers()};}});
+ const results=await Promise.all(Array.from({length:20},()=>load()));
+ assert.ok(results.every(x=>x.unavailable===true&&x.events.length===0));assert.equal(calls,1);assert.equal(results[0].retryAfter,60);
+ now+=60000;const second=await load();assert.equal(calls,2);assert.equal(second.retryAfter,120);
+});

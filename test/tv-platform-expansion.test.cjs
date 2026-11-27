@@ -126,3 +126,15 @@ test('installation audit uses latest APK, separates Vega, and restores JVC legac
  assert.match(src,/jvc:\['JVC',\['android','fire','roku','vidaa','tivo','webos','other'\]\]/);
  assert.doesNotMatch(read('zorvi-preview-get-app.html'),/href="\/help">Need help\?/);
 });
+
+test('VIDAA hosted test runtime serves only allowlisted app files on staging',()=>{
+ const src=read('server.js'),start=src.indexOf("  app.get(['/tv-apps/vidaa/'"),end=src.indexOf("  app.get('/get-app'",start);
+ assert.ok(start>=0&&end>start);let handler;
+ vm.runInNewContext(src.slice(start,end),{app:{get(_paths,h){handler=h}},page:s=>s});
+ for(const hostname of ['zorvi.onrender.com','zorvi.live','www.zorvi.live','evil.test',undefined])for(const file of [undefined,'index.html','tv-native.css','tv-native.js','tv-account.js','../server.js','manifest.json']){
+  const out={status:200};const res={status(n){out.status=n;return this},end(){return this},set(){return this},sendFile(p){out.path=p;return this}};
+  handler({hostname,params:{file}},res);
+  const valid=hostname==='zorvi.onrender.com'&&[undefined,'index.html','tv-native.css','tv-native.js','tv-account.js'].includes(file);
+  if(valid)assert.equal(out.path,'sources/vidaa-hosted/'+(file||'index.html'));else assert.equal(out.status,404);
+ }
+});

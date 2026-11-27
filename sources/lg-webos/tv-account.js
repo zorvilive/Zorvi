@@ -1,7 +1,7 @@
 (function(){'use strict';
 var BASE='https://zorvi.live/api/tv/device',KEY='zorvi_tv_access_token';
 var token=null,secret=null,expires=0,timer=null,generation=0,active=false,busy=false;
-var GUEST='zorvi_tv_guest';
+var GUEST='zorvi_tv_guest',finishAfterPair=false;
 var $=function(id){return document.getElementById(id)};
 function say(t){$('account-message').textContent=t}
 function showUser(email){$('account-open').textContent=email?'Account':'Sign in';$('account-pair').hidden=!!token;$('account-signout').hidden=!token;$('account-close').textContent=token?'Back':'Continue as guest'}
@@ -22,13 +22,13 @@ function checkAccount(current){
  var saved=token;if(!saved)return;
  request('/me',null,saved,function(status,data){
   if(current!==generation||token!==saved)return;
-  if(status===200&&data.user&&data.user.email){showUser(data.user.email);say('Connected as '+data.user.email);try{localStorage.removeItem(GUEST)}catch(_){}if(active){close(false)}}
-  else if(status===401||status===403){token=null;store(null);showUser(null);open();say('Your session expired. Connect your TV again.')}
+  if(status===200&&data.user&&data.user.email){showUser(data.user.email);say('Connected as '+data.user.email);try{localStorage.removeItem(GUEST)}catch(_){}if(active&&finishAfterPair){finishAfterPair=false;close(false)}}
+  else if(status===401||status===403){finishAfterPair=false;token=null;store(null);showUser(null);open();say('Your session expired. Connect your TV again.')}
   else{showUser(null);$('account-open').textContent='Account';say('Connection temporarily unavailable. Your account is still saved. Close and reopen to retry.')}
  });
 }
 function open(){active=true;$('account-dialog').classList.add('open');if(token){$('account-signout').focus();say('Checking linked account…');checkAccount(generation)}else{if(!busy)say('Sign in or create an account on your phone, or continue as guest.');$('account-pair').focus()}}
-function close(rememberGuest){if(!token&&rememberGuest!==false){try{localStorage.setItem(GUEST,'1')}catch(_){}}active=false;cancel();$('pair-code').textContent='—';$('account-dialog').classList.remove('open');$('account-open').focus()}
+function close(rememberGuest){finishAfterPair=false;if(!token&&rememberGuest!==false){try{localStorage.setItem(GUEST,'1')}catch(_){}}active=false;cancel();$('pair-code').textContent='—';$('account-dialog').classList.remove('open');$('account-open').focus()}
 function expired(){cancel();$('pair-code').textContent='—';say('Code expired. Select Show TV code to get a new one.')}
 function schedule(current,delay){clearTimeout(timer);if(current===generation&&active&&secret)timer=setTimeout(function(){poll(current)},delay)}
 function poll(current){
@@ -37,7 +37,7 @@ function poll(current){
  request('/poll',{deviceSecret:secret},null,function(status,data){
   if(current!==generation||!active)return;
   if(status===200&&data.status==='approved'&&/^[a-f0-9]{64}$/i.test(data.accessToken||'')){
-   token=data.accessToken;store(token);cancel();showUser(null);$('account-open').textContent='Account';$('pair-code').textContent='Connected';say('Checking linked account…');checkAccount(generation);return;
+   token=data.accessToken;store(token);cancel();finishAfterPair=true;showUser(null);$('account-open').textContent='Account';$('pair-code').textContent='Connected';say('Checking linked account…');checkAccount(generation);return;
   }
   if(status===410||status===400||Date.now()>=expires){expired();return}
   if(status===202){schedule(current,4000);return}

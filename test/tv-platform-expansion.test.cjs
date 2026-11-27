@@ -49,14 +49,20 @@ for(const platform of ['lg-webos','samsung-tizen']){
   assert.deepEqual(actions,[-10,10,'toggle','toggle','close']);
  });
 }
-test('installation center keeps preview options hostname-gated and does not expose unapproved app binaries',()=>{
+test('installation center presents native builds without disguising browser access as installation',()=>{
  const src=read('assets/zorvi-preview-app.js');
  assert.match(src,/const deviceGuidePreview = location.hostname.toLowerCase\(\) === 'zorvi.onrender.com'/);
- const start=src.indexOf('    // Computer-free paths;'),end=src.indexOf('    const grid =',start);
+ const start=src.indexOf('    // Native app availability,'),end=src.indexOf('    const grid =',start);
  assert.ok(start>=0&&end>start);
- const ctx={steps:{roku:{lines:['','','','','','']},shield:{lines:['','','']},'android-tv':{lines:['','']}},TV_WEBSITE:'https://zorvi.live/tv'};
+ const ctx={steps:{roku:{lines:['','','','','','']},shield:{lines:['','','']},'android-tv':{lines:['','']}}};
  vm.runInNewContext(src.slice(start,end),ctx);
- for(const key of ['lg','samsung','vidaa','vizio','titan','tivo'])assert.equal(ctx.steps[key].url,'https://zorvi.live/tv');
+ assert.match(ctx.steps.lg.url,/actions\/runs\/45945647289\/artifacts\/15174418427/);
+ assert.match(ctx.steps.lg.notice,/Developer preview only/);
+ assert.match(ctx.steps.lg.lines[1],/Android phone/);
+ assert.match(ctx.steps.samsung.notice,/not an installable Samsung app/);
+ assert.match(ctx.steps.samsung.lines[1],/activation code/);
+ for(const key of ['vidaa','vizio','titan','tivo','smart-tv'])assert.equal(ctx.steps[key].url,null);
  assert.match(ctx.steps.roku.lines[3],/phone/);assert.match(ctx.steps.roku.notice,/DEVELOPER TEST ONLY/);
- assert.match(ctx.steps.vega.notice,/not compatible/);assert.match(ctx.steps.apple.notice,/No public/);
+ assert.match(ctx.steps.vega.notice,/do not run/);assert.match(ctx.steps.apple.notice,/No installable/);
+ assert.match(src,/action.hidden = !data.url/);
 });

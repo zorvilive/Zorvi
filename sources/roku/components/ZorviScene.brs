@@ -15,6 +15,19 @@ sub init()
     m.appearanceButtons = m.top.findNode("appearanceButtons")
     m.loginButtons.observeField("buttonSelected", "loginAction")
     m.appearanceButtons.observeField("buttonSelected", "appearanceAction")
+    m.profilesPanel = m.top.findNode("profilesPanel")
+    m.profileList = m.top.findNode("profileList")
+    m.profileList.observeField("itemSelected","chooseProfile")
+    m.profileList.observeField("itemFocused","profileFocus")
+    m.profileRows = []
+    m.selectedProfile = invalid
+    m.wantProfiles = false
+    m.themes = []
+    m.configRevision = 0
+    m.updatePending = invalid
+    m.updateTask = invalid
+    m.updateTimer = m.top.findNode("updateTimer")
+    m.updateTimer.observeField("fire","checkUpdate")
     m.look = 0
     m.email = ""
     m.starting = true
@@ -24,6 +37,7 @@ sub init()
     m.pairTask.observeField("email", "pairStatus")
     m.pairTask.observeField("restored", "pairRestored")
     m.pairTask.observeField("savedLook", "restoreLook")
+    m.pairTask.observeField("profileData","profileResult")
     m.account.observeField("buttonSelected", "connectAccount")
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
@@ -51,6 +65,8 @@ sub init()
     openLogin()
     m.pairTask.operation = "restore"
     m.pairTask.control = "RUN"
+    m.updateTimer.control = "start"
+    checkUpdate()
 end sub
 
 sub runPairTask(operation as String)
@@ -60,9 +76,18 @@ sub runPairTask(operation as String)
 end sub
 sub connectAccount()
     if m.account.buttonSelected = 1 then
+        if m.email = "" then
+            openLogin()
+        else
+            openProfiles()
+        end if
+    else if m.account.buttonSelected = 2 then
         m.appearancePanel.visible = true
         m.appearanceButtons.focusButton = m.look
         m.appearanceButtons.setFocus(true)
+    else if m.account.buttonSelected = 3 then
+        checkUpdate()
+        m.top.findNode("status").text = "Checking for Zorvi updates..."
     else
         openLogin()
     end if
@@ -93,7 +118,9 @@ sub loginAction()
     if m.email <> "" then
         if i = 0 then
             m.email = ""
-            m.account.buttons = ["Sign in","Appearance"]
+            m.selectedProfile = invalid
+            m.profileRows = []
+            m.account.buttons = ["Sign in","Who is watching?","Appearance","Check for updates"]
             m.pairTask.email = ""
             runPairTask("logout")
             openLogin()
@@ -101,10 +128,15 @@ sub loginAction()
             closeLogin()
         end if
     else if i = 0 then
+        m.wantProfiles = true
         m.loginMessage.text = "Creating TV code..."
         runPairTask("pair")
     else
+        m.wantProfiles = false
         closeLogin()
+        m.appearancePanel.visible = true
+        m.appearanceButtons.focusButton = m.look
+        m.appearanceButtons.setFocus(true)
     end if
 end sub
 sub pairRestored()
@@ -112,9 +144,14 @@ sub pairRestored()
     m.starting = false
     if m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.buttons = ["Account","Appearance"]
+        m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
         m.loginPanel.visible = false
-        m.tabs.setFocus(true)
+        if m.profileRows.Count()>0 then
+            showProfiles()
+        else
+            m.wantProfiles = true
+            openProfiles()
+        end if
     end if
 end sub
 sub pairStatus()
@@ -128,11 +165,126 @@ sub pairStatus()
     end if
     if m.pairTask.email <> invalid and m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.buttons = ["Account","Appearance"]
+        m.account.buttons = ["Account","Who is watching?","Appearance","Check for updates"]
         if m.loginPanel.visible and not m.starting then
             m.loginPanel.visible = false
-            m.tabs.setFocus(true)
+            m.profilesPanel.visible = true
+            m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
         end if
+    end if
+end sub
+sub openProfiles()
+    if m.email = "" then return
+    m.wantProfiles = true
+    m.profilesPanel.visible = true
+    m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
+    root = CreateObject("roSGNode","ContentNode")
+    item = root.createChild("ContentNode")
+    item.title = "Back"
+    m.profileList.content = root
+    m.profileRows = []
+    m.profileList.setFocus(true)
+    runPairTask("profiles")
+end sub
+sub profileResult()
+    data = m.pairTask.profileData
+    if data = invalid then return
+    m.profileRows = []
+    if data.profiles <> invalid then
+        for each row in data.profiles
+            if row.id <> invalid and row.name <> invalid then m.profileRows.Push(row)
+            if m.profileRows.Count() >= 5 then exit for
+        end for
+    end if
+    if m.wantProfiles and m.email <> "" then showProfiles()
+end sub
+sub showProfiles()
+    m.wantProfiles = false
+    m.loginPanel.visible = false
+    m.profilesPanel.visible = true
+    root = CreateObject("roSGNode","ContentNode")
+    for each row in m.profileRows
+        item = root.createChild("ContentNode")
+        item.title = row.name
+    end for
+    item = root.createChild("ContentNode")
+    item.title = "Back / retry"
+    m.profileList.content = root
+    m.profileList.jumpToItem = 0
+    if m.profileRows.Count() = 0 then
+        m.top.findNode("profilesMessage").text = "Profiles unavailable. Back to Account and retry."
+    else
+        m.top.findNode("profilesMessage").text = "Choose your viewing profile"
+    end if
+    m.profileList.setFocus(true)
+    profileFocus()
+end sub
+sub profileFocus()
+    i = m.profileList.itemFocused
+    photo = m.top.findNode("profilePhoto")
+    photo.visible = false
+    if i >= 0 and i < m.profileRows.Count() then
+        url = m.profileRows[i].avatarUrl
+        if url <> invalid and Left(url,8) = "https://" then
+            photo.uri = url
+            photo.visible = true
+        end if
+    end if
+end sub
+sub chooseProfile()
+    i = m.profileList.itemSelected
+    if i >= 0 and i < m.profileRows.Count() then
+        m.selectedProfile = m.profileRows[i]
+        m.top.findNode("status").text = "Watching as " + m.selectedProfile.name
+        m.profilesPanel.visible = false
+        m.appearancePanel.visible = true
+        m.appearanceButtons.focusButton = m.look
+        m.appearanceButtons.setFocus(true)
+    else
+        closeProfiles()
+    end if
+end sub
+sub closeProfiles()
+    m.wantProfiles = false
+    m.profilesPanel.visible = false
+    m.account.setFocus(true)
+end sub
+sub checkUpdate()
+    if m.updateTask <> invalid and m.updateTask.state = "run" then return
+    m.updateTask = CreateObject("roSGNode","RokuConfigTask")
+    m.updateTask.observeField("config","configReady")
+    m.updateTask.control = "RUN"
+end sub
+sub configReady()
+    data = m.updateTask.config
+    if data = invalid or data.schema <> 1 or data.revision = invalid then return
+    if data.themes = invalid or data.themes.Count() <> 3 then return
+    if data.revision < m.configRevision then return
+    m.updatePending = data
+    if not m.active and not m.loginPanel.visible and not m.appearancePanel.visible and not m.profilesPanel.visible then applyConfig()
+end sub
+function safeColor(value as Dynamic) as Boolean
+    if type(value) <> "roString" and type(value) <> "String" then return false
+    if Len(value) <> 10 or Left(value,2) <> "0x" then return false
+    for i = 3 to 10
+        if Instr(1,"0123456789ABCDEF",UCase(Mid(value,i,1))) = 0 then return false
+    end for
+    return true
+end function
+sub applyConfig()
+    if m.updatePending = invalid then return
+    data = m.updatePending
+    m.updatePending = invalid
+    for each theme in data.themes
+        if not safeColor(theme.background) or not safeColor(theme.panel) or not safeColor(theme.detail) or not safeColor(theme.accent) then return
+    end for
+    m.themes = data.themes
+    m.configRevision = data.revision
+    applyPalette()
+    if data.latestBuild <> invalid and data.latestBuild > 4 then
+        m.top.findNode("status").text = "New Roku package available. Check zorvi.live/get-app on your phone."
+    else
+        m.top.findNode("status").text = "Zorvi interface is up to date."
     end if
 end sub
 sub restoreLook()
@@ -152,8 +304,9 @@ sub appearanceAction()
     end if
     m.appearancePanel.visible = false
     m.account.setFocus(true)
+    applyConfig()
 end sub
-sub applyLook()
+sub applyPalette()
     bg = "0x100A20FF"
     panel = "0x1A1129FF"
     detail = "0x281938FF"
@@ -178,12 +331,22 @@ sub applyLook()
         m.grid.numColumns = 3
         m.grid.basePosterSize = [225,130]
     end if
+    if m.themes.Count() = 3 then
+        theme = m.themes[m.look]
+        bg = theme.background
+        panel = theme.panel
+        detail = theme.detail
+        accent = theme.accent
+    end if
     m.top.findNode("background").color = bg
     m.top.findNode("framePanel").color = panel
     m.top.findNode("detailPanel").color = detail
     m.top.findNode("brandLabel").color = accent
     m.top.findNode("lookLabel").text = label
     m.top.findNode("lookLabel").color = accent
+end sub
+sub applyLook()
+    applyPalette()
     buildSection()
 end sub
 function labelOf(item as Object) as String
@@ -388,15 +551,20 @@ sub closePlayer()
     m.hideTimer.control = "stop"
     m.chrome.visible = false
     m.grid.setFocus(true)
+    applyConfig()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.profilesPanel.visible then
+        if key = "back" then closeProfiles():return true
+        return false
+    end if
     if m.loginPanel.visible then
         if key = "back" then closeLogin():return true
         return false
     end if
     if m.appearancePanel.visible then
-        if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):return true
+        if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):applyConfig():return true
         return false
     end if
     if m.active then

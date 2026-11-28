@@ -691,7 +691,7 @@ sub buildSection()
     else
         m.detailTitle.text = "Nothing to show yet"
         m.details.text = "Try another title or check your connection."
-        if m.section=4 then m.details.text="Save titles here while browsing. This list is available for this session on this TV."
+        if m.section=4 then m.details.text="Add titles to My List while browsing. Your saved titles here last for this session."
         m.availability.text = ""
         m.top.findNode("heroArt").visible = false
     end if

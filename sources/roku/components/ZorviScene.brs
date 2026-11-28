@@ -102,6 +102,7 @@ sub init()
     m.currentIndex=0
     m.rebuilding=false
     m.extras=invalid
+    m.extrasPending=false
     m.extraTask=invalid
     m.posterSize=[160,212]
     m.section = 0
@@ -226,6 +227,7 @@ sub goPage(pageIndex as Integer)
     focusBrowse()
 end sub
 sub focusBrowse()
+    applyExtrasWhenSafe()
     if m.items.Count()>0 then
         m.grid.setFocus(true)
     else
@@ -243,17 +245,29 @@ sub openSearch()
     dialog.buttons = ["Search","Cancel"]
     dialog.text = m.searchQuery
     dialog.observeField("buttonSelected","searchSelected")
+    dialog.observeField("wasClosed","searchClosed")
     m.searchDialog = dialog
     m.top.dialog = dialog
+end sub
+sub searchClosed()
+    if m.searchDialog=invalid then return
+    if m.searchDialog.wasClosed then
+        m.searchDialog=invalid
+        m.top.dialog=invalid
+        m.navButtons[6].setFocus(true)
+        applyConfig()
+    end if
 end sub
 sub searchSelected()
     dialog = m.searchDialog
     if dialog = invalid then return
     chosen = dialog.buttonSelected
     if chosen = 0 then m.searchQuery = Left(dialog.text,100)
+    dialog.unobserveField("wasClosed")
+    dialog.unobserveField("buttonSelected")
+    m.searchDialog=invalid
     dialog.close = true
     m.top.dialog=invalid
-    m.searchDialog = invalid
     if chosen = 0 then
         m.section = 3
         m.top.findNode("browseHeading").text = "Search results"
@@ -615,16 +629,18 @@ sub profileFocus()
             if i=m.profileIndex then edge.color="0xFFFFFFFF"
             photo=m.top.findNode("profilePic"+i.ToStr())
             photo.visible=false
-            photo.uri=""
             initials=m.top.findNode("profileInitial"+i.ToStr())
             initials.text=UCase(Left(row.name,1))
             initials.visible=true
             if shortText(row.avatarUrl,1024) then
                 if Left(row.avatarUrl,8)="https://" then
-                    photo.uri=row.avatarUrl
+                    if photo.uri<>row.avatarUrl then photo.uri=row.avatarUrl
                     photo.visible=true
                     initials.visible=false
                 end if
+            end if
+            if not photo.visible then
+                if photo.uri<>"" then photo.uri=""
             end if
             m.top.findNode("profileName"+i.ToStr()).text=row.name
         end if
@@ -728,12 +744,16 @@ function validConfig(data as Object) as Boolean
 end function
 sub applyConfig()
     if m.updatePending = invalid then return
-    if m.discoveryPanel.visible or m.top.dialog<>invalid then return
+    if m.discoveryPanel.visible or m.authDialog<>invalid or m.searchDialog<>invalid then return
     if m.active or m.loginPanel.visible or m.appearancePanel.visible or m.profilesPanel.visible or m.episodeList.visible then return
     data = m.updatePending
     m.updatePending = invalid
     if not validConfig(data) or data.revision < m.configRevision then return
     if data.revision > m.configRevision then
+        if m.grid.isInFocusChain() or m.actions.isInFocusChain() then
+            m.updatePending=data
+            return
+        end if
         oldRow = m.currentRow
         oldItem = m.currentIndex
         oldTab = m.section
@@ -844,7 +864,7 @@ end function
 
 sub gotCatalog()
     m.catalog = m.task.catalog
-    if m.section<3 and not m.active then buildSection()
+    if m.section<3 and not m.active and not m.grid.isInFocusChain() and not m.actions.isInFocusChain() then buildSection()
     if not m.active then m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
 end sub
 
@@ -892,10 +912,16 @@ sub addCurated(networkOnly as Boolean)
 end sub
 sub extrasReady()
     m.extras=m.extraTask.catalog
-    ' Do not reset focus under a viewer scrolling or navigating a modal.
-    if m.section=0 and not m.grid.isInFocusChain() and not m.active and not m.loginPanel.visible and not m.profilesPanel.visible and not m.appearancePanel.visible then buildSection()
+    m.extrasPending=true
+    applyExtrasWhenSafe()
+end sub
+sub applyExtrasWhenSafe()
+    if not m.extrasPending or m.section<>0 then return
+    if m.grid.isInFocusChain() or m.actions.isInFocusChain() or m.active or m.loginPanel.visible or m.profilesPanel.visible or m.appearancePanel.visible or m.discoveryPanel.visible or m.episodeList.visible or m.authDialog<>invalid or m.searchDialog<>invalid then return
+    buildSection()
 end sub
 sub buildSection()
+    if m.section=0 then m.extrasPending=false
     m.rebuilding=true
     m.rows=[]
     if m.section=0 then
@@ -1008,14 +1034,15 @@ sub showDetails(index as Integer)
     item = m.items[index]
     m.detailTitle.text = labelOf(item)
     art = m.top.findNode("heroArt")
-    art.visible = false
     path = item.backdrop_path
+    heroUri=""
     if shortText(path,200) then
         if Left(path,1)="/" and Instr(1,path,"..")=0 then
-            art.uri = "https://image.tmdb.org/t/p/w1280"+path
-            art.visible = true
+            heroUri="https://image.tmdb.org/t/p/w1280"+path
         end if
     end if
+    if art.uri<>heroUri then art.uri=heroUri
+    art.visible=heroUri<>""
     overview = item.overview
     if overview = invalid or overview = "" then overview = "No description available."
     m.details.text = overview
@@ -1029,7 +1056,7 @@ sub showDetails(index as Integer)
     if item.media_type="tv" then playLabel="Episodes"
     listLabel="+ My List"
     if savedIndex(item)>=0 then listLabel="Remove from My List"
-    m.actions.buttons=[playLabel,listLabel]
+    if m.actions.buttons[0]<>playLabel or m.actions.buttons[1]<>listLabel then m.actions.buttons=[playLabel,listLabel]
     if streams.Count() = 0 then
         m.availability.text = "Not currently available on Roku."
     else
@@ -1385,7 +1412,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if key = "back" then
         if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true
         if m.actions.isInFocusChain() then focusBrowse():return true
-        if m.grid.isInFocusChain() then m.navButtons[0].setFocus(true):return true
+        if m.grid.isInFocusChain() then
+            m.navButtons[0].setFocus(true)
+            applyExtrasWhenSafe()
+            applyConfig()
+            return true
+        end if
     end if
     for i = 0 to m.navButtons.Count()-1
         if m.navButtons[i].isInFocusChain() then
@@ -1398,7 +1430,11 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     end for
     if m.actions.isInFocusChain() then
-        if key = "up" and m.actions.buttonFocused=0 then m.navButtons[0].setFocus(true):return true
+        if key = "up" and m.actions.buttonFocused=0 then
+            m.navButtons[0].setFocus(true)
+            applyExtrasWhenSafe()
+            return true
+        end if
         if key = "down" and m.actions.buttonFocused=1 then focusBrowse():return true
         if key = "right" then focusBrowse():return true
     end if

@@ -141,7 +141,7 @@ const networkSpecs=[
 // not Netflix's official viewing figures or a guarantee of playback.
 async function netflixTopPicks(){
   const data=await tmdb('/discover/tv',{with_networks:'213',sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax(),page:1});
-  const results=verifiedItems(data,'tv').sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,10);
+  const results=verifiedItems(data,'tv').filter(item=>/^\d{4}-\d{2}-\d{2}$/.test(item.first_air_date||'')).sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,10);
   return {id:'netflix-top-picks',title:'Netflix Top '+results.length+' picks',description:'Netflix network series ranked by TMDB popularity; not an official Netflix chart.',type:'tv',results};
 }
 async function buildCollections(refreshDates=false,repair=false,hour=null,netflixRankPreview=false) {
@@ -201,7 +201,7 @@ app.get('/api/collections', async (req, res) => {
     if(metadataPreviewEnabled()||rotating){
       const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
       const hour=rotating?Math.floor(Date.now()/3600000):null;
-      const netflixRankPreview=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+      const netflixRankPreview=rotating;
       const key=JSON.stringify([metadataLocale(),releaseMax(),repair,hour,netflixRankPreview]);
       const data=await previewCollections.get(key,async()=>{
         const value=await buildCollections(true,repair,hour,netflixRankPreview);

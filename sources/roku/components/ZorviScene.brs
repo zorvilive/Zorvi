@@ -49,6 +49,7 @@ sub init()
     m.themes = []
     m.browseHeadings = ["Trending now","Movies","Series"]
     m.configRevision = 0
+    m.remoteLayouts = invalid
     m.updatePending = invalid
     m.updateTask = invalid
     m.updateTimer = m.top.findNode("updateTimer")
@@ -541,6 +542,37 @@ function validConfig(data as Object) as Boolean
         if not boundedInteger(theme.posterWidth,110,225) or not boundedInteger(theme.posterHeight,110,220) then return false
         if theme.columns * theme.posterWidth + (theme.columns-1)*15 > 720 then return false
     end for
+    if data.layouts<>invalid then
+        if type(data.layouts)<>"roArray" then return false
+        if data.layouts.Count()<>3 then return false
+        for each layout in data.layouts
+            if type(layout)<>"roAssociativeArray" then return false
+            if not boundedInteger(layout.heroWidth,850,1100) then return false
+            if not boundedInteger(layout.heroHeight,400,550) then return false
+            if not boundedInteger(layout.heroX,720,950) then return false
+            if layout.heroX+layout.heroWidth>1840 then return false
+            if not boundedInteger(layout.detailWidth,620,800) then return false
+            if not boundedInteger(layout.shelfY,650,715) then return false
+            if not boundedInteger(layout.gap,10,28) then return false
+            if not boundedInteger(layout.tileWidth,120,300) then return false
+            if not boundedInteger(layout.tileHeight,110,220) then return false
+            if layout.shelfY+55+layout.tileHeight>990 then return false
+            if not safeColor(layout.detailColor) then return false
+            if type(layout.nav)<>"roArray" then return false
+            if layout.nav.Count()<>6 then return false
+            for i=0 to 5
+                entry=layout.nav[i]
+                if type(entry)<>"roAssociativeArray" then return false
+                if not boundedInteger(entry.x,300,1700) then return false
+                if not boundedInteger(entry.width,100,200) then return false
+                if entry.x+entry.width>1840 then return false
+                if i>0 then
+                    prior=layout.nav[i-1]
+                    if entry.x<prior.x+prior.width+12 then return false
+                end if
+            end for
+        end for
+    end if
     return true
 end function
 sub applyConfig()
@@ -554,6 +586,7 @@ sub applyConfig()
         oldItem = m.grid.itemFocused
         oldTab = m.section
         m.themes = data.themes
+        m.remoteLayouts = data.layouts
         m.configRevision = data.revision
         m.browseHeadings = data.browse.headings
         for i = 0 to 2
@@ -566,7 +599,7 @@ sub applyConfig()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
         if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
     end if
-    if data.latestBuild > 6 then
+    if data.latestBuild > 7 then
         m.top.findNode("status").text = "A new Zorvi version is available at zorvi.live/get-app."
     else
         m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
@@ -640,6 +673,34 @@ sub applyPalette()
     m.grid.numColumns = Int((availableWidth+15)/(posterSize[0]+15))
     if m.look = 1 then m.top.findNode("framePanel").color = "0x141414FF"
     if m.look = 2 then m.top.findNode("brandLabel").color = "0xFFFFFFFF"
+    applyRemoteLayout()
+end sub
+sub applyRemoteLayout()
+    if m.remoteLayouts=invalid then return
+    layout=m.remoteLayouts[m.look]
+    hero=m.top.findNode("heroArt")
+    hero.translation=[layout.heroX,100]
+    hero.width=layout.heroWidth
+    hero.height=layout.heroHeight
+    detail=m.top.findNode("detailPanel")
+    detail.width=layout.detailWidth
+    detail.color=layout.detailColor
+    m.detailTitle.width=layout.detailWidth-55
+    m.details.width=layout.detailWidth-55
+    m.availability.width=layout.detailWidth-55
+    m.top.findNode("browseHeading").translation=[95,layout.shelfY]
+    m.top.findNode("lookLabel").translation=[1430,layout.shelfY]
+    m.grid.translation=[100,layout.shelfY+55]
+    m.grid.basePosterSize=[layout.tileWidth,layout.tileHeight]
+    m.grid.itemSpacing=[layout.gap,20]
+    m.grid.numColumns=Int((1720+layout.gap)/(layout.tileWidth+layout.gap))
+    for i=0 to 5
+        node=m.navButtons[m.visibleNav[i]]
+        entry=layout.nav[i]
+        node.translation=[entry.x,20]
+        node.minWidth=entry.width
+        node.maxWidth=entry.width
+    end for
 end sub
 sub applyLook()
     applyPalette()

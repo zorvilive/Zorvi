@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ZorviPosterCard" extends="Group">
+  <interface>
+    <field id="width" type="float" onChange="paint"/>
+    <field id="height" type="float" onChange="paint"/>
+    <field id="itemContent" type="node" onChange="paint"/>
+    <field id="focusPercent" type="float" onChange="paintFocus"/>
+    <field id="listHasFocus" type="boolean" onChange="paintFocus"/>
+  </interface>
+  <children>
+    <Rectangle id="edge" color="0xFFFFFFFF" visible="false"/>
+    <Rectangle id="well" color="0x211632FF"/>
+    <Poster id="art" loadDisplayMode="scaleToZoom"/>
+    <Label id="caption" color="0xFFFFFFFF" font="font:SmallSystemFont" maxLines="1" ellipsizeOnBoundary="true"/>
+  </children>
+  <script type="text/brightscript" uri="pkg:/components/ZorviPosterCard.brs"/>
+</component>

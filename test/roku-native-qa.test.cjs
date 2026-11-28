@@ -40,7 +40,7 @@ test('Roku update config is restricted to approved hosts and contains only bound
  assert.equal((await h.call(route,'evil.test')).status,404);
  for(const host of ['zorvi.live','www.zorvi.live'])assert.equal((await h.call(route,host)).status,200);
  const r=await h.call(route,'zorvi.onrender.com');
- assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.ok([4,5].includes(r.body.latestBuild));
+ assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.ok([4,5,6].includes(r.body.latestBuild));
  assert.equal(r.body.themes.length,3);
  for(const t of r.body.themes)for(const k of ['background','panel','detail','accent'])assert.match(t[k],/^0x[A-F0-9]{8}$/);
  assert.deepEqual(r.body.browse.labels,['Trending','Movies','Series']);
@@ -57,7 +57,7 @@ test('Roku player controls and UI panels are wired to native functions',()=>{
  assert.match(brs,/m.triedSources.DoesExist/);
  assert.match(brs,/m.video.state = "playing"/);
  assert.match(xml,/Netflix style/);assert.match(xml,/Prime style/);
- assert.match(read('sources/roku/manifest'),/build_version=5/);
+ assert.match(read('sources/roku/manifest'),/build_version=6/);
 });
 
 test('live layout configuration defers changes and keeps existing native controls',()=>{
@@ -78,4 +78,24 @@ test('Roku viewer navigation matches the Fire TV browse destinations without dia
  const task=read('sources/roku/components/CatalogTask.brs');
  assert.match(task,/\/api\/search\?q=/);assert.match(task,/\/api\/browse\//);
  assert.match(brs,/m.actions.buttonFocused=1/);
+});
+
+test('welcome controls stay available independently of the network and match Fire TV structure',()=>{
+ const xml=read('sources/roku/components/ZorviScene.xml'),brs=read('sources/roku/components/ZorviScene.brs'),task=read('sources/roku/components/TVPairTask.brs');
+ for(const id of ['welcomeQR','loginFocus0','loginFocus1','loginFocus2','loginFocus3','welcomeFocusTimer','pairRefreshTimer','lookFocus0','lookFocus1','lookFocus2','lookFocus3'])assert.ok(xml.includes('id="'+id+'"'));
+ for(const label of ['Sign in on TV','Create account on TV','Continue as guest','Refresh code','STEP 1','STEP 2'])assert.ok(xml.includes(label));
+ assert.match(brs,/m\.top\.setFocus\(true\)/);
+ assert.match(brs,/m\.loginIndex=\(m\.loginIndex\+1\) mod m\.loginCount/);
+ assert.match(brs,/if LCase\(key\)="ok" then\s+loginAction\(\)/);
+ assert.match(brs,/else if m\.loginIndex=2 then\s+enterGuest\(\)/);
+ assert.match(brs,/sub enterGuest\(\)\s+closeLogin\(\)/);
+ assert.match(brs,/m\.pairTask\.control = "STOP"/);
+ assert.match(brs,/dialog\.keyboard\.textEditBox\.secureMode=secret/);
+ assert.match(task,/wait\(15000,port\)/);
+ assert.match(task,/m\.top\.loginPassword=""/);
+ assert.match(task,/request\("\/api\/auth\/"\+operation/);
+ assert.match(task,/validToken\(candidate\)/);
+ assert.match(task,/response\.httpStatus=410/);
+ assert.match(task,/m\.top\.savedGuest=reg\.Read\("guest"\)="1"/);
+ assert.doesNotMatch(brs,/m\.loginButtons|m\.appearanceButtons/);
 });

@@ -226,6 +226,7 @@ if (!process.env.DATABASE_URL) {
       expires_at BIGINT NOT NULL
     )`);
     await query(`CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at)`);
+    await query('CREATE INDEX IF NOT EXISTS sessions_user_expiry ON sessions(user_id,expires_at)');
     await query(`CREATE TABLE IF NOT EXISTS watchlist (
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       item_id TEXT NOT NULL,
@@ -424,6 +425,7 @@ if (!process.env.DATABASE_URL) {
     res.json({ success: true });
   }));
 
+  require('./zorvi-session-management')({app,query,requireUser,asyncHandler,getToken,digest,limit:limit('revoke-sessions',5,60000)});
   const initPasswordReset = require('./zorvi-password-reset')({
     app, query, transaction, passwordHash, digest, asyncHandler, publicOrigin,
     requestLimit: limit('password-reset-request', 5, 15 * 60000),

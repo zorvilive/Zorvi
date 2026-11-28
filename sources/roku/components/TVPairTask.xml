@@ -5,6 +5,9 @@
   <field id="status" type="string" />
   <field id="email" type="string" />
   <field id="operation" type="string" value="restore" />
+  <field id="savedGuest" type="boolean" value="false" />
+  <field id="loginEmail" type="string" />
+  <field id="loginPassword" type="string" />
   <field id="restored" type="boolean" value="false" />
   <field id="profileData" type="assocarray" alwaysNotify="true" />
   <field id="savedLook" type="integer" value="0" />

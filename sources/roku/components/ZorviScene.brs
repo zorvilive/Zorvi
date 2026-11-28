@@ -32,16 +32,25 @@ sub init()
     m.account = m.navButtons[8]
     m.accountCode = m.top.findNode("accountCode")
     m.loginPanel = m.top.findNode("loginPanel")
-    m.loginButtons = m.top.findNode("loginButtons")
+    m.loginIndex = 0
+    m.loginCount = 4
+    m.loginMode = "welcome"
+    m.authDialog = invalid
+    m.authStep = ""
+    m.authEmail = ""
+    m.authOperation = ""
+    m.pairOperation = ""
+    m.pairBusy = false
+    m.welcomeTimer = m.top.findNode("welcomeFocusTimer")
+    m.welcomeTimer.observeField("fire","welcomeFocus")
+    m.pairRefreshTimer = m.top.findNode("pairRefreshTimer")
+    m.pairRefreshTimer.observeField("fire","refreshPairIfOpen")
     m.loginMessage = m.top.findNode("loginMessage")
     m.appearancePanel = m.top.findNode("appearancePanel")
-    m.appearanceButtons = m.top.findNode("appearanceButtons")
-    m.loginButtons.observeField("buttonSelected", "loginAction")
-    m.appearanceButtons.observeField("buttonSelected", "appearanceAction")
+    m.appearanceIndex=0
+    m.appearanceNames=["Original Zorvi","Netflix-inspired","Prime-inspired","Cancel"]
     m.profilesPanel = m.top.findNode("profilesPanel")
-    m.profileList = m.top.findNode("profileList")
-    m.profileList.observeField("itemSelected","chooseProfile")
-    m.profileList.observeField("itemFocused","profileFocus")
+    m.profileIndex=0
     m.profileRows = []
     m.selectedProfile = invalid
     m.wantProfiles = false
@@ -55,13 +64,7 @@ sub init()
     m.look = 0
     m.email = ""
     m.starting = true
-    m.pairTask = CreateObject("roSGNode", "TVPairTask")
-    m.pairTask.observeField("code", "pairStatus")
-    m.pairTask.observeField("status", "pairStatus")
-    m.pairTask.observeField("email", "pairStatus")
-    m.pairTask.observeField("restored", "pairRestored")
-    m.pairTask.observeField("savedLook", "restoreLook")
-    m.pairTask.observeField("profileData","profileResult")
+    m.pairTask = invalid
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
     m.availability = m.top.findNode("availability")
@@ -94,32 +97,110 @@ sub init()
     m.sourceIndex = 0
     m.streams = []
     m.items = []
+    m.rows = []
+    m.currentRow=0
+    m.currentIndex=0
+    m.rebuilding=false
+    m.extras=invalid
+    m.extrasPending=false
+    m.extraTask=invalid
+    m.posterSize=[160,212]
     m.section = 0
     m.catalog = invalid
 
     m.task = CreateObject("roSGNode", "CatalogTask")
     m.task.observeField("catalog", "gotCatalog")
-    m.grid.observeField("itemFocused", "focused")
-    m.grid.observeField("itemSelected", "chooseTitle")
+    m.grid.observeField("rowItemFocused", "focused")
+    m.grid.observeField("rowItemSelected", "chooseTitle")
     m.actions.observeField("buttonSelected", "chooseAction")
     m.task.control = "RUN"
+    m.extraTask=CreateObject("roSGNode","CatalogTask")
+    m.extraTask.mode="extras"
+    m.extraTask.observeField("catalog","extrasReady")
+    m.extraTask.control="RUN"
     buildSection()
     openLogin()
-    m.pairTask.operation = "restore"
-    m.pairTask.control = "RUN"
+    runPairTask("restore")
+    m.welcomeTimer.control = "start"
     m.updateTimer.control = "start"
     checkUpdate()
 end sub
 
+sub cancelPair()
+    m.pairRefreshTimer.control = "stop"
+    if m.pairTask <> invalid then
+        for each fieldName in ["code","status","email","restored","savedLook","profileData","state"]
+            m.pairTask.unobserveField(fieldName)
+        end for
+        m.pairTask.control = "STOP"
+        m.pairTask = invalid
+    end if
+    m.pairBusy = false
+    m.pairOperation = ""
+end sub
 sub runPairTask(operation as String)
-    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
-    m.pairTask.operation = operation
-    m.pairTask.control = "RUN"
+    cancelPair()
+    task = CreateObject("roSGNode","TVPairTask")
+    m.pairTask = task
+    m.pairOperation = operation
+    m.pairBusy = true
+    for each fieldName in ["code","status"]
+        task.observeField(fieldName,"pairStatus")
+    end for
+    task.observeField("restored","pairRestored")
+    task.observeField("savedLook","restoreLook")
+    task.observeField("profileData","profileResult")
+    task.observeField("state","pairState")
+    task.operation = operation
+    task.control = "RUN"
+end sub
+sub pairState()
+    if m.pairTask = invalid then return
+    if m.pairTask.state <> "stop" then return
+    m.pairBusy = false
+    if m.loginPanel.visible and m.loginMode="welcome" and m.authDialog=invalid then
+        if (m.pairOperation="login" or m.pairOperation="register") and m.pairTask.email="" then
+            m.accountCode.text="— — — — —"
+        end if
+        if m.pairOperation="pair" and m.pairTask.email="" then
+            m.pairRefreshTimer.control="start"
+        end if
+    end if
+end sub
+sub welcomeFocus()
+    if m.loginPanel.visible and m.authDialog=invalid then
+        paintLoginFocus()
+        m.top.setFocus(true)
+    end if
+end sub
+sub refreshPairIfOpen()
+    if m.loginPanel.visible and m.loginMode="welcome" and m.authDialog=invalid and not m.pairBusy then
+        if m.pairOperation="pair" and m.pairTask<>invalid then
+            if m.pairTask.status="Code expired. Getting a new code..." then beginPair()
+        end if
+    end if
+end sub
+sub beginPair()
+    if m.loginMode<>"welcome" or not m.loginPanel.visible then return
+    m.starting=false
+    m.wantProfiles=true
+    m.accountCode.text="— — — — —"
+    m.loginMessage.text="Getting your TV code..."
+    runPairTask("pair")
 end sub
 sub openAppearance()
-    m.appearancePanel.visible = true
-    m.appearanceButtons.focusButton = m.look
-    m.appearanceButtons.setFocus(true)
+    m.appearancePanel.visible=true
+    m.appearanceIndex=m.look
+    paintAppearanceFocus()
+    m.top.setFocus(true)
+end sub
+sub paintAppearanceFocus()
+    for i=0 to 3
+        m.top.findNode("lookChoice"+i.ToStr()).text=m.appearanceNames[i]
+        node=m.top.findNode("lookFocus"+i.ToStr())
+        node.color="0x37294BFF"
+        if i=m.appearanceIndex then node.color="0x9A63D9FF"
+    end for
 end sub
 sub openAccountMenu()
     if m.email = "" then
@@ -146,6 +227,7 @@ sub goPage(pageIndex as Integer)
     focusBrowse()
 end sub
 sub focusBrowse()
+    applyExtrasWhenSafe()
     if m.items.Count()>0 then
         m.grid.setFocus(true)
     else
@@ -163,16 +245,29 @@ sub openSearch()
     dialog.buttons = ["Search","Cancel"]
     dialog.text = m.searchQuery
     dialog.observeField("buttonSelected","searchSelected")
+    dialog.observeField("wasClosed","searchClosed")
     m.searchDialog = dialog
     m.top.dialog = dialog
+end sub
+sub searchClosed()
+    if m.searchDialog=invalid then return
+    if m.searchDialog.wasClosed then
+        m.searchDialog=invalid
+        m.top.dialog=invalid
+        m.navButtons[6].setFocus(true)
+        applyConfig()
+    end if
 end sub
 sub searchSelected()
     dialog = m.searchDialog
     if dialog = invalid then return
     chosen = dialog.buttonSelected
     if chosen = 0 then m.searchQuery = Left(dialog.text,100)
+    dialog.unobserveField("wasClosed")
+    dialog.unobserveField("buttonSelected")
+    m.searchDialog=invalid
     dialog.close = true
-    m.searchDialog = invalid
+    m.top.dialog=invalid
     if chosen = 0 then
         m.section = 3
         m.top.findNode("browseHeading").text = "Search results"
@@ -279,7 +374,7 @@ function savedIndex(item as Object) as Integer
     return -1
 end function
 sub saveTitle()
-    index=m.grid.itemFocused
+    index=m.currentIndex
     if index<0 or index>=m.items.Count() then return
     item=m.items[index]
     if mediaKey(item)="" then return
@@ -300,174 +395,293 @@ sub saveTitle()
 end sub
 sub openLogin()
     m.loginPanel.visible = true
-    m.accountCode.text = ""
-    if m.email = "" then
-        m.loginMessage.text = "Sign in using your phone, or continue as guest."
-        m.loginButtons.buttons = ["Sign in / create account","Continue as guest","Back"]
-    else
-        m.loginMessage.text = "Connected as " + m.email
-        m.loginButtons.buttons = ["Sign out","Back"]
+    m.loginIndex = 0
+    m.loginCount = 4
+    m.loginMode = "welcome"
+    m.accountCode.text = "— — — — —"
+    m.loginMessage.text = "Sign in or continue as a guest."
+    labels = ["Sign in on TV","Create account on TV","Continue as guest","Refresh code"]
+    if m.email <> "" then
+        m.loginMode = "account"
+        m.loginCount = 2
+        labels = ["Sign out","Back","",""]
+        m.loginMessage.text = "Signed in as " + m.email
     end if
-    m.loginButtons.focusButton = 0
-    m.loginButtons.setFocus(true)
+    for i=0 to 3
+        node = m.top.findNode("loginLabel"+i.ToStr())
+        node.text = labels[i]
+        node.visible = i<m.loginCount
+        m.top.findNode("loginFocus"+i.ToStr()).visible = i<m.loginCount
+    end for
+    paintLoginFocus()
+    m.top.setFocus(true)
+    if not m.starting and m.loginMode="welcome" then beginPair()
+end sub
+sub paintLoginFocus()
+    for i=0 to 3
+        node = m.top.findNode("loginFocus"+i.ToStr())
+        node.color="0x37294BFF"
+        if i=m.loginIndex then node.color="0x9A63D9FF"
+    end for
 end sub
 sub closeLogin()
-    m.starting = false
-    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
-    m.loginPanel.visible = false
-    m.accountCode.text = ""
-    m.account.setFocus(true)
+    m.starting=false
+    m.wantProfiles=false
+    cancelPair()
+    m.loginPanel.visible=false
+    m.accountCode.text=""
+    m.authEmail=""
+    m.authStep=""
+    focusBrowse()
     applyConfig()
 end sub
+sub enterGuest()
+    closeLogin()
+    task=CreateObject("roSGNode","TVPairTask")
+    task.operation="saveGuest"
+    m.guestSaveTask=task
+    task.control="RUN"
+    openAppearance()
+end sub
 sub loginAction()
-    m.starting = false
-    i = m.loginButtons.buttonSelected
-    if m.email <> "" then
-        if i = 0 then
-            m.email = ""
-            m.selectedProfile = invalid
-            m.profileRows = []
-            m.savedTitles = []
-            m.account.text = "Sign in"
-            m.pairTask.email = ""
-            runPairTask("logout")
+    if m.loginMode="account" then
+        if m.loginIndex=0 then
+            m.email=""
+            m.selectedProfile=invalid
+            m.profileRows=[]
+            m.savedTitles=[]
+            m.account.text="Sign in"
+            closeLogin()
+            task=CreateObject("roSGNode","TVPairTask")
+            task.operation="logout"
+            m.logoutTask=task
+            task.control="RUN"
             openLogin()
         else
             closeLogin()
         end if
-    else if i = 0 then
-        m.wantProfiles = true
-        m.loginMessage.text = "Creating TV code..."
-        runPairTask("pair")
+    else if m.loginIndex=2 then
+        enterGuest()
+    else if m.loginIndex=3 then
+        if not m.pairBusy then beginPair()
     else
-        m.wantProfiles = false
-        closeLogin()
-        m.appearancePanel.visible = true
-        m.appearanceButtons.focusButton = m.look
-        m.appearanceButtons.setFocus(true)
+        m.authOperation="login"
+        if m.loginIndex=1 then m.authOperation="register"
+        cancelPair()
+        m.starting=false
+        m.authStep="email"
+        m.authEmail=""
+        showAuthKeyboard("Email address",false)
+    end if
+end sub
+sub showAuthKeyboard(prompt as String, secret as Boolean)
+    dialog=CreateObject("roSGNode","KeyboardDialog")
+    dialog.title=prompt
+    dialog.buttons=["Continue","Cancel"]
+    dialog.keyboard.textEditBox.secureMode=secret
+    dialog.observeField("buttonSelected","authKeyboardSelected")
+    dialog.observeField("wasClosed","authKeyboardClosed")
+    m.authDialog=dialog
+    m.top.dialog=dialog
+end sub
+sub authKeyboardClosed()
+    if m.authDialog=invalid then return
+    if m.authDialog.wasClosed then
+        m.authDialog=invalid
+        m.top.dialog=invalid
+        m.authEmail=""
+        m.authStep=""
+        if m.loginPanel.visible then
+            welcomeFocus()
+            beginPair()
+        end if
+    end if
+end sub
+sub authKeyboardSelected()
+    dialog=m.authDialog
+    if dialog=invalid then return
+    choice=dialog.buttonSelected
+    value=dialog.text
+    dialog.text=""
+    dialog.unobserveField("wasClosed")
+    dialog.unobserveField("buttonSelected")
+    m.authDialog=invalid
+    dialog.close=true
+    m.top.dialog=invalid
+    if choice<>0 then
+        m.authEmail=""
+        m.authStep=""
+        welcomeFocus()
+        beginPair()
+        return
+    end if
+    if m.authStep="email" then
+        m.authEmail=Left(value,254)
+        if m.authEmail="" then
+            welcomeFocus()
+            beginPair()
+            return
+        end if
+        m.authStep="password"
+        prompt="Enter your password"
+        if m.authOperation="register" then prompt="Create a password (12+ characters)"
+        showAuthKeyboard(prompt,true)
+        return
+    end if
+    if m.authStep="password" then
+        cancelPair()
+        m.wantProfiles=true
+        m.loginMessage.text="Signing you in..."
+        task=CreateObject("roSGNode","TVPairTask")
+        task.operation=m.authOperation
+        task.loginEmail=m.authEmail
+        task.loginPassword=Left(value,128)
+        task.observeField("status","pairStatus")
+        task.observeField("profileData","profileResult")
+        task.observeField("state","pairState")
+        m.pairTask=task
+        m.pairOperation=m.authOperation
+        m.pairBusy=true
+        m.authEmail=""
+        m.authStep=""
+        value=""
+        task.control="RUN"
+        welcomeFocus()
     end if
 end sub
 sub pairRestored()
-    if not m.starting then return
-    m.starting = false
-    if m.pairTask.email <> "" then
-        m.email = m.pairTask.email
-        m.account.text = "Profiles"
-        m.loginPanel.visible = false
+    if not m.starting or m.pairTask=invalid then return
+    m.starting=false
+    if m.pairTask.email<>"" then
+        m.email=m.pairTask.email
+        m.account.text="Profiles"
+        m.loginPanel.visible=false
         showProfiles()
+    else if m.pairTask.savedGuest then
+        closeLogin()
+    else
+        beginPair()
     end if
 end sub
 sub pairStatus()
-    code = m.pairTask.code
-    if code = invalid then code = ""
-    message = m.pairTask.status
-    if message = invalid then message = ""
-    if m.loginPanel.visible then
-        m.accountCode.text = code
-        m.loginMessage.text = message
-    end if
-    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
-        m.email = m.pairTask.email
-        m.account.text = "Profiles"
-        if m.loginPanel.visible and not m.starting then
-            m.loginPanel.visible = false
-            m.profilesPanel.visible = true
-            m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
-            root = CreateObject("roSGNode","ContentNode")
-            backRow = root.createChild("ContentNode")
-            backRow.title = "Back"
-            m.profileList.content = root
-            m.profileList.setFocus(true)
-        end if
-    end if
+    if m.pairTask=invalid or not m.loginPanel.visible then return
+    code=m.pairTask.code
+    if code<>invalid and code<>"" then m.accountCode.text=code
+    message=m.pairTask.status
+    if message<>invalid and message<>"" then m.loginMessage.text=message
 end sub
 sub openProfiles()
-    if m.email = "" then return
-    m.wantProfiles = true
-    m.profilesPanel.visible = true
-    m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
-    root = CreateObject("roSGNode","ContentNode")
-    item = root.createChild("ContentNode")
-    item.title = "Back"
-    m.profileList.content = root
-    m.profileRows = []
-    m.profileList.setFocus(true)
+    if m.email="" then return
+    m.wantProfiles=true
+    m.profilesPanel.visible=true
+    m.profileRows=[]
+    m.profileIndex=0
+    m.top.findNode("profilesMessage").text="Loading profiles..."
+    profileFocus()
+    m.top.setFocus(true)
     runPairTask("profiles")
 end sub
 sub profileResult()
-    data = m.pairTask.profileData
-    if data = invalid then return
-    m.profileRows = []
-    if type(data.profiles) = "roArray" then
+    if m.pairTask=invalid then return
+    data=m.pairTask.profileData
+    if data=invalid then return
+    m.profileRows=[]
+    if type(data.profiles)="roArray" then
         for each row in data.profiles
-            if type(row) = "roAssociativeArray" then
+            if type(row)="roAssociativeArray" then
                 if shortText(row.id,16) and shortText(row.name,24) then m.profileRows.Push(row)
             end if
-            if m.profileRows.Count() >= 5 then exit for
+            if m.profileRows.Count()>=5 then exit for
         end for
     end if
-    if m.wantProfiles and m.email <> "" then showProfiles()
+    if m.wantProfiles and (m.pairTask.email<>"" or m.email<>"") then
+        if m.pairTask.email<>"" then m.email=m.pairTask.email
+        m.account.text="Profiles"
+        showProfiles()
+    end if
 end sub
 sub showProfiles()
-    m.wantProfiles = false
-    m.loginPanel.visible = false
-    m.profilesPanel.visible = true
-    root = CreateObject("roSGNode","ContentNode")
-    for each row in m.profileRows
-        item = root.createChild("ContentNode")
-        item.title = row.name
-    end for
-    item = root.createChild("ContentNode")
-    item.title = "Account settings"
-    backRow = root.createChild("ContentNode")
-    backRow.title = "Back"
-    m.profileList.content = root
-    m.profileList.jumpToItem = 0
-    if m.profileRows.Count() = 0 then
-        m.top.findNode("profilesMessage").text = "Could not load your profiles. Please try again."
+    m.wantProfiles=false
+    m.loginPanel.visible=false
+    m.profilesPanel.visible=true
+    m.profileIndex=0
+    if m.profileRows.Count()=0 then
+        m.top.findNode("profilesMessage").text="Could not load profiles. Try again."
     else
-        m.top.findNode("profilesMessage").text = "Choose your viewing profile"
+        m.top.findNode("profilesMessage").text="Choose your profile to pick up right where you left off."
     end if
-    m.profileList.setFocus(true)
     profileFocus()
+    m.top.setFocus(true)
 end sub
 sub profileFocus()
-    i = m.profileList.itemFocused
-    photo = m.top.findNode("profilePhoto")
-    photo.visible = false
-    if i >= 0 and i < m.profileRows.Count() then
-        url = m.profileRows[i].avatarUrl
-        if url <> invalid and Left(url,8) = "https://" then
-            photo.uri = url
-            photo.visible = true
+    count=m.profileRows.Count()
+    cardWidth=230
+    spacing=44
+    firstX=Int((1920-count*cardWidth-(count-1)*spacing)/2)
+    for i=0 to 4
+        group=m.top.findNode("profileCard"+i.ToStr())
+        group.visible=i<count
+        if i<count then
+            group.translation=[firstX+i*(cardWidth+spacing),380]
+            row=m.profileRows[i]
+            edge=m.top.findNode("profileEdge"+i.ToStr())
+            edge.color="0x514065FF"
+            if i=m.profileIndex then edge.color="0xFFFFFFFF"
+            photo=m.top.findNode("profilePic"+i.ToStr())
+            photo.visible=false
+            initials=m.top.findNode("profileInitial"+i.ToStr())
+            initials.text=UCase(Left(row.name,1))
+            initials.visible=true
+            if shortText(row.avatarUrl,1024) then
+                if Left(row.avatarUrl,8)="https://" then
+                    if photo.uri<>row.avatarUrl then photo.uri=row.avatarUrl
+                    photo.visible=true
+                    initials.visible=false
+                end if
+            end if
+            if not photo.visible then
+                if photo.uri<>"" then photo.uri=""
+            end if
+            m.top.findNode("profileName"+i.ToStr()).text=row.name
         end if
+    end for
+    m.top.findNode("profileSettingsEdge").color="0x37294BFF"
+    m.top.findNode("profileBackEdge").color="0x37294BFF"
+    if m.profileIndex=count then m.top.findNode("profileSettingsEdge").color="0x9A63D9FF"
+    if m.profileIndex=count+1 then m.top.findNode("profileBackEdge").color="0x9A63D9FF"
+    if count=0 then
+        m.top.findNode("profileSettingsLabel").text="Retry profiles"
+    else
+        m.top.findNode("profileSettingsLabel").text="Account settings"
     end if
 end sub
 sub chooseProfile()
-    i = m.profileList.itemSelected
-    if i >= 0 and i < m.profileRows.Count() then
+    i=m.profileIndex
+    if i>=0 and i<m.profileRows.Count() then
         if m.selectedProfile=invalid then
             m.savedTitles=[]
         else if m.selectedProfile.id<>m.profileRows[i].id then
             m.savedTitles=[]
         end if
-        m.selectedProfile = m.profileRows[i]
-        m.top.findNode("status").text = "Watching as " + m.selectedProfile.name
-        m.profilesPanel.visible = false
-        m.appearancePanel.visible = true
-        m.appearanceButtons.focusButton = m.look
-        m.appearanceButtons.setFocus(true)
-    else if i = m.profileRows.Count() then
-        closeProfiles()
-        openLogin()
+        m.selectedProfile=m.profileRows[i]
+        m.top.findNode("status").text="Watching as "+m.selectedProfile.name
+        m.profilesPanel.visible=false
+        openAppearance()
+    else if i=m.profileRows.Count() then
+        if m.profileRows.Count()=0 then
+            openProfiles()
+        else
+            closeProfiles()
+            openLogin()
+        end if
     else
         closeProfiles()
     end if
 end sub
 sub closeProfiles()
-    m.wantProfiles = false
-    m.profilesPanel.visible = false
-    m.account.setFocus(true)
+    m.wantProfiles=false
+    m.profilesPanel.visible=false
+    focusBrowse()
     applyConfig()
 end sub
 sub checkUpdate()
@@ -530,13 +744,18 @@ function validConfig(data as Object) as Boolean
 end function
 sub applyConfig()
     if m.updatePending = invalid then return
-    if m.discoveryPanel.visible or m.top.dialog<>invalid then return
+    if m.discoveryPanel.visible or m.authDialog<>invalid or m.searchDialog<>invalid then return
     if m.active or m.loginPanel.visible or m.appearancePanel.visible or m.profilesPanel.visible or m.episodeList.visible then return
     data = m.updatePending
     m.updatePending = invalid
     if not validConfig(data) or data.revision < m.configRevision then return
     if data.revision > m.configRevision then
-        oldItem = m.grid.itemFocused
+        if m.grid.isInFocusChain() or m.actions.isInFocusChain() then
+            m.updatePending=data
+            return
+        end if
+        oldRow = m.currentRow
+        oldItem = m.currentIndex
         oldTab = m.section
         m.themes = data.themes
         m.configRevision = data.revision
@@ -545,19 +764,22 @@ sub applyConfig()
             m.navButtons[i].text = data.browse.labels[i]
             if i=0 then m.navButtons[i].text="Home"
         end for
-        m.appearanceButtons.buttons = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
+        m.appearanceNames = [m.themes[0].name,"Netflix-inspired","Prime-inspired","Cancel"]
         m.hideTimer.duration = data.player.controlsSeconds
         applyPalette()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
-        if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
+        if oldRow>=0 and oldRow<m.rows.Count() then
+            if oldItem>=0 and oldItem<m.rows[oldRow].items.Count() then m.grid.jumpToRowItem=[oldRow,oldItem]
+        end if
     end if
-    if data.latestBuild > 5 then
+    if data.latestBuild > 6 then
         m.top.findNode("status").text = "A new Zorvi version is available at zorvi.live/get-app."
     else
         m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
     end if
 end sub
 sub restoreLook()
+    if m.pairTask=invalid then return
     value = m.pairTask.savedLook
     if value >= 0 and value <= 2 then
         m.look = value
@@ -565,7 +787,7 @@ sub restoreLook()
     end if
 end sub
 sub appearanceAction()
-    i = m.appearanceButtons.buttonSelected
+    i = m.appearanceIndex
     if i >= 0 and i <= 2 then
         m.look = i
         applyLook()
@@ -576,7 +798,7 @@ sub appearanceAction()
         saveTask.control = "RUN"
     end if
     m.appearancePanel.visible = false
-    m.account.setFocus(true)
+    focusBrowse()
     applyConfig()
 end sub
 sub applyPalette()
@@ -585,24 +807,21 @@ sub applyPalette()
     detail = "0x281938FF"
     accent = "0xDCA9FFFF"
     label = "ORIGINAL ZORVI"
-    m.grid.numColumns = 4
-    m.grid.basePosterSize = [160,212]
+    m.posterSize=[160,212]
     if m.look = 1 then
         bg = "0x121212FF"
         panel = "0x1B1B1BFF"
         detail = "0x252525FF"
         accent = "0xE50914FF"
         label = "NETFLIX STYLE"
-        m.grid.numColumns = 5
-        m.grid.basePosterSize = [130,188]
+        m.posterSize=[130,188]
     else if m.look = 2 then
         bg = "0x0B1422FF"
         panel = "0x152437FF"
         detail = "0x20364CFF"
         accent = "0x8FD5FFFF"
         label = "PRIME STYLE"
-        m.grid.numColumns = 3
-        m.grid.basePosterSize = [225,130]
+        m.posterSize=[225,130]
     end if
     if m.themes.Count() = 3 then
         theme = m.themes[m.look]
@@ -610,19 +829,25 @@ sub applyPalette()
         panel = theme.panel
         detail = theme.detail
         accent = theme.accent
-        m.grid.numColumns = theme.columns
-        m.grid.basePosterSize = [theme.posterWidth,theme.posterHeight]
+        m.posterSize=[theme.posterWidth,theme.posterHeight]
         label = UCase(theme.name)
     end if
     m.top.findNode("background").color = bg
     m.top.findNode("framePanel").color = panel
-    m.top.findNode("detailPanel").color = detail
+    m.top.findNode("detailPanel").color = bg
+    m.top.findNode("shelfSurface").color = bg
+    shades=["FF","EE","DD","CC","BB","AA","99","88","77","66","55","44","33","22","11","00"]
+    for i=0 to 15
+        m.top.findNode("heroShade"+i.ToStr()).color=Left(bg,8)+shades[i]
+    end for
+    for i=0 to 7
+        m.top.findNode("heroBottom"+i.ToStr()).color=Left(bg,8)+shades[15-i*2]
+    end for
     m.top.findNode("brandLabel").color = accent
     m.top.findNode("lookLabel").text = label
     m.top.findNode("lookLabel").color = accent
-    availableWidth = 1720
-    posterSize = m.grid.basePosterSize
-    m.grid.numColumns = Int((availableWidth+15)/(posterSize[0]+15))
+    m.grid.rowItemSize=[[m.posterSize[0],m.posterSize[1]+36]]
+    m.grid.itemSize=[1720,m.posterSize[1]+82]
     if m.look = 1 then m.top.findNode("framePanel").color = "0x141414FF"
     if m.look = 2 then m.top.findNode("brandLabel").color = "0xFFFFFFFF"
 end sub
@@ -639,66 +864,169 @@ end function
 
 sub gotCatalog()
     m.catalog = m.task.catalog
-    if m.section<3 and not m.active then buildSection()
+    if m.section<3 and not m.active and not m.grid.isInFocusChain() and not m.actions.isInFocusChain() then buildSection()
     if not m.active then m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
 end sub
 
-sub buildSection()
-    items = []
-    if m.catalog <> invalid or m.section>=3 then
-        sectionName = "trending"
-        if m.section = 1 then sectionName = "movies"
-        if m.section = 2 then sectionName = "series"
-        more = []
-        if m.catalog<>invalid then more=m.catalog[sectionName]
-        if m.section = 3 or m.section = 5 or m.section = 6 then more = m.results
-        if m.section = 4 then more = m.savedTitles
-        if type(more) = "roArray" then
-            for each item in more
-                if type(item)="roAssociativeArray" then
-                    if item.adult<>true and (item.media_type=invalid or item.media_type="movie" or item.media_type="tv") then items.Push(item)
+function catalogRows(name as String) as Object
+    if m.catalog=invalid then return []
+    value=m.catalog[name]
+    if type(value)<>"roArray" then return []
+    return value
+end function
+sub addShelf(title as String, sourceRows as Dynamic, hint as String)
+    if type(sourceRows)<>"roArray" then return
+    entries=[]
+    seen={}
+    for each entry in sourceRows
+        if type(entry)="roAssociativeArray" then
+            if entry.adult<>true and (entry.media_type=invalid or entry.media_type="movie" or entry.media_type="tv") then
+                item=entry
+                if item.media_type=invalid and hint<>"" then item.media_type=hint
+                key=mediaKey(item)
+                if key<>"" and not seen.DoesExist(key) then
+                    seen[key]=true
+                    entries.Push(item)
                 end if
-                if items.Count() >= 60 then exit for
-            end for
-        end if
-    end if
-    m.items = items
-    root = CreateObject("roSGNode", "ContentNode")
-    for each item in items
-        node = root.createChild("ContentNode")
-        node.title = labelOf(item)
-        node.shortDescriptionLine1 = labelOf(item)
-        node.shortDescriptionLine2 = "Zorvi"
-        imagePath = item.poster_path
-        if m.look = 2 and item.backdrop_path <> invalid then imagePath = item.backdrop_path
-        if imagePath <> invalid and Left(imagePath,1) = "/" and Instr(1,imagePath,"..")=0 then
-            if m.look = 2 then
-                node.hdPosterUrl = "https://image.tmdb.org/t/p/w500" + imagePath
-            else
-                node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
             end if
-            node.sdPosterUrl = node.hdPosterUrl
-        else
-            node.hdPosterUrl = "pkg:/images/logo_fhd.jpg"
-            node.sdPosterUrl = "pkg:/images/logo_hd.jpg"
+        end if
+        if entries.Count()>=20 then exit for
+    end for
+    if entries.Count()>0 and m.rows.Count()<18 then m.rows.Push({title:title,items:entries})
+end sub
+sub addCurated(networkOnly as Boolean)
+    if m.extras=invalid then return
+    if type(m.extras.collections)<>"roArray" then return
+    for each entry in m.extras.collections
+        if type(entry)="roAssociativeArray" then
+            if shortText(entry.title,70) and shortText(entry.id,40) then
+                isNetwork=Left(entry.id,8)="network-"
+                if isNetwork=networkOnly and entry.id<>"hindi-cinema" then
+                    hint=""
+                    if entry.type="movie" or entry.type="tv" then hint=entry.type
+                    addShelf(entry.title,entry.results,hint)
+                end if
+            end if
         end if
     end for
-    m.grid.content = root
-    m.actions.visible = items.Count() > 0
-    if items.Count() > 0 then
-        m.grid.jumpToItem = 0
+end sub
+sub extrasReady()
+    m.extras=m.extraTask.catalog
+    m.extrasPending=true
+    applyExtrasWhenSafe()
+end sub
+sub applyExtrasWhenSafe()
+    if not m.extrasPending or m.section<>0 then return
+    if m.grid.isInFocusChain() or m.actions.isInFocusChain() or m.active or m.loginPanel.visible or m.profilesPanel.visible or m.appearancePanel.visible or m.discoveryPanel.visible or m.episodeList.visible or m.authDialog<>invalid or m.searchDialog<>invalid then return
+    buildSection()
+end sub
+sub buildSection()
+    if m.section=0 then m.extrasPending=false
+    m.rebuilding=true
+    m.rows=[]
+    if m.section=0 then
+        fresh=[]
+        if m.extras<>invalid then
+            if type(m.extras.released)="roAssociativeArray" then
+                if type(m.extras.released.movies)="roArray" then
+                    for each entry in m.extras.released.movies
+                        if type(entry)="roAssociativeArray" then entry.media_type="movie":fresh.Push(entry)
+                    end for
+                end if
+                if type(m.extras.released.series)="roArray" then
+                    for each entry in m.extras.released.series
+                        if type(entry)="roAssociativeArray" then entry.media_type="tv":fresh.Push(entry)
+                    end for
+                end if
+            end if
+        end if
+        if m.look=2 then
+            addShelf("New releases",fresh,"")
+            addShelf("Top picks",catalogRows("movies"),"movie")
+            addCurated(true)
+            addShelf("Trending now",catalogRows("trending"),"")
+            addShelf("TV shows",catalogRows("series"),"tv")
+        else if m.look=1 then
+            addShelf("Trending now",catalogRows("trending"),"")
+            addShelf("Popular TV shows",catalogRows("series"),"tv")
+            addShelf("Top movies",catalogRows("movies"),"movie")
+            addShelf("Recently added",fresh,"")
+            addCurated(false)
+            addCurated(true)
+        else
+            addShelf("Just Released",fresh,"")
+            addShelf("Trending Now",catalogRows("trending"),"")
+            addCurated(false)
+            addShelf("Popular Movies",catalogRows("movies"),"movie")
+            addShelf("Series Worth Starting",catalogRows("series"),"tv")
+            addShelf("Popular for your region",catalogRows("regional"),"movie")
+            addShelf("In your chosen language",catalogRows("languageTitles"),"movie")
+            addCurated(true)
+        end if
+    else if m.section=1 then
+        addShelf("Popular movies",catalogRows("movies"),"movie")
+        addShelf("Popular for your region",catalogRows("regional"),"movie")
+        addShelf("In your chosen language",catalogRows("languageTitles"),"movie")
+    else if m.section=2 then
+        addShelf("Popular series",catalogRows("series"),"tv")
+    else if m.section=4 then
+        addShelf("My List",m.savedTitles,"")
+    else
+        heading=m.top.findNode("browseHeading").text
+        addShelf(heading,m.results,"")
+    end if
+    root=CreateObject("roSGNode","ContentNode")
+    for each row in m.rows
+        shelf=root.createChild("ContentNode")
+        shelf.title=row.title
+        for each item in row.items
+            node=shelf.createChild("ContentNode")
+            node.title=labelOf(item)
+            imagePath=item.poster_path
+            if m.look=2 and item.backdrop_path<>invalid then imagePath=item.backdrop_path
+            node.hdPosterUrl="pkg:/images/logo_fhd.jpg"
+            if shortText(imagePath,200) then
+                if Left(imagePath,1)="/" and Instr(1,imagePath,"..")=0 then
+                    node.hdPosterUrl="https://image.tmdb.org/t/p/w342"+imagePath
+                    if m.look=2 then node.hdPosterUrl="https://image.tmdb.org/t/p/w500"+imagePath
+                end if
+            end if
+            node.sdPosterUrl=node.hdPosterUrl
+        end for
+    end for
+    m.currentRow=0
+    m.currentIndex=0
+    m.items=[]
+    if m.rows.Count()>0 then m.items=m.rows[0].items
+    m.grid.content=root
+    m.actions.visible=m.items.Count()>0
+    m.rebuilding=false
+    if m.items.Count()>0 then
+        m.grid.jumpToRowItem=[0,0]
         showDetails(0)
     else
-        m.detailTitle.text = "Nothing to show yet"
-        m.details.text = "Try another title or check your connection."
+        m.detailTitle.text="Nothing to show yet"
+        m.details.text="Try another title or check your connection."
         if m.section=4 then m.details.text="Add titles to My List while browsing. Your saved titles here last for this session."
-        m.availability.text = ""
-        m.top.findNode("heroArt").visible = false
+        m.availability.text=""
+        m.top.findNode("heroArt").visible=false
     end if
 end sub
-
+sub syncShelfSelection(selection as Dynamic)
+    if m.rebuilding then return
+    if type(selection)<>"roArray" then return
+    if selection.Count()<2 then return
+    row=selection[0]
+    idx=selection[1]
+    if row<0 or row>=m.rows.Count() then return
+    if idx<0 or idx>=m.rows[row].items.Count() then return
+    m.currentRow=row
+    m.currentIndex=idx
+    m.items=m.rows[row].items
+    showDetails(idx)
+end sub
 sub focused()
-    showDetails(m.grid.itemFocused)
+    syncShelfSelection(m.grid.rowItemFocused)
 end sub
 
 sub showDetails(index as Integer)
@@ -706,14 +1034,15 @@ sub showDetails(index as Integer)
     item = m.items[index]
     m.detailTitle.text = labelOf(item)
     art = m.top.findNode("heroArt")
-    art.visible = false
     path = item.backdrop_path
+    heroUri=""
     if shortText(path,200) then
         if Left(path,1)="/" and Instr(1,path,"..")=0 then
-            art.uri = "https://image.tmdb.org/t/p/w1280"+path
-            art.visible = true
+            heroUri="https://image.tmdb.org/t/p/w1280"+path
         end if
     end if
+    if art.uri<>heroUri then art.uri=heroUri
+    art.visible=heroUri<>""
     overview = item.overview
     if overview = invalid or overview = "" then overview = "No description available."
     m.details.text = overview
@@ -727,7 +1056,7 @@ sub showDetails(index as Integer)
     if item.media_type="tv" then playLabel="Episodes"
     listLabel="+ My List"
     if savedIndex(item)>=0 then listLabel="Remove from My List"
-    m.actions.buttons=[playLabel,listLabel]
+    if m.actions.buttons[0]<>playLabel or m.actions.buttons[1]<>listLabel then m.actions.buttons=[playLabel,listLabel]
     if streams.Count() = 0 then
         m.availability.text = "Not currently available on Roku."
     else
@@ -736,6 +1065,7 @@ sub showDetails(index as Integer)
 end sub
 
 sub chooseTitle()
+    syncShelfSelection(m.grid.rowItemSelected)
     m.actions.setFocus(true)
 end sub
 
@@ -744,7 +1074,7 @@ sub chooseAction()
         saveTitle()
         return
     end if
-    index = m.grid.itemFocused
+    index = m.currentIndex
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
     if item.media_type = "tv" and item.episodes <> invalid then
@@ -755,7 +1085,7 @@ sub chooseAction()
 end sub
 
 sub showEpisodes()
-    index = m.grid.itemFocused
+    index = m.currentIndex
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
     m.playableEpisodes = []
@@ -996,22 +1326,63 @@ sub closePlayer()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if m.top.dialog<>invalid then return false
+    if m.authDialog<>invalid or m.searchDialog<>invalid then return false
     if m.discoveryPanel.visible then
         if key="back" then closeDiscovery():return true
         return false
     end if
     if m.profilesPanel.visible then
-        if key = "back" then closeProfiles():return true
-        return false
+        if key="back" then closeProfiles():return true
+        count=m.profileRows.Count()+2
+        if key="left" or key="up" then
+            m.profileIndex=(m.profileIndex+count-1) mod count
+            profileFocus()
+        else if key="right" or key="down" then
+            m.profileIndex=(m.profileIndex+1) mod count
+            profileFocus()
+        else if LCase(key)="ok" then
+            chooseProfile()
+        end if
+        return true
     end if
     if m.loginPanel.visible then
-        if key = "back" then closeLogin():return true
-        return false
+        if key="back" then
+            if m.loginMode="account" then closeLogin() else enterGuest()
+            return true
+        end if
+        if key="up" or key="left" then
+            m.loginIndex=(m.loginIndex+m.loginCount-1) mod m.loginCount
+            paintLoginFocus()
+            return true
+        end if
+        if key="down" or key="right" then
+            m.loginIndex=(m.loginIndex+1) mod m.loginCount
+            paintLoginFocus()
+            return true
+        end if
+        if LCase(key)="ok" then
+            loginAction()
+            return true
+        end if
+        return true
     end if
     if m.appearancePanel.visible then
-        if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):applyConfig():return true
-        return false
+        if key="back" then
+            m.appearancePanel.visible=false
+            focusBrowse()
+            applyConfig()
+            return true
+        end if
+        if key="up" or key="left" then
+            m.appearanceIndex=(m.appearanceIndex+3) mod 4
+            paintAppearanceFocus()
+        else if key="down" or key="right" then
+            m.appearanceIndex=(m.appearanceIndex+1) mod 4
+            paintAppearanceFocus()
+        else if LCase(key)="ok" then
+            appearanceAction()
+        end if
+        return true
     end if
     if m.active then
         if m.serverPanel.visible then
@@ -1041,7 +1412,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if key = "back" then
         if m.episodeList.visible then m.episodeList.visible=false:m.actions.visible=true:m.actions.setFocus(true):return true
         if m.actions.isInFocusChain() then focusBrowse():return true
-        if m.grid.isInFocusChain() then m.navButtons[0].setFocus(true):return true
+        if m.grid.isInFocusChain() then
+            m.navButtons[0].setFocus(true)
+            applyExtrasWhenSafe()
+            applyConfig()
+            return true
+        end if
     end if
     for i = 0 to m.navButtons.Count()-1
         if m.navButtons[i].isInFocusChain() then
@@ -1054,11 +1430,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     end for
     if m.actions.isInFocusChain() then
-        if key = "up" and m.actions.buttonFocused=0 then m.navButtons[0].setFocus(true):return true
+        if key = "up" and m.actions.buttonFocused=0 then
+            m.navButtons[0].setFocus(true)
+            applyExtrasWhenSafe()
+            return true
+        end if
         if key = "down" and m.actions.buttonFocused=1 then focusBrowse():return true
         if key = "right" then focusBrowse():return true
     end if
-    if m.grid.isInFocusChain() and key = "up" then
+    if m.grid.isInFocusChain() and key = "up" and m.currentRow=0 then
         if m.actions.visible then m.actions.setFocus(true) else m.navButtons[0].setFocus(true)
         return true
     end if

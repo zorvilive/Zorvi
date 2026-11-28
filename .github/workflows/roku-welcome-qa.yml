@@ -1,0 +1,49 @@
+name: Roku welcome screen QA
+on:
+  pull_request:
+    branches: [main]
+    paths: ['sources/roku/**','test/roku-native-qa.test.cjs','.github/workflows/roku-welcome-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: roku-welcome-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  roku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/roku-native-qa.test.cjs
+      - run: npx --yes --package brighterscript@0.73.7 bsc --root-dir sources/roku --create-package false --copy-to-staging false
+      - name: Package staging-only Roku ZIP
+        run: |
+          mkdir -p roku-qa-output
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile, xml.etree.ElementTree as ET, hashlib
+          root=Path('sources/roku')
+          out=Path('roku-qa-output/Zorvi-Roku-1.0.6-STAGING.zip')
+          for xml in root.rglob('*.xml'): ET.parse(xml)
+          assert 'build_version=6' in (root/'manifest').read_text()
+          with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file() and not any(x.startswith('.') for x in p.relative_to(root).parts):
+                      name=p.relative_to(root).as_posix()
+                      if p.suffix in ('.brs','.xml'):
+                          z.writestr(name,p.read_text().replace('zorvi.live','zorvi.onrender.com'))
+                      else: z.write(p,name)
+          with zipfile.ZipFile(out) as z:
+              assert z.testzip() is None
+              assert 'manifest' in z.namelist()
+          (out.parent/'SHA256SUMS.txt').write_text(hashlib.sha256(out.read_bytes()).hexdigest()+'  '+out.name+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-Roku-1.0.6-STAGING
+          path: roku-qa-output/
+          if-no-files-found: error

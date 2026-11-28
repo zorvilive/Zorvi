@@ -1,0 +1,124 @@
+name: Roku catalogue artwork previews
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/roku-artwork-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install Pillow
+      - name: Render current Roku layout using live catalogue artwork
+        run: |
+          python - <<'PY'
+          import urllib.request,json,io,os,re,concurrent.futures
+          from PIL import Image,ImageDraw,ImageFont,ImageOps
+          from pathlib import Path
+          base='https://zorvi.live'
+          def fetch(url):
+              req=urllib.request.Request(url,headers={'User-Agent':'Zorvi-UI-Preview/1.0'})
+              with urllib.request.urlopen(req,timeout=18) as r:return r.read(8000000)
+          def api(path):return json.loads(fetch(base+path))
+          catalog=api('/api/tv/catalog?language=en&region=GB')
+          config=api('/api/tv/roku/config')
+          try: fresh=api('/api/just-released')
+          except Exception: fresh={}
+          def rows(key):
+              value=catalog.get(key,[])
+              return [x for x in value if isinstance(x,dict) and not x.get('adult') and x.get('media_type','movie') in ('movie','tv') and x.get('poster_path')]
+          new=[x for x in fresh.get('movies',[])+fresh.get('series',[]) if isinstance(x,dict) and x.get('poster_path')]
+          trending=rows('trending'); movies=rows('movies'); series=rows('series')
+          assert trending and movies and series, 'Live catalogue unavailable'
+          themes=config['themes']
+          out=Path('artwork-previews');out.mkdir(exist_ok=True)
+          def title(t):return str(t.get('title') or t.get('name') or 'Untitled')
+          groups=[('01-Zorvi-home',0,'Home','Just Released' if new else 'Trending Now',new or trending),('02-Netflix-home',1,'Home','Trending now',trending),('03-Prime-home',2,'Home','New releases' if new else 'Top picks',new or movies),('04-Movies',0,'Movies','Popular movies',movies),('05-Series',0,'Series','Popular series',series)]
+          urls=set()
+          for _,look,_,_,entries in groups:
+              for t in entries[:16]:
+                  p=t.get('backdrop_path') if look==2 else t.get('poster_path')
+                  if p and re.fullmatch(r'/[A-Za-z0-9_.-]+',p):urls.add(('w500' if look==2 else 'w342',p))
+              p=entries[0].get('backdrop_path')
+              if p and re.fullmatch(r'/[A-Za-z0-9_.-]+',p):urls.add(('w1280',p))
+          def load(key):
+              size,path=key
+              try:
+                  im=Image.open(io.BytesIO(fetch('https://image.tmdb.org/t/p/'+size+path))).convert('RGB')
+                  return key,im
+              except Exception as e:
+                  print('Artwork unavailable:',size,path,type(e).__name__)
+                  return key,None
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool: cache=dict(pool.map(load,urls))
+          good=sum(v is not None for v in cache.values())
+          print('Live artwork assets fetched:',good,'of',len(cache))
+          assert good>0,'No live artwork could be fetched'
+          def font(size,bold=False):
+              return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
+          def color(value):return '#'+value[2:8]
+          def shorten(draw,text,f,w):
+              if draw.textlength(text,font=f)<=w:return text
+              while text and draw.textlength(text+'…',font=f)>w:text=text[:-1]
+              return text+'…'
+          def wrap(draw,text,f,w,lines):
+              result=[];line=''
+              for word in text.split():
+                  candidate=(line+' '+word).strip()
+                  if draw.textlength(candidate,font=f)>w and line:
+                      result.append(line);line=word
+                  else:line=candidate
+              if line:result.append(line)
+              if len(result)>lines:result[lines-1]=shorten(draw,result[lines-1]+'…',f,w)
+              return result[:lines]
+          for filename,look,nav,heading,entries in groups:
+              th=themes[look];bg=color(th['background']);panel=color(th['panel']);accent=color(th['accent'])
+              if look==1:panel='#141414'
+              if look==2:accent='#ffffff'
+              im=Image.new('RGB',(1920,1080),bg);d=ImageDraw.Draw(im)
+              hero=entries[0];art=cache.get(('w1280',hero.get('backdrop_path')))
+              if art:
+                  im.paste(ImageOps.fit(art,(1520,650)),(400,0))
+              for i in range(16):
+                  over=Image.new('RGB',(48,530),bg);box=(470+i*48,108,518+i*48,638)
+                  im.paste(Image.blend(im.crop(box),over,(15-i)/15),box[:2])
+              for i in range(8):
+                  box=(0,514+i*17,1920,531+i*17)
+                  im.paste(Image.blend(im.crop(box),Image.new('RGB',(1920,17),bg),(i*2)/15),box[:2])
+              d.rectangle((0,0,1920,108),fill=panel);d.rectangle((0,108,470,638),fill=bg)
+              d.text((75,20),'ZORVI',font=font(55,True),fill=accent)
+              navs=[('Home',320,160),('Movies',490,170),('Series',670,155),('My List',835,155),('Genres',1000,155),('Subscriptions',1165,165),('Search',1340,135),('Appearance',1485,180),('Sign in',1675,165)]
+              for name,x,w in navs:
+                  if name==nav:d.rectangle((x,20,x+w,85),fill='#9a63d9')
+                  d.text((x+w/2,52),shorten(d,name,font(22,True),w-12),font=font(22,True),fill='white',anchor='mm')
+              d.text((105,145),'TV SERIES' if nav=='Series' or hero.get('media_type')=='tv' else 'MOVIE / SERIES',font=font(28,True),fill='#d6a2fb')
+              for i,line in enumerate(wrap(d,title(hero),font(52,True),700,2)):d.text((105,200+i*56),line,font=font(52,True),fill='white')
+              for i,line in enumerate(wrap(d,str(hero.get('overview') or 'No description available.'),font(30),700,3)):d.text((105,325+i*36),line,font=font(30),fill='#d5c4e5')
+              d.text((105,460),'Not currently available on Roku.',font=font(26),fill='#ceb0e6')
+              for i,label in enumerate(['Episodes' if nav=='Series' or hero.get('media_type')=='tv' else 'Play','+ My List']):
+                  y=510+52*i;d.rectangle((105,y,525,y+42),fill='#37294b')
+                  d.text((315,y+21),label,font=font(23,True),fill='white',anchor='mm')
+              d.rectangle((0,650,1920,1080),fill=bg);d.text((95,658),heading,font=font(32,True),fill='white')
+              w,h=th['posterWidth'],th['posterHeight']
+              for i,t in enumerate(entries[:int(1720/(w+16))]):
+                  x=95+i*(w+16);y=710
+                  if i==0:d.rectangle((x,y,x+w,y+h),fill='white')
+                  d.rectangle((x+3,y+3,x+w-3,y+h-3),fill='#211632')
+                  p=t.get('backdrop_path') if look==2 else t.get('poster_path')
+                  art=cache.get(('w500' if look==2 else 'w342',p))
+                  if art:im.paste(ImageOps.fit(art,(w-6,h-6)),(x+3,y+3))
+                  else:d.text((x+w/2,y+h/2),'ZORVI',font=font(18,True),fill=accent,anchor='mm')
+                  d.text((x+4,y+h+4),shorten(d,title(t),font(20),w-8),font=font(20),fill='white')
+              d.text((100,1000),'← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return',font=font(24),fill='#bca7cb')
+              im.save(out/(filename+'.png'))
+              print('Rendered',filename,'featured title:',title(hero),'poster cards:',len(entries[:int(1720/(w+16))]))
+          print('Previews use current public Zorvi metadata and TMDB images; approximate Roku fonts and controls; not hardware screenshots.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zorvi-Roku-live-catalogue-artwork
+          path: artwork-previews/
+          if-no-files-found: error

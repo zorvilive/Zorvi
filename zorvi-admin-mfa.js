@@ -8,19 +8,20 @@ function matchedStep(secret,code,now=Date.now(),last=-1){if(typeof code!=='strin
 function seal(secret,key,userId){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(Buffer.from('zorvi-admin-mfa:'+userId));const body=Buffer.concat([cipher.update(secret),cipher.final()]);return Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64');}
 function open(blob,key,userId){const raw=Buffer.from(blob,'base64');if(raw.length!==48)throw Error('Invalid MFA data');const decipher=crypto.createDecipheriv('aes-256-gcm',key,raw.subarray(0,12));decipher.setAAD(Buffer.from('zorvi-admin-mfa:'+userId));decipher.setAuthTag(raw.subarray(12,28));return Buffer.concat([decipher.update(raw.subarray(28)),decipher.final()]);}
 const hashRecovery=code=>crypto.createHash('sha256').update(code).digest('hex');
-function createAdminMfa({query,transaction,getToken,digest,requestContext,clock=Date.now,isolated=process.env.ZORVI_ISOLATED_STAGING==='true',keyHex=process.env.ZORVI_ADMIN_MFA_KEY||''}){
+function createAdminMfa({query,transaction,getToken,digest,requestContext,clock=Date.now,isolated=process.env.ZORVI_ISOLATED_STAGING==='true',productionEnabled=process.env.ZORVI_ADMIN_MFA_ENABLED==='true',keyHex=process.env.ZORVI_ADMIN_MFA_KEY||''}){
  const rawKey=/^[a-f0-9]{64}$/i.test(keyHex)?Buffer.from(keyHex,'hex'):/^[A-Za-z0-9+/]{43}=$/.test(keyHex)?Buffer.from(keyHex,'base64'):null;
- const configured=isolated&&rawKey?.length===32;
- if(isolated&&keyHex&&!configured)throw Error('Invalid administrator MFA encryption key');
+ const active=isolated||productionEnabled;
+ const configured=active&&rawKey?.length===32;
+ if((productionEnabled||isolated&&keyHex)&&!configured)throw Error('Invalid administrator MFA encryption key');
  const key=configured?rawKey:null;
  async function initialize(){
-   if(!isolated)return;
+   if(!active)return;
    await query(`CREATE TABLE IF NOT EXISTS zorvi_admin_mfa(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,secret TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,pending_until BIGINT NOT NULL,last_step BIGINT NOT NULL DEFAULT -1,recovery_hashes JSONB NOT NULL DEFAULT '[]'::jsonb)`);
    await query(`CREATE TABLE IF NOT EXISTS zorvi_admin_mfa_grants(token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at BIGINT NOT NULL)`);
    if(!configured&&(await query('SELECT 1 FROM zorvi_admin_mfa WHERE enabled=TRUE LIMIT 1')).rowCount)throw Error('Administrator MFA key is required for enrolled accounts');
  }
  async function allowed(user){
-   if(!isolated)return true;
+   if(!active)return true;
    const enrollment=(await query('SELECT enabled FROM zorvi_admin_mfa WHERE user_id=$1',[user.id])).rows[0];
    if(!enrollment?.enabled)return true;
    if(!configured)return false;

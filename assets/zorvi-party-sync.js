@@ -29,8 +29,7 @@
     const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(12000)}:{}),headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     const data=await response.json().catch(()=>({}));
     // An invited visitor may not have a Zorvi account. The guest join dialog handles 401.
-    if(response.status===401)throw new Error(data.error||'Join this room first.');
-    if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);
+    if(!response.ok){const error=new Error(data.error||(response.status===401?'Join this room first.':`Request failed (${response.status})`));error.status=response.status;error.retryAfter=Math.max(1,Math.min(60,Number(response.headers.get('Retry-After'))||3));throw error;}
     return data;
   };
   if(!roomId){$('partyTitle').textContent='Invalid watch-party address';return;}
@@ -177,6 +176,7 @@
     resetHostPlayButton();refreshHostReadiness();
   }
   let polling=null,presence=null,ticker=null,frameStatusTimer=null,roomEvents=null,streamRefreshPending=false;
+  let streamConnected=false,lastRoomRefreshAt=0,refreshRetryAt=0;
   let membersSignature='',lastPosterPath=null,lastAppliedCinemaState=null,lastHostOffline=false;
   let roomWasHost=false;
   let localPlayerStatus='loading',lastPostedPlayerStatus='',lastPostedPlayerAt=0,frameOpenedAt=0;
@@ -994,11 +994,12 @@
     syncLabel();
   }
   async function refresh(force=false){
-    if(closed||(!force&&document.visibilityState!=='visible'))return;
+    if(closed||Date.now()<refreshRetryAt||(!force&&document.visibilityState!=='visible'))return;
+    if(!force&&streamConnected&&Date.now()-lastRoomRefreshAt<5000)return;
     if(busy){if(force)streamRefreshPending=true;return;}
     busy=true;const started=performance.now();
-    try{const data=await request(`/api/party/${roomId}`);updateRoom(data,started);}
-    catch(e){status(e.message,true);if(/404|not found|ended|expired/i.test(e.message)){closeTimers();closed=true;}}
+    try{const data=await request(`/api/party/${roomId}`);if(!closed){updateRoom(data,started);lastRoomRefreshAt=Date.now();}}
+    catch(e){if(closed)return;status(e.message,true);if(e.status===429){refreshRetryAt=Date.now()+e.retryAfter*1000;}else if(e.status===404||e.status===401){closed=true;closeTimers();}}
     finally{busy=false;
       if(streamRefreshPending&&!closed){streamRefreshPending=false;queueMicrotask(()=>void refresh(true));}
     }
@@ -1007,6 +1008,8 @@
     if(!('EventSource' in window)||roomEvents||closed)return;
     const stream=new EventSource(`/api/party/${roomId}/events`);
     roomEvents=stream;
+    stream.addEventListener('open',()=>{streamConnected=true;void refresh(true);});
+    stream.addEventListener('error',()=>{streamConnected=false;});
     stream.addEventListener('room-update',()=>{
       if(closed||document.visibilityState!=='visible')return;
       // Server notifications bypass the normal polling interval. If a request
@@ -1026,7 +1029,7 @@
       void fetch(url,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:'{}'});
     }catch(_){}
   }
-  function closeTimers(){stopWatchPage();for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;removePlayer();}
+  function closeTimers(){stopWatchPage();for(const id of [polling,presence,ticker,frameStatusTimer])clearInterval(id);clearTimeout(slowConnectionTimer);roomEvents?.close();roomEvents=null;streamConnected=false;removePlayer();}
   async function populateFriends(){
     if(!isHost)return;
     const overview=await request('/api/social/overview');const dropdown=$('friendSelect');
@@ -1183,7 +1186,10 @@
     },15000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh(true);});
     window.addEventListener('focus',()=>void refresh(true));
-    window.addEventListener('pagehide',()=>{markHostAway();closed=true;closeTimers();},{once:true});
+    window.addEventListener('pagehide',()=>{markHostAway();closed=true;closeTimers();});
+    // A bfcache-restored document retains its old closed controller. Rejoin via
+    // a fresh page instead of duplicating handlers or leaving a dead room UI.
+    window.addEventListener('pageshow',event=>{if(event.persisted&&closed)location.reload();});
   }
   void boot();
 })();

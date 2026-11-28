@@ -707,7 +707,7 @@ let currentEpisode = 1;
     warmSpotlightArtwork(spotlightItems[(spotlightIndex+1)%spotlightItems.length]);
   }
   // The timer never changes the actionable title while a viewer is on Play/My List.
-  window.setInterval(()=>{if(spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},100);
+  window.setInterval(()=>{if(!document.hidden&&spotlightActive())updatePrimeSpotlight();else spotlightTick=0;},250);
   const tvDiscoveryPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   let tvDiscoveryChoice=null,tvDiscoveryPage=1,tvDiscoveryMedia='movies',tvDiscoveryJob=0;
   const genreChoices=[['Action',28,10759],['Adventure',12,10759],['Animation',16,16],['Comedy',35,35],['Crime',80,80],['Documentaries',0,99],['Drama',18,18],['Family',10751,10751],['Fantasy',14,10765],['History',36,0],['Horror',27,0],['Mystery',9648,9648],['Romance',10749,0],['Science fiction',878,10765],['Thriller',53,0],['Kids',0,10762],['Reality',0,10764],['Western',0,37],['War & politics',0,10768]];
@@ -1008,6 +1008,7 @@ let currentEpisode = 1;
         ...((preferences?.language==='hi' || preferences?.region==='IN')
           ? [shelf('Hindi Cinema', catalog.hindiCinema, 'Hindi-language films · source availability varies')]
           : []),
+        ...(catalog.justReleased.length?[shelf('Just Released',catalog.justReleased.slice(0,8),'')]:[]),
         shelf('Trending', catalog.trending, status),
         shelf('Movies', catalog.movies, status),
         shelf('Series', catalog.series, status)
@@ -1262,18 +1263,21 @@ let currentEpisode = 1;
     }
     const fresh=[...new Map(rows.filter(item=>item.releaseDate>=cutoff&&item.releaseDate<=today).map(item=>[titleKey(item),item])).values()]
       .sort((a,b)=>b.releaseDate.localeCompare(a.releaseDate)).slice(0,32);
-    if(JSON.stringify(fresh.map(titleKey))!==JSON.stringify(catalog.justReleased.map(titleKey)))tvReleaseDirty=true;
+    const signature=rows=>JSON.stringify(rows.map(item=>[titleKey(item),item.releaseDate,item.name,item.poster,item.backdrop]));
+    if(signature(fresh)!==signature(catalog.justReleased))tvReleaseDirty=true;
     catalog.justReleased=fresh;
     for(const item of fresh)byTitle.set(titleKey(item),item);
   }
   async function refreshTvReleases(){
-    if(!expandedTvHome||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked())return;
+    if(!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked())return;
     if(view!=='home')return;
     if(!tvReleaseRequest&&Date.now()-tvReleaseAttempt>=300000){
       tvReleaseAttempt=Date.now();const revision=catalogRevision;
       tvReleaseRequest=api('/api/just-released',deadlineSignal(15000)).then(payload=>{
-        if(revision===catalogRevision&&(Array.isArray(payload.movies)||Array.isArray(payload.series)))applyTvReleases(payload);
-      }).catch(()=>{}).finally(()=>{tvReleaseRequest=null;});
+        if(revision!==catalogRevision)return;
+        if(Array.isArray(payload.movies)||Array.isArray(payload.series))applyTvReleases(payload);
+        if(!Array.isArray(payload.movies)||!Array.isArray(payload.series))tvReleaseAttempt=Date.now()-240000;
+      }).catch(()=>{tvReleaseAttempt=Date.now()-240000;}).finally(()=>{tvReleaseRequest=null;});
       await tvReleaseRequest;
     }
     if(tvReleaseDirty&&!document.hidden&&!overlay&&modal.hidden&&view==='home'&&!shelves.contains(document.activeElement)){tvReleaseDirty=false;renderView(true);}

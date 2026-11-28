@@ -1,8 +1,7 @@
 'use strict';
 /*
  * Zorvi Render backend with persistent PostgreSQL accounts, watchlists and
- * per-user viewing history. The existing SQLite backend remains available
- * locally through server-local.js. This is a testing build, not a security audit.
+ * per-user viewing history. Local development also requires a dedicated PostgreSQL database.
  *
  * Required on Render: DATABASE_URL, TMDB_API_KEY.
  * Optional: PUBLIC_ORIGIN, ALLOW_REGISTRATION=1, PORT.
@@ -15,7 +14,7 @@ if (!process.env.DATABASE_URL) {
   if (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') {
     throw new Error('DATABASE_URL is required for public Zorvi. Connect persistent PostgreSQL first.');
   }
-  require('./server-local');
+  throw new Error('Local Zorvi requires DATABASE_URL pointing to a dedicated PostgreSQL development database. The obsolete SQLite fallback is no longer included.');
 } else {
   const express = require('express');
   const { Pool } = require('pg');
@@ -173,7 +172,7 @@ if (!process.env.DATABASE_URL) {
   const failureLogTimes=new Map();
   app.use('/api',(req,res,next)=>{
     const start=performance.now(),section=req.path.split('/')[1]||'other';
-    const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health','sports'].includes(section)?section:'other';
+    const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health','sports','party','social','friends','just-released','coming-soon'].includes(section)?section:'other';
     ops.active++;ops.peak=Math.max(ops.peak,ops.active);let done=false;
     const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
       const ms=performance.now()-start,code=res.writableFinished?res.statusCode:499;
@@ -185,7 +184,14 @@ if (!process.env.DATABASE_URL) {
     };
     res.once('finish',finish);res.once('close',finish);next();
   });
-  app.use('/api', limit('api', 180, 60000));
+  // A full eight-person room can exceed 180 requests per minute behind one NAT.
+  // Keep a separate bounded IP budget for authenticated room transport ONLY.
+  const generalApiLimit=limit('api',180,60000), partyTransportLimit=limit('party-transport',900,60000);
+  app.use('/api',(req,res,next)=>{
+    const transport=(req.method==='GET'&&/^\/party\/[a-f0-9]{32}(?:\/events)?$/.test(req.path))||
+      (req.method==='POST'&&/^\/party\/[a-f0-9]{32}\/(?:presence|player-status|state)$/.test(req.path));
+    return (transport?partyTransportLimit:generalApiLimit)(req,res,next);
+  });
   // Cap expensive concurrent public catalog requests, not account or progress writes.
   let catalogInFlight=0;
   app.use('/api',(req,res,next)=>{
@@ -1009,7 +1015,7 @@ if (!process.env.DATABASE_URL) {
     res.set('Cache-Control', 'private, no-store');
     res.sendFile(page('zorvi-party.html'));
   }));
-  app.get(['/sports', '/sports/'], (req, res) => res.sendFile(page('zorvi-sports.html')));
+  // /sports is handled by the Live TV redirect registered above.
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get(['/support', '/donate'], (req, res) => res.sendFile(page('zorvi-support.html')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));

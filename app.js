@@ -720,7 +720,8 @@ function refreshFullCatalog(){
 // required for titles to change when release dates arrive.
 const CATALOG_REFRESH_MS = 30 * 60 * 1000;
 const RELEASE_REFRESH_MS = 5 * 60 * 1000;
-let releaseAttemptAt=0, releaseRequest=null, releaseNeedsRender=false;
+let releaseAttemptAt=0, releaseRequest=null, releaseNeedsRender=false, releaseSignature='';
+const releaseTimeout=()=>typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{};
 const releaseDay=()=>new Date().toISOString().slice(0,10);
 function mergeReleased(payload){
   const today=releaseDay(),cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
@@ -754,7 +755,7 @@ async function refreshStagingHomepage(){
   if(!homepageSnapshot&&(now-lastCatalogRefresh>=CATALOG_REFRESH_MS||homepageRenderedHour!==hour)&&now-homepageAttemptAt>=120000){
     catalogRefreshRunning=true;homepageAttemptAt=now;
     try{
-      const names=['trending','movies','series','anime','collections','just-released'];
+      const names=['trending','movies','series','anime','collections'];
       const results=await Promise.allSettled(names.map(name=>api('/api/'+name,{signal:AbortSignal.timeout(15000)})));
       const changes={};
       results.forEach((result,i)=>{
@@ -763,10 +764,6 @@ async function refreshStagingHomepage(){
         if(name==='collections'){
           const rows=normalizeHomeCollections(data);
           if(rows.length)changes.curated=rows;
-        }else if(name==='just-released'){
-          if(Array.isArray(data.movies)||Array.isArray(data.series)){
-            changes.justReleased=mergeReleased(data);
-          }
         }else if(Array.isArray(data.results)){
           const rows=data.results.map(x=>normalize(x,name)).filter(Boolean);
           if(rows.length)changes[name]=rows;
@@ -801,19 +798,21 @@ async function refreshNewReleases(){
   releaseAttemptAt=Date.now();
   releaseRequest=(async()=>{
     try {
-      const payload=await api('/api/just-released');
-      if(!Array.isArray(payload.movies)&&!Array.isArray(payload.series))return;
+      const payload=await api('/api/just-released',releaseTimeout());
+      if(!Array.isArray(payload.movies)&&!Array.isArray(payload.series)){releaseAttemptAt=Date.now()-RELEASE_REFRESH_MS+60000;return;}
       const fresh=mergeReleased(payload);
-      if(JSON.stringify(fresh.map(x=>[x.id,x.releaseDate]))!==JSON.stringify(catalog.justReleased.map(x=>[x.id,x.releaseDate])))releaseNeedsRender=true;
-      catalog.justReleased=fresh;
-    }catch(err){console.warn('New releases temporarily unavailable:',err.message);}
+      const signature=JSON.stringify(fresh.map(x=>[x.id,x.releaseDate,x.title,x.image,x.backdrop]));
+      if(signature!==releaseSignature)releaseNeedsRender=true;
+      releaseSignature=signature;catalog.justReleased=fresh;
+      if(!Array.isArray(payload.movies)||!Array.isArray(payload.series))releaseAttemptAt=Date.now()-RELEASE_REFRESH_MS+60000;
+    }catch(err){releaseAttemptAt=Date.now()-RELEASE_REFRESH_MS+60000;console.warn('New releases temporarily unavailable:',err.message);}
     finally{releaseRequest=null;}
   })();
   return releaseRequest;
 }
 async function refreshAutomaticCatalog(){
   refreshCommunityTrending();
-  if(!document.hidden){await refreshNewReleases();if(releaseNeedsRender&&homepageRefreshSafe()){renderRails();releaseNeedsRender=false;}}
+  if(!document.hidden){await refreshNewReleases();if(releaseNeedsRender&&homepageRefreshSafe()){renderRails();releaseNeedsRender=false;}else if(releaseNeedsRender&&page==='new'&&!detailMode&&!titlePopupState&&$('searchOverlay').hidden&&!$('catalogGrid').contains(document.activeElement)&&window.scrollY<120&&Date.now()-homepageLastActivity>=2500){renderCatalog();releaseNeedsRender=false;}}
   if(homepageCycleEnabled()){if(page==='coming-soon'&&!detailMode&&!document.hidden)void loadComingSoon();return refreshStagingHomepage();}
   if (catalogRefreshRunning || document.hidden || Date.now()-lastCatalogRefresh < CATALOG_REFRESH_MS) return;
   catalogRefreshRunning = true;
@@ -835,7 +834,7 @@ async function loadComingSoon() {
   status.textContent = 'Loading upcoming releases…';
   retry.hidden = true;
   view.setAttribute('aria-busy', 'true');
-  comingSoonRequest = api('/api/coming-soon');
+  comingSoonRequest = api('/api/coming-soon',releaseTimeout());
   try {
     const { movies, series } = await comingSoonRequest;
     const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -843,7 +842,12 @@ async function loadComingSoon() {
       [$('comingSoonMovies'), movies, 'movies'],
       [$('comingSoonSeries'), series, 'series']
     ]) {
-      if(!Array.isArray(releases)&&host.childElementCount)continue;
+      if(!Array.isArray(releases)&&host.childElementCount){
+        // Preserve still-upcoming cached titles during a partial outage, not expired ones.
+        for(const card of host.querySelectorAll('[data-upcoming-date]'))if(card.dataset.upcomingDate<=releaseDay()&&!card.contains(document.activeElement))card.remove();
+        if(!host.childElementCount){const empty=document.createElement('p');empty.className='empty-state';empty.textContent='These releases are temporarily unavailable.';host.append(empty);}
+        continue;
+      }
       const signature=JSON.stringify((Array.isArray(releases)?releases:[]).filter(raw=>raw.upcoming_date>releaseDay()).map(raw=>[raw.id,raw.upcoming_date,raw.poster_path,raw.title||raw.name]));
       if(Array.isArray(releases)&&host.dataset.releaseSignature===signature&&host.childElementCount)continue;
       if(host.contains(document.activeElement)){comingSoonLoadedAt=0;continue;}
@@ -853,7 +857,7 @@ async function loadComingSoon() {
         const item = normalize(raw, source);
         const date = new Date(raw.upcoming_date + 'T00:00:00Z');
         if (!item || !Number.isFinite(date.getTime()) || raw.upcoming_date<=releaseDay()) continue;
-        host.append(experienceCard({ ...item, badge: 'COMING SOON', upcomingDate: dateFormat.format(date) }));
+        const card=experienceCard({ ...item, badge: 'COMING SOON', upcomingDate: dateFormat.format(date) });card.dataset.upcomingDate=raw.upcoming_date;host.append(card);
       }
       if (!host.childElementCount) {
         const empty = document.createElement('p');

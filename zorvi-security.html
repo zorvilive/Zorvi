@@ -60,7 +60,7 @@
     });
     void refreshSessions();
   }
-  if(location.hostname==='zorvi.onrender.com'){
+  if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname)){
     const panel=$('adminMfaPanel'),status=$('adminMfaStatus'),setup=$('adminMfaSetup'),form=$('adminMfaCodeForm');
     let enrolling=false;
     const controls=async(endpoint,body)=>{

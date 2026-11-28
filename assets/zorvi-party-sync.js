@@ -26,7 +26,7 @@
     return parts.reduce((total,x)=>total*60+Number(x),0);
   };
   const request = async (path, body, method='GET') => {
-    const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000),headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+    const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(12000)}:{}),headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     const data=await response.json().catch(()=>({}));
     // An invited visitor may not have a Zorvi account. The guest join dialog handles 401.
     if(response.status===401)throw new Error(data.error||'Join this room first.');
@@ -456,12 +456,14 @@
     if(!isHost||!room||closed)return;
     const time=Math.max(0,Math.min(86400,video&&Number.isFinite(video.duration)?video.duration:86400,Number.isFinite(seconds)?seconds:hostPosition()));
     if(action==='play'){
+      if(pendingHostStart)return;
       if(!playerReadyForHost()){
         refreshHostReadiness();status('Waiting for your friends to load their players.');return;
       }
       if(room.source_kind==='video'&&video){
         // A direct-video play is activated by this actual host click.
-        void video.play().then(()=>sendState('play',video.currentTime))
+        const activeVideo=video,source=currentSourceKey;
+        void activeVideo.play().then(()=>{if(activeVideo===video&&source===currentSourceKey&&!activeVideo.paused)sendState('play',activeVideo.currentTime);})
           .catch(()=>status('Your browser blocked playback. Press Play on the video to activate it.',true));
         return;
       }
@@ -474,7 +476,7 @@
     }
     if(action==='pause'){clearPendingHostStart();lastHostPlayPressedAt=0;hostRequest=null;}
     if(room.source_kind==='video'&&video){
-      if(action==='seek')video.currentTime=time;
+      if(action==='seek'){try{video.currentTime=time;}catch(_){status('The video is not ready to jump yet.',true);return;}}
       else if(action==='pause')video.pause();
     }else if(isFrameControlled()){
       if(!frame||!frameReady){
@@ -515,7 +517,7 @@
   }
   function changeQuickMute(){
     const support=quickControlCapabilities();if(!support.mute)return;
-    if(video){video.muted=!video.muted;$('partyQuickMute').textContent=video.muted?'🔇 Unmute':'🔊 Sound';$('partyMute').textContent=video.muted?'Unmute':'Mute';$('partyQuickMute').setAttribute('aria-pressed',String(video.muted));return;}
+    if(video){video.muted=!video.muted;refreshQuickControls();$('partyMute').textContent=video.muted?'Unmute':'Mute';return;}
     if(room.provider_id==='vidspark'||room.provider_id==='cinesrcst'){
       const nowMuted=$('partyQuickMute').dataset.muted==='1';
       if(sendToFrame(nowMuted?'unmute':'mute')){$('partyQuickMute').dataset.muted=nowMuted?'0':'1';$('partyQuickMute').textContent=nowMuted?'🔊 Sound':'🔇 Unmute';}
@@ -524,6 +526,8 @@
       const muted=$('partyQuickMute').dataset.muted==='1';
       if(sendToFrame(muted?'unmute':'mute')){$('partyQuickMute').dataset.muted=muted?'0':'1';$('partyQuickMute').textContent=muted?'🔊 Sound':'🔇 Unmute';}
     }
+    $('partyMute').textContent=$('partyQuickMute').dataset.muted==='1'?'Unmute':'Mute';
+    refreshQuickControls();
   }
   function setupVideo(src){
     if(!/^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(src)||src.includes('..'))return false;
@@ -550,6 +554,7 @@
     video.addEventListener('ended',()=>{if(isHost)sendState('pause',video.currentTime);});
     video.addEventListener('error',()=>{reportPlayerStatus('error');status('Video file could not load for this room.',true);});
     video.addEventListener('ratechange',()=>{if(video.playbackRate!==1)video.playbackRate=1;});
+    video.addEventListener('volumechange',()=>{if(video){refreshQuickControls();$('partyMute').textContent=video.muted?'Unmute':'Mute';}});
     status(isHost?'You control playback for everyone.':'Ready to watch.');
     refreshQuickControls();
     return true;
@@ -833,7 +838,7 @@
       // On CineSrc, try an explicitly supported muted start once if audible autoplay
       // was rejected. This may work under browser policy, but cannot be guaranteed.
       if(room.provider_id==='cinesrcst'&&guestStartTries===2&&at-guestStartLastAt>=2000&&!browserBlocked){
-        sendToFrame('mute');browserBlocked=true;
+        if(sendToFrame('mute')){$('partyQuickMute').dataset.muted='1';$('partyQuickMute').textContent='Unmute';$('partyMute').textContent='Unmute';refreshQuickControls();}browserBlocked=true;
         if(sendToFrame('play')){sentGuestStart(at);lastControlCommand=at;}
       }
       if(guestStartTries<3 && at-guestStartLastAt>=3000 && at-guestStartFirstAt<11000){
@@ -1060,12 +1065,13 @@
       if(!isHost||$('partyApplyServer').disabled)return;
       const choice=$('partyServerSelect').value,button=$('partyApplyServer');
       const done=showPending(button,'Switching…');
+      $('partyServerSelect').disabled=true;
       status('Changing server for everyone…');
       try{await request(`/api/party/${roomId}/source`,{provider_id:choice},'POST');
         status('Server changed. Ready to play from the beginning.');
         await refresh(true);
-      }catch(e){status(e.message,true);}
-      finally{done();}
+      }catch(e){status(e.message,true);$('partyServerSelect').value=room?.provider_id||choice;}
+      finally{done();$('partyServerSelect').disabled=false;}
     });
     $('partyQuickPlay')?.addEventListener('click',()=>{if(isHost&&!$('partyQuickPlay').disabled)$('partyHostPlay').click();});
     $('partyQuickPause')?.addEventListener('click',()=>{if(isHost&&!$('partyQuickPause').disabled)$('partyHostPause').click();});
@@ -1114,7 +1120,7 @@
       closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');
     });
     $('partyResync').addEventListener('click',()=>{
-      if(!isHost||closed||!room)return;
+      if(!isHost||closed||!room||!supportsControl(room))return;
       // A deliberate, host-only synchronization event, not an ordinary progress
       // snapshot. The backend increments control_version and guests are forced
       // to seek to this position regardless of their normal drift tolerance.
@@ -1141,7 +1147,7 @@
     });
     $('partyFullscreen').addEventListener('click',requestLocalFullscreen);
     $('partyMute').addEventListener('click',()=>{
-      if(video){video.muted=!video.muted;$('partyMute').textContent=video.muted?'Unmute':'Mute';}
+      if(video){changeQuickMute();}
       else if(quickControlCapabilities().mute){changeQuickMute();$('partyMute').textContent=$('partyQuickMute').dataset.muted==='1'?'Unmute':'Mute';}
     });
     $('inviteForm').addEventListener('submit',async event=>{
@@ -1151,7 +1157,9 @@
     });
     $('leaveParty').addEventListener('click',async()=>{
       if(isHost&&!confirm('End this party for everyone?'))return;
-      await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');
+      const button=$('leaveParty');if(button.disabled)return;button.disabled=true;
+      try{await request(`/api/party/${roomId}/leave`,{},'POST');closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');}
+      catch(e){status('Could not leave the room: '+e.message,true);button.disabled=false;}
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed){void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});reportPlayerStatus(localPlayerStatus,true);}},12000);

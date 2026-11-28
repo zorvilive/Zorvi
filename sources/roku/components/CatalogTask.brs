@@ -12,7 +12,17 @@ function getJson(path as String) as Dynamic
 end function
 sub getCatalog()
     mode = m.top.mode
-    if mode = "search" then
+    if mode="extras" then
+        collections=getJson("/api/collections")
+        released=getJson("/api/just-released")
+        rows=[]
+        if type(collections)="roAssociativeArray" then
+            if type(collections.collections)="roArray" then rows=collections.collections
+        end if
+        if type(released)<>"roAssociativeArray" then released={}
+        m.top.catalog={collections:rows,released:released}
+        return
+    else if mode = "search" then
         transfer = CreateObject("roUrlTransfer")
         query = transfer.Escape(Left(m.top.query,100))
         data = getJson("/api/search?q="+query)

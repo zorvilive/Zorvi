@@ -467,6 +467,7 @@ let currentEpisode = 1;
     const section = element('section', 'tv-shelf');
     section.dataset.shelfTitle = title;
     section.append(element('h2', '', title));
+    if(ranked&&readTvStyle()==='netflix'){section.setAttribute('aria-label',title+' — TMDB popularity, not an official Netflix chart');section.append(element('p','tv-netflix-rank-source','Netflix series · TMDB popularity'));}
     if (!items.length) {
       const message = element('p', 'tv-status', status);
       message.setAttribute('role', 'status');
@@ -932,7 +933,7 @@ let currentEpisode = 1;
     }
     if(tvCinemaPolish&&['prime','netflix'].includes(readTvStyle())&&expandedTvHome){
       const curated=catalog.curated.filter(row=>row.id!=='netflix-top-picks'&&row.items.length&&(row.id!=='hindi-cinema'||preferences?.language==='hi'||preferences?.region==='IN'));
-      const netflixPicks=tvHostname==='zorvi.onrender.com'?(catalog.curated.find(row=>row.id==='netflix-top-picks')?.items||[]).filter(item=>item.type==='tv'&&item.releaseDate&&item.releaseDate<=new Date().toISOString().slice(0,10)).slice(0,10):[];
+      const netflixPicks=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname)?(catalog.curated.find(row=>row.id==='netflix-top-picks')?.items||[]).filter(item=>item.type==='tv'&&item.releaseDate&&item.releaseDate<=new Date().toISOString().slice(0,10)).slice(0,10):[];
       const isPrime=readTvStyle()==='prime';
       const prime=curated.find(row=>row.id==='network-prime');
       const picks=(isPrime&&prime?.items?.length?prime.items:catalog.movies).slice(0,10);
@@ -1258,7 +1259,7 @@ let currentEpisode = 1;
   let tvReleaseAttempt=0,tvReleaseRequest=null,tvReleaseDirty=false;
   let netflixRankAttempt=0,netflixRankRequest=null,netflixRankDirty=false;
   async function refreshNetflixRanking(){
-    if(tvHostname!=='zorvi.onrender.com'||!expandedTvHome||readTvStyle()!=='netflix'||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked()||view!=='home')return;
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname)||!expandedTvHome||readTvStyle()!=='netflix'||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked()||view!=='home')return;
     if(!netflixRankRequest&&Date.now()-netflixRankAttempt>=300000){
       netflixRankAttempt=Date.now();const revision=catalogRevision;
       netflixRankRequest=api('/api/collections',deadlineSignal(15000)).then(payload=>{
@@ -1266,7 +1267,7 @@ let currentEpisode = 1;
         const row=payload.collections?.find(x=>x.id==='netflix-top-picks');
         if(!row||!Array.isArray(row.results)){netflixRankAttempt=Date.now()-240000;return;}
         const items=row.results.map(raw=>catalogTitle(raw,'tv')).filter(Boolean).slice(0,10);
-        if(!items.length)return;
+        if(!items.length){netflixRankAttempt=Date.now()-240000;return;}
         const previous=catalog.curated.find(x=>x.id==='netflix-top-picks');
         const signature=rows=>JSON.stringify(rows.map(x=>[titleKey(x),x.name,x.poster,x.backdrop]));
         if(signature(items)!==signature(previous?.items||[]))netflixRankDirty=true;

@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const byId=new Map(),saved=new Map();
-const catalog={trending:[],movies:[],series:[],anime:[],curated:[],justReleased:[]};
+const catalog={trending:[],movies:[],series:[],anime:[],curated:[],justReleased:[],communityTrending:[]};
 const ZORVI_LAYOUTS=['cinematic','showcase','gallery'];
 let layoutChoice='cinematic';
 const stylePhone=matchMedia('(max-width:760px), (max-width:1000px) and (max-height:560px) and (pointer:coarse)');
@@ -223,14 +223,14 @@ function canSuggestInRail(item,row){
 }
 function personalizedRailItems(row){
   const items=rankedRailItems(row);
-  if(!homepageCycleEnabled()||row.id.startsWith('custom-')||['because-watched','hidden-gems','trending','just-released','requested-animation','acclaimed','classics'].includes(row.id)||(row.id==='popular'&&browseStyle()==='netflix'))return items;
+  if(!homepageCycleEnabled()||row.id.startsWith('custom-')||['because-watched','hidden-gems','trending','community-trending','just-released','requested-animation','acclaimed','classics'].includes(row.id)||(row.id==='popular'&&browseStyle()==='netflix'))return items;
   if(items.length<2)return items;
   const hour=Math.floor(Date.now()/3600000);
   const offset=((hour*7)%items.length+items.length)%items.length;
   return [...items.slice(offset),...items.slice(0,offset)];
 }
 function rankedRailItems(row){
-  if(!recommendationState.active)return row.items.filter(item=>!recommendationState.hidden.has(item.id));
+  if(!recommendationState.active||row.id==='community-trending')return row.items.filter(item=>!recommendationState.hidden.has(item.id));
   const excludeWatched=historyHomepageEnabled()&&['because-watched','hidden-gems','popular','series','anime'].includes(row.id);
   const existing=new Map(row.items.filter(item=>!recommendationState.hidden.has(item.id)&&(!excludeWatched||!recommendationState.watched.has(item.id))).map((item,i)=>[item.id,{item,index:i,origin:true}]));
   for(const item of recommendationState.candidates){
@@ -282,17 +282,20 @@ function historySeedWeight(row,now=Date.now()){
 }
 async function loadPersonalRecommendations(force=false){
   const account=currentUser?.id;
+  const profile=window.ZorviViewingProfile?.id||'main';
+  const scope=account==null?null:account+':'+profile;
   if(!account){clearRecommendations();return;}
-  if(!force&&recommendationState.accountId===account&&Date.now()-recommendationState.loadedAt<4*60*1000)return;
+  if(!force&&recommendationState.accountId===scope&&Date.now()-recommendationState.loadedAt<4*60*1000)return;
+  if(recommendationState.accountId!==scope){clearRecommendations();}
   const generation=++recommendationState.generation;
-  recommendationState.accountId=account;
+  recommendationState.accountId=scope;
   try{
     // A failure to load user feedback must not hide an otherwise working homepage.
     const [data, feedback]=await Promise.all([
       api('/api/progress'),
       api('/api/discovery/feedback').catch(()=>({not_interested:[]}))
     ]);
-    if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+    if(generation!==recommendationState.generation||currentUser?.id!==account||(window.ZorviViewingProfile?.id||'main')!==profile)return;
     recommendationState.hidden=new Set((feedback.not_interested||[]).filter(isValidId).slice(0,500));
     const observed=new Set();
     const historyRows=(data.results||[]).filter(row=>{
@@ -317,14 +320,14 @@ async function loadPersonalRecommendations(force=false){
     const seed=seeds;
     for(let offset=0;offset<seed.length;offset+=3){
       const batch=await Promise.allSettled(seed.slice(offset,offset+3).map(row=>api(`/api/media/${row.media_type}/${row.media_id}`)));
-      if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+      if(generation!==recommendationState.generation||currentUser?.id!==account||(window.ZorviViewingProfile?.id||'main')!==profile)return;
       batch.forEach((result,index)=>{
         if(result.status!=='fulfilled')return;
         const details=result.value;
         const row=seed[offset+index];
         const rowWeight=historyView?historySeedWeight(row):Math.max(1.1,3.1-(offset+index)*.21)*(row.watchlist?.68:1);
         const depth=Number(row.position_seconds)>0?1.15:1;
-        for(const g of (details.genres||[]))if(Number.isSafeInteger(g.id)){
+        for(const g of (Array.isArray(details?.genres)?details.genres:[]))if(Number.isSafeInteger(g.id)){
           genreWeights.set(g.id,(genreWeights.get(g.id)||0)+rowWeight*depth);
         }
         const similarRows=Array.isArray(details.similar?.results)?details.similar.results:[];
@@ -338,7 +341,7 @@ async function loadPersonalRecommendations(force=false){
         });
       });
     }
-    if(generation!==recommendationState.generation||currentUser?.id!==account)return;
+    if(generation!==recommendationState.generation||currentUser?.id!==account||(window.ZorviViewingProfile?.id||'main')!==profile)return;
     recommendationState.watched=history;
     recommendationState.genres=genreWeights;
     recommendationState.similar=similar;
@@ -409,7 +412,8 @@ function renderRails(){
   }]:[];
   const defaults=[
     {id:'just-released',title:'JUST RELEASED',description:'Fresh movie and series premieres · playback depends on your sources',items:catalog.justReleased},
-    {id:'trending',title:'TRENDING NOW',description:'Discover what everyone is watching',items:catalog.trending},
+    {id:'trending',title:'TRENDING NOW',description:'Popular titles this week',items:catalog.trending},
+    ...(catalog.communityTrending.length?[{id:'community-trending',title:'TRENDING ON ZORVI',description:'Popular with Zorvi viewers this week',items:catalog.communityTrending}]:[]),
     {id:'popular',title:'POPULAR MOVIES',description:'Your next cinematic obsession',items:catalog.movies},
     {id:'series',title:'SERIES WORTH STARTING',description:'One more episode',items:catalog.series},
     {id:'anime',title:'ANIMATION & BEYOND',description:'Step into another universe',items:catalog.anime}
@@ -791,6 +795,7 @@ async function refreshNewReleases(){
   } catch (err) { console.warn('New releases temporarily unavailable:', err.message); }
 }
 async function refreshAutomaticCatalog(){
+  refreshCommunityTrending();
   if(homepageCycleEnabled()){if(page==='coming-soon'&&!detailMode&&!document.hidden)void loadComingSoon();return refreshStagingHomepage();}
   if (catalogRefreshRunning || document.hidden || Date.now()-lastCatalogRefresh < CATALOG_REFRESH_MS) return;
   catalogRefreshRunning = true;
@@ -967,7 +972,7 @@ function navigate(next,options={}){
 }
 function heroHourKey(){const now=new Date();return `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}-${now.getHours()}`}
 function featuredFilmCandidates(){const items=[...catalog.movies,...catalog.trending.filter(x=>x.type==='Movie')]
-  .filter(x=>x&&x.type==='Movie'&&x.backdrop&&x.image&&![10767,10764,10763].some(g=>x.genreIds?.includes(g))&&Number(x.rating)>=6.3);
+  .filter(x=>x&&x.type==='Movie'&&x.backdrop&&x.image&&![10767,10764,10763].some(g=>x.genreIds?.includes(g))&&Number(x.rating)>=6.3&&!recommendationState.hidden.has(x.id)&&!futureRelease(x.releaseDate));
   const seen=new Set();
   return items.filter(item=>{if(seen.has(item.id))return false;seen.add(item.id);return true});}
 function pickFeaturedFilmForHour(){const hourNumber=Math.floor(Date.now()/36e5);if(browseStyle()==='prime'){const items=(catalog.curated.find(row=>row.id==='network-prime')?.items||[]).filter(item=>item.backdrop&&item.image&&!recommendationState.hidden.has(item.id)&&!futureRelease(item.releaseDate));if(items.length)return items[hourNumber%items.length];}const candidates=featuredFilmCandidates();if(!candidates.length)return null;return candidates[hourNumber%candidates.length]||candidates[0]}
@@ -1325,7 +1330,15 @@ async function initSession(){
   })();
   try{await stagingSessionPending;}finally{stagingSessionPending=null;}
 }
-async function loadCatalog(){const names=['trending','movies','series','anime'];const results=await Promise.allSettled(names.map(async name=>{const json=await api(`/api/${name}`);return (json.results||[]).map(raw=>normalize(raw,name)).filter(Boolean)}));let count=0;results.forEach((result,i)=>{if(result.status==='fulfilled'){catalog[names[i]]=result.value;count++}else console.warn('Catalog',names[i],result.reason)});if(count){renderRails();if(browseStyle()!=='zorvi'&&!$('searchOverlay').hidden&&!$('searchInput').value.trim())renderSearchSuggestions();void loadCollections();const first=pickFeaturedFilmForHour() || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first&&!detailMode){displayHero(first);lastHeroHourKey=heroHourKey();}scheduleFeaturedFilmRotation();const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
+let communityTrendingJob=null,communityTrendingAt=0;
+function refreshCommunityTrending(){
+  if(location.hostname!=='zorvi.onrender.com'||communityTrendingJob||Date.now()-communityTrendingAt<300000)return;
+  communityTrendingJob=api('/api/community-trending').then(data=>{
+    catalog.communityTrending=(Array.isArray(data.results)?data.results:[]).map(row=>normalize(row,'trending')).filter(Boolean);
+    communityTrendingAt=Date.now();if(page==='home'&&!detailMode)renderRails();
+  }).catch(()=>{communityTrendingAt=Date.now()-240000;}).finally(()=>{communityTrendingJob=null;});
+}
+async function loadCatalog(){refreshCommunityTrending();const names=['trending','movies','series','anime'];const results=await Promise.allSettled(names.map(async name=>{const json=await api(`/api/${name}`);return (json.results||[]).map(raw=>normalize(raw,name)).filter(Boolean)}));let count=0;results.forEach((result,i)=>{if(result.status==='fulfilled'){catalog[names[i]]=result.value;count++}else console.warn('Catalog',names[i],result.reason)});if(count){renderRails();if(browseStyle()!=='zorvi'&&!$('searchOverlay').hidden&&!$('searchInput').value.trim())renderSearchSuggestions();void loadCollections();const first=pickFeaturedFilmForHour() || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first&&!detailMode){displayHero(first);lastHeroHourKey=heroHourKey();}scheduleFeaturedFilmRotation();const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
 function installMovieLanguageFilter(){
   // Put Hindi alongside existing genre/year/sort filters. Keep other site files intact.
   const filters=$('filters');

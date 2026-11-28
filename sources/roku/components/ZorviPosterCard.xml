@@ -5,7 +5,9 @@
     <field id="height" type="float" onChange="paint"/>
     <field id="itemContent" type="node" onChange="paint"/>
     <field id="focusPercent" type="float" onChange="paintFocus"/>
-    <field id="listHasFocus" type="boolean" onChange="paintFocus"/>
+    <field id="rowListHasFocus" type="boolean" onChange="paintFocus"/>
+    <field id="rowHasFocus" type="boolean" onChange="paintFocus"/>
+    <field id="itemHasFocus" type="boolean" onChange="paintFocus"/>
   </interface>
   <children>
     <Rectangle id="edge" color="0xFFFFFFFF" visible="false"/>

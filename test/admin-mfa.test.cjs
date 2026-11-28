@@ -40,3 +40,13 @@ test('nonisolated service does not activate staged MFA',async()=>{
  const mfa=createAdminMfa({isolated:false,keyHex:'ab'.repeat(32),query:async()=>{throw Error('must not query')}});
  await mfa.initialize();assert.equal(await mfa.allowed({id:1}),true);assert.equal(mfa.configured,false);
 });
+
+test('production MFA requires explicit opt-in and a valid encryption key',async()=>{
+ assert.throws(()=>createAdminMfa({isolated:false,productionEnabled:true,keyHex:''}),/encryption key/);
+ const context=new AsyncLocalStorage();
+ const mfa=createAdminMfa({isolated:false,productionEnabled:true,keyHex:'ab'.repeat(32),requestContext:context,getToken:req=>req.token,digest:t=>t,query:async(sql,args)=>sql.includes('SELECT enabled')?{rows:[{enabled:true}]}:{rowCount:args?.[0]==='verified'?1:0}});
+ await mfa.initialize();
+ assert.equal(mfa.configured,true);
+ assert.equal(await mfa.allowed({id:1}),false);
+ assert.equal(await context.run({token:'verified'},()=>mfa.allowed({id:1})),true);
+});

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="CatalogTask" extends="Task">
-  <interface><field id="catalog" type="assocarray" alwaysNotify="true" /></interface>
+  <interface><field id="catalog" type="assocarray" alwaysNotify="true" /><field id="mode" type="string" value="home" /><field id="query" type="string" /><field id="movieGenre" type="integer" /><field id="tvGenre" type="integer" /><field id="provider" type="integer" /></interface>
   <script type="text/brightscript" uri="pkg:/components/CatalogTask.brs" />
 </component>

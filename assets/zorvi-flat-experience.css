@@ -1299,3 +1299,33 @@ html.zsite-style.zstyle-preview.zs-independent-nav[data-zstyle=prime][data-zsite
 #webDiscovery[data-style=prime] .wd-genre-choices .wd-choice{border-radius:10px}
 #webDiscovery[data-style=zorvi] .wd-choice{border:1px solid #bd95ff40;box-shadow:0 3px 15px #0003}
 #webDiscovery[data-style=zorvi] .wd-choice:is(:focus-visible,:hover){border-color:#d6baff}
+
+
+/* Subscription overview: fill the available desktop width with eight
+   balanced, landscape-shaped service cards in two rows. */
+html.zsubscription-grid-preview #webDiscovery .wd-provider-choices{
+  max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(16px,2vw,34px);padding:4px 0 12px;
+}
+html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice{
+  aspect-ratio:4/3;border:1px solid #ffffff12;
+}
+html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice-art{
+  inset:0 0 38px;height:calc(100% - 38px);object-fit:contain;padding:10px;box-sizing:border-box;
+}
+html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice-name{
+  inset:auto 0 0;padding:12px 6px;border-radius:0;background:#101010e8;
+  font-size:clamp(13px,1.1vw,18px);line-height:1.2;
+}
+html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice:not(.wd-has-art) .wd-choice-name{
+  inset:50% 8px auto;transform:translateY(-50%);background:none;
+}
+@media(max-width:1000px){
+  html.zsubscription-grid-preview #webDiscovery .wd-provider-choices{gap:16px}
+}
+@media(max-width:760px){
+  html.zsubscription-grid-preview #webDiscovery .wd-provider-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice{aspect-ratio:4/3}
+  html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice-name{font-size:12px;padding:8px 4px}
+  html.zsubscription-grid-preview #webDiscovery .wd-provider-choices .wd-choice-art{inset:0 0 30px;height:calc(100% - 30px);padding:6px}
+}

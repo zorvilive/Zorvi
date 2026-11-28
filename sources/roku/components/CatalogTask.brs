@@ -1,15 +1,60 @@
 sub init()
     m.top.functionName = "getCatalog"
 end sub
-sub getCatalog()
+function getJson(path as String) as Dynamic
     transfer = CreateObject("roUrlTransfer")
-    transfer.SetUrl("https://zorvi.live/api/tv/catalog?region=US&language=en")
+    transfer.SetUrl("https://zorvi.live"+path)
     transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
     transfer.InitClientCertificates()
     payload = transfer.GetToString()
-    if payload <> invalid and Len(payload) > 0 then
-        data = ParseJson(payload)
-        if data <> invalid then m.top.catalog = data : return
+    if payload = invalid or Len(payload) = 0 then return invalid
+    return ParseJson(payload)
+end function
+sub getCatalog()
+    mode = m.top.mode
+    if mode = "search" then
+        transfer = CreateObject("roUrlTransfer")
+        query = transfer.Escape(Left(m.top.query,100))
+        data = getJson("/api/search?q="+query)
+        if type(data)="roAssociativeArray" then
+            m.top.catalog = {results:data.results}
+            return
+        end if
+    else if mode = "discovery" then
+        rows = []
+        for i = 0 to 1
+            kind = "movies"
+            media = "movie"
+            genre = m.top.movieGenre
+            if i=1 then
+                kind = "series"
+                media = "tv"
+                genre = m.top.tvGenre
+            end if
+            if m.top.provider>0 or genre>0 then
+                filter = "&genre="+genre.ToStr()
+                if m.top.provider>0 then filter = "&provider="+m.top.provider.ToStr()+"&region=US"
+                data = getJson("/api/browse/"+kind+"?page=1&sort=popular"+filter)
+                if type(data)="roAssociativeArray" then
+                    if type(data.results)="roArray" then
+                        for each item in data.results
+                            if type(item)="roAssociativeArray" then
+                                item.media_type = media
+                                rows.Push(item)
+                            end if
+                        end for
+                    end if
+                end if
+            end if
+        end for
+        m.top.catalog = {results:rows}
+        return
+    else
+        data = getJson("/api/tv/catalog?region=US&language=en")
+        if type(data)="roAssociativeArray" then
+            m.top.catalog = data
+            return
+        end if
     end if
-    m.top.catalog = {error:"Could not load catalog. Check your connection."}
+    m.top.catalog = {error:"Could not load titles. Please try again.",results:[]}
 end sub

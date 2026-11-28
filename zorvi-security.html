@@ -32,9 +32,68 @@
     }, { once: true });
   }
 </script>
-</head><body class="zresp zresp-security"><div class="wrap"><header class="top"><a class="brand" href="/">ZORVI<span>✦</span></a><a class="back" href="/profile/settings">← Back to account settings</a></header><main class="frame"><aside class="frame-side"><div class="badge">YOUR ACCOUNT · YOUR SPACE</div><div><div class="shield" aria-hidden="true">✧</div><h2 class="side-title">Keep your Zorvi<br>account yours.</h2><p class="side-text">A strong password helps keep your profile, watchlist and history private. Changing it signs out every existing session.</p></div><div class="private"><span></span>SECURE ACCOUNT SETTINGS</div></aside><div class="form-panel"><div class="eyebrow">ACCOUNT PROTECTION</div><h1>Change your <em>password.</em></h1><p class="intro">Choose a new, unique password that you haven't shared anywhere. You'll be signed out when it's updated.</p><form class="security-form" id="passwordForm"><label for="current">Current password</label><input type="password" id="current" autocomplete="current-password" minlength="12" maxlength="128" placeholder="Enter current password" required><label for="next">New password</label><input type="password" id="next" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Choose a new password" required><span class="hint">Use 12 or more characters. Avoid reusing another password.</span><label for="verify">Confirm new password</label><input type="password" id="verify" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Re-enter new password" required><button class="submit" type="submit" id="submit">Update password →</button><div id="status" role="status" aria-live="polite"></div></form><div class="safety-note"><span>✧</span>Your password is verified by Zorvi's server. It is never displayed on this page after submission.</div><a class="home" href="/profile">← Return to profile</a></div></main></div><script>'use strict';
+</head><body class="zresp zresp-security"><div class="wrap"><header class="top"><a class="brand" href="/">ZORVI<span>✦</span></a><a class="back" href="/profile/settings">← Back to account settings</a></header><main class="frame"><aside class="frame-side"><div class="badge">YOUR ACCOUNT · YOUR SPACE</div><div><div class="shield" aria-hidden="true">✧</div><h2 class="side-title">Keep your Zorvi<br>account yours.</h2><p class="side-text">A strong password helps keep your profile, watchlist and history private. Changing it signs out every existing session.</p></div><div class="private"><span></span>SECURE ACCOUNT SETTINGS</div></aside><div class="form-panel"><div class="eyebrow">ACCOUNT PROTECTION</div><h1>Change your <em>password.</em></h1><p class="intro">Choose a new, unique password that you haven't shared anywhere. You'll be signed out when it's updated.</p><form class="security-form" id="passwordForm"><label for="current">Current password</label><input type="password" id="current" autocomplete="current-password" minlength="12" maxlength="128" placeholder="Enter current password" required><label for="next">New password</label><input type="password" id="next" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Choose a new password" required><span class="hint">Use 12 or more characters. Avoid reusing another password.</span><label for="verify">Confirm new password</label><input type="password" id="verify" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Re-enter new password" required><button class="submit" type="submit" id="submit">Update password →</button><div id="status" role="status" aria-live="polite"></div></form><div class="safety-note"><span>✧</span>Your password is verified by Zorvi's server. It is never displayed on this page after submission.</div><section id="sessionsPanel" hidden style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)"><h2>Signed-in devices</h2><p id="sessionsSummary" role="status">Checking your sessions…</p><button type="button" class="submit" id="revokeSessions" disabled>Sign out other devices</button></section><section id="adminMfaPanel" hidden style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)"><h2>Administrator verification</h2><p id="adminMfaStatus" role="status" aria-live="polite"></p><form id="adminMfaSetup" class="security-form" hidden><label for="adminMfaPassword">Current password</label><input id="adminMfaPassword" type="password" autocomplete="current-password" required maxlength="128"><button class="submit" type="submit">Set up authenticator</button></form><form id="adminMfaCodeForm" class="security-form" hidden><p id="adminMfaSecret" style="overflow-wrap:anywhere"></p><label for="adminMfaCode">Authenticator or recovery code</label><input id="adminMfaCode" type="text" autocomplete="one-time-code" required maxlength="24"><button class="submit" type="submit">Verify</button></form><pre id="adminMfaRecovery" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><a id="adminMfaOpen" href="/admin" hidden>Open Admin Studio →</a></section><a class="home" href="/profile">← Return to profile</a></div></main></div><script>'use strict';
 (() => {
   const $=id=>document.getElementById(id);
+  if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname)){
+    const panel=$('sessionsPanel'),status=$('sessionsSummary'),button=$('revokeSessions');
+    panel.hidden=false;
+    async function refreshSessions(){
+      button.disabled=true;
+      try{
+        const response=await fetch('/api/auth/sessions',{cache:'no-store',credentials:'same-origin'});
+        if(!response.ok)throw Error('Unable to check sessions.');
+        const data=await response.json();
+        status.textContent=data.other_sessions ? data.other_sessions+' other active session(s). Your current session will remain signed in.' : 'No other active sessions.';
+        button.disabled=!data.other_sessions||!data.revocation_enabled;
+        if(data.other_sessions&&!data.revocation_enabled)status.textContent+=' Revocation is disabled until staging is isolated from production.';
+      }catch(error){status.textContent=error.message;}
+    }
+    button.addEventListener('click',async()=>{
+      if(!confirm('Sign out every other browser and paired TV?'))return;
+      button.disabled=true;
+      try{
+        const response=await fetch('/api/auth/sessions/revoke-others',{method:'POST',credentials:'same-origin'});
+        if(!response.ok)throw Error('Unable to sign out other devices.');
+        await refreshSessions();
+      }catch(error){status.textContent=error.message;button.disabled=false;}
+    });
+    void refreshSessions();
+  }
+  if(location.hostname==='zorvi.onrender.com'){
+    const panel=$('adminMfaPanel'),status=$('adminMfaStatus'),setup=$('adminMfaSetup'),form=$('adminMfaCodeForm');
+    let enrolling=false;
+    const controls=async(endpoint,body)=>{
+      const res=await fetch('/api/auth/admin-mfa'+endpoint,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw Error(data.error||'Verification unavailable.');
+      return data;
+    };
+    controls('').then(data=>{
+      panel.hidden=false;setup.hidden=data.enabled;form.hidden=!data.enabled||data.verified;
+      $('adminMfaOpen').hidden=!data.verified;
+      status.textContent=data.verified?'Verified. You can open the admin workspace.':data.enabled?'Enter your authenticator code or a one-time recovery code.':'Protect admin access with an authenticator app.';
+    }).catch(()=>{});
+    setup.addEventListener('submit',async(event)=>{
+      event.preventDefault();const button=setup.querySelector('button');button.disabled=true;
+      try{
+        const data=await controls('/setup',{password:$('adminMfaPassword').value});
+        $('adminMfaPassword').value='';enrolling=true;setup.hidden=true;form.hidden=false;
+        $('adminMfaSecret').textContent='Add a time-based, six-digit account to your authenticator app using this setup key: '+data.secret;
+        status.textContent='Enter the code generated by your authenticator within 10 minutes.';
+        $('adminMfaCode').focus();
+      }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+    });
+    form.addEventListener('submit',async(event)=>{
+      event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+      try{
+        const data=await controls(enrolling?'/confirm':'/verify',{code:$('adminMfaCode').value.trim()});
+        $('adminMfaCode').value='';$('adminMfaSecret').textContent='';form.hidden=true;$('adminMfaOpen').hidden=false;
+        status.textContent='Administrator access verified.';
+        if(enrolling){const recovery=$('adminMfaRecovery');recovery.hidden=false;recovery.textContent='Save these one-time recovery codes in a secure place. They are shown only once.\n\n'+data.recovery_codes.join('\n');}
+      }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+    });
+  }
   $('passwordForm').addEventListener('submit', async event=>{
     event.preventDefault();
     const current=$('current').value, next=$('next').value;

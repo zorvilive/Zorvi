@@ -49,6 +49,8 @@ if (!process.env.DATABASE_URL) {
     pt:'pt-BR', hi:'hi-IN', ja:'ja-JP', ko:'ko-KR', ar:'ar-SA',
     tr:'tr-TR', nl:'nl-NL', pl:'pl-PL'
   });
+  const requestContext=new AsyncLocalStorage();
+  app.use((req,res,next)=>requestContext.run(req,next));
   const uiLanguageContext = new AsyncLocalStorage();
   const metadataPreviewContext = new AsyncLocalStorage();
   const healthPreviewContext=new AsyncLocalStorage();
@@ -103,6 +105,8 @@ if (!process.env.DATABASE_URL) {
   // HTTPS and same-origin cookie protection for state-changing browser requests.
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
+    if (production && req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
+    res.set('X-Permitted-Cross-Domain-Policies', 'none');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.set('X-Frame-Options', 'DENY');
     res.set('Content-Security-Policy', "frame-ancestors 'none'");
@@ -146,20 +150,20 @@ if (!process.env.DATABASE_URL) {
     };
   }
   // Low-cardinality counters; no raw paths, bodies, IPs or account identifiers.
-  const ops={started:Date.now(),requests:0,errors:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
+  const ops={started:Date.now(),requests:0,errors:0,aborted:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
   const recentHealth=new Map();
   const recovery={retried:0,recovered:0,failed:0,circuitUntil:0,consecutive:0};
   function noteHealth(group,code,ms){
     const minute=Math.floor(Date.now()/60000);
     for(const key of recentHealth.keys())if(key<minute-14)recentHealth.delete(key);
     if(!recentHealth.has(minute))recentHealth.set(minute,{});
-    const bucket=recentHealth.get(minute),row=bucket[group]||=({requests:0,errors:0,slow:0,limited:0});
-    row.requests++;if(code>=500)row.errors++;if(ms>=1500)row.slow++;if(code===429)row.limited++;
+    const bucket=recentHealth.get(minute),row=bucket[group]||=({requests:0,errors:0,aborted:0,slow:0,limited:0});
+    row.requests++;if(code===499)row.aborted++;if(code>=500)row.errors++;if(ms>=1500)row.slow++;if(code===429)row.limited++;
   }
   function recentHealthSummary(){
     const since=Math.floor(Date.now()/60000)-14,groups={};
     for(const [minute,bucket] of recentHealth)if(minute>=since)for(const [group,row] of Object.entries(bucket)){
-      const total=groups[group]||=({requests:0,errors:0,slow:0,limited:0});
+      const total=groups[group]||=({requests:0,errors:0,aborted:0,slow:0,limited:0});
       for(const key of Object.keys(total))total[key]+=row[key];
     }
     return groups;
@@ -172,9 +176,9 @@ if (!process.env.DATABASE_URL) {
     const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health','sports'].includes(section)?section:'other';
     ops.active++;ops.peak=Math.max(ops.peak,ops.active);let done=false;
     const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
-      const ms=performance.now()-start,code=res.statusCode;
-      const counts=ops.groups[group]||=( {requests:0,errors:0,slow:0} );
-      counts.requests++;if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
+      const ms=performance.now()-start,code=res.writableFinished?res.statusCode:499;
+      const counts=ops.groups[group]||=( {requests:0,errors:0,aborted:0,slow:0} );
+      counts.requests++;if(code===499){ops.aborted++;counts.aborted++;}if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
       if(ms>=1500){ops.slow++;counts.slow++;}
       if(code===429)ops.limited++;
       noteHealth(group,code,ms);
@@ -224,6 +228,7 @@ if (!process.env.DATABASE_URL) {
       expires_at BIGINT NOT NULL
     )`);
     await query(`CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at)`);
+    await query('CREATE INDEX IF NOT EXISTS sessions_user_expiry ON sessions(user_id,expires_at)');
     await query(`CREATE TABLE IF NOT EXISTS watchlist (
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       item_id TEXT NOT NULL,
@@ -422,6 +427,7 @@ if (!process.env.DATABASE_URL) {
     res.json({ success: true });
   }));
 
+  require('./zorvi-session-management')({app,query,requireUser,asyncHandler,getToken,digest,limit:limit('revoke-sessions',5,60000)});
   const initPasswordReset = require('./zorvi-password-reset')({
     app, query, transaction, passwordHash, digest, asyncHandler, publicOrigin,
     requestLimit: limit('password-reset-request', 5, 15 * 60000),
@@ -458,6 +464,13 @@ if (!process.env.DATABASE_URL) {
     return metadataCache.get(metadataKey(endpoint,url.searchParams),load,metadataPolicy(endpoint));
   }
   require('./zorvi-photo-avatars')(app,tmdb,limit);
+  require('./zorvi-trending-community')({app,query,tmdb,asyncHandler,locale:()=>uiLanguageContext.getStore()||'en-US'});
+  // Dedicated readiness probe: no external media provider calls or member data.
+  app.get('/healthz',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{await pool.query({text:'SELECT 1',query_timeout:2500});res.status(200).json({status:'ready'});}
+    catch{res.status(503).json({status:'not_ready'});}
+  });
   app.get('/api/health', asyncHandler(async (req, res) => {
     await query('SELECT 1');
     res.json({ status: 'online', application: 'Zorvi', database: 'connected', tmdbConfigured: Boolean(apiKey) });
@@ -876,19 +889,26 @@ if (!process.env.DATABASE_URL) {
   ], (req, res) => {
     res.set('Cache-Control', 'no-store').status(410).json({ error: 'Live playback is unavailable on Zorvi.' });
   });
-  const sportsMetadata = require('./zorvi-cinevid-events')(app);
+  const sportsMetadata = require('./zorvi-cinevid-events')(app,{readFallback:()=>sportsSchedule.readSchedule()});
   sportsSchedule=require('./zorvi-sports-routes')(app);
 
+  const adminMfa=require('./zorvi-admin-mfa').createAdminMfa({query,transaction,getToken,digest,requestContext});
   const admin = require('./zorvi-admin-routes')({
-    app, query, requireUser, userFromRequest, asyncHandler, clientHealthLimiter:limit('client-health',30,60000)
+    app, query, requireUser, userFromRequest, asyncHandler, clientHealthLimiter:limit('client-health',30,60000),adminStepUp:adminMfa.allowed
   });
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
+  adminMfa.install({app,requireUser,asyncHandler,isRoleAdmin:admin.isRoleAdmin,limit:limit('admin-mfa',8,60000),verifyPassword:async(id,password)=>{
+    if(typeof password!=='string'||!password.length||password.length>128)return false;
+    const row=(await query('SELECT password_hash,salt FROM users WHERE id=$1',[id])).rows[0];if(!row)return false;
+    const actual=Buffer.from(await passwordHash(password,row.salt),'hex'),expected=Buffer.from(row.password_hash,'hex');
+    return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected);
+  }});
   const maintenanceState={last_run:null,indexes_ready:false,last_error:false};
   app.get('/api/admin/backend-health',requireUser,asyncHandler(async(req,res)=>{
     if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
     res.json({as_of:Date.now(),uptime_seconds:Math.floor((Date.now()-ops.started)/1000),
-      requests:ops.requests,errors:ops.errors,slow_requests:ops.slow,rate_limited:ops.limited,
+      requests:ops.requests,errors:ops.errors,aborted_requests:ops.aborted,slow_requests:ops.slow,rate_limited:ops.limited,
       overload_rejections:ops.overload,active_requests:ops.active,peak_requests:ops.peak,
       route_groups:ops.groups,metadata_cache:metadataCache.snapshot(),
       database_pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},
@@ -1057,11 +1077,19 @@ if (!process.env.DATABASE_URL) {
     if (production && !publicOrigin.startsWith('https://')) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
     }
+    if(process.env.ZORVI_ISOLATED_STAGING==='true'){
+      const stageName=String(process.env.ZORVI_STAGING_DATABASE_NAME||'');
+      const host=new URL(publicOrigin).hostname;
+      const actual=(await query('SELECT current_database() AS name')).rows[0]?.name;
+      if(!/^zorvi_audit_[a-z0-9_]+$/.test(stageName)||actual!==stageName||!/^zorvi-audit-[a-z0-9-]+\.onrender\.com$/.test(host))
+        throw Error('Isolated staging refused: dedicated hostname and database required');
+    }
     await initDatabase();
     await stripeTips.initialize(query);
     await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();
+    await adminMfa.initialize();
     await staffCenter.initialize();
     await playbackDiagnostics.initialize();
     await discovery.initialize();
@@ -1072,6 +1100,13 @@ if (!process.env.DATABASE_URL) {
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
       setTimeout(()=>void backendMaintenance(),30000).unref();
+      if(process.env.ZORVI_PREWARM_PUBLIC_METADATA==='true'){
+        // Opt-in for a separately provisioned staging service; no account data.
+        const warm=()=>metadataPreviewContext.run(true,()=>healthPreviewContext.run(true,async()=>{
+          for(const [endpoint,params] of Object.values(catalogs))await tmdb(endpoint,params).catch(()=>{});
+        }));
+        setTimeout(()=>void warm(),10000).unref();
+      }
       setInterval(()=>void backendMaintenance(),15*60000).unref();
     });
   })().catch(err => { console.error('Zorvi could not start:', err.message); process.exitCode = 1; pool.end().catch(() => {}); });

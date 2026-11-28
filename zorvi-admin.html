@@ -731,8 +731,8 @@
   }
   let systemHealthBusy=false;
   function simpleHealth(data,now=Date.now()){
-    const groups=Object.entries(data.recent||{});let requests=0,errors=0,slow=0,serious=false,slowIssue=false;
-    for(const [,g] of groups){requests+=Number(g.requests)||0;errors+=Number(g.errors)||0;slow+=Number(g.slow)||0;
+    const groups=Object.entries(data.recent||{});let requests=0,errors=0,slow=0,aborted=0,serious=false,slowIssue=false;
+    for(const [,g] of groups){requests+=Number(g.requests)||0;errors+=Number(g.errors)||0;slow+=Number(g.slow)||0;aborted+=Number(g.aborted)||0;
       if(g.errors>=3||g.errors>=1&&g.requests>=5&&g.errors/g.requests>=.2)serious=true;
       if(g.requests>=5&&g.slow>=3&&g.slow/g.requests>=.3)slowIssue=true;
     }
@@ -757,7 +757,8 @@
     else add('Live TV listings','Working normally','ok');
     const schedule=data.sports_schedule;
     if(schedule){
-      if(schedule.state==='unavailable')add('Sports schedule','Provider unavailable','high','The schedule provider failed. Automatic retry is active; other website functions may still be healthy.');
+      if(schedule.fallback_active)add('Sports schedule','Backup schedule active','medium','The primary schedule is temporarily unavailable. Upcoming fixtures are being supplied by an independent schedule.');
+      else if(schedule.state==='unavailable')add('Sports schedule','Provider unavailable','high','The schedule provider failed. Automatic retry is active; other website functions may still be healthy.');
       else if(schedule.state==='stale')add('Sports schedule','Cached upcoming fixtures','medium','Showing last known upcoming fixtures while the provider recovers.');
       else if(schedule.state==='fresh')add('Sports schedule','Working normally','ok');
       else add('Sports schedule',schedule.state==='checking'?'Checking':'Not checked recently','neutral');
@@ -765,7 +766,7 @@
     if(data.backup?.verified===true)add('Database backups','Verified','ok');
     else add('Database backups','Not verified','medium','Verify your database backup plan in Render.');
     const overall=rows.some(r=>r.level==='high')?'NEEDS ATTENTION':rows.some(r=>r.level==='medium')?'CHECK NEEDED':rows.some(r=>r.level==='neutral')?'COLLECTING DATA':'ALL CHECKS OK';
-    return {rows,actions,overall,requests,errors,slow,groups,live};
+    return {rows,actions,overall,requests,errors,slow,aborted,groups,live};
   }
   async function refreshSystemHealth(){
     if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())||systemHealthBusy)return;
@@ -784,7 +785,7 @@
       }
       for(const action of view.actions){const node=p(issues,action.text);node.className='health-action';node.style.color=colors[action.level];}
       if(data.backup?.verified!==true){const link=document.createElement('a');link.href='https://dashboard.render.com/d/dpg-dbpjaeo8v5cc73ee1ue0-a';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open database settings';link.style.textDecoration='underline';link.style.fontSize='12px';issues.append(link);}
-      p(technical,'Last 15 minutes: '+view.requests+' requests, '+view.errors+' errors, '+view.slow+' slow requests.');
+      p(technical,'Last 15 minutes: '+view.requests+' requests, '+view.errors+' errors, '+view.slow+' slow requests, '+view.aborted+' cancelled requests.');
       p(technical,'Metadata: '+(data.metadata_cache?.hits||0)+' cache hits; '+(data.recovery?.recovered||0)+' successful retries since server start.');
       p(technical,'Database: '+(data.database_pool?.waiting??'unknown')+' queued requests; indexes '+(data.maintenance?.indexes_ready?'ready':'not confirmed')+'.');
       for(const [name,g] of view.groups)if(g.errors||g.slow)p(technical,name+': '+g.errors+' errors, '+g.slow+' slow requests.');

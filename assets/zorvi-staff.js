@@ -664,7 +664,7 @@
       void api('/api/media/'+type+'/'+id).then(data=>{if(!valid())return;const path=String(data?.poster_path||'');if(/^\/[a-zA-Z0-9_.-]{1,200}$/.test(path)){poster.src='https://image.tmdb.org/t/p/w185'+path;poster.hidden=false;}}).catch(()=>{});
       const link=make('a','zsc-ticket-test',exact?'Open full player ↗':'Open series details ↗');
       link.href=exact?('/watch/'+type+'/'+id+(type==='tv'?'?'+new URLSearchParams({season:String(season),episode:String(episode)}):'')):('/series/'+id);
-      link.target='_blank';link.rel='noopener noreferrer';host.append(link);
+      link.target='_blank';link.rel='noopener noreferrer';if(!exact||closed)host.append(link);
       if(exact&&!closed){
         const label=make('label','','Test playback server');select=make('select','');select.id='ticketProvider';select.append(new Option('Select a server to test',''));label.append(select);host.append(label);
         const playerBox=make('div','zsc-ticket-player');

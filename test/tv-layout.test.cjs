@@ -127,6 +127,7 @@ test('staging download center groups devices and keeps setup and theme in sync',
     assert.equal(await page.locator('[data-device="samsung"]').isVisible(),true);
     assert.equal(await page.locator('[data-device="iphone"]').isVisible(),false);
     await page.locator('[data-device="samsung"]').click();
+    await page.getByRole('button',{name:'Tizen',exact:true}).click();
     assert.equal(await page.locator('#pvGuideAction').getAttribute('href'),'/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt');
     assert.equal(await page.locator('#pvGuideInstaller').getAttribute('href'),'https://apps2samsung.com/');
     await page.locator('[data-device-group="mobile"]').click();
@@ -298,4 +299,29 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
    }finally{await context.close();}
   }
  }finally{await browser.close();}
+});
+
+test('mobile audit: search grids fit all appearances at narrow widths and new discovery is available on both Zorvi hosts',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const style of ['zorvi','netflix','prime'])for(const width of [320,390,480]){
+   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+   try{
+    await fixture(context);
+    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');},style);
+    const page=await context.newPage();await page.goto('https://zorvi.onrender.com/',{waitUntil:'domcontentloaded'});
+    await page.locator('#zorviSurprise').waitFor({state:'attached'});
+    assert.equal(await page.locator('#zorviSurprise').count(),1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile homepage must fit viewport');
+    await page.evaluate(()=>{document.getElementById('openSearch').click()});
+    await page.locator('#searchInput').waitFor({state:'visible'});
+    await page.locator('#searchInput').fill('Fixture');
+    await page.locator('#searchInput').press('Enter');
+    await page.waitForFunction(()=>document.querySelector('#searchResults')?.children.length>0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'search must fit viewport');
+   }finally{await context.close()}
+  }
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try{await fixture(context);const page=await context.newPage();await page.goto('https://zorvi.live/',{waitUntil:'domcontentloaded'});await page.locator('#zorviSurprise').waitFor({state:'attached'});assert.equal(await page.locator('#zorviSurprise').count(),1);}finally{await context.close()}
+ }finally{await browser.close()}
 });

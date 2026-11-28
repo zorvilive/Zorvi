@@ -126,10 +126,46 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
   return loadEvents;
 }
 
-module.exports = function installCineVidEvents(app) {
+// Independent schedule recovery. Keep the provider health separate from the
+// viewer-facing availability and never promote stale scores or media URLs.
+function createScheduleRecovery(primary, backup, clock = Date.now) {
+  let pending = null, retryAt = 0, cached = null;
+  async function recover() {
+    const feed = await primary();
+    if (!feed.unavailable || typeof backup !== 'function') {cached=null;return feed;}
+    if (pending) return pending;
+    const now = clock();
+    if (now < retryAt && !cached) return feed;
+    if (now < retryAt && cached && now-Date.parse(cached.updatedAt)<=15*60000) {
+      return {...cached,events:cached.events.filter(e => Date.parse(e.start)>now),stale:true,
+        unavailable:!cached.events.some(e=>Date.parse(e.start)>now)};
+    }
+    pending = (async () => {
+      try {
+        const other = await backup();
+        const age = clock() - Date.parse(other?.updatedAt || '');
+        if (!Number.isFinite(age) || age < 0 || age > 15*60000 || !Array.isArray(other.events)) { cached = null; return feed; }
+        const events = other.events.filter(e => e && typeof e.id === 'string' && typeof e.title === 'string' &&
+          typeof e.sport === 'string' && e.status === 'scheduled' && Date.parse(e.start) > clock())
+          .slice(0,180).map(e => ({id:e.id,title:e.title,sport:e.sport,league:e.league,start:e.start,
+            status:'scheduled',video:false,ppv:e.ppv===true,home:e.home?{name:e.home.name,logo:e.home.logo}:undefined,
+            away:e.away?{name:e.away.name,logo:e.away.logo}:undefined}));
+        cached = {...feed,events,updatedAt:other.updatedAt,source:'Independent schedule directory',
+          partial:true,stale:Boolean(other.stale),fallback:true,unavailable:events.length===0};
+        return cached;
+      } catch { cached = null; return feed; }
+      finally { retryAt = clock() + 60000; }
+    })().finally(()=>{pending=null;});
+    return pending;
+  }
+  recover.healthSnapshot=()=>({fallback_active:!!cached&&clock()-Date.parse(cached.updatedAt)<=15*60000&&cached.events.some(e=>Date.parse(e.start)>clock()),fallback_updated_at:cached?.updatedAt||null});
+  return recover;
+}
+module.exports = function installCineVidEvents(app, { readFallback } = {}) {
   const loadEvents = createEventFeed();
+  const recover = createScheduleRecovery(loadEvents, readFallback);
   app.get(['/api/sports/cinevid/events', '/api/sports/events'], async (req, res) => {
-    const feed = await loadEvents();
+    const feed = await recover();
     if (feed.unavailable) {
       res.set('Cache-Control','no-store').set('Retry-After',String(feed.retryAfter||60));
       return res.status(503).json({...feed,error:'Sports event feed temporarily unavailable.'});
@@ -137,6 +173,8 @@ module.exports = function installCineVidEvents(app) {
     if (feed.stale) res.set('Cache-Control','no-store');
     res.json(feed);
   });
-  return {healthSnapshot:loadEvents.healthSnapshot};
+  return {healthSnapshot:()=>({...loadEvents.healthSnapshot(),...recover.healthSnapshot()})};
 };
 module.exports.createEventFeed = createEventFeed;
+
+module.exports.createScheduleRecovery = createScheduleRecovery;

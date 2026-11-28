@@ -155,6 +155,7 @@
   let nextEpisodeTimer = null;
   let nextEpisodeCountdown = null;
   let currentActiveVideo = null;
+  const nativeProgressContext = new WeakMap();
   let skipButton = null;
   let autoSourceTimer = null;
   // Cross-origin iframe contents cannot be inspected. Never infer a failure
@@ -983,14 +984,18 @@
     skipButton?.remove(); skipButton = null;
     if (!overlay) return;
     const video = overlay.querySelector('video');
-    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+    if (video) { const ctx=nativeProgressContext.get(video);if(ctx&&!video.ended)persistProgress(video,ctx.source,ctx.key);video.pause();video.removeAttribute('src');video.load(); }
     const iframe = overlay.querySelector('iframe');
     if (iframe) iframe.src = 'about:blank';
   }
-  function progressKey(source) { return `zorvi-progress-v2:${key()}:${source.provider}`; }
-  function persistProgress(video, source) {
-    if (source.demo || !Number.isFinite(video.currentTime)) return;
-    try { localStorage.setItem(progressKey(source), String(Math.floor(video.currentTime))); } catch (_) {}
+  function progressKey(source) {
+    const profile=window.ZorviViewingProfile;
+    const scope=profile?.account&&profile?.id?`${profile.account}:${profile.id}`:'guest';
+    return `zorvi-progress-v3:${scope}:${key()}:${source.provider}`;
+  }
+  function persistProgress(video, source, storageKey) {
+    if (source.demo || !Number.isFinite(video.currentTime) || video.currentTime<1 || !storageKey) return;
+    try { localStorage.setItem(storageKey, String(Math.floor(video.currentTime))); } catch (_) {}
   }
   function introEndForCurrent() {
     const marker = Number(INTRO_END_MARKERS[key()]);
@@ -1151,6 +1156,8 @@
       return;
     }
     const video = make('video');
+    const nativeProgressKey=progressKey(source);
+    nativeProgressContext.set(video,{source,key:nativeProgressKey});
     video.controls = true;
     video.playsInline = true;
     video.preload = 'metadata';
@@ -1171,7 +1178,7 @@
       selectPreferredAudio(video);
       if (source.demo) return;
       try {
-        const previous = Number(localStorage.getItem(progressKey(source)));
+        const previous = Number(localStorage.getItem(nativeProgressKey));
         if (Number.isFinite(previous) && previous > 5 && previous < video.duration - 10) video.currentTime = previous;
       } catch (_) {}
     }, { once: true });
@@ -1179,11 +1186,11 @@
       if(AUTO_PLAYBACK_PREVIEW){if(!currentAttemptMatches(activeAttempt,source,video))return;observeRecoveryProgress(source,video,video.currentTime);}
       if (Date.now() - lastProgressTime < 10000) return;
       lastProgressTime = Date.now();
-      persistProgress(video, source);
+      persistProgress(video, source, nativeProgressKey);
     });
-    video.addEventListener('pause', () => {if(AUTO_PLAYBACK_PREVIEW&&currentAttemptMatches(activeAttempt,source,video)&&!video.error){clearRecoveryError();activeAttempt.lastPosition=null;activeAttempt.lastProgressAt=null;}persistProgress(video, source);});
+    video.addEventListener('pause', () => {if(AUTO_PLAYBACK_PREVIEW&&currentAttemptMatches(activeAttempt,source,video)&&!video.error){clearRecoveryError();activeAttempt.lastPosition=null;activeAttempt.lastProgressAt=null;}persistProgress(video, source, nativeProgressKey);});
     video.addEventListener('ended', () => {
-      if (!source.demo) try { localStorage.removeItem(progressKey(source)); } catch (_) {}
+      if (!source.demo) try { localStorage.removeItem(nativeProgressKey); } catch (_) {}
       if(AUTO_PLAYBACK_PREVIEW){if(!currentAttemptMatches(activeAttempt,source,video))return;clearRecoveryError();cancelSourceTimer();}
       if (mediaId?.startsWith('tv-')) onEpisodeCompleted(source);
       else status('Playback ended.');

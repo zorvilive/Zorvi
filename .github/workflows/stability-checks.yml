@@ -7,6 +7,8 @@ on:
       - '*.js'
       - '*.html'
       - 'test/**'
+      - 'scripts/**'
+      - 'render.staging.yaml'
       - '.github/workflows/stability-checks.yml'
 permissions:
   contents: read
@@ -35,6 +37,17 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: node --test test/stability.test.cjs test/metadata-cache.test.cjs
+      - run: node --test test/stability.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs
+      - name: Exercise backup restoration using disposable CI data only
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -eu
+          docker exec "$PG_CONTAINER" psql -U postgres -d zorvi_test -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS audit_restore_fixture(id integer PRIMARY KEY, value text NOT NULL); INSERT INTO audit_restore_fixture VALUES (1,'synthetic test data') ON CONFLICT DO NOTHING;"
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -d zorvi_test -Fc -t audit_restore_fixture > /tmp/zorvi-fixture.dump
+          docker exec "$PG_CONTAINER" createdb -U postgres zorvi_restore_fixture
+          docker exec -i "$PG_CONTAINER" pg_restore -U postgres -d zorvi_restore_fixture --exit-on-error < /tmp/zorvi-fixture.dump
+          test "$(docker exec "$PG_CONTAINER" psql -U postgres -d zorvi_restore_fixture -Atc 'SELECT count(*) FROM audit_restore_fixture')" = "1"
+          rm -f /tmp/zorvi-fixture.dump
       - run: npx playwright install --with-deps chromium
       - run: node --test test/tv-layout.test.cjs

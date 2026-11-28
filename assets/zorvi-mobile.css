@@ -782,3 +782,11 @@
     color:#fff; font-weight:800;
   }
 }
+
+/* Keep mobile search cards and controls within narrow viewports. */
+@media (max-width: 480px) {
+  .zorvi-browse-page .search-results { min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr)); }
+  .zorvi-browse-page .search-results > * { min-width: 0; max-width: 100%; }
+  .zorvi-browse-page .search-results .poster-image { overflow: hidden; }
+  .zorvi-browse-page .search-results .poster-image img { max-width: 100%; }
+}

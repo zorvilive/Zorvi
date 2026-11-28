@@ -17,7 +17,7 @@ function decorate(html,page){
  const profileVersion=page==='viewing-profiles'?'stability-audit-v79':version;
  const bootstrap='<script src="/assets/zorvi-site-experience.js?v='+version+'" data-zsite-page="'+page+'"></script>';
  const stylesheet='<link rel="stylesheet" href="/assets/zorvi-site-experience.css?v='+version+'"><link rel="stylesheet" href="/assets/zorvi-flat-experience.css?v='+version+'-get-app-1">';
- return html.replace(/\/assets\/(zorvi-appearance|zorvi-founder|zorvi-viewing-profiles|zorvi-progress|zorvi-mobile|zorvi-browse-experiences|zorvi-player)\.js\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.js?v='+(name==='zorvi-viewing-profiles'?profileVersion:version)).replace(/\/assets\/(zorvi-viewing-profiles|zorvi-browse-experiences)\.css\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.css?v='+(name==='zorvi-viewing-profiles'?profileVersion:version)).replace(/\/app\.js\?v=[^"']+/g,'/app.js?v='+version).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);
+ return html.replace(/\/assets\/(zorvi-appearance|zorvi-founder|zorvi-viewing-profiles|zorvi-progress|zorvi-mobile|zorvi-browse-experiences|zorvi-player)\.js\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.js?v='+(name==='zorvi-viewing-profiles'?profileVersion:name==='zorvi-progress'?'continue-artwork-live-20261128':version)).replace(/\/assets\/(zorvi-viewing-profiles|zorvi-browse-experiences)\.css\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.css?v='+(name==='zorvi-viewing-profiles'?profileVersion:version)).replace(/\/app\.js\?v=[^"']+/g,'/app.js?v='+version).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);
 }
 function install(app,root=__dirname){
  const allowed=new Map(Object.entries(pages).map(([file,kind])=>[path.resolve(root,file),kind]));

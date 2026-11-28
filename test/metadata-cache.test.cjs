@@ -84,3 +84,28 @@ test('idle cleanup frees only fully expired metadata, preserving fallback and ac
  assert.equal((await cache.get('fresh',async()=>{throw Error('unexpected refresh')},{ttl:120000,stale:0})).id,3);
  assert.equal((await cache.get('expired',async()=>({id:4}),{ttl:1000,stale:1000})).id,4);
 });
+
+test('Netflix ranking uses the first network popularity page on both public hosts',async()=>{
+ const calls=[],routes=new Map();
+ const row=(id,popularity)=>({id,name:'Netflix fixture '+id,first_air_date:'2024-01-01',poster_path:'/fixture.jpg',backdrop_path:'/wide.jpg',popularity});
+ const items=Array.from({length:14},(_,i)=>row(i+500,100-i));
+ const upstream=async(endpoint,params={})=>{
+  calls.push([endpoint,params]);
+  if(endpoint==='/tv/289892')return {...row(289892,1),name:'Helluva Boss',first_air_date:'2020-01-01'};
+  if(endpoint==='/discover/tv'&&params.with_networks==='213'){
+   return {results:params.page===1?items:[row(9999,1)]};
+  }
+  return {results:[]};
+ };
+ require('../zorvi-media-routes')({get:(path,handler)=>routes.set(path,handler)},upstream,async()=>({rows:[]}));
+ for(const host of ['zorvi.live','zorvi.onrender.com']){
+  let body;
+  const res={set(){return this},json(data){body=data;return this},status(code){throw Error('Unexpected '+code)}};
+  await routes.get('/api/collections')({get:()=>host},res);
+  const ranked=body.collections.find(x=>x.id==='netflix-top-picks');
+  assert.deepEqual(ranked.results.map(x=>x.id),items.slice(0,10).map(x=>x.id));
+  assert.equal(ranked.results.every(x=>x.media_type==='tv'),true);
+  assert.match(ranked.description,/not an official Netflix chart/);
+ }
+ assert.ok(calls.some(([path,p])=>path==='/discover/tv'&&p.with_networks==='213'&&p.page===1&&p.sort_by==='popularity.desc'));
+});

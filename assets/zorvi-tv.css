@@ -1598,3 +1598,10 @@ html.zorvi-tv.z-tv-cinema-polish:is([data-tv-experience=netflix],[data-tv-experi
 }
 html.zorvi-tv body .zpv-overlay:focus{outline:none!important}
 @media(prefers-reduced-motion:reduce){html.zorvi-tv body .zpv-overlay.tv-controls-hidden :is(.tv-player-transport,.zpv-header,.zpv-heading,.zpv-utilities,.zpv-controls,.zpv-episode,#zpv-source-menu){transition:none!important}}
+
+/* Netflix-only numbered network ranking; keep existing focus expansion and
+   D-pad card geometry intact. Rank overlays never intercept remote clicks. */
+html[data-tv-experience=netflix] .tv-netflix-ranked .tv-netflix-rank-source{margin:0 0 6px;color:#aaa;font-size:clamp(10px,1vw,16px)}
+html[data-tv-experience=netflix] .tv-netflix-ranked .tv-card[data-rank]::after{content:attr(data-rank);position:absolute;bottom:8%;left:4%;z-index:4;color:#171717;-webkit-text-stroke:2px #eee;font:950 clamp(38px,6vw,110px)/.9 system-ui,sans-serif;letter-spacing:-.08em;text-shadow:0 2px 8px #000;pointer-events:none}
+html[data-tv-experience=netflix] .tv-netflix-ranked .tv-card[data-rank="10"]::after{font-size:clamp(30px,4.6vw,82px)}
+html[data-tv-experience=netflix] .tv-netflix-ranked .tv-card[data-rank]:focus::after{color:#eee;-webkit-text-stroke:2px #181818}

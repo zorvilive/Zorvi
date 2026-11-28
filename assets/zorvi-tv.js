@@ -203,7 +203,7 @@ let currentEpisode = 1;
         typeof name !== 'string' || !name.trim()) return null;
     return {
       type, id: raw.id, name, synopsis: typeof raw.overview === 'string' ? raw.overview : '',
-      poster: raw.poster_path, backdrop: raw.backdrop_path, year: (raw.release_date || raw.first_air_date || '').slice(0, 4),
+      poster: raw.poster_path, backdrop: raw.backdrop_path, releaseDate: String(raw.released_date||raw.release_date||raw.first_air_date||'').slice(0,10), year: (raw.release_date || raw.first_air_date || '').slice(0, 4),
       rating: typeof raw.vote_average === 'number' && raw.vote_average > 0 ? Math.min(10, raw.vote_average) : 0,
       originalLanguage: typeof raw.original_language === 'string' ? raw.original_language.toLowerCase() : '',
       genres: Array.isArray(raw.genre_ids) ? raw.genre_ids.filter(Number.isInteger).slice(0, 3) : []
@@ -1252,6 +1252,32 @@ let currentEpisode = 1;
     (tvCinemaPolish&&document.getElementById('tvAppearanceButton')?.getClientRects().length?document.getElementById('tvAppearanceButton'):$('tvProfileButton')).focus({preventScroll:true});
     void loadCatalog();
   });
+  let tvReleaseAttempt=0,tvReleaseRequest=null,tvReleaseDirty=false;
+  function applyTvReleases(payload){
+    const today=new Date().toISOString().slice(0,10),cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+    const rows=[];
+    for(const [field,kind] of [['movies','movie'],['series','tv']]){
+      if(Array.isArray(payload[field]))rows.push(...preferContentTitles(payload[field].map(row=>catalogTitle(row,kind)).filter(Boolean)));
+      else rows.push(...catalog.justReleased.filter(item=>item.type===kind));
+    }
+    const fresh=[...new Map(rows.filter(item=>item.releaseDate>=cutoff&&item.releaseDate<=today).map(item=>[titleKey(item),item])).values()]
+      .sort((a,b)=>b.releaseDate.localeCompare(a.releaseDate)).slice(0,32);
+    if(JSON.stringify(fresh.map(titleKey))!==JSON.stringify(catalog.justReleased.map(titleKey)))tvReleaseDirty=true;
+    catalog.justReleased=fresh;
+    for(const item of fresh)byTitle.set(titleKey(item),item);
+  }
+  async function refreshTvReleases(){
+    if(!expandedTvHome||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked())return;
+    if(view!=='home')return;
+    if(!tvReleaseRequest&&Date.now()-tvReleaseAttempt>=300000){
+      tvReleaseAttempt=Date.now();const revision=catalogRevision;
+      tvReleaseRequest=api('/api/just-released',deadlineSignal(15000)).then(payload=>{
+        if(revision===catalogRevision&&(Array.isArray(payload.movies)||Array.isArray(payload.series)))applyTvReleases(payload);
+      }).catch(()=>{}).finally(()=>{tvReleaseRequest=null;});
+      await tvReleaseRequest;
+    }
+    if(tvReleaseDirty&&!document.hidden&&!overlay&&modal.hidden&&view==='home'&&!shelves.contains(document.activeElement)){tvReleaseDirty=false;renderView(true);}
+  }
   async function loadExpandedHome(revision) {
     if (!expandedTvHome) return;
     // The core TV catalogue is already visible. Optional editorial API calls
@@ -1292,10 +1318,7 @@ let currentEpisode = 1;
       })).filter(row => row.items.length);
     }
 
-    const fresh = released.status === 'fulfilled' ? released.value : {};
-    catalog.justReleased = [
-      ...normalized(fresh.movies, 'movie'), ...normalized(fresh.series, 'tv')
-    ].slice(0, 20);
+    if(released.status==='fulfilled'){applyTvReleases(released.value);tvReleaseAttempt=Date.now();}
     catalog.anime = anime.status === 'fulfilled' ? normalized(anime.value.results, 'tv') : [];
     if (!catalog.anime.length) catalog.anime = [...catalog.series, ...catalog.trending]
       .filter(item => item.type === 'tv' && item.genres.includes(16)).slice(0, 20);
@@ -2545,6 +2568,8 @@ let currentEpisode = 1;
   if(separateProfile)void refreshViewingList();
   if (!window.ZorviTVPairing?.isLocked()) void refreshAccountRecent();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !window.ZorviTVPairing?.isLocked()) void refreshAccountRecent(); });
+  setInterval(()=>void refreshTvReleases(),15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshTvReleases();});
   renderView();
   function beginTvExperience() {
     void refreshAccountRecent();

@@ -357,15 +357,15 @@ test('Continue Watching landscape cards fill their frames on live and staging',a
  }finally{await browser.close()}
 });
 
-test('subscription overview fills available width on staging and retains mobile fit',async()=>{
+test('subscription overview fills available width on both hosts with compact logos and mobile fit',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  for(const width of [390,1440,1848]){
+  for(const host of ['zorvi.live','zorvi.onrender.com'])for(const width of [390,1440,1848]){
    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
    try{
     await fixture(context);
     await context.addInitScript(()=>{localStorage.setItem('zorvi:browse-style:v1','netflix');localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');});
-    const page=await context.newPage();await page.goto('https://zorvi.onrender.com/?browse=subscriptions',{waitUntil:'domcontentloaded'});
+    const page=await context.newPage();await page.goto('https://'+host+'/?browse=subscriptions',{waitUntil:'domcontentloaded'});
     const grid=page.locator('#webDiscovery .wd-provider-choices');
     await grid.waitFor({state:'visible'});
     assert.equal(await grid.locator('.wd-choice').count(),8);
@@ -373,6 +373,9 @@ test('subscription overview fills available width on staging and retains mobile 
     assert.ok(layout.width>=layout.parent-3);
     assert.equal(layout.cols,width<=760?2:4);
     assert.equal(layout.overflow,false);
+    const tile=grid.locator('.wd-choice').first();
+    assert.ok(await tile.evaluate(el=>el.getBoundingClientRect().height<=191),'cards remain compact');
+    assert.equal(await tile.locator('.wd-choice-name').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
    }finally{await context.close()}
   }
  }finally{await browser.close()}

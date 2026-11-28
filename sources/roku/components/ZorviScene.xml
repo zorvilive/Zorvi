@@ -2,7 +2,35 @@
 <component name="ZorviScene" extends="Scene">
 <children>
   <Rectangle id="background" width="1920" height="1080" color="0x100A20FF" />
-  <Poster id="heroArt" translation="[850,100]" width="990" height="555" loadDisplayMode="scaleToZoom" visible="false" />
+  <Poster id="heroArt" translation="[400,0]" width="1520" height="650" loadDisplayMode="scaleToZoom" visible="false" />
+  <Group id="heroShade">
+    <Rectangle id="heroShade0" translation="[470,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade1" translation="[518,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade2" translation="[566,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade3" translation="[614,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade4" translation="[662,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade5" translation="[710,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade6" translation="[758,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade7" translation="[806,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade8" translation="[854,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade9" translation="[902,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade10" translation="[950,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade11" translation="[998,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade12" translation="[1046,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade13" translation="[1094,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade14" translation="[1142,108]" width="48" height="530" color="0x100A20FF"/>
+    <Rectangle id="heroShade15" translation="[1190,108]" width="48" height="530" color="0x100A20FF"/>
+  </Group>
+  <Group id="heroBottom">
+    <Rectangle id="heroBottom0" translation="[0,514]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom1" translation="[0,531]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom2" translation="[0,548]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom3" translation="[0,565]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom4" translation="[0,582]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom5" translation="[0,599]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom6" translation="[0,616]" width="1920" height="17" color="0x100A2000"/>
+    <Rectangle id="heroBottom7" translation="[0,633]" width="1920" height="17" color="0x100A2000"/>
+  </Group>
   <Rectangle id="framePanel" translation="[0,0]" width="1920" height="108" color="0x1A1129FF" />
   <Label id="brandLabel" translation="[75,18]" text="ZORVI" color="0xDCA9FFFF" width="230" height="70" font="font:LargeBoldSystemFont" />
   <Button id="navHome" translation="[320,20]" minWidth="160" maxWidth="160" text="Home" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
@@ -14,15 +42,18 @@
   <Button id="navSearch" translation="[1340,20]" minWidth="135" maxWidth="135" text="Search" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
   <Button id="navAppearance" translation="[1485,20]" minWidth="180" maxWidth="180" text="Appearance" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
   <Button id="navAccount" translation="[1675,20]" minWidth="165" maxWidth="165" text="Sign in" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
-  <Rectangle id="detailPanel" translation="[78,120]" width="780" height="475" color="0x281938FF" />
+  <Rectangle id="detailPanel" translation="[0,108]" width="470" height="530" color="0x100A20FF" />
   <Label id="type" translation="[105,145]" text="ZORVI TV" color="0xD6A2FBFF" width="690" height="45" />
   <Label id="detailTitle" translation="[105,200]" text="Welcome to Zorvi" color="0xFFFFFFFF" width="700" height="112" font="font:LargeBoldSystemFont" wrap="true" />
   <Label id="detail" translation="[105,325]" text="Loading titles..." width="700" height="142" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
   <Label id="availability" translation="[105,460]" text="" width="720" height="45" color="0xCEB0E6FF" wrap="true" />
   <ButtonGroup id="actions" translation="[105,510]" minWidth="420" maxWidth="420" buttonHeight="42" buttons="[&quot;Play&quot;,&quot;My List&quot;]" visible="false" />
-  <Label id="browseHeading" translation="[95,660]" text="Trending now" color="0xFFFFFFFF" width="1250" height="50" font="font:MediumBoldSystemFont" />
-  <Label id="lookLabel" translation="[1430,665]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" horizAlign="right" />
-  <PosterGrid id="titles" translation="[100,725]" basePosterSize="[160,212]" itemSpacing="[15,20]" numColumns="9" numRows="1" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />
+  <Label id="browseHeading" translation="[95,600]" text="Trending now" color="0xFFFFFFFF" width="1250" height="50" font="font:MediumBoldSystemFont" visible="false" />
+  <Label id="lookLabel" visible="false" translation="[1430,665]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" horizAlign="right" />
+  <Rectangle id="shelfSurface" translation="[0,650]" width="1920" height="430" color="0x100A20FF" />
+  <Group clippingRect="[0,0,1750,350]" translation="[95,650]">
+    <RowList id="titles" itemComponentName="ZorviPosterCard" itemSize="[1720,275]" rowItemSize="[[160,240]]" rowItemSpacing="[[16,0]]" rowLabelOffset="[[0,4]]" showRowLabel="[true]" rowLabelColor="0xFFFFFFFF" numRows="2" vertFocusAnimationStyle="fixedFocus" rowFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+  </Group>
   <LabelList id="episodeList" translation="[1080,155]" itemSize="[710,70]" numRows="6" visible="false" />
   <Label id="status" translation="[100,1000]" text="← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return" color="0xBCA7CBFF" width="1710" height="44" />
   <Video id="video" width="1920" height="1080" visible="false" enableUI="false" />

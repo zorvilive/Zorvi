@@ -22,11 +22,11 @@
   const toClock = seconds => {const t=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`;};
   const fromClock = value => {
     const parts=String(value||'').trim().split(':');
-    if(!parts.length||parts.length>3||parts.some(x=>!/^\d{1,5}$/.test(x)))return NaN;
+    if(!parts.length||parts.length>3||parts.some(x=>!/^\d{1,5}$/.test(x))||parts.slice(1).some(x=>Number(x)>=60))return NaN;
     return parts.reduce((total,x)=>total*60+Number(x),0);
   };
   const request = async (path, body, method='GET') => {
-    const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+    const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(12000)}:{}),headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     const data=await response.json().catch(()=>({}));
     // An invited visitor may not have a Zorvi account. The guest join dialog handles 401.
     if(response.status===401)throw new Error(data.error||'Join this room first.');
@@ -199,8 +199,7 @@
       });
   }
   function playerReadyForHost(){
-    if(!room||!isHost)return true;
-    return readyMembers.every(m=>acceptablePlayerStatuses.has(m.player_status||'loading'));
+    return true; // A stalled viewer must not disable host playback; readiness is advisory.
   }
   function refreshHostReadiness(){
     const label=$('partyReadiness');if(!label)return;
@@ -213,15 +212,15 @@
     else if(waiting.length){
       const names=waiting.map(m=>'@'+m.username).slice(0,2).join(', ');
       const needsTap=waiting.some(m=>m.player_status==='needs_tap');
-      label.textContent=`${available}/${readyMembers.length} viewers loaded · ${names} ${needsTap?'needs to start their player':'is still loading'}`;
+      label.textContent=`${available}/${readyMembers.length} viewers loaded · ${names} ${needsTap?'may need to start their player':'still loading'}`;
     }else if(readyMembers.some(m=>m.player_status==='opened')){
       label.textContent=`${available}/${readyMembers.length} players opened · Checking video readiness`;
     }else{
       label.textContent=`${available}/${readyMembers.length} viewers ready · You can press Play`;
     }
     const play=$('partyHostPlay');
-    if(play&&!pendingHostStart){play.disabled=readinessKnown&&!playerReadyForHost();
-      play.title=play.disabled?'Wait until connected viewers open their player':
+    if(play&&!pendingHostStart){play.disabled=!supportsControl(room)||closed;
+      play.title=play.disabled?'This source does not support shared playback controls':
         readyMembers.some(m=>m.player_status==='opened')?'Player opened; video readiness is not yet confirmed':'';}
     refreshQuickControls();
   }
@@ -337,10 +336,14 @@
     if(action==='sync'&&at-lastSentProgress<4500)return;
     if(action==='sync')lastSentProgress=at;
     // Serialized writes keep delayed progress reports from overtaking a host pause.
-    sendQueue=sendQueue.catch(()=>{}).then(()=>request(`/api/party/${roomId}/state`,{
+    const source=currentSourceKey,provider=room.provider_id;
+    const playing=video?!video.paused:reportedPlaying===null?Boolean(room.is_playing):reportedPlaying;
+    sendQueue=sendQueue.catch(()=>{}).then(()=>{
+      if(closed||!isHost||source!==currentSourceKey||room?.provider_id!==provider)return;
+      return request(`/api/party/${roomId}/state`,{
       action,position_seconds:Math.round(seconds*10)/10,
-      ...(action==='resync'?{is_playing:video?!video.paused:reportedPlaying===null?Boolean(room.is_playing):reportedPlaying}:{})
-    },'POST')).then(()=>{if(action!=='sync')void refresh(true);}).catch(e=>status('Could not share playback state: '+e.message,true));
+      provider_id:provider,...(action==='resync'?{is_playing:playing}:{})
+    },'POST');}).then(()=>{if(action!=='sync')void refresh(true);}).catch(e=>status('Could not share playback state: '+e.message,true));
   }
   function hostPosition(){
     if(video)return video.currentTime;
@@ -424,7 +427,7 @@
     clearPendingHostStart();
     pendingHostStart={time,source:currentSourceKey,createdAt:Date.now(),lastAttemptAt:0,attempts:0};
     lastHostPlayPressedAt=Date.now();
-    const button=$('partyHostPlay');button.textContent='▶ Starting…';
+    const button=$('partyHostPlay');button.textContent='▶ Starting…';button.disabled=true;refreshQuickControls();
     // Publish the room command immediately: do not wait for the host iframe to acknowledge
     // Play before guests even receive a start instruction. Provider response can
     // confirm the local stream later, but is not a precondition for room playback.
@@ -441,7 +444,7 @@
       if(room?.media_type==='tv'){
         episodePlayerFailed('Episode could not start. Try Play inside the video once or choose another server.');
       }else{
-        clearPendingHostStart();
+        clearPendingHostStart();sendState('pause',hostPosition());
         $('partyVideoActions').hidden=false;
         $('enablePartyPlayback').hidden=false;
         $('enablePartyPlayback').textContent='▶ Try playing again';
@@ -450,15 +453,17 @@
     },22000);
   }
   function hostControl(action,seconds){
-    if(!isHost||!room)return;
-    const time=Number.isFinite(seconds)?seconds:hostPosition();
+    if(!isHost||!room||closed)return;
+    const time=Math.max(0,Math.min(86400,video&&Number.isFinite(video.duration)?video.duration:86400,Number.isFinite(seconds)?seconds:hostPosition()));
     if(action==='play'){
+      if(pendingHostStart)return;
       if(!playerReadyForHost()){
         refreshHostReadiness();status('Waiting for your friends to load their players.');return;
       }
       if(room.source_kind==='video'&&video){
         // A direct-video play is activated by this actual host click.
-        void video.play().then(()=>sendState('play',video.currentTime))
+        const activeVideo=video,source=currentSourceKey;
+        void activeVideo.play().then(()=>{if(activeVideo===video&&source===currentSourceKey&&!activeVideo.paused)sendState('play',activeVideo.currentTime);})
           .catch(()=>status('Your browser blocked playback. Press Play on the video to activate it.',true));
         return;
       }
@@ -469,9 +474,9 @@
       }
       status('This movie server does not support host-controlled Play.',true);return;
     }
-    if(action==='pause'){clearPendingHostStart();lastHostPlayPressedAt=0;}
+    if(action==='pause'){clearPendingHostStart();lastHostPlayPressedAt=0;hostRequest=null;}
     if(room.source_kind==='video'&&video){
-      if(action==='seek')video.currentTime=time;
+      if(action==='seek'){try{video.currentTime=time;}catch(_){status('The video is not ready to jump yet.',true);return;}}
       else if(action==='pause')video.pause();
     }else if(isFrameControlled()){
       if(!frame||!frameReady){
@@ -502,7 +507,8 @@
     $('partyQuickHost').hidden=!isHost;
     $('partyQuickAudio').hidden=!support.mute;
     for(const id of ['partyQuickBack','partyQuickForward','partyQuickPause'])$(''+id).disabled=!isHost||!support.transport;
-    $('partyQuickPlay').disabled=!isHost||!support.transport||(readinessKnown&&!playerReadyForHost());
+    $('partyQuickPlay').disabled=!isHost||!support.transport||Boolean(pendingHostStart);
+    $('partyQuickMute').setAttribute('aria-pressed',String(video?video.muted:$('partyQuickMute').dataset.muted==='1'));
     $('partyQuickVolume').disabled=!support.volume;
     $('partyQuickVolume').hidden=!support.volume;
     const volumeLabel=panel.querySelector('.party-quick-volume-label');if(volumeLabel)volumeLabel.hidden=!support.volume;
@@ -511,7 +517,7 @@
   }
   function changeQuickMute(){
     const support=quickControlCapabilities();if(!support.mute)return;
-    if(video){video.muted=!video.muted;$('partyQuickMute').textContent=video.muted?'🔇 Unmute':'🔊 Sound';return;}
+    if(video){video.muted=!video.muted;refreshQuickControls();$('partyMute').textContent=video.muted?'Unmute':'Mute';return;}
     if(room.provider_id==='vidspark'||room.provider_id==='cinesrcst'){
       const nowMuted=$('partyQuickMute').dataset.muted==='1';
       if(sendToFrame(nowMuted?'unmute':'mute')){$('partyQuickMute').dataset.muted=nowMuted?'0':'1';$('partyQuickMute').textContent=nowMuted?'🔊 Sound':'🔇 Unmute';}
@@ -520,13 +526,17 @@
       const muted=$('partyQuickMute').dataset.muted==='1';
       if(sendToFrame(muted?'unmute':'mute')){$('partyQuickMute').dataset.muted=muted?'0':'1';$('partyQuickMute').textContent=muted?'🔊 Sound':'🔇 Unmute';}
     }
+    $('partyMute').textContent=$('partyQuickMute').dataset.muted==='1'?'Unmute':'Mute';
+    refreshQuickControls();
   }
   function setupVideo(src){
     if(!/^\/assets\/videos\/[A-Za-z0-9_./-]+\.(?:mp4|webm)$/.test(src)||src.includes('..'))return false;
     video=make('video'); video.src=src;video.playsInline=true;video.preload='auto';video.controls=isHost;
     video.setAttribute('aria-label',isHost?'Host video player':'Host-controlled group video');
     $('videoShell').replaceChildren(video);
-    $('partyVideoActions').hidden=true;
+    $('partyVideoActions').hidden=false;
+    $('partyEmbedControls').hidden=!isHost;
+    $('partyMute').disabled=false;
     reportPlayerStatus('loading',true);
     video.addEventListener('loadedmetadata',()=>{
       reportPlayerStatus('ready');
@@ -544,6 +554,7 @@
     video.addEventListener('ended',()=>{if(isHost)sendState('pause',video.currentTime);});
     video.addEventListener('error',()=>{reportPlayerStatus('error');status('Video file could not load for this room.',true);});
     video.addEventListener('ratechange',()=>{if(video.playbackRate!==1)video.playbackRate=1;});
+    video.addEventListener('volumechange',()=>{if(video){refreshQuickControls();$('partyMute').textContent=video.muted?'Unmute':'Mute';}});
     status(isHost?'You control playback for everyone.':'Ready to watch.');
     refreshQuickControls();
     return true;
@@ -556,11 +567,12 @@
     iframeOrigin=url.origin;frame.src=url.href;
     reportPlayerStatus('loading',true);
     $('videoShell').replaceChildren(frame);
-    $('partyVideoActions').hidden=true;
+    $('partyVideoActions').hidden=false;
     $('enablePartyPlayback').hidden=true;
     $('enablePartyPlayback').textContent=isHost?'▶ Retry my player':'▶ Try to start my movie';
     $('partyEmbedControls').hidden=!isHost||!isFrameControlled();
-    $('partyMute').disabled=p.sync_capability==='plain';
+    $('partyMute').disabled=!['vidspark','cinesrcst','vidsrcsh'].includes(p.provider_id);
+    $('partyQuickMute').dataset.muted='0';$('partyQuickMute').textContent='Mute';$('partyMute').textContent='Mute';
     attachedFrame.addEventListener('load',()=>{
       if(frame!==attachedFrame)return;
       frameReady=true;frameOpenedAt=Date.now();
@@ -604,6 +616,7 @@
       $('videoShell').replaceChildren(make('div','video-none','This server has no usable media source for the selected title.'));
       status('Host: select another server to start the party.',true);
     }
+    $('partyProviderNote').hidden=supportsControl(p);
     $('partyProviderNote').textContent= p.provider_id==='vidscene'?
       'VidScene trial: provider says it adds no ads of its own, but upstream interruptions may occur. Compare actual ad interruptions with VidSpark before switching permanently.':
       p.source_kind==='video'?
@@ -825,7 +838,7 @@
       // On CineSrc, try an explicitly supported muted start once if audible autoplay
       // was rejected. This may work under browser policy, but cannot be guaranteed.
       if(room.provider_id==='cinesrcst'&&guestStartTries===2&&at-guestStartLastAt>=2000&&!browserBlocked){
-        sendToFrame('mute');browserBlocked=true;
+        if(sendToFrame('mute')){$('partyQuickMute').dataset.muted='1';$('partyQuickMute').textContent='Unmute';$('partyMute').textContent='Unmute';refreshQuickControls();}browserBlocked=true;
         if(sendToFrame('play')){sentGuestStart(at);lastControlCommand=at;}
       }
       if(guestStartTries<3 && at-guestStartLastAt>=3000 && at-guestStartFirstAt<11000){
@@ -939,7 +952,8 @@
       if(frame&&isFrameControlled())$('partyEmbedControls').hidden=false;
       void populateFriends().catch(()=>{});
     }
-    if(!isHost)roomWasHost=false;
+    if(!isHost){roomWasHost=false;if(video)video.controls=false;}
+    $('partyEmbedControls').hidden=!isHost||!supportsControl(p);
     const elapsed=Math.min(1800,Math.max(0,performance.now()-requestAt));
     latest={party:p,seconds:Number(p.position_seconds)+(p.is_playing?Math.max(0,(Number(data.server_now)+elapsed/2-Number(p.state_at))/1000):0),arrived:performance.now()};
     setText('partyTitle',p.title);
@@ -956,7 +970,7 @@
     const titleUrl=(p.media_type==='movie'?'/movie/':'/series/')+p.media_id;
     if($('originalTitle').getAttribute('href')!==titleUrl)$('originalTitle').setAttribute('href',titleUrl);
     if($('partyHostTools').hidden===isHost)$('partyHostTools').hidden=!isHost;
-    $('partyResync').hidden=!isHost;
+    $('partyResync').hidden=!isHost||!supportsControl(p);
     if($('invitePanel').hidden===isHost)$('invitePanel').hidden=!isHost;
     $('partySharePanel').hidden=!isHost;
     $('partyGuestLinkEnabled').checked=Boolean(isHost&&p.guest_access_enabled);
@@ -980,7 +994,8 @@
     syncLabel();
   }
   async function refresh(force=false){
-    if(closed||busy||(!force&&document.visibilityState!=='visible'))return;
+    if(closed||(!force&&document.visibilityState!=='visible'))return;
+    if(busy){if(force)streamRefreshPending=true;return;}
     busy=true;const started=performance.now();
     try{const data=await request(`/api/party/${roomId}`);updateRoom(data,started);}
     catch(e){status(e.message,true);if(/404|not found|ended|expired/i.test(e.message)){closeTimers();closed=true;}}
@@ -1023,10 +1038,13 @@
   async function boot(){
     try{
       await joinRoom();
-      await request(`/api/party/${roomId}/presence`,{},'POST');
-      await refresh(true);if(!room)return;
+      await request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});
+      for(let attempt=0;attempt<3&&!room&&!closed;attempt++){
+        await refresh(true);if(!room&&!closed)await new Promise(resolve=>setTimeout(resolve,800));
+      }
+      if(!room)return;
       openRoomEvents();
-      await populateFriends();
+      void populateFriends().catch(()=>inviteStatus('Friends list unavailable. You can still share the guest link.',true));
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';status(e.message,true);return;}
     $('partyHelp').addEventListener('click',()=>showGuide(isHost?'host':'guest'));
     $('partyGuestLinkEnabled').addEventListener('change',async()=>{
@@ -1050,20 +1068,21 @@
       if(!isHost||$('partyApplyServer').disabled)return;
       const choice=$('partyServerSelect').value,button=$('partyApplyServer');
       const done=showPending(button,'Switching…');
+      $('partyServerSelect').disabled=true;
       status('Changing server for everyone…');
       try{await request(`/api/party/${roomId}/source`,{provider_id:choice},'POST');
         status('Server changed. Ready to play from the beginning.');
         await refresh(true);
-      }catch(e){status(e.message,true);}
-      finally{done();}
+      }catch(e){status(e.message,true);$('partyServerSelect').value=room?.provider_id||choice;}
+      finally{done();$('partyServerSelect').disabled=false;}
     });
-    $('partyQuickPlay').addEventListener('click',()=>{if(isHost&&!$('partyQuickPlay').disabled)$('partyHostPlay').click();});
-    $('partyQuickPause').addEventListener('click',()=>{if(isHost&&!$('partyQuickPause').disabled)$('partyHostPause').click();});
+    $('partyQuickPlay')?.addEventListener('click',()=>{if(isHost&&!$('partyQuickPlay').disabled)$('partyHostPlay').click();});
+    $('partyQuickPause')?.addEventListener('click',()=>{if(isHost&&!$('partyQuickPause').disabled)$('partyHostPause').click();});
     for(const [id,offset] of [['partyQuickBack',-10],['partyQuickForward',10]]){
-      $(id).addEventListener('click',()=>{if(isHost&&room&&quickControlCapabilities().transport)hostControl('seek',Math.min(86400,Math.max(0,hostPosition()+offset)));});
+      $(id)?.addEventListener('click',()=>{if(isHost&&room&&quickControlCapabilities().transport)hostControl('seek',Math.min(86400,Math.max(0,hostPosition()+offset)));});
     }
-    $('partyQuickMute').addEventListener('click',changeQuickMute);
-    $('partyQuickVolume').addEventListener('input',()=>{
+    $('partyQuickMute')?.addEventListener('click',changeQuickMute);
+    $('partyQuickVolume')?.addEventListener('input',()=>{
       const amount=Math.max(0,Math.min(1,Number($('partyQuickVolume').value)/100));
       if(video){video.volume=amount;video.muted=amount===0;$('partyQuickMute').textContent=video.muted?'🔇 Unmute':'🔊 Sound';}
       else if(room?.provider_id==='vidspark'&&frame&&frameReady&&iframeOrigin){
@@ -1073,13 +1092,14 @@
     });
     $('partyHostPlay').addEventListener('click',()=>hostControl('play'));
     $('partyHostPause').addEventListener('click',()=>hostControl('pause'));
+    $('partyHostSeek').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('partyHostSeekGo').click();}});
     $('partyHostSeekGo').addEventListener('click',()=>{
       const time=fromClock($('partyHostSeek').value);
       if(!Number.isFinite(time)||time>86400){status('Enter a timestamp such as 42:15.',true);return;}
       hostControl('seek',time);
     });
     $('partyCinemaEveryone').addEventListener('click',async()=>{
-      if(!isHost||!room)return;
+      if(!isHost||!room||closed||$('partyCinemaEveryone').disabled)return;
       const button=$('partyCinemaEveryone');const done=showPending(button,'Updating view…');
       try{await request(`/api/party/${roomId}/cinema`,{enabled:!Boolean(room.cinema_mode)},'POST');await refresh(true);}
       catch(e){status('Could not change cinema view: '+e.message,true);}
@@ -1103,7 +1123,7 @@
       closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');
     });
     $('partyResync').addEventListener('click',()=>{
-      if(!isHost||closed||!room)return;
+      if(!isHost||closed||!room||!supportsControl(room))return;
       // A deliberate, host-only synchronization event, not an ordinary progress
       // snapshot. The backend increments control_version and guests are forced
       // to seek to this position regardless of their normal drift tolerance.
@@ -1115,7 +1135,8 @@
     });
     $('enablePartyPlayback').addEventListener('click',async()=>{
       browserBlocked=false;
-      if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
+      if(video&&isHost){hostControl('play');return;}
+      if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing||!room.host_online)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
       else if(frame){
         if(isHost)startHostWithOneClick(hostPosition());
         else{
@@ -1130,13 +1151,8 @@
     });
     $('partyFullscreen').addEventListener('click',requestLocalFullscreen);
     $('partyMute').addEventListener('click',()=>{
-      if(video){video.muted=!video.muted;$('partyMute').textContent=video.muted?'Unmute':'Mute';}
-      else if(frame&&frameReady&&iframeOrigin&&room?.provider_id==='cinesrcst'){
-        sendToFrame(browserBlocked?'unmute':'mute');browserBlocked=!browserBlocked;
-        $('partyMute').textContent=browserBlocked?'Unmute':'Mute';
-      }else if(frame&&frameReady&&iframeOrigin&&room?.provider_id==='vidsrcsh'){
-        frame.contentWindow?.postMessage({player:true,action:'mute'},iframeOrigin);$('partyMute').textContent='Muted';
-      }
+      if(video){changeQuickMute();}
+      else if(quickControlCapabilities().mute){changeQuickMute();$('partyMute').textContent=$('partyQuickMute').dataset.muted==='1'?'Unmute':'Mute';}
     });
     $('inviteForm').addEventListener('submit',async event=>{
       event.preventDefault();const selected=$('friendSelect').value,other=selected==='test-bot'?'test-bot':Number(selected);
@@ -1145,7 +1161,9 @@
     });
     $('leaveParty').addEventListener('click',async()=>{
       if(isHost&&!confirm('End this party for everyone?'))return;
-      await request(`/api/party/${roomId}/leave`,{},'POST').catch(()=>{});closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');
+      const button=$('leaveParty');if(button.disabled)return;button.disabled=true;
+      try{await request(`/api/party/${roomId}/leave`,{},'POST');closed=true;closeTimers();location.assign(viewerIsGuest?'/':'/friends');}
+      catch(e){status('Could not leave the room: '+e.message,true);button.disabled=false;}
     });
     polling=setInterval(()=>void refresh(),1500);
     presence=setInterval(()=>{if(!closed){void request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});reportPlayerStatus(localPlayerStatus,true);}},12000);

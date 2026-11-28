@@ -109,6 +109,21 @@
           </div>
         </section>
 
+        <div class="party-quick-controls" id="partyQuickControls" hidden aria-label="Player shortcuts">
+          <div class="party-quick-host" id="partyQuickHost" hidden>
+            <button type="button" class="btn alt" id="partyQuickBack" aria-label="Back ten seconds">−10s</button>
+            <button type="button" class="btn" id="partyQuickPlay">Play for everyone</button>
+            <button type="button" class="btn alt" id="partyQuickPause">Pause for everyone</button>
+            <button type="button" class="btn alt" id="partyQuickForward" aria-label="Forward ten seconds">+10s</button>
+          </div>
+          <div class="party-quick-audio" id="partyQuickAudio" hidden>
+            <button type="button" class="btn alt" id="partyQuickMute" aria-pressed="false">Mute</button>
+            <label class="party-quick-volume-label" for="partyQuickVolume">Volume</label>
+            <input id="partyQuickVolume" type="range" min="0" max="100" value="100" aria-label="Your volume">
+          </div>
+          <span class="party-quick-hint" id="partyQuickHint" role="status"></span>
+        </div>
+
         <section class="party-control-card" id="partyHostTools" hidden aria-label="Host playback controls">
           <div class="party-section-heading">
             <span class="party-section-icon" aria-hidden="true">◈</span>
@@ -222,6 +237,6 @@
   <script src="/assets/zorvi-source-choices.js?v=1" defer></script>
   <script src="/assets/zorvi-activity.js?v=guest-20261121" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
-  <script src="/assets/zorvi-party-sync.js?v=unsandboxed-20261121" defer></script>
+  <script src="/assets/zorvi-party-sync.js?v=controls-audit-20261128" defer></script>
 </body>
 </html>

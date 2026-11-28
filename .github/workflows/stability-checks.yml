@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: node --test test/stability.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs test/release-catalog.test.cjs
+      - run: node --test test/stability.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs test/release-catalog.test.cjs test/watch-together-security.test.cjs
       - name: Exercise backup restoration using disposable CI data only
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
@@ -50,4 +50,4 @@ jobs:
           test "$(docker exec "$PG_CONTAINER" psql -U postgres -d zorvi_restore_fixture -Atc 'SELECT count(*) FROM audit_restore_fixture')" = "1"
           rm -f /tmp/zorvi-fixture.dump
       - run: npx playwright install --with-deps chromium
-      - run: node --test test/tv-layout.test.cjs
+      - run: node --test test/tv-layout.test.cjs test/watch-together-browser.test.cjs

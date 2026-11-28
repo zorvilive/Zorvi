@@ -773,11 +773,12 @@ module.exports = function socialRoutes({app, query, transaction, requireUser, us
       if(result!=='available')return fail(res,result==='unknown'?503:409,'This title is not currently verified for the synchronized server.');
     }
     const now=since();
-    await query(`UPDATE zorvi_watch_parties SET provider_id=$2,is_playing=FALSE,
+    const changed=await query(`UPDATE zorvi_watch_parties SET provider_id=$2,is_playing=FALSE,
       position_seconds=0,state_at=$3,state_version=state_version+1,
       control_version=control_version+1,control_action='pause',host_seen_at=$3
       WHERE id=$1 AND host_id=$4 AND ended_at IS NULL AND expires_at>$3`,
       [p.id,provider,now,uid(req)]);
+    if(!changed.rowCount)return fail(res,409,'The room changed before the server could be switched.');
     notifyRoom(p.id);
     res.json({success:true,provider_id:provider});
   }));
@@ -785,6 +786,9 @@ module.exports = function socialRoutes({app, query, transaction, requireUser, us
     const p=await authorizedParty(req,res);if(!p)return;
     if(uid(req)!==Number(p.host_id))return fail(res,403,'Only the host controls playback.');
     const kind=req.body?.action,position=req.body?.position_seconds;
+    // Reject a delayed command from the former source after a host changes servers.
+    const expectedProvider=req.body?.provider_id;
+    if(expectedProvider!==undefined&&expectedProvider!==p.provider_id)return fail(res,409,'The room server changed. Refresh and try again.');
     if(!['play','pause','seek','sync','resync','prepare'].includes(kind)||typeof position!=='number'||!Number.isFinite(position)||position<0||position>86400)
       return fail(res,400,'Invalid playback state.');
     // Prepare is only used by TV rooms: do not touch the working movie path.
@@ -795,14 +799,15 @@ module.exports = function socialRoutes({app, query, transaction, requireUser, us
     // into a playing room before the host iframe confirms playback.
     if(kind==='sync'&&p.media_type==='tv'&&p.control_action==='prepare')return res.json({success:true,ignored:true});
     const now=since();
-    const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
+    const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=CASE WHEN $6 IN ('sync','seek') THEN is_playing ELSE $2 END,position_seconds=$3,state_at=$4,
       state_version=state_version+1,
       control_version=control_version+CASE WHEN $6='sync' THEN 0 ELSE 1 END,
       control_action=CASE WHEN $6='sync' THEN control_action WHEN $6='resync' THEN 'seek' ELSE $6 END,
       host_seen_at=$4
-      WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4`,
-      [p.id,playing,Math.round(position*10)/10,now,uid(req),kind]);
-    if(!updated.rowCount)return fail(res,404,'Party not found.');
+      WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4 AND provider_id=$7
+        AND ($6<>'sync' OR (control_version=$8 AND control_action<>'prepare'))`,
+      [p.id,playing,Math.round(position*10)/10,now,uid(req),kind,p.provider_id,Number(p.control_version||0)]);
+    if(!updated.rowCount){if(kind==='sync')return res.json({success:true,ignored:true});return fail(res,409,'The room changed. Refresh and try again.');}
     if(kind!=='sync')notifyRoom(p.id);
     res.json({success:true});
   }));
@@ -835,7 +840,10 @@ module.exports = function socialRoutes({app, query, transaction, requireUser, us
       await query(`UPDATE zorvi_party_guests SET left_at=$3,last_seen_at=$3
         WHERE party_id=$1 AND session_hash=$2`,[p.id,req.partyGuest.session_hash,since()]);
       res.clearCookie(guestCookieName(p.id),{path:`/api/party/${p.id}`,sameSite:'lax'});
-    } else if(req.partyActor?.type==='host')await query('UPDATE zorvi_watch_parties SET ended_at=$2,is_playing=FALSE,position_seconds=0,state_at=$2 WHERE id=$1',[p.id,since()]);
+    } else if(req.partyActor?.type==='host'){
+      const changed=await query('UPDATE zorvi_watch_parties SET ended_at=$2,is_playing=FALSE,position_seconds=0,state_at=$2 WHERE id=$1 AND host_id=$3 AND ended_at IS NULL',[p.id,since(),uid(req)]);
+      if(!changed.rowCount)return fail(res,409,'The room host changed. Refresh and try again.');
+    }
     else await query(`UPDATE zorvi_party_invites SET status='left',last_seen_at=$3 WHERE party_id=$1 AND user_id=$2`,[p.id,uid(req),since()]);
     notifyRoom(p.id);res.json({success:true});
   }));

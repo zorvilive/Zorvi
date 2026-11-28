@@ -13,6 +13,8 @@ function fixture(isolated=true){
 }
 test('session list is scoped to account and never exposes hashes',async()=>{const f=fixture(),r=await f.call('/api/auth/sessions');assert.deepEqual(r.body,{other_sessions:2,current_session:true,revocation_enabled:true});assert.equal(f.calls[0].args[0],17);assert.equal(f.calls[0].args[2],'hashed-current')});
 test('revoke others preserves current session and cannot target another account',async()=>{const f=fixture(),r=await f.call('/api/auth/sessions/revoke-others');assert.equal(r.body.revoked,2);assert.match(f.calls[0].sql,/user_id=\$1 AND token_hash<>\$2/);assert.deepEqual(f.calls[0].args,[17,'hashed-current'])});
-test('session endpoints fail closed for production and unsigned-in requests',async()=>{const f=fixture();for(const path of ['/api/auth/sessions','/api/auth/sessions/revoke-others']){assert.equal((await f.call(path,{host:'zorvi.live'})).code,404);assert.equal((await f.call(path,{user:null})).code,401);assert.equal((await f.call(path,{token:null})).code,401)}assert.equal(f.calls.length,0)});
+test('session endpoints fail closed for unrelated hosts and unsigned-in requests',async()=>{const f=fixture();for(const path of ['/api/auth/sessions','/api/auth/sessions/revoke-others']){assert.equal((await f.call(path,{host:'unrelated.example'})).code,404);assert.equal((await f.call(path,{user:null})).code,401);assert.equal((await f.call(path,{token:null})).code,401)}assert.equal(f.calls.length,0)});
 
 test('shared staging database prevents session revocation',async()=>{const f=fixture(false);assert.equal((await f.call('/api/auth/sessions/revoke-others')).code,409);assert.equal(f.calls.length,0)});
+
+test('production member can revoke only their own other sessions',async()=>{const f=fixture(false);const r=await f.call('/api/auth/sessions/revoke-others',{host:'zorvi.live'});assert.equal(r.code,200);assert.deepEqual(f.calls[0].args,[17,'hashed-current'])});

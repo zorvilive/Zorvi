@@ -135,7 +135,8 @@ function createScheduleRecovery(primary, backup, clock = Date.now) {
     if (!feed.unavailable || typeof backup !== 'function') return feed;
     if (pending) return pending;
     const now = clock();
-    if (now < retryAt && cached) {
+    if (now < retryAt && !cached) return feed;
+    if (now < retryAt && cached && now-Date.parse(cached.updatedAt)<=15*60000) {
       return {...cached,events:cached.events.filter(e => Date.parse(e.start)>now),stale:true,
         unavailable:!cached.events.some(e=>Date.parse(e.start)>now)};
     }
@@ -143,7 +144,7 @@ function createScheduleRecovery(primary, backup, clock = Date.now) {
       try {
         const other = await backup();
         const age = clock() - Date.parse(other?.updatedAt || '');
-        if (!Number.isFinite(age) || age < 0 || age > 15*60000 || !Array.isArray(other.events)) return feed;
+        if (!Number.isFinite(age) || age < 0 || age > 15*60000 || !Array.isArray(other.events)) { cached = null; return feed; }
         const events = other.events.filter(e => e && typeof e.id === 'string' && typeof e.title === 'string' &&
           typeof e.sport === 'string' && e.status === 'scheduled' && Date.parse(e.start) > clock())
           .slice(0,180).map(e => ({id:e.id,title:e.title,sport:e.sport,league:e.league,start:e.start,

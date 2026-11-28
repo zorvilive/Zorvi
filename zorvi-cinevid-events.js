@@ -130,9 +130,9 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
 // viewer-facing availability and never promote stale scores or media URLs.
 function createScheduleRecovery(primary, backup, clock = Date.now) {
   let pending = null, retryAt = 0, cached = null;
-  return async function recover() {
+  async function recover() {
     const feed = await primary();
-    if (!feed.unavailable || typeof backup !== 'function') return feed;
+    if (!feed.unavailable || typeof backup !== 'function') {cached=null;return feed;}
     if (pending) return pending;
     const now = clock();
     if (now < retryAt && !cached) return feed;
@@ -157,7 +157,9 @@ function createScheduleRecovery(primary, backup, clock = Date.now) {
       finally { retryAt = clock() + 60000; }
     })().finally(()=>{pending=null;});
     return pending;
-  };
+  }
+  recover.healthSnapshot=()=>({fallback_active:!!cached&&clock()-Date.parse(cached.updatedAt)<=15*60000&&cached.events.some(e=>Date.parse(e.start)>clock()),fallback_updated_at:cached?.updatedAt||null});
+  return recover;
 }
 module.exports = function installCineVidEvents(app, { readFallback } = {}) {
   const loadEvents = createEventFeed();
@@ -171,7 +173,7 @@ module.exports = function installCineVidEvents(app, { readFallback } = {}) {
     if (feed.stale) res.set('Cache-Control','no-store');
     res.json(feed);
   });
-  return {healthSnapshot:loadEvents.healthSnapshot};
+  return {healthSnapshot:()=>({...loadEvents.healthSnapshot(),...recover.healthSnapshot()})};
 };
 module.exports.createEventFeed = createEventFeed;
 

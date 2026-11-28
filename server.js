@@ -929,6 +929,17 @@ if (!process.env.DATABASE_URL) {
     if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');
   });
+  // Admin-only Roku visual design preview; never served on production hostnames.
+  app.get(['/roku-preview','/roku-preview/:file'], (req,res,next)=>{
+    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
+    next();
+  },requireUser,asyncHandler(async(req,res)=>{
+    if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
+    const file=req.params.file||'index.html';
+    if(!['index.html','style.css','app.js'].includes(file))return res.status(404).end();
+    res.set('Cache-Control','private, no-store').set('X-Robots-Tag','noindex, nofollow');
+    return res.sendFile(page('sources/roku-browser-preview/'+file));
+  }));
   // Public opt-in developer test downloads: exact allowlist on approved website hostnames.
   app.get('/tv-preview/download/:filename', (req, res) => {
     if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname || '').toLowerCase())) return res.status(404).end();

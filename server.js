@@ -876,7 +876,7 @@ if (!process.env.DATABASE_URL) {
   ], (req, res) => {
     res.set('Cache-Control', 'no-store').status(410).json({ error: 'Live playback is unavailable on Zorvi.' });
   });
-  const sportsMetadata = require('./zorvi-cinevid-events')(app);
+  const sportsMetadata = require('./zorvi-cinevid-events')(app,{readFallback:()=>sportsSchedule.readSchedule()});
   sportsSchedule=require('./zorvi-sports-routes')(app);
 
   const admin = require('./zorvi-admin-routes')({
@@ -929,15 +929,6 @@ if (!process.env.DATABASE_URL) {
     if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');
   });
-  // Roku design reference uses the actual Fire TV frontend, not a separate mockup.
-  app.get(['/roku-preview','/roku-preview/'], asyncHandler(async(req,res)=>{
-    if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
-    const user=await userFromRequest(req);
-    if(!user)return res.redirect(302,'/login?return=%2Froku-preview');
-    if(!await admin.isAdmin(user))return res.status(403).json({error:'Access denied'});
-    res.set('Cache-Control','private, no-store').set('X-Robots-Tag','noindex, nofollow');
-    return res.redirect(302,'/tv?app=firetv&rokuDesignReference=1');
-  }));
   // Public opt-in developer test downloads: exact allowlist on approved website hostnames.
   app.get('/tv-preview/download/:filename', (req, res) => {
     if (!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname || '').toLowerCase())) return res.status(404).end();
@@ -1005,6 +996,7 @@ if (!process.env.DATABASE_URL) {
   });
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
+  app.get(/^\/assets\/(?:downloads\/[^/]*roku[^/]*|guides\/roku\.html)$/i, (_req,res)=>res.status(410).set('Cache-Control','no-store').end());
   app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
   app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
   app.get(['/forgot-password', '/reset-password'], (req, res) => {

@@ -1,7 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 
-module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin }) => {
+module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin, metadataLocale=()=> 'en-US' }) => {
   const route = (method, path, handler) => app[method](path, requireUser, asyncHandler(handler));
   const validShow = id => /^[1-9]\d{0,9}$/.test(id);
   const validTitle = id => typeof id === 'string' && /^(movie|tv)-[1-9]\d{0,9}$/.test(id);
@@ -12,102 +12,15 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
   const DAY = 86400000;
   const validKey = id => /^[1-9]\d{0,9}:[1-9]\d{0,2}:[1-9]\d{0,3}$/.test(id);
 
-  const upcomingCache = new Map();
-
-  function loadUpcoming(kind, start, end) {
-    const cached = upcomingCache.get(kind);
-    if (cached?.start === start && cached.end === end && cached.until > Date.now()) return cached.promise;
-    const dateField = kind === 'movie' ? 'release_date' : 'first_air_date';
-    const dateFilter = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
-    const promise = tmdb('/discover/' + kind, {
-      sort_by: 'popularity.desc',
-      include_adult: false,
-      [dateFilter + '.gte']: start,
-      [dateFilter + '.lte']: end
-    }).then(data => {
-      const seen = new Set();
-      const results = [];
-      for (const item of Array.isArray(data?.results) ? data.results : []) {
-        const date = item?.[dateField];
-        if (!item || !validShow(item.id) || seen.has(item.id) || item.adult ||
-            !(item.title || item.name) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-            date < start || date > end) continue;
-        seen.add(item.id);
-        results.push({ ...item, media_type: kind, upcoming_date: date });
-        if (results.length === 12) break;
-      }
-      return results;
-    });
-    upcomingCache.set(kind, { start, end, until: Date.now() + 15 * 60 * 1000, promise });
-    promise.catch(() => {
-      if (upcomingCache.get(kind)?.promise === promise) upcomingCache.delete(kind);
-    });
-    return promise;
+  const releases=require('./zorvi-release-catalog').createReleaseCatalog({tmdb,locale:metadataLocale});
+  async function releaseResponse(req,res,mode){
+    const [movies,series]=await Promise.allSettled([releases.load('movie',mode),releases.load('tv',mode)]);
+    if(movies.status==='rejected'&&series.status==='rejected')return res.status(503).json({error:'Release listings temporarily unavailable.'});
+    res.set('Cache-Control','private, max-age=60');
+    res.json({movies:movies.status==='fulfilled'?movies.value:null,series:series.status==='fulfilled'?series.value:null,updated_at:new Date().toISOString()});
   }
-
-  // Fresh metadata is fetched on demand and cached per day, without a cron job.
-  // A release date is NOT a guarantee that any streaming provider has a playable copy.
-  const recentlyReleasedCache = new Map();
-  function loadRecentlyReleased(kind, start, end) {
-    const key = `${kind}:${start}:${end}`;
-    const cached = recentlyReleasedCache.get(key);
-    if (cached && cached.until > Date.now()) return cached.promise;
-    const field = kind === 'movie' ? 'release_date' : 'first_air_date';
-    const filter = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
-    const promise = tmdb('/discover/' + kind, {
-      sort_by: 'popularity.desc', include_adult: 'false',
-      [filter + '.gte']: start, [filter + '.lte']: end
-    }).then(data => {
-      const seen = new Set();
-      const result = [];
-      for (const item of Array.isArray(data?.results) ? data.results : []) {
-        const date = item?.[field];
-        if (!item || !validShow(item.id) || seen.has(item.id) || item.adult ||
-            !item.poster_path || !(item.title || item.name) ||
-            typeof date !== 'string' || date < start || date > end) continue;
-        seen.add(item.id);
-        result.push({ ...item, media_type: kind, released_date: date });
-        if (result.length >= 12) break;
-      }
-      return result;
-    });
-    recentlyReleasedCache.set(key, { promise, until: Date.now() + 30 * 60 * 1000 });
-    promise.catch(() => { if (recentlyReleasedCache.get(key)?.promise === promise) recentlyReleasedCache.delete(key); });
-    if (recentlyReleasedCache.size > 8) recentlyReleasedCache.delete(recentlyReleasedCache.keys().next().value);
-    return promise;
-  }
-
-  app.get('/api/just-released', asyncHandler(async (req, res) => {
-    const now = Date.now();
-    const start = new Date(now - 30 * 86400000).toISOString().slice(0, 10);
-    const end = new Date(now).toISOString().slice(0, 10);
-    const results = await Promise.allSettled([
-      loadRecentlyReleased('movie', start, end),
-      loadRecentlyReleased('tv', start, end)
-    ]);
-    if (results.every(result => result.status === 'rejected')) {
-      return res.status(503).json({error: 'Latest releases temporarily unavailable.'});
-    }
-    res.set('Cache-Control', 'public, max-age=60');
-    res.json({movies: results[0].status === 'fulfilled' ? results[0].value : null,
-      series: results[1].status === 'fulfilled' ? results[1].value : null,
-      updated_at: new Date().toISOString()});
-  }));
-
-  app.get('/api/coming-soon', asyncHandler(async (req, res) => {
-    const now = Date.now();
-    const start = new Date(now + 86400000).toISOString().slice(0, 10);
-    const end = new Date(now + 90 * 86400000).toISOString().slice(0, 10);
-    const [movies, series] = await Promise.allSettled([
-      loadUpcoming('movie', start, end),
-      loadUpcoming('tv', start, end)
-    ]);
-    if (movies.status === 'rejected' && series.status === 'rejected') {
-      return res.status(503).json({ error: 'Coming Soon is temporarily unavailable.' });
-    }
-    res.set('Cache-Control', 'public, max-age=60');
-    res.json({ movies: movies.status === 'fulfilled' ? movies.value : null, series: series.status === 'fulfilled' ? series.value : null, updated_at: new Date().toISOString() });
-  }));
+  app.get('/api/just-released',asyncHandler((req,res)=>releaseResponse(req,res,'released')));
+  app.get('/api/coming-soon',asyncHandler((req,res)=>releaseResponse(req,res,'upcoming')));
 
   function loadShow(id) {
     const cached = cache.get(id);

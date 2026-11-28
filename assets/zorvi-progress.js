@@ -41,8 +41,9 @@
 
 
   // Preview styles: landscape artwork when available; preserve the original poster for Zorvi.
-  const stagedBrowseStyle=()=>location.hostname==='zorvi.onrender.com'&&['netflix','prime'].includes(document.documentElement.dataset.zstyle);
-  if(location.hostname==='zorvi.onrender.com')document.documentElement.classList.add('zcontinue-art-fit-preview');
+  const artworkEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname);
+  const stagedBrowseStyle=()=>artworkEnabled&&['netflix','prime'].includes(document.documentElement.dataset.zstyle);
+  if(artworkEnabled)document.documentElement.classList.add('zcontinue-art-fit-preview');
   const continueArtworkCache=new Map();
   const validBackdrop=path=>typeof path==='string'&&/^\/[A-Za-z0-9_.-]+$/.test(path)?'https://image.tmdb.org/t/p/w780'+path:'';
   function cachedBackdrop(kind,id){
@@ -74,12 +75,12 @@
     const card = document.createElement('a');
     card.className = 'zorvi-continue-card';
     card.href = location.hostname==='zorvi.onrender.com'&&String(row.source_id||'').startsWith('native-')?'/player/preview?'+new URLSearchParams({type:kind,id:String(id),...(kind==='tv'?{season:row.season_number,episode:row.episode_number}:{})}):`/watch/${kind}/${id}${params}`;
-    const staged=location.hostname==='zorvi.onrender.com';
+    const staged=artworkEnabled;
     const validPoster=/^\/[A-Za-z0-9_.-]+$/.test(row.poster_path||'');
     if(validPoster||staged){
       const art=document.createElement('img');
       const poster=validPoster?'https://image.tmdb.org/t/p/w342'+row.poster_path:'';
-      art.alt='';art.loading='lazy';
+      art.alt='';art.loading='lazy';art.decoding='async';
       if(staged){
         const placeholder=document.createElement('span');placeholder.className='zcontinue-art-placeholder';placeholder.textContent=row.title||'Untitled';placeholder.hidden=Boolean(poster);
         art.hidden=!poster;card.append(art,placeholder);
@@ -128,7 +129,7 @@
     return window.zorviContinueActions(card, row, refreshContinue);
   }
 
-  if(location.hostname==='zorvi.onrender.com')window.addEventListener('zorvi:browse-style-changed',()=>{continueItems?.querySelectorAll('.zorvi-continue-card').forEach(card=>card.zorviUpdateArtwork?.());});
+  if(artworkEnabled)window.addEventListener('zorvi:browse-style-changed',()=>{continueItems?.querySelectorAll('.zorvi-continue-card').forEach(card=>card.zorviUpdateArtwork?.());});
   async function refreshContinue() {
     if (!continueItems) return;
     const version = ++refreshVersion;

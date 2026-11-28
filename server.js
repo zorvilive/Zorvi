@@ -462,6 +462,7 @@ if (!process.env.DATABASE_URL) {
     return metadataCache.get(metadataKey(endpoint,url.searchParams),load,metadataPolicy(endpoint));
   }
   require('./zorvi-photo-avatars')(app,tmdb,limit);
+  require('./zorvi-trending-community')({app,query,tmdb,asyncHandler,locale:()=>uiLanguageContext.getStore()||'en-US'});
   app.get('/api/health', asyncHandler(async (req, res) => {
     await query('SELECT 1');
     res.json({ status: 'online', application: 'Zorvi', database: 'connected', tmdbConfigured: Boolean(apiKey) });
@@ -1076,6 +1077,13 @@ if (!process.env.DATABASE_URL) {
     app.listen(port, host, () => {
       console.log(`Zorvi online on ${host}:${port}; persistent PostgreSQL connected; public URL ${publicOrigin}`);
       setTimeout(()=>void backendMaintenance(),30000).unref();
+      if(process.env.ZORVI_PREWARM_PUBLIC_METADATA==='true'){
+        // Opt-in for a separately provisioned staging service; no account data.
+        const warm=()=>metadataPreviewContext.run(true,()=>healthPreviewContext.run(true,async()=>{
+          for(const [endpoint,params] of Object.values(catalogs))await tmdb(endpoint,params).catch(()=>{});
+        }));
+        setTimeout(()=>void warm(),10000).unref();
+      }
       setInterval(()=>void backendMaintenance(),15*60000).unref();
     });
   })().catch(err => { console.error('Zorvi could not start:', err.message); process.exitCode = 1; pool.end().catch(() => {}); });

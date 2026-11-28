@@ -929,16 +929,14 @@ if (!process.env.DATABASE_URL) {
     if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');
   });
-  // Admin-only Roku visual design preview; never served on production hostnames.
-  app.get(['/roku-preview','/roku-preview/:file'], (req,res,next)=>{
+  // Roku design reference uses the actual Fire TV frontend, not a separate mockup.
+  app.get(['/roku-preview','/roku-preview/'], asyncHandler(async(req,res)=>{
     if(String(req.get('host')||'').split(':')[0].toLowerCase()!=='zorvi.onrender.com')return res.status(404).end();
-    next();
-  },requireUser,asyncHandler(async(req,res)=>{
-    if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
-    const file=req.params.file||'index.html';
-    if(!['index.html','style.css','app.js'].includes(file))return res.status(404).end();
+    const user=await userFromRequest(req);
+    if(!user)return res.redirect(302,'/login?return=%2Froku-preview');
+    if(!await admin.isAdmin(user))return res.status(403).json({error:'Access denied'});
     res.set('Cache-Control','private, no-store').set('X-Robots-Tag','noindex, nofollow');
-    return res.sendFile(page('sources/roku-browser-preview/'+file));
+    return res.redirect(302,'/tv?app=firetv&rokuDesignReference=1');
   }));
   // Public opt-in developer test downloads: exact allowlist on approved website hostnames.
   app.get('/tv-preview/download/:filename', (req, res) => {

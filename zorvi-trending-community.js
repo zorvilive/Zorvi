@@ -4,7 +4,7 @@
 module.exports=function installCommunityTrending({app,query,tmdb,asyncHandler,locale=()=> 'en-US'}){
  const cache=new Map(),pending=new Map();
  app.get('/api/community-trending',asyncHandler(async(req,res)=>{
-   if(String(req.get('host')||'').toLowerCase().split(':')[0]!=='zorvi.onrender.com')return res.status(404).json({error:'Not found'});
+   if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0]))return res.status(404).json({error:'Not found'});
    const key=locale(),now=Date.now();
    res.set('Cache-Control','private, no-store');
    let data=cache.get(key);

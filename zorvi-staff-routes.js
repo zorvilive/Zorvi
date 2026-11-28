@@ -190,8 +190,10 @@ module.exports = function installZorviStaff({app, query, transaction, requireUse
   app.get('/staff',stage,asyncHandler(async(req,res)=>{
     const user=await userFromRequest(req);
     if(!user)return res.redirect(302,'/login?return=%2Fstaff');
-    if(!await admin.isAdmin(user))
+    if(!await admin.isAdmin(user)){
+      if(admin.isRoleAdmin&&await admin.isRoleAdmin(user))return res.redirect(302,'/profile/security');
       return res.status(403).type('text/plain').send('Staff access denied');
+    }
     res.set('Cache-Control','private, no-store');
     return res.sendFile(path.join(__dirname,'zorvi-staff.html'));
   }));

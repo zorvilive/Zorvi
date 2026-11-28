@@ -1038,8 +1038,11 @@
   async function boot(){
     try{
       await joinRoom();
-      await request(`/api/party/${roomId}/presence`,{},'POST');
-      await refresh(true);if(!room)return;
+      await request(`/api/party/${roomId}/presence`,{},'POST').catch(()=>{});
+      for(let attempt=0;attempt<3&&!room&&!closed;attempt++){
+        await refresh(true);if(!room&&!closed)await new Promise(resolve=>setTimeout(resolve,800));
+      }
+      if(!room)return;
       openRoomEvents();
       void populateFriends().catch(()=>inviteStatus('Friends list unavailable. You can still share the guest link.',true));
     }catch(e){$('partyTitle').textContent='Unable to enter watch party';status(e.message,true);return;}
@@ -1132,7 +1135,8 @@
     });
     $('enablePartyPlayback').addEventListener('click',async()=>{
       browserBlocked=false;
-      if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
+      if(video&&isHost){hostControl('play');return;}
+      if(video){try{video.currentTime=sharedTime();await video.play();if(!room.is_playing||!room.host_online)video.pause();$('enablePartyPlayback').hidden=true;}catch(_){browserBlocked=true;status('Tap play on the video to allow playback.',true);}}
       else if(frame){
         if(isHost)startHostWithOneClick(hostPosition());
         else{

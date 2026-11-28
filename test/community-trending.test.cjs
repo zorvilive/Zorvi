@@ -8,5 +8,6 @@ test('community ranking uses verified aggregate activity, strips private data an
  const responses=await Promise.all([invoke(),invoke()]);
  assert.equal(calls,1);assert.match(sql,/verified_progress_live/);assert.match(sql,/HAVING COUNT\(DISTINCT/);
  assert.equal(responses[0].body.results.length,1);assert.equal(responses[0].body.results[0].id,42);assert.equal(responses[0].body.results[0].user_id,undefined);
- assert.equal((await invoke('zorvi.live')).code,404);
+ assert.equal((await invoke('zorvi.live')).code,200);
+ assert.equal((await invoke('unrelated.example')).code,404);
 });

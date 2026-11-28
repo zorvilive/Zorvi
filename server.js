@@ -103,6 +103,8 @@ if (!process.env.DATABASE_URL) {
   // HTTPS and same-origin cookie protection for state-changing browser requests.
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
+    if (production && req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
+    res.set('X-Permitted-Cross-Domain-Policies', 'none');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.set('X-Frame-Options', 'DENY');
     res.set('Content-Security-Policy', "frame-ancestors 'none'");

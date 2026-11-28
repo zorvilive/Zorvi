@@ -136,7 +136,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
     res.set('Cache-Control','no-store');
     // The native shell only consumes bounded data, never scripts, URLs or executable layouts.
     // All three TV appearances share this contract; new widget types require a package upgrade.
-    res.json({schema:1,revision:2,latestBuild:4,message:'Zorvi Roku',
+    res.json({schema:1,revision:2,latestBuild:5,message:'Zorvi Roku',
       browse:{labels:['Trending','Movies','Series'],headings:['Trending now','Movies','Series']},
       player:{controlsSeconds:5},themes:[
       {name:'Original Zorvi',background:'0x100A20FF',panel:'0x1A1129FF',detail:'0x281938FF',accent:'0xDCA9FFFF',columns:4,posterWidth:160,posterHeight:212},

@@ -1077,6 +1077,13 @@ if (!process.env.DATABASE_URL) {
     if (production && !publicOrigin.startsWith('https://')) {
       throw new Error('A public deployment must use an HTTPS PUBLIC_ORIGIN');
     }
+    if(process.env.ZORVI_ISOLATED_STAGING==='true'){
+      const stageName=String(process.env.ZORVI_STAGING_DATABASE_NAME||'');
+      const host=new URL(publicOrigin).hostname;
+      const actual=(await query('SELECT current_database() AS name')).rows[0]?.name;
+      if(!/^zorvi_audit_[a-z0-9_]+$/.test(stageName)||actual!==stageName||!/^zorvi-audit-[a-z0-9-]+\.onrender\.com$/.test(host))
+        throw Error('Isolated staging refused: dedicated hostname and database required');
+    }
     await initDatabase();
     await stripeTips.initialize(query);
     await guestPresence.initialize();

@@ -24,6 +24,14 @@ const SPORT_SET = new Set([...LEAGUES.map(l => l.sport), 'Boxing', 'Other']);
 const STATUS_SET = new Set(['live', 'scheduled', 'finished']);
 const MAX_EVENTS = 180;
 const FEED_TTL = 2 * 60 * 1000;
+const MAX_SCHEDULE_STALE_MS=15*60*1000;
+// Old schedule data never proves current scores, live status or playable streams.
+function staleSchedule(data,now=Date.now()){
+  const age=now-Date.parse(data?.updatedAt||'');
+  if(!Number.isFinite(age)||age<0||age>MAX_SCHEDULE_STALE_MS)return null;
+  const events=(data.events||[]).filter(e=>e.status==='scheduled'&&Date.parse(e.start)>now).map(e=>({...e,video:false,access:null,geoRestricted:false,home:e.home?{...e.home,score:undefined}:undefined,away:e.away?{...e.away,score:undefined}:undefined}));
+  return {...data,events,streamsById:new Map(),stale:true,partial:true,unavailable:events.length===0};
+}
 // PPV classification is based on explicit provider/organiser metadata, never guessed.
 const isExplicitPpv = value => /\b(?:ppv|pay[- ]per[- ]view)\b/i.test(String(value || ''));
 const safeString = (s, max = 200) => typeof s === 'string' ? s.trim().slice(0, max) : '';
@@ -171,12 +179,12 @@ module.exports = function installSportsRoutes(app) {
       }));
       const events = providerResults.flatMap(r => r.status === 'fulfilled' ? r.value : []);
       const failures = providerResults.filter(r => r.status === 'rejected').length;
-      let source = 'Public sports scoreboards (unofficial integration)';
+      let source = 'Public sports scoreboards (unofficial integration)', fallbackSucceeded=false;
       if (events.length === 0) {
         try {
           const today = new Date().toISOString().slice(0, 10);
           const js = await getJSON('https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=' + today);
-          events.push(...(js.events || []).map(normaliseSportsDB).filter(Boolean));
+          events.push(...(js.events || []).map(normaliseSportsDB).filter(Boolean));fallbackSucceeded=true;
           source = 'TheSportsDB (free schedule; limited results)';
         } catch (err) { console.warn('Sports schedule fallback unavailable:', err.message); }
       }
@@ -185,11 +193,11 @@ module.exports = function installSportsRoutes(app) {
         const e = customEvent(custom);
         if (e) events.push(e);
       }
-      if (!events.length && cache.data?.events?.length) {
-        // Keep the last known schedule briefly during a provider outage.
-        cache.until = Date.now() + 60_000;
-        cache.data = {...cache.data, stale: true};
-        return cache.data;
+      if(!events.length&&failures>0&&!fallbackSucceeded){
+        const stale=staleSchedule(cache.data);
+        if(stale){cache.until=Date.now()+60000;cache.data=stale;return stale;}
+        cache.data={events:[],source,partial:true,stale:false,unavailable:true,updatedAt:null,streamsById:new Map()};
+        cache.until=Date.now()+60000;return cache.data;
       }
       const sourceIds = new Set();
       const unique = events.filter(e => {
@@ -215,7 +223,7 @@ module.exports = function installSportsRoutes(app) {
         const stream = streamsById.get(e.id);
         return { ...e, video: Boolean(stream), access: stream?.access || null,
           geoRestricted: stream?.geoRestricted === true };
-      }), source, partial: failures > 0,
+      }), source, partial: failures > 0, stale:false, unavailable:false,
         updatedAt: new Date().toISOString() };
       cache.data = { ...output, streamsById };
       cache.until = Date.now() + (events.length ? FEED_TTL : 45000);
@@ -302,5 +310,7 @@ module.exports = function installSportsRoutes(app) {
   // Worldwide Live TV routes, available to desktop, mobile and TV clients.
   require('./zorvi-famelack-live-routes')(app);
   // Schedule only; omit all playback fields and internal stream mappings.
-  return {readSchedule:async()=>{const {events,partial,stale,updatedAt,source}=await loadFeed();return {events,partial,stale,updatedAt,source};}};
+  return {readSchedule:async()=>{const {events,partial,stale,unavailable,updatedAt,source}=await loadFeed();return {events,partial,stale,unavailable,updatedAt,source};}};
 };
+
+module.exports.staleSchedule=staleSchedule;

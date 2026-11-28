@@ -143,7 +143,7 @@
     steps.samsung.external=false;steps.samsung.installer=['Get Apps2Samsung (Android)','https://apps2samsung.com/'];
     Object.assign(steps.roku,{
       badge:'ROKU · ZIP INSTALL',
-      summary:'Install Zorvi on your Roku using your phone or computer. Download the ZIP below and follow the steps.',
+      summary:'Install Zorvi on your Roku using your phone or computer. No separate SDK or DevKit download is needed.',
       notice:'Early access: Roku requires Developer Mode for this installation. Some titles may not be available on Roku yet.',
       action:'Download Zorvi for Roku (.zip)',
       fileName:'Zorvi-Roku-Developer-Preview-2026-11.zip',

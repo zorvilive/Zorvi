@@ -66,6 +66,8 @@ jobs:
             assert 'manifest' in names,'manifest must be in ZIP root'
             for name in required:assert name in names
             assert all(not n.startswith('sources/') for n in names)
+          import json
+          Path('roku-published-build.json').write_text(json.dumps({'build':int(manifest['build_version'])})+'\n')
           print('Developer channel ZIP:',out,'bytes:',out.stat().st_size,
             'SHA256:',hashlib.sha256(out.read_bytes()).hexdigest())
           print('IMPORTANT: this checks packaging, not physical Roku runtime or full-movie playback.')
@@ -74,7 +76,7 @@ jobs:
         run: |
           git config user.name "Zorvi Roku package bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip
+          git add -f assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip roku-published-build.json
           if git diff --cached --quiet; then
             echo "ZIP unchanged; no commit needed"
             exit 0

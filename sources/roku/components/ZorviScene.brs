@@ -32,11 +32,22 @@ sub init()
     m.account = m.navButtons[8]
     m.accountCode = m.top.findNode("accountCode")
     m.loginPanel = m.top.findNode("loginPanel")
-    m.loginButtons = m.top.findNode("loginButtons")
+    m.loginIndex = 0
+    m.loginCount = 4
+    m.loginMode = "welcome"
+    m.authDialog = invalid
+    m.authStep = ""
+    m.authEmail = ""
+    m.authOperation = ""
+    m.pairOperation = ""
+    m.pairBusy = false
+    m.welcomeTimer = m.top.findNode("welcomeFocusTimer")
+    m.welcomeTimer.observeField("fire","welcomeFocus")
+    m.pairRefreshTimer = m.top.findNode("pairRefreshTimer")
+    m.pairRefreshTimer.observeField("fire","refreshPairIfOpen")
     m.loginMessage = m.top.findNode("loginMessage")
     m.appearancePanel = m.top.findNode("appearancePanel")
     m.appearanceButtons = m.top.findNode("appearanceButtons")
-    m.loginButtons.observeField("buttonSelected", "loginAction")
     m.appearanceButtons.observeField("buttonSelected", "appearanceAction")
     m.profilesPanel = m.top.findNode("profilesPanel")
     m.profileList = m.top.findNode("profileList")
@@ -55,13 +66,7 @@ sub init()
     m.look = 0
     m.email = ""
     m.starting = true
-    m.pairTask = CreateObject("roSGNode", "TVPairTask")
-    m.pairTask.observeField("code", "pairStatus")
-    m.pairTask.observeField("status", "pairStatus")
-    m.pairTask.observeField("email", "pairStatus")
-    m.pairTask.observeField("restored", "pairRestored")
-    m.pairTask.observeField("savedLook", "restoreLook")
-    m.pairTask.observeField("profileData","profileResult")
+    m.pairTask = invalid
     m.details = m.top.findNode("detail")
     m.detailTitle = m.top.findNode("detailTitle")
     m.availability = m.top.findNode("availability")
@@ -105,16 +110,70 @@ sub init()
     m.task.control = "RUN"
     buildSection()
     openLogin()
-    m.pairTask.operation = "restore"
-    m.pairTask.control = "RUN"
+    runPairTask("restore")
+    m.welcomeTimer.control = "start"
     m.updateTimer.control = "start"
     checkUpdate()
 end sub
 
+sub cancelPair()
+    m.pairRefreshTimer.control = "stop"
+    if m.pairTask <> invalid then
+        for each fieldName in ["code","status","email","restored","savedLook","profileData","state"]
+            m.pairTask.unobserveField(fieldName)
+        end for
+        m.pairTask.control = "STOP"
+        m.pairTask = invalid
+    end if
+    m.pairBusy = false
+    m.pairOperation = ""
+end sub
 sub runPairTask(operation as String)
-    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
-    m.pairTask.operation = operation
-    m.pairTask.control = "RUN"
+    cancelPair()
+    task = CreateObject("roSGNode","TVPairTask")
+    m.pairTask = task
+    m.pairOperation = operation
+    m.pairBusy = true
+    for each fieldName in ["code","status"]
+        task.observeField(fieldName,"pairStatus")
+    end for
+    task.observeField("restored","pairRestored")
+    task.observeField("savedLook","restoreLook")
+    task.observeField("profileData","profileResult")
+    task.observeField("state","pairState")
+    task.operation = operation
+    task.control = "RUN"
+end sub
+sub pairState()
+    if m.pairTask = invalid then return
+    if m.pairTask.state <> "stop" then return
+    m.pairBusy = false
+    if m.loginPanel.visible and m.loginMode="welcome" and m.authDialog=invalid then
+        if m.pairOperation="pair" and m.pairTask.email="" then
+            m.pairRefreshTimer.control="start"
+        end if
+    end if
+end sub
+sub welcomeFocus()
+    if m.loginPanel.visible and m.authDialog=invalid then
+        paintLoginFocus()
+        m.top.setFocus(true)
+    end if
+end sub
+sub refreshPairIfOpen()
+    if m.loginPanel.visible and m.loginMode="welcome" and m.authDialog=invalid and not m.pairBusy then
+        if m.pairOperation="pair" and m.pairTask<>invalid then
+            if m.pairTask.status="Code expired. Getting a new code..." then beginPair()
+        end if
+    end if
+end sub
+sub beginPair()
+    if m.loginMode<>"welcome" or not m.loginPanel.visible then return
+    m.starting=false
+    m.wantProfiles=true
+    m.accountCode.text="— — — — —"
+    m.loginMessage.text="Getting your TV code..."
+    runPairTask("pair")
 end sub
 sub openAppearance()
     m.appearancePanel.visible = true
@@ -300,86 +359,178 @@ sub saveTitle()
 end sub
 sub openLogin()
     m.loginPanel.visible = true
-    m.accountCode.text = ""
-    if m.email = "" then
-        m.loginMessage.text = "Sign in using your phone, or continue as guest."
-        m.loginButtons.buttons = ["Sign in / create account","Continue as guest","Back"]
-    else
-        m.loginMessage.text = "Connected as " + m.email
-        m.loginButtons.buttons = ["Sign out","Back"]
+    m.loginIndex = 0
+    m.loginCount = 4
+    m.loginMode = "welcome"
+    m.accountCode.text = "— — — — —"
+    m.loginMessage.text = "Sign in or continue as a guest."
+    labels = ["Sign in on TV","Create account on TV","Continue as guest","Refresh code"]
+    if m.email <> "" then
+        m.loginMode = "account"
+        m.loginCount = 2
+        labels = ["Sign out","Back","",""]
+        m.loginMessage.text = "Signed in as " + m.email
     end if
-    m.loginButtons.focusButton = 0
-    m.loginButtons.setFocus(true)
+    for i=0 to 3
+        node = m.top.findNode("loginLabel"+i.ToStr())
+        node.text = labels[i]
+        node.visible = i<m.loginCount
+        m.top.findNode("loginFocus"+i.ToStr()).visible = i<m.loginCount
+    end for
+    paintLoginFocus()
+    m.top.setFocus(true)
+    if not m.starting and m.loginMode="welcome" then beginPair()
+end sub
+sub paintLoginFocus()
+    for i=0 to 3
+        node = m.top.findNode("loginFocus"+i.ToStr())
+        node.color="0x37294BFF"
+        if i=m.loginIndex then node.color="0x9A63D9FF"
+    end for
 end sub
 sub closeLogin()
-    m.starting = false
-    if m.pairTask.state = "run" then m.pairTask.control = "STOP"
-    m.loginPanel.visible = false
-    m.accountCode.text = ""
-    m.account.setFocus(true)
+    m.starting=false
+    m.wantProfiles=false
+    cancelPair()
+    m.loginPanel.visible=false
+    m.accountCode.text=""
+    m.authEmail=""
+    m.authStep=""
+    focusBrowse()
     applyConfig()
 end sub
+sub enterGuest()
+    closeLogin()
+    task=CreateObject("roSGNode","TVPairTask")
+    task.operation="saveGuest"
+    m.guestSaveTask=task
+    task.control="RUN"
+    openAppearance()
+end sub
 sub loginAction()
-    m.starting = false
-    i = m.loginButtons.buttonSelected
-    if m.email <> "" then
-        if i = 0 then
-            m.email = ""
-            m.selectedProfile = invalid
-            m.profileRows = []
-            m.savedTitles = []
-            m.account.text = "Sign in"
-            m.pairTask.email = ""
-            runPairTask("logout")
+    if m.loginMode="account" then
+        if m.loginIndex=0 then
+            m.email=""
+            m.selectedProfile=invalid
+            m.profileRows=[]
+            m.savedTitles=[]
+            m.account.text="Sign in"
+            closeLogin()
+            task=CreateObject("roSGNode","TVPairTask")
+            task.operation="logout"
+            m.logoutTask=task
+            task.control="RUN"
             openLogin()
         else
             closeLogin()
         end if
-    else if i = 0 then
-        m.wantProfiles = true
-        m.loginMessage.text = "Creating TV code..."
-        runPairTask("pair")
+    else if m.loginIndex=2 then
+        enterGuest()
+    else if m.loginIndex=3 then
+        if not m.pairBusy then beginPair()
     else
-        m.wantProfiles = false
-        closeLogin()
-        m.appearancePanel.visible = true
-        m.appearanceButtons.focusButton = m.look
-        m.appearanceButtons.setFocus(true)
+        m.authOperation="login"
+        if m.loginIndex=1 then m.authOperation="register"
+        cancelPair()
+        m.starting=false
+        m.authStep="email"
+        m.authEmail=""
+        showAuthKeyboard("Email address",false)
+    end if
+end sub
+sub showAuthKeyboard(prompt as String, secret as Boolean)
+    dialog=CreateObject("roSGNode","KeyboardDialog")
+    dialog.title=prompt
+    dialog.buttons=["Continue","Cancel"]
+    dialog.keyboard.textEditBox.secureMode=secret
+    dialog.observeField("buttonSelected","authKeyboardSelected")
+    dialog.observeField("wasClosed","authKeyboardClosed")
+    m.authDialog=dialog
+    m.top.dialog=dialog
+end sub
+sub authKeyboardClosed()
+    if m.authDialog=invalid then return
+    if m.authDialog.wasClosed then
+        m.authDialog=invalid
+        m.authEmail=""
+        m.authStep=""
+        if m.loginPanel.visible then
+            welcomeFocus()
+            beginPair()
+        end if
+    end if
+end sub
+sub authKeyboardSelected()
+    dialog=m.authDialog
+    if dialog=invalid then return
+    choice=dialog.buttonSelected
+    value=dialog.text
+    dialog.text=""
+    dialog.unobserveField("wasClosed")
+    dialog.unobserveField("buttonSelected")
+    m.authDialog=invalid
+    dialog.close=true
+    if choice<>0 then
+        m.authEmail=""
+        m.authStep=""
+        welcomeFocus()
+        beginPair()
+        return
+    end if
+    if m.authStep="email" then
+        m.authEmail=Left(value,254)
+        if m.authEmail="" then
+            welcomeFocus()
+            beginPair()
+            return
+        end if
+        m.authStep="password"
+        prompt="Enter your password"
+        if m.authOperation="register" then prompt="Create a password (12+ characters)"
+        showAuthKeyboard(prompt,true)
+        return
+    end if
+    if m.authStep="password" then
+        cancelPair()
+        m.wantProfiles=true
+        m.loginMessage.text="Signing you in..."
+        task=CreateObject("roSGNode","TVPairTask")
+        task.operation=m.authOperation
+        task.loginEmail=m.authEmail
+        task.loginPassword=Left(value,128)
+        task.observeField("status","pairStatus")
+        task.observeField("profileData","profileResult")
+        task.observeField("state","pairState")
+        m.pairTask=task
+        m.pairOperation=m.authOperation
+        m.pairBusy=true
+        m.authEmail=""
+        m.authStep=""
+        value=""
+        task.control="RUN"
+        welcomeFocus()
     end if
 end sub
 sub pairRestored()
-    if not m.starting then return
-    m.starting = false
-    if m.pairTask.email <> "" then
-        m.email = m.pairTask.email
-        m.account.text = "Profiles"
-        m.loginPanel.visible = false
+    if not m.starting or m.pairTask=invalid then return
+    m.starting=false
+    if m.pairTask.email<>"" then
+        m.email=m.pairTask.email
+        m.account.text="Profiles"
+        m.loginPanel.visible=false
         showProfiles()
+    else if m.pairTask.savedGuest then
+        closeLogin()
+    else
+        beginPair()
     end if
 end sub
 sub pairStatus()
-    code = m.pairTask.code
-    if code = invalid then code = ""
-    message = m.pairTask.status
-    if message = invalid then message = ""
-    if m.loginPanel.visible then
-        m.accountCode.text = code
-        m.loginMessage.text = message
-    end if
-    if m.pairTask.email <> invalid and m.pairTask.email <> "" then
-        m.email = m.pairTask.email
-        m.account.text = "Profiles"
-        if m.loginPanel.visible and not m.starting then
-            m.loginPanel.visible = false
-            m.profilesPanel.visible = true
-            m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
-            root = CreateObject("roSGNode","ContentNode")
-            backRow = root.createChild("ContentNode")
-            backRow.title = "Back"
-            m.profileList.content = root
-            m.profileList.setFocus(true)
-        end if
-    end if
+    if m.pairTask=invalid or not m.loginPanel.visible then return
+    code=m.pairTask.code
+    if code<>invalid and code<>"" then m.accountCode.text=code
+    message=m.pairTask.status
+    if message<>invalid and message<>"" then m.loginMessage.text=message
 end sub
 sub openProfiles()
     if m.email = "" then return
@@ -395,6 +546,7 @@ sub openProfiles()
     runPairTask("profiles")
 end sub
 sub profileResult()
+    if m.pairTask=invalid then return
     data = m.pairTask.profileData
     if data = invalid then return
     m.profileRows = []
@@ -406,7 +558,11 @@ sub profileResult()
             if m.profileRows.Count() >= 5 then exit for
         end for
     end if
-    if m.wantProfiles and m.email <> "" then showProfiles()
+    if m.wantProfiles and m.pairTask.email<>"" then
+        m.email=m.pairTask.email
+        m.account.text="Profiles"
+        showProfiles()
+    end if
 end sub
 sub showProfiles()
     m.wantProfiles = false
@@ -551,13 +707,14 @@ sub applyConfig()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
         if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
     end if
-    if data.latestBuild > 5 then
+    if data.latestBuild > 6 then
         m.top.findNode("status").text = "A new Zorvi version is available at zorvi.live/get-app."
     else
         m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
     end if
 end sub
 sub restoreLook()
+    if m.pairTask=invalid then return
     value = m.pairTask.savedLook
     if value >= 0 and value <= 2 then
         m.look = value
@@ -576,7 +733,7 @@ sub appearanceAction()
         saveTask.control = "RUN"
     end if
     m.appearancePanel.visible = false
-    m.account.setFocus(true)
+    focusBrowse()
     applyConfig()
 end sub
 sub applyPalette()
@@ -1006,8 +1163,25 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return false
     end if
     if m.loginPanel.visible then
-        if key = "back" then closeLogin():return true
-        return false
+        if key="back" then
+            if m.loginMode="account" then closeLogin() else enterGuest()
+            return true
+        end if
+        if key="up" or key="left" then
+            m.loginIndex=(m.loginIndex+m.loginCount-1) mod m.loginCount
+            paintLoginFocus()
+            return true
+        end if
+        if key="down" or key="right" then
+            m.loginIndex=(m.loginIndex+1) mod m.loginCount
+            paintLoginFocus()
+            return true
+        end if
+        if LCase(key)="ok" then
+            loginAction()
+            return true
+        end if
+        return true
     end if
     if m.appearancePanel.visible then
         if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):applyConfig():return true

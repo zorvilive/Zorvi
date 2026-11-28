@@ -9,9 +9,10 @@ function seal(secret,key,userId){const iv=crypto.randomBytes(12),cipher=crypto.c
 function open(blob,key,userId){const raw=Buffer.from(blob,'base64');if(raw.length!==48)throw Error('Invalid MFA data');const decipher=crypto.createDecipheriv('aes-256-gcm',key,raw.subarray(0,12));decipher.setAAD(Buffer.from('zorvi-admin-mfa:'+userId));decipher.setAuthTag(raw.subarray(12,28));return Buffer.concat([decipher.update(raw.subarray(28)),decipher.final()]);}
 const hashRecovery=code=>crypto.createHash('sha256').update(code).digest('hex');
 function createAdminMfa({query,transaction,getToken,digest,requestContext,clock=Date.now,isolated=process.env.ZORVI_ISOLATED_STAGING==='true',keyHex=process.env.ZORVI_ADMIN_MFA_KEY||''}){
- const configured=isolated&&/^[a-f0-9]{64}$/i.test(keyHex);
+ const rawKey=/^[a-f0-9]{64}$/i.test(keyHex)?Buffer.from(keyHex,'hex'):/^[A-Za-z0-9+/]{43}=$/.test(keyHex)?Buffer.from(keyHex,'base64'):null;
+ const configured=isolated&&rawKey?.length===32;
  if(isolated&&keyHex&&!configured)throw Error('Invalid administrator MFA encryption key');
- const key=configured?Buffer.from(keyHex,'hex'):null;
+ const key=configured?rawKey:null;
  async function initialize(){
    if(!isolated)return;
    await query(`CREATE TABLE IF NOT EXISTS zorvi_admin_mfa(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,secret TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,pending_until BIGINT NOT NULL,last_step BIGINT NOT NULL DEFAULT -1,recovery_hashes JSONB NOT NULL DEFAULT '[]'::jsonb)`);

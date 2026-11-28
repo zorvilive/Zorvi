@@ -116,3 +116,17 @@ test('profile and appearance chooser use Fire TV picture cards and descriptive i
  assert.match(brs,/m.profileIndex=\(m.profileIndex\+1\) mod count/);
  assert.doesNotMatch(xml,/<LabelList id="profileList"/);
 });
+
+test('native focus, asynchronous shelf updates and cancelled search preserve navigation',()=>{
+ const xml=read('sources/roku/components/ZorviPosterCard.xml'),card=read('sources/roku/components/ZorviPosterCard.brs'),brs=read('sources/roku/components/ZorviScene.brs');
+ for(const field of ['rowListHasFocus','rowHasFocus','itemHasFocus','focusPercent'])assert.ok(xml.includes('id="'+field+'"'));
+ assert.doesNotMatch(xml,/id="listHasFocus"/);
+ assert.match(card,/m.top.rowListHasFocus and m.top.rowHasFocus/);
+ assert.match(card,/if m.art.uri<>data.hdPosterUrl/);
+ assert.match(brs,/dialog.observeField\("wasClosed","searchClosed"\)/);
+ assert.match(brs,/sub searchClosed\(\)[\s\S]*m.searchDialog=invalid[\s\S]*m.navButtons\[6\].setFocus\(true\)/);
+ assert.match(brs,/if photo.uri<>row.avatarUrl then photo.uri=row.avatarUrl/);
+ assert.match(brs,/if art.uri<>heroUri then art.uri=heroUri/);
+ assert.match(brs,/sub applyExtrasWhenSafe\(\)[\s\S]*m.grid.isInFocusChain\(\)/);
+ assert.match(brs,/if m.grid.isInFocusChain\(\) or m.actions.isInFocusChain\(\) then\s+m.updatePending=data/);
+});

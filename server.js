@@ -876,7 +876,7 @@ if (!process.env.DATABASE_URL) {
   ], (req, res) => {
     res.set('Cache-Control', 'no-store').status(410).json({ error: 'Live playback is unavailable on Zorvi.' });
   });
-  const sportsMetadata = require('./zorvi-cinevid-events')(app);
+  const sportsMetadata = require('./zorvi-cinevid-events')(app,{readFallback:()=>sportsSchedule.readSchedule()});
   sportsSchedule=require('./zorvi-sports-routes')(app);
 
   const admin = require('./zorvi-admin-routes')({

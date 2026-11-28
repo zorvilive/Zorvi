@@ -40,7 +40,7 @@ test('Roku update config is restricted to approved hosts and contains only bound
  assert.equal((await h.call(route,'evil.test')).status,404);
  for(const host of ['zorvi.live','www.zorvi.live'])assert.equal((await h.call(route,host)).status,200);
  const r=await h.call(route,'zorvi.onrender.com');
- assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.ok([4,5].includes(r.body.latestBuild));
+ assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.ok([4,5,6].includes(r.body.latestBuild));
  assert.equal(r.body.themes.length,3);
  for(const t of r.body.themes)for(const k of ['background','panel','detail','accent'])assert.match(t[k],/^0x[A-F0-9]{8}$/);
  assert.deepEqual(r.body.browse.labels,['Trending','Movies','Series']);
@@ -57,7 +57,7 @@ test('Roku player controls and UI panels are wired to native functions',()=>{
  assert.match(brs,/m.triedSources.DoesExist/);
  assert.match(brs,/m.video.state = "playing"/);
  assert.match(xml,/Netflix style/);assert.match(xml,/Prime style/);
- assert.match(read('sources/roku/manifest'),/build_version=5/);
+ assert.match(read('sources/roku/manifest'),/build_version=6/);
 });
 
 test('live layout configuration defers changes and keeps existing native controls',()=>{
@@ -79,3 +79,5 @@ test('Roku viewer navigation matches the Fire TV browse destinations without dia
  assert.match(task,/\/api\/search\?q=/);assert.match(task,/\/api\/browse\//);
  assert.match(brs,/m.actions.buttonFocused=1/);
 });
+
+test('compact Roku navigation preserves destinations and safe margins',()=>{const xml=read('sources/roku/components/ZorviScene.xml'),brs=read('sources/roku/components/ZorviScene.brs');assert.match(brs,/m.visibleNav = \[0,1,2,3,6,8\]/);assert.match(brs,/sub openMore\(\)/);for(const id of ['navGenres','navSubscriptions','navAppearance'])assert.match(xml,new RegExp('id="'+id+'"[^>]*visible="false"'));assert.match(xml,/id="navAccount"[^>]*text="More"/);});

@@ -13,7 +13,8 @@ sub init()
     m.navButtons[5].observeField("buttonSelected","openSubscriptions")
     m.navButtons[6].observeField("buttonSelected","openSearch")
     m.navButtons[7].observeField("buttonSelected","openAppearance")
-    m.navButtons[8].observeField("buttonSelected","openAccountMenu")
+    m.navButtons[8].observeField("buttonSelected","openMore")
+    m.visibleNav = [0,1,2,3,6,8]
     m.discoveryPanel = m.top.findNode("discoveryPanel")
     m.discoveryList = m.top.findNode("discoveryList")
     m.discoveryList.observeField("itemSelected","discoverySelected")
@@ -121,6 +122,11 @@ sub openAppearance()
     m.appearanceButtons.focusButton = m.look
     m.appearanceButtons.setFocus(true)
 end sub
+sub openMore()
+    m.discoveryMode = "more"
+    m.discoveryOptions = [["Genres"],["Subscriptions"],["Appearance"],["Account"]]
+    showDiscovery()
+end sub
 sub openAccountMenu()
     if m.email = "" then
         openLogin()
@@ -152,8 +158,8 @@ sub focusBrowse()
         idx = m.section
         if idx=3 then idx=6
         if idx=4 then idx=3
-        if idx=5 then idx=4
-        if idx=6 then idx=5
+        if idx=5 then idx=8
+        if idx=6 then idx=8
         m.navButtons[idx].setFocus(true)
     end if
 end sub
@@ -212,12 +218,13 @@ sub showDiscovery()
     m.discoveryList.content = root
     m.top.findNode("discoveryTitle").text = "Genres"
     if m.discoveryMode="subscriptions" then m.top.findNode("discoveryTitle").text="Subscriptions"
+    if m.discoveryMode="more" then m.top.findNode("discoveryTitle").text="More"
     m.discoveryPanel.visible=true
     m.discoveryList.setFocus(true)
 end sub
 sub closeDiscovery()
     m.discoveryPanel.visible=false
-    if m.discoveryMode="subscriptions" then m.navButtons[5].setFocus(true) else m.navButtons[4].setFocus(true)
+    m.account.setFocus(true)
     applyConfig()
 end sub
 sub discoverySelected()
@@ -227,6 +234,14 @@ sub discoverySelected()
         return
     end if
     choice = m.discoveryOptions[i]
+    if m.discoveryMode="more" then
+        closeDiscovery()
+        if i=0 then openGenres()
+        if i=1 then openSubscriptions()
+        if i=2 then openAppearance()
+        if i=3 then openAccountMenu()
+        return
+    end if
     closeDiscovery()
     task = CreateObject("roSGNode","CatalogTask")
     task.mode = "discovery"
@@ -328,7 +343,7 @@ sub loginAction()
             m.selectedProfile = invalid
             m.profileRows = []
             m.savedTitles = []
-            m.account.text = "Sign in"
+            m.account.text = "More"
             m.pairTask.email = ""
             runPairTask("logout")
             openLogin()
@@ -352,7 +367,7 @@ sub pairRestored()
     m.starting = false
     if m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.text = "Profiles"
+        m.account.text = "More"
         m.loginPanel.visible = false
         showProfiles()
     end if
@@ -368,7 +383,7 @@ sub pairStatus()
     end if
     if m.pairTask.email <> invalid and m.pairTask.email <> "" then
         m.email = m.pairTask.email
-        m.account.text = "Profiles"
+        m.account.text = "More"
         if m.loginPanel.visible and not m.starting then
             m.loginPanel.visible = false
             m.profilesPanel.visible = true
@@ -551,7 +566,7 @@ sub applyConfig()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
         if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
     end if
-    if data.latestBuild > 5 then
+    if data.latestBuild > 6 then
         m.top.findNode("status").text = "A new Zorvi version is available at zorvi.live/get-app."
     else
         m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
@@ -1043,10 +1058,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if m.actions.isInFocusChain() then focusBrowse():return true
         if m.grid.isInFocusChain() then m.navButtons[0].setFocus(true):return true
     end if
-    for i = 0 to m.navButtons.Count()-1
-        if m.navButtons[i].isInFocusChain() then
-            if key = "left" and i>0 then m.navButtons[i-1].setFocus(true):return true
-            if key = "right" and i<m.navButtons.Count()-1 then m.navButtons[i+1].setFocus(true):return true
+    for i = 0 to m.visibleNav.Count()-1
+        if m.navButtons[m.visibleNav[i]].isInFocusChain() then
+            if key = "left" and i>0 then m.navButtons[m.visibleNav[i-1]].setFocus(true):return true
+            if key = "right" and i<m.visibleNav.Count()-1 then m.navButtons[m.visibleNav[i+1]].setFocus(true):return true
             if key = "down" then
                 if m.actions.visible then m.actions.setFocus(true) else focusBrowse()
                 return true

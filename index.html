@@ -434,6 +434,9 @@ html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zst
 html.zcontinue-art-fit-preview.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zcontinue-art-placeholder:not([hidden]){display:grid;place-items:center;box-sizing:border-box;width:100%;aspect-ratio:16/9;padding:15px;text-align:center;font-weight:700;color:#fff;background:linear-gradient(135deg,#27384e,#111824);overflow:hidden}
 </style>
 <style id="zorvi-style-continue-watching">
+#continue-watching .zorvi-continue-card > [hidden]{display:none!important}
+#continue-watching .zcontinue-art-placeholder:not([hidden]){display:grid;place-items:center;min-width:0;padding:12px;text-align:center;background:#222;color:inherit;overflow:hidden}
+
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zcontinue-card-wrap{flex:0 0 clamp(200px,23vw,330px)!important;min-width:0}
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zorvi-continue-card{position:relative;display:flex!important;flex-direction:column;align-items:stretch;gap:0!important;padding:0!important;min-height:0!important;overflow:hidden;border:1px solid var(--zs-line)!important;border-radius:var(--zs-radius)!important;background:var(--zs-panel)!important;box-shadow:none!important;transform:none}
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #continue-watching .zorvi-continue-card img{display:block;flex:none!important;width:100%!important;height:auto!important;aspect-ratio:16/9;object-fit:cover!important;object-position:50% 36%;background:#222!important;border-radius:0!important;box-shadow:none!important}

@@ -16,7 +16,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
 
   function loadUpcoming(kind, start, end) {
     const cached = upcomingCache.get(kind);
-    if (cached?.start === start && cached.until > Date.now()) return cached.promise;
+    if (cached?.start === start && cached.end === end && cached.until > Date.now()) return cached.promise;
     const dateField = kind === 'movie' ? 'release_date' : 'first_air_date';
     const dateFilter = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
     const promise = tmdb('/discover/' + kind, {
@@ -27,7 +27,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
     }).then(data => {
       const seen = new Set();
       const results = [];
-      for (const item of data.results) {
+      for (const item of Array.isArray(data?.results) ? data.results : []) {
         const date = item?.[dateField];
         if (!item || !validShow(item.id) || seen.has(item.id) || item.adult ||
             !(item.title || item.name) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -38,7 +38,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
       }
       return results;
     });
-    upcomingCache.set(kind, { start, until: Date.now() + 15 * 60 * 1000, promise });
+    upcomingCache.set(kind, { start, end, until: Date.now() + 15 * 60 * 1000, promise });
     promise.catch(() => {
       if (upcomingCache.get(kind)?.promise === promise) upcomingCache.delete(kind);
     });
@@ -117,7 +117,7 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin })
       const last = show.last_episode_to_air;
       const season = last?.season_number;
       const details = season > 0 ? await tmdb('/tv/' + id + '/season/' + season).catch(() => ({})) : {};
-      return { name: show.name, episodes: [...(details.episodes || []), last, show.next_episode_to_air] };
+      return { name: show.name, episodes: [...(Array.isArray(details.episodes) ? details.episodes : []), last, show.next_episode_to_air] };
     });
     cache.set(id, { promise, until: Date.now() + 900000 });
     promise.catch(() => { if (cache.get(id)?.promise === promise) cache.delete(id); });

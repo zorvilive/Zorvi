@@ -65,7 +65,7 @@ test('live layout configuration defers changes and keeps existing native control
  assert.match(brs,/if m.active or m.loginPanel.visible or m.appearancePanel.visible or m.profilesPanel.visible or m.episodeList.visible then return/);
  assert.match(brs,/theme.columns \* theme.posterWidth \+ \(theme.columns-1\)\*15 > 720/);
  assert.match(brs,/m.hideTimer.duration = data.player.controlsSeconds/);
- assert.match(brs,/m.grid.jumpToItem = oldItem/);
+ assert.match(brs,/m.grid.jumpToRowItem=\[oldRow,oldItem\]/);
  assert.doesNotMatch(brs,/\bpos\s*=/i);
 });
 
@@ -98,4 +98,13 @@ test('welcome controls stay available independently of the network and match Fir
  assert.match(task,/response\.httpStatus=410/);
  assert.match(task,/m\.top\.savedGuest=reg\.Read\("guest"\)="1"/);
  assert.doesNotMatch(brs,/m\.loginButtons|m\.appearanceButtons/);
+});
+
+test('Fire TV style home shelves use real native rows and shared editorial metadata',()=>{
+ const xml=read('sources/roku/components/ZorviScene.xml'),brs=read('sources/roku/components/ZorviScene.brs'),task=read('sources/roku/components/CatalogTask.brs');
+ assert.match(xml,/<RowList id="titles"/);assert.match(xml,/itemComponentName="ZorviPosterCard"/);
+ for(const label of ['Trending now','Popular TV shows','Top movies','Recently added','New releases','Top picks','Series Worth Starting'])assert.ok(brs.includes('"'+label+'"'));
+ assert.match(brs,/m.grid.rowItemFocused/);assert.match(brs,/m.grid.rowItemSelected/);
+ assert.match(task,/\/api\/collections/);assert.match(task,/\/api\/just-released/);
+ assert.match(read('sources/roku/components/ZorviPosterCard.xml'),/id="itemContent"/);
 });

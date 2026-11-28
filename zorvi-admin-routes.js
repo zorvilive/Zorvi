@@ -8,7 +8,7 @@
  */
 const path = require('node:path');
 
-module.exports = function installZorviAdmin({ app, query, requireUser, userFromRequest, asyncHandler, sendPage, clientHealthLimiter }) {
+module.exports = function installZorviAdmin({ app, query, requireUser, userFromRequest, asyncHandler, sendPage, clientHealthLimiter, adminStepUp = async()=>true }) {
   if (!app || !query || !requireUser || !userFromRequest || !asyncHandler) {
     throw new Error('Zorvi admin requires the existing PostgreSQL app and session middleware');
   }
@@ -20,12 +20,13 @@ module.exports = function installZorviAdmin({ app, query, requireUser, userFromR
   // cannot create an owner or bypass an unconfigured owner allowlist.
   const isOwner = user => configured && Boolean(user) && Number(user.id) === adminId &&
     String(user.email).trim().toLowerCase() === adminEmail;
-  async function isAdmin(user) {
+  async function isRoleAdmin(user) {
     if (!user || !configured) return false;
     if (isOwner(user)) return true;
     const granted = await query('SELECT 1 FROM zorvi_admin_grants WHERE user_id=$1', [user.id]);
     return granted.rowCount > 0;
   }
+  async function isAdmin(user){return await isRoleAdmin(user)&&await adminStepUp(user);}
   const noCache = (_, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); };
   const requireAdmin = async (req, res, next) => {
     try {
@@ -937,5 +938,5 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
     if (!await isAdmin(req.user)) return res.status(204).end();
     res.json({ admin: true, url: '/admin' });
   }));
-  return { initialize, isAdmin };
+  return { initialize, isAdmin, isRoleAdmin };
 };

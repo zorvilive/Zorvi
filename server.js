@@ -146,20 +146,20 @@ if (!process.env.DATABASE_URL) {
     };
   }
   // Low-cardinality counters; no raw paths, bodies, IPs or account identifiers.
-  const ops={started:Date.now(),requests:0,errors:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
+  const ops={started:Date.now(),requests:0,errors:0,aborted:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
   const recentHealth=new Map();
   const recovery={retried:0,recovered:0,failed:0,circuitUntil:0,consecutive:0};
   function noteHealth(group,code,ms){
     const minute=Math.floor(Date.now()/60000);
     for(const key of recentHealth.keys())if(key<minute-14)recentHealth.delete(key);
     if(!recentHealth.has(minute))recentHealth.set(minute,{});
-    const bucket=recentHealth.get(minute),row=bucket[group]||=({requests:0,errors:0,slow:0,limited:0});
-    row.requests++;if(code>=500)row.errors++;if(ms>=1500)row.slow++;if(code===429)row.limited++;
+    const bucket=recentHealth.get(minute),row=bucket[group]||=({requests:0,errors:0,aborted:0,slow:0,limited:0});
+    row.requests++;if(code===499)row.aborted++;if(code>=500)row.errors++;if(ms>=1500)row.slow++;if(code===429)row.limited++;
   }
   function recentHealthSummary(){
     const since=Math.floor(Date.now()/60000)-14,groups={};
     for(const [minute,bucket] of recentHealth)if(minute>=since)for(const [group,row] of Object.entries(bucket)){
-      const total=groups[group]||=({requests:0,errors:0,slow:0,limited:0});
+      const total=groups[group]||=({requests:0,errors:0,aborted:0,slow:0,limited:0});
       for(const key of Object.keys(total))total[key]+=row[key];
     }
     return groups;
@@ -172,9 +172,9 @@ if (!process.env.DATABASE_URL) {
     const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health','sports'].includes(section)?section:'other';
     ops.active++;ops.peak=Math.max(ops.peak,ops.active);let done=false;
     const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
-      const ms=performance.now()-start,code=res.statusCode;
-      const counts=ops.groups[group]||=( {requests:0,errors:0,slow:0} );
-      counts.requests++;if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
+      const ms=performance.now()-start,code=res.writableFinished?res.statusCode:499;
+      const counts=ops.groups[group]||=( {requests:0,errors:0,aborted:0,slow:0} );
+      counts.requests++;if(code===499){ops.aborted++;counts.aborted++;}if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
       if(ms>=1500){ops.slow++;counts.slow++;}
       if(code===429)ops.limited++;
       noteHealth(group,code,ms);
@@ -888,7 +888,7 @@ if (!process.env.DATABASE_URL) {
   app.get('/api/admin/backend-health',requireUser,asyncHandler(async(req,res)=>{
     if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
     res.json({as_of:Date.now(),uptime_seconds:Math.floor((Date.now()-ops.started)/1000),
-      requests:ops.requests,errors:ops.errors,slow_requests:ops.slow,rate_limited:ops.limited,
+      requests:ops.requests,errors:ops.errors,aborted_requests:ops.aborted,slow_requests:ops.slow,rate_limited:ops.limited,
       overload_rejections:ops.overload,active_requests:ops.active,peak_requests:ops.peak,
       route_groups:ops.groups,metadata_cache:metadataCache.snapshot(),
       database_pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},

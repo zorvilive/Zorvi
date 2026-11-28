@@ -718,6 +718,18 @@ function refreshFullCatalog(){
 // The backend uses TMDB metadata and day-aware caches. No deployment or cron is
 // required for titles to change when release dates arrive.
 const CATALOG_REFRESH_MS = 30 * 60 * 1000;
+const RELEASE_REFRESH_MS = 5 * 60 * 1000;
+let releaseAttemptAt=0, releaseRequest=null, releaseNeedsRender=false;
+const releaseDay=()=>new Date().toISOString().slice(0,10);
+function mergeReleased(payload){
+  const today=releaseDay(),cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+  const rows=[];
+  for(const [field,source,kind] of [['movies','movies','movie'],['series','series','tv']]){
+    if(Array.isArray(payload[field])) rows.push(...payload[field].map(raw=>normalize(raw,source)).filter(Boolean));
+    else rows.push(...catalog.justReleased.filter(item=>item.media===kind));
+  }
+  return [...new Map(rows.filter(item=>item.releaseDate>=cutoff&&item.releaseDate<=today).map(item=>[item.id,item])).values()].sort((a,b)=>b.releaseDate.localeCompare(a.releaseDate));
+}
 let catalogRefreshRunning = false;
 let lastCatalogRefresh = 0;
 const homepageCycleEnabled=()=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
@@ -752,8 +764,7 @@ async function refreshStagingHomepage(){
           if(rows.length)changes.curated=rows;
         }else if(name==='just-released'){
           if(Array.isArray(data.movies)||Array.isArray(data.series)){
-            const rows=[...(Array.isArray(data.movies)?data.movies:[]).map(x=>normalize(x,'movies')),...(Array.isArray(data.series)?data.series:[]).map(x=>normalize(x,'series'))].filter(Boolean);
-            if(rows.length)changes.justReleased=[...new Map(rows.map(x=>[x.id,x])).values()];
+            changes.justReleased=mergeReleased(data);
           }
         }else if(Array.isArray(data.results)){
           const rows=data.results.map(x=>normalize(x,name)).filter(Boolean);
@@ -785,17 +796,23 @@ function installHomepageCycle(){
   window.setInterval(()=>{void refreshAutomaticCatalog();},15000);
 }
 async function refreshNewReleases(){
-  try {
-    const payload = await api('/api/just-released');
-    if (!Array.isArray(payload.movies) && !Array.isArray(payload.series)) return;
-    const fresh = [ ...(payload.movies || []).map(raw => normalize(raw, 'movies')),
-      ...(payload.series || []).map(raw => normalize(raw, 'series')) ].filter(Boolean);
-    catalog.justReleased = [...new Map(fresh.map(item => [item.id,item])).values()];
-    if (page === 'home' && !detailMode) renderRails();
-  } catch (err) { console.warn('New releases temporarily unavailable:', err.message); }
+  if(releaseRequest||document.hidden||Date.now()-releaseAttemptAt<RELEASE_REFRESH_MS)return releaseRequest;
+  releaseAttemptAt=Date.now();
+  releaseRequest=(async()=>{
+    try {
+      const payload=await api('/api/just-released');
+      if(!Array.isArray(payload.movies)&&!Array.isArray(payload.series))return;
+      const fresh=mergeReleased(payload);
+      if(JSON.stringify(fresh.map(x=>[x.id,x.releaseDate]))!==JSON.stringify(catalog.justReleased.map(x=>[x.id,x.releaseDate])))releaseNeedsRender=true;
+      catalog.justReleased=fresh;
+    }catch(err){console.warn('New releases temporarily unavailable:',err.message);}
+    finally{releaseRequest=null;}
+  })();
+  return releaseRequest;
 }
 async function refreshAutomaticCatalog(){
   refreshCommunityTrending();
+  if(!document.hidden){await refreshNewReleases();if(releaseNeedsRender&&homepageRefreshSafe()){renderRails();releaseNeedsRender=false;}}
   if(homepageCycleEnabled()){if(page==='coming-soon'&&!detailMode&&!document.hidden)void loadComingSoon();return refreshStagingHomepage();}
   if (catalogRefreshRunning || document.hidden || Date.now()-lastCatalogRefresh < CATALOG_REFRESH_MS) return;
   catalogRefreshRunning = true;
@@ -809,7 +826,8 @@ async function refreshAutomaticCatalog(){
 let comingSoonRequest;
 let comingSoonLoadedAt = 0;
 async function loadComingSoon() {
-  if (comingSoonRequest || Date.now() - comingSoonLoadedAt < 15 * 60 * 1000) return;
+  if (comingSoonRequest || Date.now() - comingSoonLoadedAt < RELEASE_REFRESH_MS) return;
+  comingSoonLoadedAt=Date.now();
   const status = $('comingSoonStatus');
   const retry = $('comingSoonRetry');
   const view = $('comingSoonView');
@@ -824,11 +842,12 @@ async function loadComingSoon() {
       [$('comingSoonMovies'), movies, 'movies'],
       [$('comingSoonSeries'), series, 'series']
     ]) {
+      if(!Array.isArray(releases)&&host.childElementCount)continue;
       host.replaceChildren();
       for (const raw of releases || []) {
         const item = normalize(raw, source);
         const date = new Date(raw.upcoming_date + 'T00:00:00Z');
-        if (!item || !Number.isFinite(date.getTime())) continue;
+        if (!item || !Number.isFinite(date.getTime()) || raw.upcoming_date<=releaseDay()) continue;
         host.append(experienceCard({ ...item, badge: 'COMING SOON', upcomingDate: dateFormat.format(date) }));
       }
       if (!host.childElementCount) {
@@ -841,9 +860,10 @@ async function loadComingSoon() {
     const complete = Array.isArray(movies) && Array.isArray(series);
     status.textContent = complete ? '' : 'Some upcoming releases could not load.';
     retry.hidden = complete;
-    if (complete) comingSoonLoadedAt = Date.now();
+    if (!complete) comingSoonLoadedAt=Date.now()-RELEASE_REFRESH_MS+60000;
   } catch {
     status.textContent = 'Upcoming releases could not load.';
+    comingSoonLoadedAt=Date.now()-RELEASE_REFRESH_MS+60000;
     retry.hidden = false;
   } finally {
     view.setAttribute('aria-busy', 'false');

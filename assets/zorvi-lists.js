@@ -105,7 +105,17 @@
       }));
     }
     const bottom=html('div','zl-builder-bottom');const publish=html('button','zl-btn zl-btn-main','Publish my playlist ↗');publish.type='submit';add(bottom,count,publish);
-    add(form,nameLabel,name,choiceLabel,scroll,bottom);
+    const filter=html('input','zl-title-input');filter.type='search';filter.placeholder='Find a title in My List';filter.setAttribute('aria-label','Filter saved titles');
+    const filterStatus=html('small','zl-builder-count');filterStatus.setAttribute('role','status');
+    filter.addEventListener('input',()=>{
+      const term=filter.value.trim().toLocaleLowerCase();let visible=0;
+      for(const row of scroll.querySelectorAll('.zl-choice')){
+        const match=!term||row.textContent.toLocaleLowerCase().includes(term);
+        row.hidden=!match;row.style.display=match?'':'none';if(match)visible++;
+      }
+      filterStatus.textContent=visible+' matching titles. Your selected titles are preserved.';
+    });
+    add(form,nameLabel,name,choiceLabel,filter,filterStatus,scroll,bottom);
     form.addEventListener('submit',async e=>{
       e.preventDefault();const title=name.value.trim();if(!title||!selected.size){alertStatus('Give your playlist a name and select at least one title.');return;}
       publish.disabled=true;publish.textContent='Publishing…';

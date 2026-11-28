@@ -49,6 +49,8 @@ if (!process.env.DATABASE_URL) {
     pt:'pt-BR', hi:'hi-IN', ja:'ja-JP', ko:'ko-KR', ar:'ar-SA',
     tr:'tr-TR', nl:'nl-NL', pl:'pl-PL'
   });
+  const requestContext=new AsyncLocalStorage();
+  app.use((req,res,next)=>requestContext.run(req,next));
   const uiLanguageContext = new AsyncLocalStorage();
   const metadataPreviewContext = new AsyncLocalStorage();
   const healthPreviewContext=new AsyncLocalStorage();
@@ -884,11 +886,18 @@ if (!process.env.DATABASE_URL) {
   const sportsMetadata = require('./zorvi-cinevid-events')(app,{readFallback:()=>sportsSchedule.readSchedule()});
   sportsSchedule=require('./zorvi-sports-routes')(app);
 
+  const adminMfa=require('./zorvi-admin-mfa').createAdminMfa({query,transaction,getToken,digest,requestContext});
   const admin = require('./zorvi-admin-routes')({
-    app, query, requireUser, userFromRequest, asyncHandler, clientHealthLimiter:limit('client-health',30,60000)
+    app, query, requireUser, userFromRequest, asyncHandler, clientHealthLimiter:limit('client-health',30,60000),adminStepUp:adminMfa.allowed
   });
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
+  adminMfa.install({app,requireUser,asyncHandler,isRoleAdmin:admin.isRoleAdmin,limit:limit('admin-mfa',8,60000),verifyPassword:async(id,password)=>{
+    if(typeof password!=='string'||!password.length||password.length>128)return false;
+    const row=(await query('SELECT password_hash,salt FROM users WHERE id=$1',[id])).rows[0];if(!row)return false;
+    const actual=Buffer.from(await passwordHash(password,row.salt),'hex'),expected=Buffer.from(row.password_hash,'hex');
+    return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected);
+  }});
   const maintenanceState={last_run:null,indexes_ready:false,last_error:false};
   app.get('/api/admin/backend-health',requireUser,asyncHandler(async(req,res)=>{
     if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
@@ -1067,6 +1076,7 @@ if (!process.env.DATABASE_URL) {
     await guestPresence.initialize();
     await initPasswordReset();
     await admin.initialize();
+    await adminMfa.initialize();
     await staffCenter.initialize();
     await playbackDiagnostics.initialize();
     await discovery.initialize();

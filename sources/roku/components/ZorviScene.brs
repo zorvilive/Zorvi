@@ -552,7 +552,7 @@ sub applyConfig()
         if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
     end if
     if data.latestBuild > 5 then
-        m.top.findNode("status").text = "New Roku package available. Check zorvi.live/get-app on your phone."
+        m.top.findNode("status").text = "A new Zorvi version is available at zorvi.live/get-app."
     else
         m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
     end if
@@ -639,17 +639,18 @@ end function
 
 sub gotCatalog()
     m.catalog = m.task.catalog
-    buildSection()
-    m.top.findNode("status").text = "◀ ▲ ▼ ▶ Navigate  ·  OK Select  ·  Back Return"
+    if m.section<3 and not m.active then buildSection()
+    if not m.active then m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
 end sub
 
 sub buildSection()
     items = []
-    if m.catalog <> invalid then
+    if m.catalog <> invalid or m.section>=3 then
         sectionName = "trending"
         if m.section = 1 then sectionName = "movies"
         if m.section = 2 then sectionName = "series"
-        more = m.catalog[sectionName]
+        more = []
+        if m.catalog<>invalid then more=m.catalog[sectionName]
         if m.section = 3 or m.section = 5 or m.section = 6 then more = m.results
         if m.section = 4 then more = m.savedTitles
         if type(more) = "roArray" then
@@ -995,6 +996,7 @@ sub closePlayer()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.top.dialog<>invalid then return false
     if m.discoveryPanel.visible then
         if key="back" then closeDiscovery():return true
         return false
@@ -1052,8 +1054,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     end for
     if m.actions.isInFocusChain() then
-        if key = "up" then m.navButtons[0].setFocus(true):return true
-        if key = "down" then focusBrowse():return true
+        if key = "up" and m.actions.buttonFocused=0 then m.navButtons[0].setFocus(true):return true
+        if key = "down" and m.actions.buttonFocused=1 then focusBrowse():return true
+        if key = "right" then focusBrowse():return true
     end if
     if m.grid.isInFocusChain() and key = "up" then
         if m.actions.visible then m.actions.setFocus(true) else m.navButtons[0].setFocus(true)

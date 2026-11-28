@@ -88,9 +88,13 @@ sub runOperation()
         token = reg.Read("tv_account_token")
         if token <> "" and not m.top.savedGuest then
             me = requestDevice("/me",invalid,token)
-            if me <> invalid and me.user <> invalid and me.user.email <> invalid then
-                m.top.email = me.user.email
-                loadProfiles(token)
+            if me<>invalid then
+                if me.user<>invalid then
+                    if me.user.email<>invalid then
+                        m.top.email=me.user.email
+                        loadProfiles(token)
+                    end if
+                end if
             end if
         end if
         m.top.restored = true
@@ -149,8 +153,12 @@ sub pair()
     m.top.code = ""
     m.top.status = "Creating secure TV code..."
     result = requestDevice("/start",{deviceName:"Roku TV"})
-    if result = invalid or result.deviceSecret = invalid or result.code = invalid then
-        m.top.status = "Cannot contact Zorvi. Check network."
+    if result=invalid then
+        m.top.status="Could not connect. Refresh the code or continue as a guest."
+        return
+    end if
+    if result.deviceSecret=invalid or result.code=invalid then
+        m.top.status="Could not get a code. Try again or continue as a guest."
         return
     end if
     m.top.code = result.code

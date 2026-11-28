@@ -127,6 +127,7 @@ test('staging download center groups devices and keeps setup and theme in sync',
     assert.equal(await page.locator('[data-device="samsung"]').isVisible(),true);
     assert.equal(await page.locator('[data-device="iphone"]').isVisible(),false);
     await page.locator('[data-device="samsung"]').click();
+    await page.getByRole('button',{name:'Tizen',exact:true}).click();
     assert.equal(await page.locator('#pvGuideAction').getAttribute('href'),'/tv-preview/download/Zorvi-Samsung-DEVELOPER-UNSIGNED.wgt');
     assert.equal(await page.locator('#pvGuideInstaller').getAttribute('href'),'https://apps2samsung.com/');
     await page.locator('[data-device-group="mobile"]').click();

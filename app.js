@@ -85,6 +85,13 @@ function errorImage(img,alternate=''){
   imageErrorHandlers.set(img,handle);img.addEventListener('error',handle);
 }
 async function api(url,options={}){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});const json=await response.json().catch(()=>({}));if(!response.ok)throw new Error(json.error||`Request failed (${response.status})`);return json}
+// Bound the whole JSON request even on mobile engines without AbortSignal.timeout.
+function apiWithDeadline(url,ms,options={}){
+  const controller=typeof AbortController==='function'?new AbortController():null;
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(new Error('Request timed out'));controller?.abort();},ms);});
+  return Promise.race([timeout,Promise.resolve().then(()=>api(url,{...options,...(controller?{signal:controller.signal}:{})}))]).finally(()=>clearTimeout(timer));
+}
 function notify(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function isValidId(id){return /^(movie|tv)-[1-9]\d{0,9}$/.test(String(id))}
 const availabilityPreview=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
@@ -98,7 +105,7 @@ async function checkTitleAvailability(id,season=0,episode=0){
   const [type,number]=id.split('-');
   const params=new URLSearchParams({region:'US'});
   if(type==='tv'&&season&&episode){params.set('season',season);params.set('episode',episode);}
-  const promise=api('/api/media/'+type+'/'+number+'/availability?'+params,{signal:AbortSignal.timeout(5000)})
+  const promise=apiWithDeadline('/api/media/'+type+'/'+number+'/availability?'+params,5000)
     .catch(()=>{availabilityMemo.delete(cacheKey);return {status:'unconfirmed',region:'US',check_failed:true,zorvi_playable:false};});
   availabilityMemo.set(cacheKey,{promise,until:Date.now()+15*60000});
   if(availabilityMemo.size>100)availabilityMemo.delete(availabilityMemo.keys().next().value);
@@ -721,7 +728,6 @@ function refreshFullCatalog(){
 const CATALOG_REFRESH_MS = 30 * 60 * 1000;
 const RELEASE_REFRESH_MS = 5 * 60 * 1000;
 let releaseAttemptAt=0, releaseRequest=null, releaseNeedsRender=false, releaseSignature='';
-const releaseTimeout=()=>typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{};
 const releaseDay=()=>new Date().toISOString().slice(0,10);
 function mergeReleased(payload){
   const today=releaseDay(),cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
@@ -756,7 +762,7 @@ async function refreshStagingHomepage(){
     catalogRefreshRunning=true;homepageAttemptAt=now;
     try{
       const names=['trending','movies','series','anime','collections'];
-      const results=await Promise.allSettled(names.map(name=>api('/api/'+name,{signal:AbortSignal.timeout(15000)})));
+      const results=await Promise.allSettled(names.map(name=>apiWithDeadline('/api/'+name,15000)));
       const changes={};
       results.forEach((result,i)=>{
         if(result.status!=='fulfilled')return;
@@ -798,7 +804,7 @@ async function refreshNewReleases(){
   releaseAttemptAt=Date.now();
   releaseRequest=(async()=>{
     try {
-      const payload=await api('/api/just-released',releaseTimeout());
+      const payload=await apiWithDeadline('/api/just-released',15000);
       if(!Array.isArray(payload.movies)&&!Array.isArray(payload.series)){releaseAttemptAt=Date.now()-RELEASE_REFRESH_MS+60000;return;}
       const fresh=mergeReleased(payload);
       const signature=JSON.stringify(fresh.map(x=>[x.id,x.releaseDate,x.title,x.image,x.backdrop]));
@@ -834,7 +840,7 @@ async function loadComingSoon() {
   status.textContent = 'Loading upcoming releases…';
   retry.hidden = true;
   view.setAttribute('aria-busy', 'true');
-  comingSoonRequest = api('/api/coming-soon',releaseTimeout());
+  comingSoonRequest = apiWithDeadline('/api/coming-soon',15000);
   try {
     const { movies, series } = await comingSoonRequest;
     const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -1333,7 +1339,7 @@ async function initSession(){
   const startedUser=currentUser;
   stagingSessionPending=(async()=>{
     try{
-      const result=await api('/api/auth/me',{signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+      const result=await apiWithDeadline('/api/auth/me',12000);
       if(accountBusy||currentUser!==startedUser)return;
       if(!Object.prototype.hasOwnProperty.call(result,'user'))throw Error('Invalid account response');
       const previousId=currentUser?.id;
@@ -1342,7 +1348,7 @@ async function initSession(){
       updateAccountView();applyLayout();
       if(currentUser){
         const accountId=currentUser.id;
-        const data=await api('/api/watchlist',{signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+        const data=await apiWithDeadline('/api/watchlist',12000);
         if(accountBusy||currentUser?.id!==accountId)return;
         if(!Array.isArray(data.results))throw Error('Invalid watchlist response');
         saved.clear();for(const raw of data.results){const clean=cleanSaved(raw);if(clean){saved.set(clean.id,clean);byId.set(clean.id,clean)}}

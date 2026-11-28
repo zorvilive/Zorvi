@@ -130,13 +130,16 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       res.json({profiles:[serialize('main',main.display_name?.trim()||String(user.email).split('@')[0],main.viewing_avatar),...profiles.rows.map(p=>serialize(p.id,p.name,p.avatar_choice||p.avatar))]});
     }catch(e){next(e)}
   });
+  function publishedRokuBuild(){
+    try { const v=require('./roku-published-build.json').build; return Number.isSafeInteger(v)&&v>=4&&v<=999999?v:4 } catch (_) { return 4 }
+  }
   // Data-only update manifest. Never download or execute code or replace installed packages.
   app.get('/api/tv/roku/config',(req,res)=>{
     if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.hostname||'').toLowerCase()))return res.status(404).end();
     res.set('Cache-Control','no-store');
     // The native shell only consumes bounded data, never scripts, URLs or executable layouts.
     // All three TV appearances share this contract; new widget types require a package upgrade.
-    res.json({schema:1,revision:2,latestBuild:5,message:'Zorvi Roku',
+    res.json({schema:1,revision:2,latestBuild:publishedRokuBuild(),message:'Zorvi Roku',
       browse:{labels:['Trending','Movies','Series'],headings:['Trending now','Movies','Series']},
       player:{controlsSeconds:5},themes:[
       {name:'Original Zorvi',background:'0x100A20FF',panel:'0x1A1129FF',detail:'0x281938FF',accent:'0xDCA9FFFF',columns:4,posterWidth:160,posterHeight:212},

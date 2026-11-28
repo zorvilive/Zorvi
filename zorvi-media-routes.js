@@ -136,10 +136,19 @@ const networkSpecs=[
  ['network-apple','From Apple TV','2552'],
  ['network-hulu','From Hulu','453']
 ];
-async function buildCollections(refreshDates=false,repair=false,hour=null) {
+// A ranked shelf must always use the first popularity page, not the hourly
+// rotating network discovery page. These are TMDB-based Netflix network picks,
+// not Netflix's official viewing figures or a guarantee of playback.
+async function netflixTopPicks(){
+  const data=await tmdb('/discover/tv',{with_networks:'213',sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax(),page:1});
+  const results=verifiedItems(data,'tv').sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,10);
+  return {id:'netflix-top-picks',title:'Netflix Top '+results.length+' picks',description:'Netflix network series ranked by TMDB popularity; not an official Netflix chart.',type:'tv',results};
+}
+async function buildCollections(refreshDates=false,repair=false,hour=null,netflixRankPreview=false) {
   const results = await Promise.allSettled([
     christmasCollection(),
     requestedAnimationCollection(repair),
+    ...(netflixRankPreview?[netflixTopPicks()]:[]),
     ...collectionSpecs.map(([id,title,description,type,endpoint,params]) =>
       rotatingCollection(id,title,description,type,endpoint,params,refreshDates,hour)),
     ...(Number.isSafeInteger(hour)?networkSpecs.map(([id,title,network])=>rotatingCollection(id,title,'Series associated with this original network. Availability varies by region.','tv','/discover/tv',{with_networks:network,sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax()},true,hour)):[])
@@ -192,9 +201,10 @@ app.get('/api/collections', async (req, res) => {
     if(metadataPreviewEnabled()||rotating){
       const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
       const hour=rotating?Math.floor(Date.now()/3600000):null;
-      const key=JSON.stringify([metadataLocale(),releaseMax(),repair,hour]);
+      const netflixRankPreview=String(req.get('host')||'').split(':')[0].toLowerCase()==='zorvi.onrender.com';
+      const key=JSON.stringify([metadataLocale(),releaseMax(),repair,hour,netflixRankPreview]);
       const data=await previewCollections.get(key,async()=>{
-        const value=await buildCollections(true,repair,hour);
+        const value=await buildCollections(true,repair,hour,netflixRankPreview);
         if(!value.collections.length)throw new Error('Collections temporarily unavailable');
         return value;
       },{ttl:5*60000,stale:60*60000});

@@ -24,3 +24,13 @@ test('primary recovery takes precedence',async()=>{
  const get=createScheduleRecovery(async()=>({unavailable:false,events:[{id:'primary'}]}),async()=>{throw Error('must not run')});
  assert.equal((await get()).events[0].id,'primary');
 });
+
+test('secondary sports feed expires stale data and strips scores, live status and stream mappings',()=>{
+ const {staleSchedule}=require('../zorvi-sports-routes');
+ const now=Date.parse('2026-11-28T12:00:00Z');
+ const data={updatedAt:new Date(now-60000).toISOString(),events:[{id:'future',status:'scheduled',start:new Date(now+60000).toISOString(),video:true,home:{name:'A',score:'2'}},{id:'live',status:'live',start:new Date(now-1000).toISOString()},{id:'past',status:'scheduled',start:new Date(now-1000).toISOString()}],streamsById:new Map([['future',{url:'https://example.test/video'}]])};
+ const stale=staleSchedule(data,now);assert.equal(stale.stale,true);assert.equal(stale.partial,true);
+ assert.deepEqual(stale.events.map(e=>e.id),['future']);assert.equal(stale.events[0].video,false);assert.equal(stale.events[0].home.score,undefined);assert.equal(stale.streamsById.size,0);
+ assert.equal(staleSchedule(data,now+16*60000),null);
+ assert.equal(staleSchedule(null,now),null);
+});

@@ -380,3 +380,47 @@ test('subscription overview fills available width on both hosts with compact log
   }
  }finally{await browser.close()}
 });
+
+test('Netflix Top 10 uses ranked network titles, preserves order and isolates other looks',async()=>{
+ const browser=await chromium.launch({headless:true});
+ const ranked=series.slice(0,10).map((x,i)=>({...x,id:8000+i,name:'Netflix fixture '+(i+1),popularity:100-i}));
+ const prime=series.slice(0,10).map((x,i)=>({...x,id:9000+i,name:'Prime fixture '+(i+1),popularity:100-i}));
+ const collections=[{id:'netflix-top-picks',title:'Netflix Top 10 picks',type:'tv',results:ranked},{id:'network-netflix',title:'From Netflix',type:'tv',results:ranked.slice().reverse()},{id:'network-prime',title:'From Prime Video',type:'tv',results:prime}];
+ try{
+  for(const host of ['zorvi.onrender.com','zorvi.live'])for(const width of [390,1440]){
+   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+   try{
+    await fixture(context);
+    await context.route('**/api/collections',route=>json(route,{collections}));
+    await context.addInitScript(()=>{localStorage.setItem('zorvi:browse-style:v1','netflix');localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');});
+    const page=await context.newPage();await page.goto('https://'+host+'/',{waitUntil:'domcontentloaded'});
+    const row=page.locator('#rail-netflix-top-picks');
+    await row.waitFor({state:'attached'});
+    assert.deepEqual(await row.locator('.cinema-numbered').evaluateAll(cards=>cards.map(c=>c.dataset.id)),ranked.map(x=>'tv-'+x.id));
+    assert.deepEqual(await row.locator('.cinema-rank-number').allTextContents(),ranked.map((_,i)=>String(i+1)));
+    assert.equal(await page.locator('#rail-popular.cinema-top-ten').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await context.close();}
+  }
+  for(const style of ['netflix','prime','zorvi']){
+   const context=await browser.newContext({viewport:{width:1280,height:720},serviceWorkers:'block'});
+   try{
+    await fixture(context);
+    await context.route('**/api/collections',route=>json(route,{collections}));
+    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:tv:preferences-v1',JSON.stringify({language:'en',audio:'en',region:'US'}));},style);
+    const page=await context.newPage();await page.goto('https://zorvi.live/tv',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.ZorviTVMainReady===true);
+    if(style==='netflix'){
+     const row=page.locator('.tv-netflix-ranked');await row.waitFor({state:'attached'});
+     assert.deepEqual(await row.locator('.tv-card').evaluateAll(cards=>cards.map(c=>c.dataset.titleKey)),ranked.map(x=>'tv-'+x.id));
+     assert.deepEqual(await row.locator('.tv-card').evaluateAll(cards=>cards.map(c=>c.dataset.rank)),ranked.map((_,i)=>String(i+1)));
+     await row.locator('.tv-card').first().focus();await page.keyboard.press('ArrowRight');
+     assert.ok(await page.evaluate(()=>document.activeElement?.classList.contains('tv-card')));
+    }else{
+     await page.getByRole('heading',{name:'From Prime Video',exact:true}).first().waitFor({state:'attached'}).catch(()=>{});
+     assert.equal(await page.locator('.tv-netflix-ranked').count(),0);
+    }
+   }finally{await context.close();}
+  }
+ }finally{await browser.close();}
+});

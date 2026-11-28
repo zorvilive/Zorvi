@@ -418,6 +418,7 @@ let currentEpisode = 1;
       thumbnail.src = source;
       thumbnail.alt = '';
       thumbnail.loading = 'lazy';
+      thumbnail.decoding = 'async';
       if(tvCinemaPolish){
         let triedPoster=(portrait&&!!poster)||!backdrop;
         thumbnail.addEventListener('error',()=>{
@@ -426,7 +427,7 @@ let currentEpisode = 1;
         });
       }else thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
       artwork.append(thumbnail);
-      if(netflixTile&&backdrop){const wide=element('img','tv-netflix-wide');wide.src=backdrop;wide.alt='';wide.loading='lazy';wide.addEventListener('error',()=>wide.remove(),{once:true});artwork.append(wide);}
+      if(netflixTile&&backdrop){const wide=element('img','tv-netflix-wide');wide.src=backdrop;wide.alt='';wide.loading='lazy';wide.decoding='async';wide.addEventListener('error',()=>wide.remove(),{once:true});artwork.append(wide);}
     }else if(tvCinemaPolish)artwork.append(element('span','tv-art-placeholder',item.name));
     const info = element('span', 'tv-card-info');
     const sub = element('span', 'tv-card-sub');

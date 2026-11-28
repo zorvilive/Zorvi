@@ -239,6 +239,7 @@
   const CINESRC_PRIMARY = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
   const DEFAULT_WEBSITE_PROVIDER = CINESRC_PRIMARY ? 'cinesrc' : 'stellar';
   const WEBSITE_PREFERENCE_KEY = 'zorvi:preferred-server:v1';
+  function mobileCineSrcDefault(){return CINESRC_PRIMARY&&mobileLandscapeRequested();}
   const STELLAR_ORIGIN = 'https://stellar.rip';
   function userPreferredProvider() {
     try {
@@ -1312,7 +1313,7 @@
         if (staffDefaultProvider && source.provider === staffDefaultProvider && !premiumLocked(source)) {
           option.append(make('small', '', '✦ Staff-selected default'));
         } else if (!staffDefaultProvider && CINESRC_PRIMARY && !tvPlayback && source.provider === 'cinesrc' &&
-          !userPreferredProvider() && !recentlyFailed(source) && !premiumLocked(source)) {
+          (mobileCineSrcDefault() || !userPreferredProvider()) && !recentlyFailed(source) && !premiumLocked(source)) {
           option.append(make('small', '', '✦ Default'));
         }
         const evidence = readSourceMemory()[key()]?.[source.provider] || {};
@@ -1350,6 +1351,12 @@
     // If unavailable on this device or recently reported failing, fall back safely.
     const staffChoice=accessible.find(item=>item.provider===staffDefaultProvider);
     if(staffChoice && !recentlyFailed(staffChoice))return staffChoice;
+    // Mobile movie/episode starts prefer the configured default over learned rankings.
+    // Respect staff repairs, access controls, source blocks and recent explicit failures.
+    if(mobileCineSrcDefault()){
+      const mobileDefault=accessible.find(item=>item.provider===DEFAULT_WEBSITE_PROVIDER&&!item.demo&&!recentlyFailed(item));
+      if(mobileDefault)return mobileDefault;
+    }
     if(AUTO_PLAYBACK_PREVIEW){const shared=accessible.find(item=>item.provider===sharedVerifiedProvider&&!item.demo&&!recentlyFailed(item));if(shared)return shared;return smartSourceOrder(accessible,preferredProvider||DEFAULT_WEBSITE_PROVIDER)[0];}
     const tvPreference = tvPlayback?.preferredProvider?.();
     const effectivePreference = tvPlayback

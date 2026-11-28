@@ -78,7 +78,14 @@
   <Group id="appearancePanel" visible="false">
     <Rectangle width="1920" height="1080" color="0x100A20FF" />
     <Label translation="[250,130]" width="1420" height="100" text="Choose your appearance" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
-    <ButtonGroup id="appearanceButtons" translation="[660,300]" minWidth="600" maxWidth="600" buttonHeight="95" buttons="[&quot;Original Zorvi&quot;,&quot;Netflix style&quot;,&quot;Prime style&quot;,&quot;Back&quot;]" />
+    <Rectangle id="lookFocus0" translation="[600,300]" width="720" height="100" color="0x37294BFF" />
+    <Label id="lookChoice0" translation="[620,300]" width="680" height="100" text="Original Zorvi" vertAlign="center" horizAlign="center" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+    <Rectangle id="lookFocus1" translation="[600,425]" width="720" height="100" color="0x37294BFF" />
+    <Label id="lookChoice1" translation="[620,425]" width="680" height="100" text="Netflix style" vertAlign="center" horizAlign="center" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+    <Rectangle id="lookFocus2" translation="[600,550]" width="720" height="100" color="0x37294BFF" />
+    <Label id="lookChoice2" translation="[620,550]" width="680" height="100" text="Prime style" vertAlign="center" horizAlign="center" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+    <Rectangle id="lookFocus3" translation="[600,675]" width="720" height="100" color="0x37294BFF" />
+    <Label id="lookChoice3" translation="[620,675]" width="680" height="100" text="Back" vertAlign="center" horizAlign="center" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
   </Group>
   <Group id="profilesPanel" visible="false">
     <Rectangle width="1920" height="1080" color="0x100A20FF" />

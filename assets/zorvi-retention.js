@@ -195,7 +195,7 @@
     const unread = notices.filter(ep => ep.unread);
     const count = unread.length + requestNotices.filter(item => item.unread).length;
     bell.querySelector('.notice-dot').hidden = count === 0;
-    bell.setAttribute('aria-label', count ? `Notifications, ${count} unread episode updates` : 'Notifications');
+    bell.setAttribute('aria-label', count ? `Notifications, ${count} unread updates` : 'Notifications');
     const signedIn = Boolean(currentUser);
     const hasFollows = signedIn && followed.size > 0;
     const alertTitle = !signedIn ? 'Sign in to see your updates' :

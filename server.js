@@ -465,6 +465,12 @@ if (!process.env.DATABASE_URL) {
   }
   require('./zorvi-photo-avatars')(app,tmdb,limit);
   require('./zorvi-trending-community')({app,query,tmdb,asyncHandler,locale:()=>uiLanguageContext.getStore()||'en-US'});
+  // Dedicated readiness probe: no external media provider calls or member data.
+  app.get('/healthz',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{await pool.query({text:'SELECT 1',query_timeout:2500});res.status(200).json({status:'ready'});}
+    catch{res.status(503).json({status:'not_ready'});}
+  });
   app.get('/api/health', asyncHandler(async (req, res) => {
     await query('SELECT 1');
     res.json({ status: 'online', application: 'Zorvi', database: 'connected', tmdbConfigured: Boolean(apiKey) });

@@ -799,14 +799,15 @@ module.exports = function socialRoutes({app, query, transaction, requireUser, us
     // into a playing room before the host iframe confirms playback.
     if(kind==='sync'&&p.media_type==='tv'&&p.control_action==='prepare')return res.json({success:true,ignored:true});
     const now=since();
-    const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=$2,position_seconds=$3,state_at=$4,
+    const updated=await query(`UPDATE zorvi_watch_parties SET is_playing=CASE WHEN $6 IN ('sync','seek') THEN is_playing ELSE $2 END,position_seconds=$3,state_at=$4,
       state_version=state_version+1,
       control_version=control_version+CASE WHEN $6='sync' THEN 0 ELSE 1 END,
       control_action=CASE WHEN $6='sync' THEN control_action WHEN $6='resync' THEN 'seek' ELSE $6 END,
       host_seen_at=$4
-      WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4 AND provider_id=$7`,
-      [p.id,playing,Math.round(position*10)/10,now,uid(req),kind,p.provider_id]);
-    if(!updated.rowCount)return fail(res,404,'Party not found.');
+      WHERE id=$1 AND host_id=$5 AND ended_at IS NULL AND expires_at>$4 AND provider_id=$7
+        AND ($6<>'sync' OR (control_version=$8 AND control_action<>'prepare'))`,
+      [p.id,playing,Math.round(position*10)/10,now,uid(req),kind,p.provider_id,Number(p.control_version||0)]);
+    if(!updated.rowCount){if(kind==='sync')return res.json({success:true,ignored:true});return fail(res,409,'The room changed. Refresh and try again.');}
     if(kind!=='sync')notifyRoom(p.id);
     res.json({success:true});
   }));

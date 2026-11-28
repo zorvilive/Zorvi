@@ -1332,7 +1332,7 @@ async function initSession(){
 }
 let communityTrendingJob=null,communityTrendingAt=0;
 function refreshCommunityTrending(){
-  if(location.hostname!=='zorvi.onrender.com'||communityTrendingJob||Date.now()-communityTrendingAt<300000)return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname)||communityTrendingJob||Date.now()-communityTrendingAt<300000)return;
   communityTrendingJob=api('/api/community-trending').then(data=>{
     catalog.communityTrending=(Array.isArray(data.results)?data.results:[]).map(row=>normalize(row,'trending')).filter(Boolean);
     communityTrendingAt=Date.now();if(page==='home'&&!detailMode)renderRails();
@@ -1397,7 +1397,7 @@ function wire(){installMovieLanguageFilter();if($('seasonExplore'))$('seasonExpl
   });
   $('detailWatch').addEventListener('click',()=>{if(!document.querySelector('.zpv-overlay')) notify('Choose a playback source in the Zorvi player when it opens.');});$('openMobileMenu').addEventListener('click',()=>{const open=$('topnav').classList.toggle('mobile-open');$('openMobileMenu').setAttribute('aria-expanded',String(open))});document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.close==='search'){searchToken++;clearTimeout(searchTimer)}closeOverlay(el.dataset.close==='search'?'searchOverlay':'accountOverlay')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('accountOverlay').hidden)closeOverlay('accountOverlay');else if(!$('searchOverlay').hidden)closeOverlay('searchOverlay')}if(e.key==='/'&&$('searchOverlay').hidden&&$('accountOverlay').hidden&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openSearch()}if(['ArrowLeft','ArrowRight'].includes(e.key)){const track=document.activeElement?.closest?.('.rail-track,.episode-list');if(track){const buttons=[...track.querySelectorAll('button')];const idx=buttons.indexOf(document.activeElement),next=buttons[idx+(e.key==='ArrowRight'?1:-1)];if(next){e.preventDefault();next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'})}}}});window.addEventListener('popstate',()=>{if(wdRestore())return;if(isWebDiscovery())navigate('home',{fromHistory:true});});}
 function installSurprisePicker(){
-  if(location.hostname!=='zorvi.onrender.com'||$('zorviSurprise'))return;
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname)||$('zorviSurprise'))return;
   const summary=$('searchSummary');if(!summary)return;
   const button=document.createElement('button');button.type='button';button.id='zorviSurprise';button.className='btn btn-glass';button.textContent='Surprise me';
   button.setAttribute('aria-label','Suggest a movie or series');

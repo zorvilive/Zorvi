@@ -474,7 +474,7 @@ let currentEpisode = 1;
     } else {
       const row = element('div', 'tv-row');
       // Rescue mode limits DOM/poster creation for low-memory Fire TV devices.
-      row.append(...items.slice(0, ranked?10:lowResourceTv?10:20).map((item,index)=>{const card=makeCard(item);if(ranked){section.classList.add('tv-prime-ranked');card.dataset.rank=String(index+1);card.setAttribute('aria-label',`Number ${index+1}: ${item.name}`);}return card;}));
+      row.append(...items.slice(0, ranked?10:lowResourceTv?10:20).map((item,index)=>{const card=makeCard(item);if(ranked){section.classList.add(readTvStyle()==='netflix'?'tv-netflix-ranked':'tv-prime-ranked');card.dataset.rank=String(index+1);card.setAttribute('aria-label',`Number ${index+1}: ${item.name}`);}return card;}));
       row.addEventListener('scroll', () => updateArrows(row), { passive: true });
       const arrows = [['tv-prev', 'i-left', -1], ['tv-next', 'i-right', 1]].map(([name, glyph, step]) => {
         const arrow = element('span', 'tv-row-arrow ' + name);
@@ -931,7 +931,8 @@ let currentEpisode = 1;
       return;
     }
     if(tvCinemaPolish&&['prime','netflix'].includes(readTvStyle())&&expandedTvHome){
-      const curated=catalog.curated.filter(row=>row.items.length&&(row.id!=='hindi-cinema'||preferences?.language==='hi'||preferences?.region==='IN'));
+      const curated=catalog.curated.filter(row=>row.id!=='netflix-top-picks'&&row.items.length&&(row.id!=='hindi-cinema'||preferences?.language==='hi'||preferences?.region==='IN'));
+      const netflixPicks=tvHostname==='zorvi.onrender.com'?(catalog.curated.find(row=>row.id==='netflix-top-picks')?.items||[]).filter(item=>item.type==='tv'&&item.releaseDate&&item.releaseDate<=new Date().toISOString().slice(0,10)).slice(0,10):[];
       const isPrime=readTvStyle()==='prime';
       const prime=curated.find(row=>row.id==='network-prime');
       const picks=(isPrime&&prime?.items?.length?prime.items:catalog.movies).slice(0,10);
@@ -945,6 +946,7 @@ let currentEpisode = 1;
         ...brands.map(row=>shelf(row.title,row.items,'')),
         ...(extra?[shelf(extra.title,extra.items,'')]:[])
       ]:[
+        ...(netflixPicks.length?[shelf('Netflix Top '+netflixPicks.length+' picks',netflixPicks,'',true)]:[]),
         shelf('Trending now',catalog.trending,status),
         shelf('Popular TV shows',catalog.series,status),
         shelf('Top movies',catalog.movies,status),
@@ -957,7 +959,7 @@ let currentEpisode = 1;
     }else if (expandedTvHome) {
       if (languageSortPreview) {
         const title = selectedLanguageName();
-        const curated = catalog.curated.filter(row => row.items.length);
+        const curated = catalog.curated.filter(row => row.id!=='netflix-top-picks'&&row.items.length);
         const sections = [
           shelf(t('moviesIn', 'Movies in ' + title, {language:title}), catalog.languageTitles, status),
           shelf(t('seriesIn', 'Series in ' + title, {language:title}), catalog.languageSeries, status),
@@ -980,7 +982,7 @@ let currentEpisode = 1;
         return;
       }
       const hindiChosen = preferences?.language === 'hi' || preferences?.region === 'IN';
-      const curated = catalog.curated.filter(row => row.items.length &&
+      const curated = catalog.curated.filter(row => row.id!=='netflix-top-picks'&&row.items.length &&
         (row.id !== 'hindi-cinema' || hindiChosen));
       const seasonal = curated.filter(row => row.id === 'christmas');
       const regular = curated.filter(row => row.id !== 'christmas').slice(0, 10);
@@ -1254,6 +1256,27 @@ let currentEpisode = 1;
     void loadCatalog();
   });
   let tvReleaseAttempt=0,tvReleaseRequest=null,tvReleaseDirty=false;
+  let netflixRankAttempt=0,netflixRankRequest=null,netflixRankDirty=false;
+  async function refreshNetflixRanking(){
+    if(tvHostname!=='zorvi.onrender.com'||!expandedTvHome||readTvStyle()!=='netflix'||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked()||view!=='home')return;
+    if(!netflixRankRequest&&Date.now()-netflixRankAttempt>=300000){
+      netflixRankAttempt=Date.now();const revision=catalogRevision;
+      netflixRankRequest=api('/api/collections',deadlineSignal(15000)).then(payload=>{
+        if(revision!==catalogRevision)return;
+        const row=payload.collections?.find(x=>x.id==='netflix-top-picks');
+        if(!row||!Array.isArray(row.results)){netflixRankAttempt=Date.now()-240000;return;}
+        const items=row.results.map(raw=>catalogTitle(raw,'tv')).filter(Boolean).slice(0,10);
+        if(!items.length)return;
+        const previous=catalog.curated.find(x=>x.id==='netflix-top-picks');
+        const signature=rows=>JSON.stringify(rows.map(x=>[titleKey(x),x.name,x.poster,x.backdrop]));
+        if(signature(items)!==signature(previous?.items||[]))netflixRankDirty=true;
+        catalog.curated=[...catalog.curated.filter(x=>x.id!=='netflix-top-picks'),{id:'netflix-top-picks',title:row.title,items}];
+        items.forEach(item=>byTitle.set(titleKey(item),item));
+      }).catch(()=>{netflixRankAttempt=Date.now()-240000;}).finally(()=>{netflixRankRequest=null;});
+      await netflixRankRequest;
+    }
+    if(netflixRankDirty&&readTvStyle()==='netflix'&&!document.hidden&&!overlay&&modal.hidden&&view==='home'&&!shelves.contains(document.activeElement)){netflixRankDirty=false;renderView(true);}
+  }
   function applyTvReleases(payload){
     const today=new Date().toISOString().slice(0,10),cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
     const rows=[];
@@ -1295,12 +1318,13 @@ let currentEpisode = 1;
     const normalized = (rows, hint) => preferContentTitles((Array.isArray(rows) ? rows : [])
       .map(item => catalogTitle(item, item?.media_type || hint)).filter(Boolean));
     if (collections.status === 'fulfilled') {
+      if(collections.value.collections?.some(row=>row.id==='netflix-top-picks'))netflixRankAttempt=Date.now();
       catalog.curated = (Array.isArray(collections.value.collections)
         ? collections.value.collections : [])
         .map(row => ({
           id: String(row.id || '').slice(0, 32),
           title: String(row.title || '').trim().slice(0, 70),
-          items: normalized(row.results, row.type)
+          items: row.id==='netflix-top-picks'?(Array.isArray(row.results)?row.results:[]).map(raw=>catalogTitle(raw,'tv')).filter(Boolean).slice(0,10):normalized(row.results, row.type)
         }))
         .filter(row => row.title && row.items.length);
     } else catalog.curated = [];
@@ -2572,7 +2596,7 @@ let currentEpisode = 1;
   if(separateProfile)void refreshViewingList();
   if (!window.ZorviTVPairing?.isLocked()) void refreshAccountRecent();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !window.ZorviTVPairing?.isLocked()) void refreshAccountRecent(); });
-  setInterval(()=>void refreshTvReleases(),15000);
+  setInterval(()=>{void refreshTvReleases();void refreshNetflixRanking();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshTvReleases();});
   renderView();
   function beginTvExperience() {

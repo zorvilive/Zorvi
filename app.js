@@ -529,7 +529,7 @@ async function loadCollections(){
 const catalogDescriptions={movies:['FEATURE FILMS','Movies','Stories made for the big screen.'],series:['YOUR NEXT BINGE','TV Series','Find your next favourite series.'],anime:['ANIMATED UNIVERSES','Anime','Discover animated worlds and characters.'],list:['YOUR COLLECTION','My List','Stories saved just for you.'],trending:['THE HOTTEST PICKS','Trending','Discover what the world is watching.'],new:['JUST ARRIVED','New Releases','Recently released titles.'],foryou:['DISCOVER MORE','For You','Explore our curated picks.'],collections:['CURATED UNIVERSES','Collections','Explore stories across genres.'],genres:['FIND YOUR MOOD','Genres','Browse by what you love.']};
 
 const webDiscoveryEnabled=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
-if(location.hostname==='zorvi.onrender.com')document.documentElement.classList.add('zsubscription-grid-preview');
+if(webDiscoveryEnabled)document.documentElement.classList.add('zsubscription-grid-preview');
 const webDiscoveryGenres=[['Action',28,10759],['Adventure',12,10759],['Animation',16,16],['Comedy',35,35],['Crime',80,80],['Documentaries',0,99],['Drama',18,18],['Family',10751,10751],['Fantasy',14,10765],['History',36,0],['Horror',27,0],['Mystery',9648,9648],['Romance',10749,0],['Science fiction',878,10765],['Thriller',53,0],['Kids',0,10762],['Reality',0,10764],['Western',0,37],['War & politics',0,10768]];
 const webDiscoveryProviders=[['Netflix','8'],['Prime Video','9'],['Disney+','337'],['Hulu','15'],['Apple TV+','350'],['Max','1899'],['Paramount+','531'],['Peacock','387']];
 const webDiscovery={choice:null,mode:'overview',generation:0,key:'',abort:null,cache:new Map()};

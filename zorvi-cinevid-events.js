@@ -126,10 +126,21 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
   return loadEvents;
 }
 
-module.exports = function installCineVidEvents(app) {
+module.exports = function installCineVidEvents(app, { readFallback } = {}) {
   const loadEvents = createEventFeed();
   app.get(['/api/sports/cinevid/events', '/api/sports/events'], async (req, res) => {
-    const feed = await loadEvents();
+    let feed = await loadEvents();
+    if (feed.unavailable && typeof readFallback === 'function') {
+      try {
+        const backup = await readFallback();
+        const now = Date.now();
+        const age = now - Date.parse(backup?.updatedAt || '');
+        if (Number.isFinite(age) && age >= 0 && age <= 15*60000 && Array.isArray(backup.events)) {
+          const events = backup.events.filter(e => e && e.status === 'scheduled' && Date.parse(e.start) > now).slice(0,180).map(e => ({id:e.id,title:e.title,sport:e.sport,league:e.league,start:e.start,status:'scheduled',video:false,ppv:e.ppv===true,home:e.home?{name:e.home.name,logo:e.home.logo}:undefined,away:e.away?{name:e.away.name,logo:e.away.logo}:undefined}));
+          if (events.length) feed = {...feed,events,updatedAt:backup.updatedAt,source:'Independent schedule directory',partial:true,stale:Boolean(backup.stale),fallback:true,unavailable:false};
+        }
+      } catch (error) { console.warn('Independent sports schedule unavailable:', error.message); }
+    }
     if (feed.unavailable) {
       res.set('Cache-Control','no-store').set('Retry-After',String(feed.retryAfter||60));
       return res.status(503).json({...feed,error:'Sports event feed temporarily unavailable.'});

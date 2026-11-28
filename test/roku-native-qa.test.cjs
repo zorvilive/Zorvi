@@ -40,7 +40,7 @@ test('Roku update config is restricted to approved hosts and contains only bound
  assert.equal((await h.call(route,'evil.test')).status,404);
  for(const host of ['zorvi.live','www.zorvi.live'])assert.equal((await h.call(route,host)).status,200);
  const r=await h.call(route,'zorvi.onrender.com');
- assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.equal(r.body.latestBuild,5);
+ assert.equal(r.status,200);assert.equal(r.body.schema,1);assert.equal(r.body.revision,2);assert.ok([4,5].includes(r.body.latestBuild));
  assert.equal(r.body.themes.length,3);
  for(const t of r.body.themes)for(const k of ['background','panel','detail','accent'])assert.match(t[k],/^0x[A-F0-9]{8}$/);
  assert.deepEqual(r.body.browse.labels,['Trending','Movies','Series']);

@@ -56,7 +56,7 @@ test('Roku player controls and UI panels are wired to native functions',()=>{
  assert.match(brs,/if not m.active and not m.loginPanel.visible and not m.appearancePanel.visible and not m.profilesPanel.visible then applyConfig/);
  assert.match(brs,/m.triedSources.DoesExist/);
  assert.match(brs,/m.video.state = "playing"/);
- assert.match(xml,/Netflix style/);assert.match(xml,/Prime style/);
+ assert.match(xml,/Netflix-inspired/);assert.match(xml,/Prime-inspired/);
  assert.match(read('sources/roku/manifest'),/build_version=6/);
 });
 
@@ -107,4 +107,12 @@ test('Fire TV style home shelves use real native rows and shared editorial metad
  assert.match(brs,/m.grid.rowItemFocused/);assert.match(brs,/m.grid.rowItemSelected/);
  assert.match(task,/\/api\/collections/);assert.match(task,/\/api\/just-released/);
  assert.match(read('sources/roku/components/ZorviPosterCard.xml'),/id="itemContent"/);
+});
+
+test('profile and appearance chooser use Fire TV picture cards and descriptive interface choices',()=>{
+ const xml=read('sources/roku/components/ZorviScene.xml'),brs=read('sources/roku/components/ZorviScene.brs');
+ for(let i=0;i<5;i++){assert.ok(xml.includes('id="profileCard'+i+'"'));assert.ok(xml.includes('id="profilePic'+i+'"'))}
+ for(const label of ['Choose your interface','The original galaxy-inspired experience','Black cinema layout and red accents','Deep navy and cinematic artwork','One account. A universe for everyone.'])assert.ok(xml.includes(label));
+ assert.match(brs,/m.profileIndex=\(m.profileIndex\+1\) mod count/);
+ assert.doesNotMatch(xml,/<LabelList id="profileList"/);
 });

@@ -301,7 +301,7 @@ test('clean admin and staff workspaces preserve navigation, roles and tools with
  }finally{await browser.close();}
 });
 
-test('mobile audit: search grids fit all appearances at narrow widths and new discovery stays staged',async()=>{
+test('mobile audit: search grids fit all appearances at narrow widths and new discovery is available on both Zorvi hosts',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   for(const style of ['zorvi','netflix','prime'])for(const width of [320,390,480]){
@@ -322,6 +322,6 @@ test('mobile audit: search grids fit all appearances at narrow widths and new di
    }finally{await context.close()}
   }
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-  try{await fixture(context);const page=await context.newPage();await page.goto('https://zorvi.live/',{waitUntil:'domcontentloaded'});assert.equal(await page.locator('#zorviSurprise').count(),0);}finally{await context.close()}
+  try{await fixture(context);const page=await context.newPage();await page.goto('https://zorvi.live/',{waitUntil:'domcontentloaded'});await page.locator('#zorviSurprise').waitFor({state:'attached'});assert.equal(await page.locator('#zorviSurprise').count(),1);}finally{await context.close()}
  }finally{await browser.close()}
 });

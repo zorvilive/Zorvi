@@ -55,11 +55,22 @@
   let authRequest = null;
   const premiumProviders = new Set(PROVIDERS.filter(p => p.group === 'Premium').map(p => p.id));
   const premiumLocked = source => !tvPlayback && premiumProviders.has(source?.provider) && !premiumSignedIn;
+  // Older mobile browsers may not provide AbortSignal.timeout. Bound both
+  // network and response-body waits, even where AbortController is unavailable.
+  function playerRequestDeadline(work,ms){
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    let timer;
+    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(new Error('Request timed out'));controller?.abort();},ms);});
+    return Promise.race([timeout,Promise.resolve().then(()=>work(controller?{signal:controller.signal}:{}))]).finally(()=>clearTimeout(timer));
+  }
   function checkPremiumSession() {
     if (tvPlayback) return Promise.resolve(true);
     if (authRequest) return authRequest;
-    authRequest = fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
-      .then(response => { if (!response.ok) throw new Error('Session check unavailable'); return response.json(); })
+    authRequest = playerRequestDeadline(async options=>{
+      const response=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},...options});
+      if(!response.ok)throw new Error('Session check unavailable');
+      return response.json();
+    },5000)
       .then(data => { premiumSignedIn = Boolean(data?.user?.email); premiumAuthReady = true; return premiumSignedIn; })
       .catch(() => { premiumSignedIn = false; premiumAuthReady = false; return false; })
       .finally(() => { authRequest = null; if (overlay) renderServers(); });
@@ -875,11 +886,11 @@
     });
     if(AUTO_PLAYBACK_PREVIEW||WEBSITE_RELIABILITY)params.set('device',tvPlayback?'fire_tv':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'mobile':'web');
     try{
-      const response=await fetch('/api/player/source-policy?'+params,{
-        credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)
-      });
-      if(!response.ok)return;
-      const data=await response.json();
+      const data=await playerRequestDeadline(async options=>{
+        const response=await fetch('/api/player/source-policy?'+params,{credentials:'same-origin',cache:'no-store',...options});
+        if(!response.ok)throw Error('Source policy unavailable');
+        return response.json();
+      },5000);
       if(ticket!==sourcePolicyTicket||mediaId!==selected||
          season!==selectedSeason||episode!==selectedEpisode)return;
       blockedProviders=new Set(Array.isArray(data.blocked)?data.blocked.filter(p=>typeof p==='string'):[]);
@@ -1450,9 +1461,11 @@
     panel.setAttribute('aria-label', 'Season and episode picker');
 
     async function metadata(path) {
-      const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error('Episode information unavailable');
-      return response.json();
+      return playerRequestDeadline(async options=>{
+        const response=await fetch(path,options);
+        if(!response.ok)throw new Error('Episode information unavailable');
+        return response.json();
+      },8000);
     }
 
     async function render(nextMode) {
@@ -1909,7 +1922,8 @@
       const ticket=++availabilityOpenTicket;
       const requestedSeason=requested.startsWith('tv-')&&typeof currentSeason!=='undefined'?episodeNumber(currentSeason):0;
       const requestedEpisode=requested.startsWith('tv-')&&typeof currentEpisode!=='undefined'?episodeNumber(currentEpisode):0;
-      const availability=await window.zorviCheckTitleAvailability(requested,requestedSeason,requestedEpisode);
+      // A metadata check failure cannot prevent the player shell from opening.
+      const availability=await playerRequestDeadline(()=>window.zorviCheckTitleAvailability(requested,requestedSeason,requestedEpisode),5500).catch(()=>null);
       if(ticket!==availabilityOpenTicket||overlay||getCurrentId()!==requested)return;
       if(requestedSeason&&typeof currentSeason!=='undefined'&&episodeNumber(currentSeason)!==requestedSeason)return;
       if(requestedEpisode&&typeof currentEpisode!=='undefined'&&episodeNumber(currentEpisode)!==requestedEpisode)return;

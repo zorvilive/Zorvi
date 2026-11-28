@@ -155,6 +155,7 @@
   let nextEpisodeTimer = null;
   let nextEpisodeCountdown = null;
   let currentActiveVideo = null;
+  const nativeProgressContext = new WeakMap();
   let skipButton = null;
   let autoSourceTimer = null;
   // Cross-origin iframe contents cannot be inspected. Never infer a failure
@@ -983,7 +984,7 @@
     skipButton?.remove(); skipButton = null;
     if (!overlay) return;
     const video = overlay.querySelector('video');
-    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+    if (video) { const ctx=nativeProgressContext.get(video);if(ctx&&!video.ended)persistProgress(video,ctx.source,ctx.key);video.pause();video.removeAttribute('src');video.load(); }
     const iframe = overlay.querySelector('iframe');
     if (iframe) iframe.src = 'about:blank';
   }
@@ -1156,6 +1157,7 @@
     }
     const video = make('video');
     const nativeProgressKey=progressKey(source);
+    nativeProgressContext.set(video,{source,key:nativeProgressKey});
     video.controls = true;
     video.playsInline = true;
     video.preload = 'metadata';

@@ -538,7 +538,10 @@ await query(`CREATE INDEX IF NOT EXISTS zorvi_title_requests_user_recent
   app.get('/admin', noCache, asyncHandler(async (req, res) => {
     const user = await userFromRequest(req);
     if (!user) return res.redirect(302, '/login?return=%2Fadmin');
-    if (!await isAdmin(user)) return res.status(403).type('text/plain').send('Admin access denied');
+    if (!await isAdmin(user)) {
+      if(await isRoleAdmin(user))return res.redirect(302,'/profile/security');
+      return res.status(403).type('text/plain').send('Admin access denied');
+    }
     if (sendPage) return sendPage(res, 'zorvi-admin.html');
     return res.sendFile(path.join(__dirname, 'zorvi-admin.html'));
   }));

@@ -7,7 +7,7 @@ services:
     branch: zorvi-audit-hardening-20261128
     region: ohio
     plan: 0.5c-512mb
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     buildCommand: npm ci && node scripts/prepare-audit-staging.cjs
     startCommand: npm start
     healthCheckPath: /healthz

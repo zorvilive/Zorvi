@@ -99,15 +99,26 @@ sub init()
     m.sourceIndex = 0
     m.streams = []
     m.items = []
+    m.rows = []
+    m.currentRow=0
+    m.currentIndex=0
+    m.rebuilding=false
+    m.extras=invalid
+    m.extraTask=invalid
+    m.posterSize=[160,212]
     m.section = 0
     m.catalog = invalid
 
     m.task = CreateObject("roSGNode", "CatalogTask")
     m.task.observeField("catalog", "gotCatalog")
-    m.grid.observeField("itemFocused", "focused")
-    m.grid.observeField("itemSelected", "chooseTitle")
+    m.grid.observeField("rowItemFocused", "focused")
+    m.grid.observeField("rowItemSelected", "chooseTitle")
     m.actions.observeField("buttonSelected", "chooseAction")
     m.task.control = "RUN"
+    m.extraTask=CreateObject("roSGNode","CatalogTask")
+    m.extraTask.mode="extras"
+    m.extraTask.observeField("catalog","extrasReady")
+    m.extraTask.control="RUN"
     buildSection()
     openLogin()
     runPairTask("restore")
@@ -351,7 +362,7 @@ function savedIndex(item as Object) as Integer
     return -1
 end function
 sub saveTitle()
-    index=m.grid.itemFocused
+    index=m.currentIndex
     if index<0 or index>=m.items.Count() then return
     item=m.items[index]
     if mediaKey(item)="" then return
@@ -705,7 +716,8 @@ sub applyConfig()
     m.updatePending = invalid
     if not validConfig(data) or data.revision < m.configRevision then return
     if data.revision > m.configRevision then
-        oldItem = m.grid.itemFocused
+        oldRow = m.currentRow
+        oldItem = m.currentIndex
         oldTab = m.section
         m.themes = data.themes
         m.configRevision = data.revision
@@ -718,7 +730,9 @@ sub applyConfig()
         m.hideTimer.duration = data.player.controlsSeconds
         applyPalette()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
-        if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
+        if oldRow>=0 and oldRow<m.rows.Count() then
+            if oldItem>=0 and oldItem<m.rows[oldRow].items.Count() then m.grid.jumpToRowItem=[oldRow,oldItem]
+        end if
     end if
     if data.latestBuild > 6 then
         m.top.findNode("status").text = "A new Zorvi version is available at zorvi.live/get-app."
@@ -755,24 +769,21 @@ sub applyPalette()
     detail = "0x281938FF"
     accent = "0xDCA9FFFF"
     label = "ORIGINAL ZORVI"
-    m.grid.numColumns = 4
-    m.grid.basePosterSize = [160,212]
+    m.posterSize=[160,212]
     if m.look = 1 then
         bg = "0x121212FF"
         panel = "0x1B1B1BFF"
         detail = "0x252525FF"
         accent = "0xE50914FF"
         label = "NETFLIX STYLE"
-        m.grid.numColumns = 5
-        m.grid.basePosterSize = [130,188]
+        m.posterSize=[130,188]
     else if m.look = 2 then
         bg = "0x0B1422FF"
         panel = "0x152437FF"
         detail = "0x20364CFF"
         accent = "0x8FD5FFFF"
         label = "PRIME STYLE"
-        m.grid.numColumns = 3
-        m.grid.basePosterSize = [225,130]
+        m.posterSize=[225,130]
     end if
     if m.themes.Count() = 3 then
         theme = m.themes[m.look]
@@ -780,19 +791,25 @@ sub applyPalette()
         panel = theme.panel
         detail = theme.detail
         accent = theme.accent
-        m.grid.numColumns = theme.columns
-        m.grid.basePosterSize = [theme.posterWidth,theme.posterHeight]
+        m.posterSize=[theme.posterWidth,theme.posterHeight]
         label = UCase(theme.name)
     end if
     m.top.findNode("background").color = bg
     m.top.findNode("framePanel").color = panel
-    m.top.findNode("detailPanel").color = detail
+    m.top.findNode("detailPanel").color = bg
+    m.top.findNode("shelfSurface").color = bg
+    shades=["FF","EE","DD","CC","BB","AA","99","88","77","66","55","44","33","22","11","00"]
+    for i=0 to 15
+        m.top.findNode("heroShade"+i.ToStr()).color=Left(bg,8)+shades[i]
+    end for
+    for i=0 to 7
+        m.top.findNode("heroBottom"+i.ToStr()).color=Left(bg,8)+shades[15-i*2]
+    end for
     m.top.findNode("brandLabel").color = accent
     m.top.findNode("lookLabel").text = label
     m.top.findNode("lookLabel").color = accent
-    availableWidth = 1720
-    posterSize = m.grid.basePosterSize
-    m.grid.numColumns = Int((availableWidth+15)/(posterSize[0]+15))
+    m.grid.rowItemSize=[[m.posterSize[0],m.posterSize[1]+36]]
+    m.grid.itemSize=[1720,m.posterSize[1]+82]
     if m.look = 1 then m.top.findNode("framePanel").color = "0x141414FF"
     if m.look = 2 then m.top.findNode("brandLabel").color = "0xFFFFFFFF"
 end sub
@@ -813,62 +830,159 @@ sub gotCatalog()
     if not m.active then m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
 end sub
 
-sub buildSection()
-    items = []
-    if m.catalog <> invalid or m.section>=3 then
-        sectionName = "trending"
-        if m.section = 1 then sectionName = "movies"
-        if m.section = 2 then sectionName = "series"
-        more = []
-        if m.catalog<>invalid then more=m.catalog[sectionName]
-        if m.section = 3 or m.section = 5 or m.section = 6 then more = m.results
-        if m.section = 4 then more = m.savedTitles
-        if type(more) = "roArray" then
-            for each item in more
-                if type(item)="roAssociativeArray" then
-                    if item.adult<>true and (item.media_type=invalid or item.media_type="movie" or item.media_type="tv") then items.Push(item)
+function catalogRows(name as String) as Object
+    if m.catalog=invalid then return []
+    value=m.catalog[name]
+    if type(value)<>"roArray" then return []
+    return value
+end function
+sub addShelf(title as String, sourceRows as Dynamic, hint as String)
+    if type(sourceRows)<>"roArray" then return
+    entries=[]
+    seen={}
+    for each entry in sourceRows
+        if type(entry)="roAssociativeArray" then
+            if entry.adult<>true and (entry.media_type=invalid or entry.media_type="movie" or entry.media_type="tv") then
+                item=entry
+                if item.media_type=invalid and hint<>"" then item.media_type=hint
+                key=mediaKey(item)
+                if key<>"" and not seen.DoesExist(key) then
+                    seen[key]=true
+                    entries.Push(item)
                 end if
-                if items.Count() >= 60 then exit for
-            end for
-        end if
-    end if
-    m.items = items
-    root = CreateObject("roSGNode", "ContentNode")
-    for each item in items
-        node = root.createChild("ContentNode")
-        node.title = labelOf(item)
-        node.shortDescriptionLine1 = labelOf(item)
-        node.shortDescriptionLine2 = "Zorvi"
-        imagePath = item.poster_path
-        if m.look = 2 and item.backdrop_path <> invalid then imagePath = item.backdrop_path
-        if imagePath <> invalid and Left(imagePath,1) = "/" and Instr(1,imagePath,"..")=0 then
-            if m.look = 2 then
-                node.hdPosterUrl = "https://image.tmdb.org/t/p/w500" + imagePath
-            else
-                node.hdPosterUrl = "https://image.tmdb.org/t/p/w342" + imagePath
             end if
-            node.sdPosterUrl = node.hdPosterUrl
-        else
-            node.hdPosterUrl = "pkg:/images/logo_fhd.jpg"
-            node.sdPosterUrl = "pkg:/images/logo_hd.jpg"
+        end if
+        if entries.Count()>=20 then exit for
+    end for
+    if entries.Count()>0 and m.rows.Count()<18 then m.rows.Push({title:title,items:entries})
+end sub
+sub addCurated(networkOnly as Boolean)
+    if m.extras=invalid then return
+    if type(m.extras.collections)<>"roArray" then return
+    for each entry in m.extras.collections
+        if type(entry)="roAssociativeArray" then
+            if shortText(entry.title,70) and shortText(entry.id,40) then
+                isNetwork=Left(entry.id,8)="network-"
+                if isNetwork=networkOnly and entry.id<>"hindi-cinema" then
+                    hint=""
+                    if entry.type="movie" or entry.type="tv" then hint=entry.type
+                    addShelf(entry.title,entry.results,hint)
+                end if
+            end if
         end if
     end for
-    m.grid.content = root
-    m.actions.visible = items.Count() > 0
-    if items.Count() > 0 then
-        m.grid.jumpToItem = 0
+end sub
+sub extrasReady()
+    m.extras=m.extraTask.catalog
+    ' Do not reset focus under a viewer scrolling or navigating a modal.
+    if m.section=0 and not m.grid.isInFocusChain() and not m.active and not m.loginPanel.visible and not m.profilesPanel.visible and not m.appearancePanel.visible then buildSection()
+end sub
+sub buildSection()
+    m.rebuilding=true
+    m.rows=[]
+    if m.section=0 then
+        fresh=[]
+        if m.extras<>invalid then
+            if type(m.extras.released)="roAssociativeArray" then
+                if type(m.extras.released.movies)="roArray" then
+                    for each entry in m.extras.released.movies
+                        if type(entry)="roAssociativeArray" then entry.media_type="movie":fresh.Push(entry)
+                    end for
+                end if
+                if type(m.extras.released.series)="roArray" then
+                    for each entry in m.extras.released.series
+                        if type(entry)="roAssociativeArray" then entry.media_type="tv":fresh.Push(entry)
+                    end for
+                end if
+            end if
+        end if
+        if m.look=2 then
+            addShelf("New releases",fresh,"")
+            addShelf("Top picks",catalogRows("movies"),"movie")
+            addCurated(true)
+            addShelf("Trending now",catalogRows("trending"),"")
+            addShelf("TV shows",catalogRows("series"),"tv")
+        else if m.look=1 then
+            addShelf("Trending now",catalogRows("trending"),"")
+            addShelf("Popular TV shows",catalogRows("series"),"tv")
+            addShelf("Top movies",catalogRows("movies"),"movie")
+            addShelf("Recently added",fresh,"")
+            addCurated(false)
+            addCurated(true)
+        else
+            addShelf("Just Released",fresh,"")
+            addShelf("Trending Now",catalogRows("trending"),"")
+            addCurated(false)
+            addShelf("Popular Movies",catalogRows("movies"),"movie")
+            addShelf("Series Worth Starting",catalogRows("series"),"tv")
+            addShelf("Popular for your region",catalogRows("regional"),"movie")
+            addShelf("In your chosen language",catalogRows("languageTitles"),"movie")
+            addCurated(true)
+        end if
+    else if m.section=1 then
+        addShelf("Popular movies",catalogRows("movies"),"movie")
+        addShelf("Popular for your region",catalogRows("regional"),"movie")
+        addShelf("In your chosen language",catalogRows("languageTitles"),"movie")
+    else if m.section=2 then
+        addShelf("Popular series",catalogRows("series"),"tv")
+    else if m.section=4 then
+        addShelf("My List",m.savedTitles,"")
+    else
+        heading=m.top.findNode("browseHeading").text
+        addShelf(heading,m.results,"")
+    end if
+    root=CreateObject("roSGNode","ContentNode")
+    for each row in m.rows
+        shelf=root.createChild("ContentNode")
+        shelf.title=row.title
+        for each item in row.items
+            node=shelf.createChild("ContentNode")
+            node.title=labelOf(item)
+            imagePath=item.poster_path
+            if m.look=2 and item.backdrop_path<>invalid then imagePath=item.backdrop_path
+            node.hdPosterUrl="pkg:/images/logo_fhd.jpg"
+            if shortText(imagePath,200) then
+                if Left(imagePath,1)="/" and Instr(1,imagePath,"..")=0 then
+                    node.hdPosterUrl="https://image.tmdb.org/t/p/w342"+imagePath
+                    if m.look=2 then node.hdPosterUrl="https://image.tmdb.org/t/p/w500"+imagePath
+                end if
+            end if
+            node.sdPosterUrl=node.hdPosterUrl
+        end for
+    end for
+    m.currentRow=0
+    m.currentIndex=0
+    m.items=[]
+    if m.rows.Count()>0 then m.items=m.rows[0].items
+    m.grid.content=root
+    m.actions.visible=m.items.Count()>0
+    m.rebuilding=false
+    if m.items.Count()>0 then
+        m.grid.jumpToRowItem=[0,0]
         showDetails(0)
     else
-        m.detailTitle.text = "Nothing to show yet"
-        m.details.text = "Try another title or check your connection."
+        m.detailTitle.text="Nothing to show yet"
+        m.details.text="Try another title or check your connection."
         if m.section=4 then m.details.text="Add titles to My List while browsing. Your saved titles here last for this session."
-        m.availability.text = ""
-        m.top.findNode("heroArt").visible = false
+        m.availability.text=""
+        m.top.findNode("heroArt").visible=false
     end if
 end sub
-
+sub syncShelfSelection(selection as Dynamic)
+    if m.rebuilding then return
+    if type(selection)<>"roArray" then return
+    if selection.Count()<2 then return
+    row=selection[0]
+    idx=selection[1]
+    if row<0 or row>=m.rows.Count() then return
+    if idx<0 or idx>=m.rows[row].items.Count() then return
+    m.currentRow=row
+    m.currentIndex=idx
+    m.items=m.rows[row].items
+    showDetails(idx)
+end sub
 sub focused()
-    showDetails(m.grid.itemFocused)
+    syncShelfSelection(m.grid.rowItemFocused)
 end sub
 
 sub showDetails(index as Integer)
@@ -906,6 +1020,7 @@ sub showDetails(index as Integer)
 end sub
 
 sub chooseTitle()
+    syncShelfSelection(m.grid.rowItemSelected)
     m.actions.setFocus(true)
 end sub
 
@@ -914,7 +1029,7 @@ sub chooseAction()
         saveTitle()
         return
     end if
-    index = m.grid.itemFocused
+    index = m.currentIndex
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
     if item.media_type = "tv" and item.episodes <> invalid then
@@ -925,7 +1040,7 @@ sub chooseAction()
 end sub
 
 sub showEpisodes()
-    index = m.grid.itemFocused
+    index = m.currentIndex
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
     m.playableEpisodes = []
@@ -1259,7 +1374,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "down" and m.actions.buttonFocused=1 then focusBrowse():return true
         if key = "right" then focusBrowse():return true
     end if
-    if m.grid.isInFocusChain() and key = "up" then
+    if m.grid.isInFocusChain() and key = "up" and m.currentRow=0 then
         if m.actions.visible then m.actions.setFocus(true) else m.navButtons[0].setFocus(true)
         return true
     end if

@@ -48,11 +48,9 @@ sub init()
     m.loginMessage = m.top.findNode("loginMessage")
     m.appearancePanel = m.top.findNode("appearancePanel")
     m.appearanceIndex=0
-    m.appearanceNames=["Original Zorvi","Netflix style","Prime style","Back"]
+    m.appearanceNames=["Original Zorvi","Netflix-inspired","Prime-inspired","Cancel"]
     m.profilesPanel = m.top.findNode("profilesPanel")
-    m.profileList = m.top.findNode("profileList")
-    m.profileList.observeField("itemSelected","chooseProfile")
-    m.profileList.observeField("itemFocused","profileFocus")
+    m.profileIndex=0
     m.profileRows = []
     m.selectedProfile = invalid
     m.wantProfiles = false
@@ -559,29 +557,27 @@ sub pairStatus()
     if message<>invalid and message<>"" then m.loginMessage.text=message
 end sub
 sub openProfiles()
-    if m.email = "" then return
-    m.wantProfiles = true
-    m.profilesPanel.visible = true
-    m.top.findNode("profilesMessage").text = "Loading your viewing profiles..."
-    root = CreateObject("roSGNode","ContentNode")
-    item = root.createChild("ContentNode")
-    item.title = "Back"
-    m.profileList.content = root
-    m.profileRows = []
-    m.profileList.setFocus(true)
+    if m.email="" then return
+    m.wantProfiles=true
+    m.profilesPanel.visible=true
+    m.profileRows=[]
+    m.profileIndex=0
+    m.top.findNode("profilesMessage").text="Loading profiles..."
+    profileFocus()
+    m.top.setFocus(true)
     runPairTask("profiles")
 end sub
 sub profileResult()
     if m.pairTask=invalid then return
-    data = m.pairTask.profileData
-    if data = invalid then return
-    m.profileRows = []
-    if type(data.profiles) = "roArray" then
+    data=m.pairTask.profileData
+    if data=invalid then return
+    m.profileRows=[]
+    if type(data.profiles)="roArray" then
         for each row in data.profiles
-            if type(row) = "roAssociativeArray" then
+            if type(row)="roAssociativeArray" then
                 if shortText(row.id,16) and shortText(row.name,24) then m.profileRows.Push(row)
             end if
-            if m.profileRows.Count() >= 5 then exit for
+            if m.profileRows.Count()>=5 then exit for
         end for
     end if
     if m.wantProfiles and (m.pairTask.email<>"" or m.email<>"") then
@@ -591,63 +587,85 @@ sub profileResult()
     end if
 end sub
 sub showProfiles()
-    m.wantProfiles = false
-    m.loginPanel.visible = false
-    m.profilesPanel.visible = true
-    root = CreateObject("roSGNode","ContentNode")
-    for each row in m.profileRows
-        item = root.createChild("ContentNode")
-        item.title = row.name
-    end for
-    item = root.createChild("ContentNode")
-    item.title = "Account settings"
-    backRow = root.createChild("ContentNode")
-    backRow.title = "Back"
-    m.profileList.content = root
-    m.profileList.jumpToItem = 0
-    if m.profileRows.Count() = 0 then
-        m.top.findNode("profilesMessage").text = "Could not load your profiles. Please try again."
+    m.wantProfiles=false
+    m.loginPanel.visible=false
+    m.profilesPanel.visible=true
+    m.profileIndex=0
+    if m.profileRows.Count()=0 then
+        m.top.findNode("profilesMessage").text="Could not load profiles. Try again."
     else
-        m.top.findNode("profilesMessage").text = "Choose your viewing profile"
+        m.top.findNode("profilesMessage").text="Choose your profile to pick up right where you left off."
     end if
-    m.profileList.setFocus(true)
     profileFocus()
+    m.top.setFocus(true)
 end sub
 sub profileFocus()
-    i = m.profileList.itemFocused
-    photo = m.top.findNode("profilePhoto")
-    photo.visible = false
-    if i >= 0 and i < m.profileRows.Count() then
-        url = m.profileRows[i].avatarUrl
-        if url <> invalid and Left(url,8) = "https://" then
-            photo.uri = url
-            photo.visible = true
+    count=m.profileRows.Count()
+    cardWidth=230
+    spacing=44
+    firstX=Int((1920-count*cardWidth-(count-1)*spacing)/2)
+    for i=0 to 4
+        group=m.top.findNode("profileCard"+i.ToStr())
+        group.visible=i<count
+        if i<count then
+            group.translation=[firstX+i*(cardWidth+spacing),380]
+            row=m.profileRows[i]
+            edge=m.top.findNode("profileEdge"+i.ToStr())
+            edge.color="0x514065FF"
+            if i=m.profileIndex then edge.color="0xFFFFFFFF"
+            photo=m.top.findNode("profilePic"+i.ToStr())
+            photo.visible=false
+            photo.uri=""
+            initials=m.top.findNode("profileInitial"+i.ToStr())
+            initials.text=UCase(Left(row.name,1))
+            initials.visible=true
+            if shortText(row.avatarUrl,1024) then
+                if Left(row.avatarUrl,8)="https://" then
+                    photo.uri=row.avatarUrl
+                    photo.visible=true
+                    initials.visible=false
+                end if
+            end if
+            m.top.findNode("profileName"+i.ToStr()).text=row.name
         end if
+    end for
+    m.top.findNode("profileSettingsEdge").color="0x37294BFF"
+    m.top.findNode("profileBackEdge").color="0x37294BFF"
+    if m.profileIndex=count then m.top.findNode("profileSettingsEdge").color="0x9A63D9FF"
+    if m.profileIndex=count+1 then m.top.findNode("profileBackEdge").color="0x9A63D9FF"
+    if count=0 then
+        m.top.findNode("profileSettingsLabel").text="Retry profiles"
+    else
+        m.top.findNode("profileSettingsLabel").text="Account settings"
     end if
 end sub
 sub chooseProfile()
-    i = m.profileList.itemSelected
-    if i >= 0 and i < m.profileRows.Count() then
+    i=m.profileIndex
+    if i>=0 and i<m.profileRows.Count() then
         if m.selectedProfile=invalid then
             m.savedTitles=[]
         else if m.selectedProfile.id<>m.profileRows[i].id then
             m.savedTitles=[]
         end if
-        m.selectedProfile = m.profileRows[i]
-        m.top.findNode("status").text = "Watching as " + m.selectedProfile.name
-        m.profilesPanel.visible = false
+        m.selectedProfile=m.profileRows[i]
+        m.top.findNode("status").text="Watching as "+m.selectedProfile.name
+        m.profilesPanel.visible=false
         openAppearance()
-    else if i = m.profileRows.Count() then
-        closeProfiles()
-        openLogin()
+    else if i=m.profileRows.Count() then
+        if m.profileRows.Count()=0 then
+            openProfiles()
+        else
+            closeProfiles()
+            openLogin()
+        end if
     else
         closeProfiles()
     end if
 end sub
 sub closeProfiles()
-    m.wantProfiles = false
-    m.profilesPanel.visible = false
-    m.account.setFocus(true)
+    m.wantProfiles=false
+    m.profilesPanel.visible=false
+    focusBrowse()
     applyConfig()
 end sub
 sub checkUpdate()
@@ -726,7 +744,7 @@ sub applyConfig()
             m.navButtons[i].text = data.browse.labels[i]
             if i=0 then m.navButtons[i].text="Home"
         end for
-        m.appearanceNames = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
+        m.appearanceNames = [m.themes[0].name,"Netflix-inspired","Prime-inspired","Cancel"]
         m.hideTimer.duration = data.player.controlsSeconds
         applyPalette()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
@@ -1287,8 +1305,18 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return false
     end if
     if m.profilesPanel.visible then
-        if key = "back" then closeProfiles():return true
-        return false
+        if key="back" then closeProfiles():return true
+        count=m.profileRows.Count()+2
+        if key="left" or key="up" then
+            m.profileIndex=(m.profileIndex+count-1) mod count
+            profileFocus()
+        else if key="right" or key="down" then
+            m.profileIndex=(m.profileIndex+1) mod count
+            profileFocus()
+        else if LCase(key)="ok" then
+            chooseProfile()
+        end if
+        return true
     end if
     if m.loginPanel.visible then
         if key="back" then

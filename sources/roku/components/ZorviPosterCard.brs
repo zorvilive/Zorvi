@@ -21,7 +21,7 @@ sub paint()
     m.caption.height=34
     data=m.top.itemContent
     if data<>invalid then
-        m.art.uri=data.hdPosterUrl
+        if m.art.uri<>data.hdPosterUrl then m.art.uri=data.hdPosterUrl
         m.caption.text=data.title
     else
         m.art.uri=""
@@ -30,5 +30,7 @@ sub paint()
     paintFocus()
 end sub
 sub paintFocus()
-    m.edge.visible=m.top.listHasFocus and m.top.focusPercent>0.5
+    m.edge.visible=m.top.rowListHasFocus and m.top.rowHasFocus and (m.top.itemHasFocus or m.top.focusPercent>0.5)
+    m.edge.opacity=m.top.focusPercent
+    if m.top.itemHasFocus then m.edge.opacity=1
 end sub

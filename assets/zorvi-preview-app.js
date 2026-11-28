@@ -143,8 +143,8 @@
     steps.samsung.external=false;steps.samsung.installer=['Get Apps2Samsung (Android)','https://apps2samsung.com/'];
     Object.assign(steps.roku,{
       badge:'ROKU · ZIP INSTALL',
-      summary:'Download the Zorvi ZIP to your phone or computer. No separate SDK or DevKit download is needed.',
-      notice:'Optional Roku test channel, not a store release. Roku’s built-in Developer Mode is required to install a ZIP. Device compatibility and full catalog playback have not been verified.',
+      summary:'Install Zorvi on your Roku using your phone or computer. Download the ZIP below and follow the steps.',
+      notice:'Early access: Roku requires Developer Mode for this installation. Some titles may not be available on Roku yet.',
       action:'Download Zorvi for Roku (.zip)',
       fileName:'Zorvi-Roku-Developer-Preview-2026-11.zip',
       lines:[
@@ -153,9 +153,9 @@
         'Write down the local address displayed on your TV. Enable the Development Application Installer, accept the terms, create a password and let the Roku restart.',
         'Connect your phone or computer to the same trusted home network. Open the local address shown by your Roku in a browser. Sign in as rokudev with the password you just set.',
         'Choose Upload, select the downloaded Zorvi ZIP, then select Install (or Install/Replace). If your phone cannot upload a ZIP, use a computer instead.',
-        'Open Zorvi on your Roku and test the remote, account pairing and sample playback.'
+        'Open Zorvi on your Roku, sign in or continue as a guest, then choose your preferred appearance.'
       ],
-      help:'Roku permits one sideloaded developer channel at a time; replacing it may remove your previous test channel. Never expose the local installer to the internet. A future Roku Store release is needed for installation without Developer Mode. Full catalog playback requires authorized native-compatible streams.'
+      help:'Already installed Zorvi? Choose Install/Replace to update the app. Some interface updates arrive automatically. Roku may require a new ZIP for major app updates. Only use the installer on your home network; installing Zorvi replaces any other manually installed channel.'
     });
     steps.shield.lines[2]='Download the APK on your phone and transfer it using a trusted file-transfer app, or download it directly on SHIELD if supported. No computer is required.';
     steps['android-tv'].lines[1]='Download the APK below on your TV if supported, or transfer it from your phone using a trusted local file-transfer app.';

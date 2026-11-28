@@ -325,3 +325,34 @@ test('mobile audit: search grids fit all appearances at narrow widths and new di
   try{await fixture(context);const page=await context.newPage();await page.goto('https://zorvi.live/',{waitUntil:'domcontentloaded'});await page.locator('#zorviSurprise').waitFor({state:'attached'});assert.equal(await page.locator('#zorviSurprise').count(),1);}finally{await context.close()}
  }finally{await browser.close()}
 });
+
+test('Continue Watching landscape cards fill their frames on live and staging',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const host of ['zorvi.live','zorvi.onrender.com'])for(const style of ['netflix','prime'])for(const width of [390,1440]){
+   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+   try{
+    await fixture(context);
+    await context.addInitScript(style=>{localStorage.setItem('zorvi:browse-style:v1',style);localStorage.setItem('zorvi:interface-intro:v1','1');localStorage.setItem('zorvi:free-account-welcome:skipped:v1','yes');},style);
+    await context.route('**/api/progress/continue',route=>json(route,{results:[
+      {media_type:'movie',media_id:99001,title:'Wide fixture',poster_path:'/portrait.jpg',backdrop_path:'/landscape.jpg',position_seconds:300,duration_seconds:900},
+      {media_type:'movie',media_id:99002,title:'Poster fallback',poster_path:'/portrait.jpg',position_seconds:600,duration_seconds:900}
+    ]}));
+    const page=await context.newPage();await page.goto('https://'+host+'/',{waitUntil:'domcontentloaded'});
+    const cards=page.locator('#continue-watching .zorvi-continue-card');
+    await cards.nth(1).waitFor({state:'attached'});
+    await page.waitForFunction(()=>document.querySelector('#continue-watching .zcontinue-wide-art img')?.src.includes('/landscape.jpg'));
+    assert.equal(await page.locator('html').getAttribute('data-zstyle'),style);
+    for(let i=0;i<2;i++){
+     const card=cards.nth(i),img=card.locator('img');
+     assert.equal(await img.evaluate(el=>getComputedStyle(el).objectFit),'cover');
+     const bounds=await img.boundingBox(),frame=await card.boundingBox();
+     assert.ok(bounds&&frame&&Math.abs(bounds.width-frame.width)<4,'artwork fills card width');
+     assert.ok(Math.abs(bounds.width/bounds.height-16/9)<.05,'landscape aspect ratio');
+     assert.equal(await card.locator('progress').count(),1);
+     assert.equal(await card.locator('..').locator('.zcontinue-trigger').count(),1);
+    }
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+});

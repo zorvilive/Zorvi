@@ -930,7 +930,7 @@ if (!process.env.DATABASE_URL) {
     asyncHandler, isAdmin: admin.isAdmin
   });
 
-  const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb, publicOrigin });
+  const initializeRetention = require('./zorvi-retention-routes')({ app, query, requireUser, asyncHandler, tmdb, publicOrigin, metadataLocale:()=>uiLanguageContext.getStore()||'en-US' });
 
   // Restore persistent Friends, username requests, and private watch-party invitations.
   const social = require('./zorvi-social-routes')({ app, query, transaction, requireUser, userFromRequest, asyncHandler, tmdb });

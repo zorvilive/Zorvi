@@ -2,22 +2,34 @@
 sub init()
     m.grid = m.top.findNode("titles")
     m.navButtons = []
-    for each id in ["navHome","navMovies","navSeries","navSearch","navAppearance","navAccount"]
+    for each id in ["navHome","navMovies","navSeries","navList","navGenres","navSubscriptions","navSearch","navAppearance","navAccount"]
         m.navButtons.Push(m.top.findNode(id))
     end for
     m.navButtons[0].observeField("buttonSelected","goHome")
     m.navButtons[1].observeField("buttonSelected","goMovies")
     m.navButtons[2].observeField("buttonSelected","goSeries")
-    m.navButtons[3].observeField("buttonSelected","openSearch")
-    m.navButtons[4].observeField("buttonSelected","openAppearance")
-    m.navButtons[5].observeField("buttonSelected","openAccountMenu")
+    m.navButtons[3].observeField("buttonSelected","goList")
+    m.navButtons[4].observeField("buttonSelected","openGenres")
+    m.navButtons[5].observeField("buttonSelected","openSubscriptions")
+    m.navButtons[6].observeField("buttonSelected","openSearch")
+    m.navButtons[7].observeField("buttonSelected","openAppearance")
+    m.navButtons[8].observeField("buttonSelected","openAccountMenu")
+    m.discoveryPanel = m.top.findNode("discoveryPanel")
+    m.discoveryList = m.top.findNode("discoveryList")
+    m.discoveryList.observeField("itemSelected","discoverySelected")
+    m.discoveryOptions = []
+    m.discoveryMode = ""
+    m.results = []
+    m.savedTitles = []
+    m.resultTask = invalid
+    m.resultJob = 0
     m.searchQuery = ""
     m.searchDialog = invalid
     m.actions = m.top.findNode("actions")
     m.episodeList = m.top.findNode("episodeList")
     m.episodeList.observeField("itemSelected", "chooseEpisode")
     m.playableEpisodes = []
-    m.account = m.navButtons[5]
+    m.account = m.navButtons[8]
     m.accountCode = m.top.findNode("accountCode")
     m.loginPanel = m.top.findNode("loginPanel")
     m.loginButtons = m.top.findNode("loginButtons")
@@ -126,6 +138,7 @@ sub goSeries()
     goPage(2)
 end sub
 sub goPage(pageIndex as Integer)
+    m.resultJob = m.resultJob+1
     m.section = pageIndex
     if pageIndex < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[pageIndex]
     buildSection()
@@ -137,7 +150,10 @@ sub focusBrowse()
         m.grid.setFocus(true)
     else
         idx = m.section
-        if idx>3 then idx=0
+        if idx=3 then idx=6
+        if idx=4 then idx=3
+        if idx=5 then idx=4
+        if idx=6 then idx=5
         m.navButtons[idx].setFocus(true)
     end if
 end sub
@@ -160,10 +176,126 @@ sub searchSelected()
     if chosen = 0 then
         m.section = 3
         m.top.findNode("browseHeading").text = "Search results"
+        task = CreateObject("roSGNode","CatalogTask")
+        task.mode = "search"
+        task.query = m.searchQuery
+        startResults(task)
+    else
+        m.navButtons[6].setFocus(true)
+    end if
+end sub
+sub goList()
+    m.resultJob = m.resultJob+1
+    m.section = 4
+    m.top.findNode("browseHeading").text = "My List"
+    buildSection()
+    focusBrowse()
+end sub
+sub openGenres()
+    m.discoveryMode = "genres"
+    m.discoveryOptions = [["Action",28,10759],["Adventure",12,10759],["Animation",16,16],["Comedy",35,35],["Crime",80,80],["Documentaries",0,99],["Drama",18,18],["Family",10751,10751],["Fantasy",14,10765],["History",36,0],["Horror",27,0],["Mystery",9648,9648],["Romance",10749,0],["Science fiction",878,10765],["Thriller",53,0],["Kids",0,10762],["Reality",0,10764],["Western",0,37],["War & politics",0,10768]]
+    showDiscovery()
+end sub
+sub openSubscriptions()
+    m.discoveryMode = "subscriptions"
+    m.discoveryOptions = [["Netflix",8],["Prime Video",9],["Disney+",337],["Hulu",15],["Apple TV+",350],["Max",1899],["Paramount+",531],["Peacock",387]]
+    showDiscovery()
+end sub
+sub showDiscovery()
+    root = CreateObject("roSGNode","ContentNode")
+    for each choice in m.discoveryOptions
+        row = root.createChild("ContentNode")
+        row.title = choice[0]
+    end for
+    row = root.createChild("ContentNode")
+    row.title = "Back"
+    m.discoveryList.content = root
+    m.top.findNode("discoveryTitle").text = "Genres"
+    if m.discoveryMode="subscriptions" then m.top.findNode("discoveryTitle").text="Subscriptions"
+    m.discoveryPanel.visible=true
+    m.discoveryList.setFocus(true)
+end sub
+sub closeDiscovery()
+    m.discoveryPanel.visible=false
+    if m.discoveryMode="subscriptions" then m.navButtons[5].setFocus(true) else m.navButtons[4].setFocus(true)
+    applyConfig()
+end sub
+sub discoverySelected()
+    i = m.discoveryList.itemSelected
+    if i<0 or i>=m.discoveryOptions.Count() then
+        closeDiscovery()
+        return
+    end if
+    choice = m.discoveryOptions[i]
+    closeDiscovery()
+    task = CreateObject("roSGNode","CatalogTask")
+    task.mode = "discovery"
+    if m.discoveryMode="genres" then
+        m.section=5
+        task.movieGenre=choice[1]
+        task.tvGenre=choice[2]
+    else
+        m.section=6
+        task.provider=choice[1]
+    end if
+    m.top.findNode("browseHeading").text=choice[0]
+    startResults(task)
+end sub
+sub startResults(task as Object)
+    if m.resultTask<>invalid then
+        m.resultTask.unobserveField("catalog")
+        m.resultTask.control="STOP"
+    end if
+    m.resultTask=task
+    m.results=[]
+    buildSection()
+    m.detailTitle.text="Loading titles..."
+    m.details.text="Please wait a moment."
+    task.observeField("catalog","resultsReady")
+    task.control="RUN"
+end sub
+sub resultsReady()
+    if m.section<>3 and m.section<>5 and m.section<>6 then return
+    data=m.resultTask.catalog
+    m.results=[]
+    if type(data)="roAssociativeArray" then
+        if type(data.results)="roArray" then m.results=data.results
+    end if
+    buildSection()
+    if not m.active and not m.loginPanel.visible and not m.profilesPanel.visible and not m.appearancePanel.visible and not m.discoveryPanel.visible then focusBrowse()
+end sub
+function mediaKey(item as Object) as String
+    if item.id=invalid then return ""
+    kind="movie"
+    if item.media_type="tv" or item.first_air_date<>invalid then kind="tv"
+    return kind+":"+item.id.ToStr()
+end function
+function savedIndex(item as Object) as Integer
+    key=mediaKey(item)
+    if key="" then return -1
+    for i=0 to m.savedTitles.Count()-1
+        if mediaKey(m.savedTitles[i])=key then return i
+    end for
+    return -1
+end function
+sub saveTitle()
+    index=m.grid.itemFocused
+    if index<0 or index>=m.items.Count() then return
+    item=m.items[index]
+    if mediaKey(item)="" then return
+    existing=savedIndex(item)
+    if existing>=0 then
+        m.savedTitles.Delete(existing)
+    else if m.savedTitles.Count()<100 then
+        m.savedTitles.Push(item)
+    end if
+    if m.section=4 then
         buildSection()
         focusBrowse()
     else
-        m.navButtons[3].setFocus(true)
+        showDetails(index)
+        m.actions.focusButton=1
+        m.actions.setFocus(true)
     end if
 end sub
 sub openLogin()
@@ -195,6 +327,7 @@ sub loginAction()
             m.email = ""
             m.selectedProfile = invalid
             m.profileRows = []
+            m.savedTitles = []
             m.account.text = "Sign in"
             m.pairTask.email = ""
             runPairTask("logout")
@@ -313,6 +446,11 @@ end sub
 sub chooseProfile()
     i = m.profileList.itemSelected
     if i >= 0 and i < m.profileRows.Count() then
+        if m.selectedProfile=invalid then
+            m.savedTitles=[]
+        else if m.selectedProfile.id<>m.profileRows[i].id then
+            m.savedTitles=[]
+        end if
         m.selectedProfile = m.profileRows[i]
         m.top.findNode("status").text = "Watching as " + m.selectedProfile.name
         m.profilesPanel.visible = false
@@ -392,6 +530,7 @@ function validConfig(data as Object) as Boolean
 end function
 sub applyConfig()
     if m.updatePending = invalid then return
+    if m.discoveryPanel.visible or m.top.dialog<>invalid then return
     if m.active or m.loginPanel.visible or m.appearancePanel.visible or m.profilesPanel.visible or m.episodeList.visible then return
     data = m.updatePending
     m.updatePending = invalid
@@ -404,6 +543,7 @@ sub applyConfig()
         m.browseHeadings = data.browse.headings
         for i = 0 to 2
             m.navButtons[i].text = data.browse.labels[i]
+            if i=0 then m.navButtons[i].text="Home"
         end for
         m.appearanceButtons.buttons = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
         m.hideTimer.duration = data.player.controlsSeconds
@@ -411,7 +551,7 @@ sub applyConfig()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
         if oldItem >= 0 and oldItem < m.items.Count() then m.grid.jumpToItem = oldItem
     end if
-    if data.latestBuild > 4 then
+    if data.latestBuild > 5 then
         m.top.findNode("status").text = "New Roku package available. Check zorvi.live/get-app on your phone."
     else
         m.top.findNode("status").text = "← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return"
@@ -510,26 +650,13 @@ sub buildSection()
         if m.section = 1 then sectionName = "movies"
         if m.section = 2 then sectionName = "series"
         more = m.catalog[sectionName]
-        if m.section = 3 then
-            more = []
-            seen = {}
-            for each category in ["trending","movies","series"]
-                group = m.catalog[category]
-                if type(group) = "roArray" then
-                    for each entry in group
-                        if type(entry) = "roAssociativeArray" then
-                            if m.searchQuery <> "" and Instr(1,LCase(labelOf(entry)),LCase(m.searchQuery))>0 then
-                                key = labelOf(entry)
-                                if not seen.DoesExist(key) then more.Push(entry):seen[key]=true
-                            end if
-                        end if
-                    end for
-                end if
-            end for
-        end if
+        if m.section = 3 or m.section = 5 or m.section = 6 then more = m.results
+        if m.section = 4 then more = m.savedTitles
         if type(more) = "roArray" then
             for each item in more
-                if item <> invalid then items.Push(item)
+                if type(item)="roAssociativeArray" then
+                    if item.adult<>true and (item.media_type=invalid or item.media_type="movie" or item.media_type="tv") then items.Push(item)
+                end if
                 if items.Count() >= 60 then exit for
             end for
         end if
@@ -563,6 +690,7 @@ sub buildSection()
     else
         m.detailTitle.text = "Nothing to show yet"
         m.details.text = "Try another title or check your connection."
+        if m.section=4 then m.details.text="Save titles here while browsing. This list is available for this session on this TV."
         m.availability.text = ""
         m.top.findNode("heroArt").visible = false
     end if
@@ -594,8 +722,11 @@ sub showDetails(index as Integer)
         m.top.findNode("type").text = "MOVIE / SERIES"
     end if
     streams = streamsFor(item)
-    m.actions.buttons = ["Play"]
-    if item.media_type = "tv" then m.actions.buttons = ["Episodes"]
+    playLabel="Play"
+    if item.media_type="tv" then playLabel="Episodes"
+    listLabel="+ My List"
+    if savedIndex(item)>=0 then listLabel="Remove from My List"
+    m.actions.buttons=[playLabel,listLabel]
     if streams.Count() = 0 then
         m.availability.text = "Not currently available on Roku."
     else
@@ -608,6 +739,10 @@ sub chooseTitle()
 end sub
 
 sub chooseAction()
+    if m.actions.buttonSelected=1 then
+        saveTitle()
+        return
+    end if
     index = m.grid.itemFocused
     if index < 0 or index >= m.items.Count() then return
     item = m.items[index]
@@ -855,11 +990,15 @@ sub closePlayer()
     m.hideTimer.control = "stop"
     m.chrome.visible = false
     m.serverPanel.visible = false
-    m.grid.setFocus(true)
+    focusBrowse()
     applyConfig()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.discoveryPanel.visible then
+        if key="back" then closeDiscovery():return true
+        return false
+    end if
     if m.profilesPanel.visible then
         if key = "back" then closeProfiles():return true
         return false

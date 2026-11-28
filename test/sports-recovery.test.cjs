@@ -1,0 +1,26 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createScheduleRecovery}=require('../zorvi-cinevid-events');
+test('independent schedule recovery strips playback and stale scores; coalesces concurrent requests',async()=>{
+ let now=Date.parse('2026-11-28T01:00:00Z'),calls=0;
+ const primary=async()=>({events:[],unavailable:true,retryAfter:60});
+ const backup=async()=>{calls++;return {updatedAt:new Date(now).toISOString(),events:[
+ {id:'a',title:'A vs B',sport:'Football',status:'scheduled',start:new Date(now+600000).toISOString(),video:true,home:{name:'A',score:'5'},embed:'https://example.test/'},
+ {id:'b',title:'Live',sport:'Football',status:'live',start:new Date(now-60000).toISOString()},
+ {id:'c',title:'Expired',sport:'Football',status:'scheduled',start:new Date(now-60000).toISOString()}]}};
+ const get=createScheduleRecovery(primary,backup,()=>now);
+ const results=await Promise.all(Array.from({length:10},()=>get()));
+ assert.equal(calls,1);assert.ok(results.every(r=>r.fallback&&!r.unavailable&&r.events.length===1));
+ assert.equal(results[0].events[0].video,false);assert.equal(results[0].events[0].embed,undefined);assert.equal(results[0].events[0].home.score,undefined);
+ await get();assert.equal(calls,1);
+});
+test('fallback outage is throttled and never reports a healthy empty schedule',async()=>{
+ let now=100000,calls=0;
+ const get=createScheduleRecovery(async()=>({unavailable:true,events:[]}),async()=>{calls++;throw Error('offline')},()=>now);
+ for(let i=0;i<5;i++)assert.equal((await get()).unavailable,true);
+ assert.equal(calls,1);now+=60001;await get();assert.equal(calls,2);
+});
+test('primary recovery takes precedence',async()=>{
+ const get=createScheduleRecovery(async()=>({unavailable:false,events:[{id:'primary'}]}),async()=>{throw Error('must not run')});
+ assert.equal((await get()).events[0].id,'primary');
+});

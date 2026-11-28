@@ -47,8 +47,8 @@ sub init()
     m.pairRefreshTimer.observeField("fire","refreshPairIfOpen")
     m.loginMessage = m.top.findNode("loginMessage")
     m.appearancePanel = m.top.findNode("appearancePanel")
-    m.appearanceButtons = m.top.findNode("appearanceButtons")
-    m.appearanceButtons.observeField("buttonSelected", "appearanceAction")
+    m.appearanceIndex=0
+    m.appearanceNames=["Original Zorvi","Netflix style","Prime style","Back"]
     m.profilesPanel = m.top.findNode("profilesPanel")
     m.profileList = m.top.findNode("profileList")
     m.profileList.observeField("itemSelected","chooseProfile")
@@ -149,6 +149,9 @@ sub pairState()
     if m.pairTask.state <> "stop" then return
     m.pairBusy = false
     if m.loginPanel.visible and m.loginMode="welcome" and m.authDialog=invalid then
+        if (m.pairOperation="login" or m.pairOperation="register") and m.pairTask.email="" then
+            m.accountCode.text="— — — — —"
+        end if
         if m.pairOperation="pair" and m.pairTask.email="" then
             m.pairRefreshTimer.control="start"
         end if
@@ -176,9 +179,18 @@ sub beginPair()
     runPairTask("pair")
 end sub
 sub openAppearance()
-    m.appearancePanel.visible = true
-    m.appearanceButtons.focusButton = m.look
-    m.appearanceButtons.setFocus(true)
+    m.appearancePanel.visible=true
+    m.appearanceIndex=m.look
+    paintAppearanceFocus()
+    m.top.setFocus(true)
+end sub
+sub paintAppearanceFocus()
+    for i=0 to 3
+        m.top.findNode("lookChoice"+i.ToStr()).text=m.appearanceNames[i]
+        node=m.top.findNode("lookFocus"+i.ToStr())
+        node.color="0x37294BFF"
+        if i=m.appearanceIndex then node.color="0x9A63D9FF"
+    end for
 end sub
 sub openAccountMenu()
     if m.email = "" then
@@ -231,6 +243,7 @@ sub searchSelected()
     chosen = dialog.buttonSelected
     if chosen = 0 then m.searchQuery = Left(dialog.text,100)
     dialog.close = true
+    m.top.dialog=invalid
     m.searchDialog = invalid
     if chosen = 0 then
         m.section = 3
@@ -452,6 +465,7 @@ sub authKeyboardClosed()
     if m.authDialog=invalid then return
     if m.authDialog.wasClosed then
         m.authDialog=invalid
+        m.top.dialog=invalid
         m.authEmail=""
         m.authStep=""
         if m.loginPanel.visible then
@@ -470,6 +484,7 @@ sub authKeyboardSelected()
     dialog.unobserveField("buttonSelected")
     m.authDialog=invalid
     dialog.close=true
+    m.top.dialog=invalid
     if choice<>0 then
         m.authEmail=""
         m.authStep=""
@@ -558,8 +573,8 @@ sub profileResult()
             if m.profileRows.Count() >= 5 then exit for
         end for
     end if
-    if m.wantProfiles and m.pairTask.email<>"" then
-        m.email=m.pairTask.email
+    if m.wantProfiles and (m.pairTask.email<>"" or m.email<>"") then
+        if m.pairTask.email<>"" then m.email=m.pairTask.email
         m.account.text="Profiles"
         showProfiles()
     end if
@@ -610,9 +625,7 @@ sub chooseProfile()
         m.selectedProfile = m.profileRows[i]
         m.top.findNode("status").text = "Watching as " + m.selectedProfile.name
         m.profilesPanel.visible = false
-        m.appearancePanel.visible = true
-        m.appearanceButtons.focusButton = m.look
-        m.appearanceButtons.setFocus(true)
+        openAppearance()
     else if i = m.profileRows.Count() then
         closeProfiles()
         openLogin()
@@ -701,7 +714,7 @@ sub applyConfig()
             m.navButtons[i].text = data.browse.labels[i]
             if i=0 then m.navButtons[i].text="Home"
         end for
-        m.appearanceButtons.buttons = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
+        m.appearanceNames = [m.themes[0].name,m.themes[1].name,m.themes[2].name,"Back"]
         m.hideTimer.duration = data.player.controlsSeconds
         applyPalette()
         if m.section < 3 then m.top.findNode("browseHeading").text = m.browseHeadings[m.section]
@@ -722,7 +735,7 @@ sub restoreLook()
     end if
 end sub
 sub appearanceAction()
-    i = m.appearanceButtons.buttonSelected
+    i = m.appearanceIndex
     if i >= 0 and i <= 2 then
         m.look = i
         applyLook()
@@ -1153,7 +1166,7 @@ sub closePlayer()
 end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if m.top.dialog<>invalid then return false
+    if m.authDialog<>invalid or m.searchDialog<>invalid then return false
     if m.discoveryPanel.visible then
         if key="back" then closeDiscovery():return true
         return false
@@ -1184,8 +1197,22 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
     if m.appearancePanel.visible then
-        if key = "back" then m.appearancePanel.visible=false:m.account.setFocus(true):applyConfig():return true
-        return false
+        if key="back" then
+            m.appearancePanel.visible=false
+            focusBrowse()
+            applyConfig()
+            return true
+        end if
+        if key="up" or key="left" then
+            m.appearanceIndex=(m.appearanceIndex+3) mod 4
+            paintAppearanceFocus()
+        else if key="down" or key="right" then
+            m.appearanceIndex=(m.appearanceIndex+1) mod 4
+            paintAppearanceFocus()
+        else if LCase(key)="ok" then
+            appearanceAction()
+        end if
+        return true
     end if
     if m.active then
         if m.serverPanel.visible then

@@ -1,0 +1,43 @@
+# Optional, manually approved staging deployment. Never apply to the production service.
+services:
+  - type: web
+    runtime: node
+    name: zorvi-audit-stage
+    repo: https://github.com/zorvilive/Zorvi
+    branch: zorvi-audit-hardening-20261128
+    region: ohio
+    plan: 0.5c-512mb
+    autoDeployTrigger: off
+    buildCommand: npm ci && node scripts/prepare-audit-staging.cjs
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: ZORVI_ISOLATED_STAGING
+        value: "true"
+      - key: ZORVI_STAGING_DATABASE_NAME
+        value: zorvi_audit_stage
+      - key: ZORVI_PREWARM_PUBLIC_METADATA
+        value: "true"
+      - key: ZORVI_ADMIN_MFA_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: zorvi-audit-stage-db
+          property: connectionString
+      - key: TMDB_API_KEY
+        sync: false
+      - key: ZORVI_ADMIN_EMAIL
+        sync: false
+      - key: ZORVI_ADMIN_USER_ID
+        sync: false
+databases:
+  - name: zorvi-audit-stage-db
+    databaseName: zorvi_audit_stage
+    region: ohio
+    plan: 0.1c-256mb
+    postgresMajorVersion: "18"
+    ipAllowList: []

@@ -51,8 +51,8 @@
   <Label id="browseHeading" translation="[95,600]" text="Trending now" color="0xFFFFFFFF" width="1250" height="50" font="font:MediumBoldSystemFont" visible="false" />
   <Label id="lookLabel" visible="false" translation="[1430,665]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" horizAlign="right" />
   <Rectangle id="shelfSurface" translation="[0,650]" width="1920" height="430" color="0x100A20FF" />
-  <Group clippingRect="[0,0,1750,350]" translation="[95,650]">
-    <RowList id="titles" itemComponentName="ZorviPosterCard" itemSize="[1720,275]" rowItemSize="[[160,240]]" rowItemSpacing="[[16,0]]" rowLabelOffset="[[0,4]]" showRowLabel="[true]" rowLabelColor="0xFFFFFFFF" numRows="2" vertFocusAnimationStyle="fixedFocus" rowFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+  <Group id="shelfViewport" clippingRect="[0,0,1750,350]" translation="[95,650]">
+    <RowList id="titles" itemComponentName="ZorviPosterCard" itemSize="[1720,275]" rowItemSize="[[160,240]]" rowItemSpacing="[[16,0]]" rowLabelOffset="[[0,4]]" showRowLabel="[true]" rowLabelColor="0xFFFFFFFF" numRows="1" vertFocusAnimationStyle="fixedFocus" rowFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
   </Group>
   <LabelList id="episodeList" translation="[1080,155]" itemSize="[710,70]" numRows="6" visible="false" />
   <Label id="status" translation="[100,1000]" text="← → Choose title  ·  ↑ ↓ Browse  ·  OK Select  ·  Back Return" color="0xBCA7CBFF" width="1710" height="44" />

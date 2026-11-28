@@ -5,15 +5,15 @@
   <Poster id="heroArt" translation="[850,100]" width="990" height="555" loadDisplayMode="scaleToZoom" visible="false" />
   <Rectangle id="framePanel" translation="[0,0]" width="1920" height="108" color="0x1A1129FF" />
   <Label id="brandLabel" translation="[75,18]" text="ZORVI" color="0xDCA9FFFF" width="230" height="70" font="font:LargeBoldSystemFont" />
-  <Button id="navHome" translation="[320,20]" minWidth="160" maxWidth="160" text="Home" />
-  <Button id="navMovies" translation="[490,20]" minWidth="170" maxWidth="170" text="Movies" />
-  <Button id="navSeries" translation="[670,20]" minWidth="155" maxWidth="155" text="Series" />
-  <Button id="navList" translation="[835,20]" minWidth="155" maxWidth="155" text="My List" />
-  <Button id="navGenres" translation="[1000,20]" minWidth="155" maxWidth="155" text="Genres" />
-  <Button id="navSubscriptions" translation="[1165,20]" minWidth="165" maxWidth="165" text="Subscriptions" />
-  <Button id="navSearch" translation="[1340,20]" minWidth="135" maxWidth="135" text="Search" />
-  <Button id="navAppearance" translation="[1485,20]" minWidth="180" maxWidth="180" text="Appearance" />
-  <Button id="navAccount" translation="[1675,20]" minWidth="165" maxWidth="165" text="Sign in" />
+  <Button id="navHome" translation="[320,20]" minWidth="160" maxWidth="160" text="Home" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navMovies" translation="[490,20]" minWidth="170" maxWidth="170" text="Movies" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navSeries" translation="[670,20]" minWidth="155" maxWidth="155" text="Series" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navList" translation="[835,20]" minWidth="155" maxWidth="155" text="My List" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navGenres" translation="[1000,20]" minWidth="155" maxWidth="155" text="Genres" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navSubscriptions" translation="[1165,20]" minWidth="165" maxWidth="165" text="Subscriptions" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navSearch" translation="[1340,20]" minWidth="135" maxWidth="135" text="Search" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navAppearance" translation="[1485,20]" minWidth="180" maxWidth="180" text="Appearance" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
+  <Button id="navAccount" translation="[1675,20]" minWidth="165" maxWidth="165" text="Sign in" textFont="font:SmallSystemFont" focusedTextFont="font:SmallSystemFont" />
   <Rectangle id="detailPanel" translation="[78,120]" width="780" height="475" color="0x281938FF" />
   <Label id="type" translation="[105,145]" text="ZORVI TV" color="0xD6A2FBFF" width="690" height="45" />
   <Label id="detailTitle" translation="[105,200]" text="Welcome to Zorvi" color="0xFFFFFFFF" width="700" height="112" font="font:LargeBoldSystemFont" wrap="true" />

@@ -399,7 +399,7 @@ function wirePreviewRail(section,track,head){
   requestAnimationFrame(update);if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>{if(!section.isConnected){observer.disconnect();return;}update();});observer.observe(track);}
 }
 function renderRails(){
-  const relevantCurated=catalog.curated.filter(row=>row.id!=='hindi-cinema'||showHindiCinema());
+  const relevantCurated=catalog.curated.filter(row=>(row.id!=='netflix-top-picks'||browseStyle()==='netflix')&&(row.id!=='hindi-cinema'||showHindiCinema()));
   const discoveryPool=[...new Map([...recommendationState.candidates,...catalog.trending,...catalog.movies,...catalog.series,...relevantCurated.flatMap(row=>row.items)].map(item=>[item.id,item])).values()]
     .filter(item=>item?.image&&!recommendationState.watched.has(item.id)&&!recommendationState.hidden.has(item.id));
   const personalRows=recommendationState.active?[{

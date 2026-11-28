@@ -296,9 +296,9 @@ async function loadPersonalRecommendations(force=false){
       api('/api/discovery/feedback').catch(()=>({not_interested:[]}))
     ]);
     if(generation!==recommendationState.generation||currentUser?.id!==account||(window.ZorviViewingProfile?.id||'main')!==profile)return;
-    recommendationState.hidden=new Set((feedback.not_interested||[]).filter(isValidId).slice(0,500));
+    recommendationState.hidden=new Set((Array.isArray(feedback?.not_interested)?feedback.not_interested:[]).filter(isValidId).slice(0,500));
     const observed=new Set();
-    const historyRows=(data.results||[]).filter(row=>{
+    const historyRows=(Array.isArray(data?.results)?data.results:[]).filter(row=>{
       if(!['movie','tv'].includes(row.media_type)||!Number.isSafeInteger(Number(row.media_id))||Number(row.media_id)<1)return false;
       const key=`${row.media_type}-${row.media_id}`;
       if(observed.has(key))return false;
@@ -1396,7 +1396,20 @@ function wire(){installMovieLanguageFilter();if($('seasonExplore'))$('seasonExpl
     finally{btn.disabled=false;}
   });
   $('detailWatch').addEventListener('click',()=>{if(!document.querySelector('.zpv-overlay')) notify('Choose a playback source in the Zorvi player when it opens.');});$('openMobileMenu').addEventListener('click',()=>{const open=$('topnav').classList.toggle('mobile-open');$('openMobileMenu').setAttribute('aria-expanded',String(open))});document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.close==='search'){searchToken++;clearTimeout(searchTimer)}closeOverlay(el.dataset.close==='search'?'searchOverlay':'accountOverlay')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('accountOverlay').hidden)closeOverlay('accountOverlay');else if(!$('searchOverlay').hidden)closeOverlay('searchOverlay')}if(e.key==='/'&&$('searchOverlay').hidden&&$('accountOverlay').hidden&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openSearch()}if(['ArrowLeft','ArrowRight'].includes(e.key)){const track=document.activeElement?.closest?.('.rail-track,.episode-list');if(track){const buttons=[...track.querySelectorAll('button')];const idx=buttons.indexOf(document.activeElement),next=buttons[idx+(e.key==='ArrowRight'?1:-1)];if(next){e.preventDefault();next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'})}}}});window.addEventListener('popstate',()=>{if(wdRestore())return;if(isWebDiscovery())navigate('home',{fromHistory:true});});}
-function boot(){populateYears();syncView();applyLayout();wire();mountExperienceNavigation();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();void refreshNewReleases();
+function installSurprisePicker(){
+  if(location.hostname!=='zorvi.onrender.com'||$('zorviSurprise'))return;
+  const summary=$('searchSummary');if(!summary)return;
+  const button=document.createElement('button');button.type='button';button.id='zorviSurprise';button.className='btn btn-glass';button.textContent='Surprise me';
+  button.setAttribute('aria-label','Suggest a movie or series');
+  button.addEventListener('click',()=>{
+    const choices=[...new Map([...catalog.movies,...catalog.series,...catalog.trending].map(x=>[x.id,x])).values()]
+      .filter(x=>x.image&&!recommendationState.watched.has(x.id)&&!recommendationState.hidden.has(x.id)&&!futureRelease(x.releaseDate));
+    if(!choices.length){notify('No unwatched suggestions yet. Try browsing the catalogue.');return;}
+    const item=choices[Math.floor(Math.random()*choices.length)];closeOverlay('searchOverlay');void selectTitle(item);
+  });
+  summary.after(button);
+}
+function boot(){installSurprisePicker();populateYears();syncView();applyLayout();wire();mountExperienceNavigation();guestSaved().forEach(i=>saved.set(i.id,i));updateSaves();void initSession();void loadCatalog();void refreshNewReleases();
   lastCatalogRefresh = Date.now();
   if(homepageCycleEnabled())installHomepageCycle();
   else window.setInterval(() => { void refreshAutomaticCatalog(); }, CATALOG_REFRESH_MS);

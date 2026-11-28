@@ -18,8 +18,8 @@
   <Label id="type" translation="[105,145]" text="ZORVI TV" color="0xD6A2FBFF" width="690" height="45" />
   <Label id="detailTitle" translation="[105,200]" text="Welcome to Zorvi" color="0xFFFFFFFF" width="700" height="112" font="font:LargeBoldSystemFont" wrap="true" />
   <Label id="detail" translation="[105,325]" text="Loading titles..." width="700" height="142" color="0xD5C4E5FF" wrap="true" font="font:MediumSystemFont" />
-  <Label id="availability" translation="[105,470]" text="" width="720" height="45" color="0xCEB0E6FF" wrap="true" />
-  <ButtonGroup id="actions" translation="[105,505]" minWidth="300" maxWidth="300" buttonHeight="48" buttons="[&quot;Play&quot;,&quot;My List&quot;]" visible="false" />
+  <Label id="availability" translation="[105,460]" text="" width="720" height="45" color="0xCEB0E6FF" wrap="true" />
+  <ButtonGroup id="actions" translation="[105,510]" minWidth="420" maxWidth="420" buttonHeight="42" buttons="[&quot;Play&quot;,&quot;My List&quot;]" visible="false" />
   <Label id="browseHeading" translation="[95,660]" text="Trending now" color="0xFFFFFFFF" width="1250" height="50" font="font:MediumBoldSystemFont" />
   <Label id="lookLabel" translation="[1430,665]" text="ORIGINAL ZORVI" color="0xC6A5E3FF" width="390" height="45" horizAlign="right" />
   <PosterGrid id="titles" translation="[100,725]" basePosterSize="[160,212]" itemSpacing="[15,20]" numColumns="9" numRows="1" caption1NumLines="2" posterDisplayMode="scaleToZoom" drawFocusFeedback="true" />

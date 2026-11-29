@@ -1530,7 +1530,7 @@ let currentEpisode = 1;
   }
 
   function closeView() {
-    if(tvHostname==='zorvi.onrender.com'&&window.ZorviTVPairing?.isLocked())return window.ZorviTVPairing.back?.()??true;
+    if(window.ZorviTVPairing?.isLocked())return window.ZorviTVPairing.back?.()??true;
     const notice=announcementClose();
     if(notice&&document.activeElement===notice){notice.click();return true;}
     if (window.ZorviTVPairing?.isLocked()) { window.ZorviTVPairing.focus(); return true; }
@@ -2577,7 +2577,7 @@ let currentEpisode = 1;
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',
       'MediaPlayPause','MediaPlay','MediaPause','MediaRewind','MediaFastForward'].includes(key)) return false;
     try {
-      if(tvHostname==='zorvi.onrender.com'&&window.ZorviTVPairing?.isLocked())return window.ZorviTVPairing.remoteKey?.(key)??true;
+      if(window.ZorviTVPairing?.isLocked())return window.ZorviTVPairing.remoteKey?.(key)??true;
       const wasHidden = Boolean(overlay?.classList.contains('tv-controls-hidden'));
       const before=document.activeElement;
       const receiver=tvCinemaPolish&&before?.isConnected?before:document;

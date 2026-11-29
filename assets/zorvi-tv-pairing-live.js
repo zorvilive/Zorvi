@@ -106,12 +106,17 @@
     for (const handle of [timer, rotateTimer, countdownTimer]) if (handle!==null) clearTimeout(handle);
     timer = rotateTimer = countdownTimer = null;
   }
+  function focusControl(target) {
+    if(!target||target.hidden||target.disabled)return;
+    try{target.focus({preventScroll:true});}catch(_){target.focus();}
+    if(staging)try{target.scrollIntoView({block:'nearest',inline:'nearest'});}catch(_){}
+  }
   function focus() {
     if (!locked || dialog.hidden) return;
     if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
-        !document.activeElement.hidden) return;
+        !document.activeElement.hidden && (!staging || focusables().includes(document.activeElement))) return;
     const target = mode === 'phone' ? signin : email;
-    if (target && !target.hidden && !target.disabled) target.focus({ preventScroll: true });
+    focusControl(target);
   }
   function lock() {
     locked = true;
@@ -181,7 +186,8 @@
       message('Waiting for your phone to connect…');
     }
     password.value = '';
-    if (direct) email.focus({ preventScroll:true });
+    if(staging)focusControl(direct?email:signin);
+    else if (direct) email.focus({ preventScroll:true });
     else signin.focus({ preventScroll:true });
   }
 
@@ -233,6 +239,17 @@
       const data = await json('/api/tv/device/poll', { deviceSecret: secret });
       if (current !== version || !locked) return;
       if (data.status === 'approved') {
+        if(staging){
+          // The pairing secret is consumed by the successful poll. Never poll it again.
+          clearTimers();secret='';message('Code accepted. Opening Zorvi…');
+          for(let attempt=0;attempt<3&&locked&&version===current;attempt++){
+            try{const me=await confirmSession();if(current!==version||!locked)return;if(me.user?.id){unlock();return;}}catch(_){}
+            if(attempt<2)await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+          }
+          if(current!==version||!locked)return;
+          message('Code accepted, but the session could not be verified. Please reconnect.');
+          void start();return;
+        }
         // Poll sets a same-origin HttpOnly session cookie on the server.
         // Keep the bearer response for existing native clients; never store it in browser JS.
         const me = await confirmSession();
@@ -288,7 +305,7 @@
     const current=version;
     let resolved=false;
     try{
-      for(let attempt=0;attempt<3&&locked&&version===current;attempt++){
+      for(let attempt=0;attempt<(staging?1:3)&&locked&&version===current;attempt++){
         try{
           window.ZorviTVStartup?.stage(attempt?'Reconnecting to Zorvi…':'Checking your account…');
           const data=await json('/api/auth/me');
@@ -299,7 +316,7 @@
         }catch(error){
           if(error.status===401){resolved=true;startupCheck=false;break;}
           window.ZorviClientHealth?.connectionRetry();
-          if(attempt<2)await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
+          if(!staging&&attempt<2)await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
         }
       }
       if(!locked||version!==current)return;
@@ -307,7 +324,7 @@
       window.ZorviTVStartup?.finish(resolved?'setup':'connection');
       if(mode!=='phone')return;
       switchMode('phone');
-      if(resolved)void start();
+      if(resolved||staging)void start();
       else {
         message('Still connecting to Zorvi. We will retry automatically.');
         code.textContent='CONNECTING…';
@@ -351,6 +368,7 @@
     }
     if (raw === 'Enter') {
       const active = document.activeElement;
+      if(staging&&!focusables().includes(active)){event.preventDefault();event.stopImmediatePropagation();focus();return;}
       if (active && active.tagName === 'BUTTON' && dialog.contains(active)) {
         event.preventDefault();event.stopImmediatePropagation();
         active.click();
@@ -372,7 +390,7 @@
     const at = opts.indexOf(document.activeElement);
     const delta = raw === 'ArrowLeft' || raw === 'ArrowUp' ? -1 : 1;
     const next = opts[at < 0 ? 0 : (at + delta + opts.length) % opts.length];
-    if (next) next.focus({ preventScroll: true });
+    if (next) focusControl(next);
   }
 
   signup.addEventListener('click', () => switchMode('register'));
@@ -386,7 +404,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
-  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, onUnlock:fn=>{
+  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{if(!locked)return false;handleRemote({key,keyCode:0,preventDefault:noop,stopImmediatePropagation:noop});return true;}, onUnlock:fn=>{
     if (!locked) fn(); else unlockHandlers.push(fn);
   }, focus, signOut };
   lock();

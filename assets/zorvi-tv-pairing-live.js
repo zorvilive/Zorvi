@@ -4,6 +4,7 @@
   // Both approved hosts use the same tested pairing logic.
   if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)) return;
   const staging=location.hostname==='zorvi.onrender.com';
+  const restorePreview=staging;
   const params=new URLSearchParams(location.search);
   const isApp = /\bZorviTV\//i.test(navigator.userAgent)||params.get('app')==='firetv'||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|Fire[ -]?TV|\bAFT[A-Z0-9]{3,}\b|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'||params.get('tvremote')==='1'));
   const $ = id => document.getElementById(id);
@@ -24,12 +25,20 @@
   let locked = true, version = 0, secret = '', expires = 0;
   let timer = null, rotateTimer = null, countdownTimer = null;
   let unlockHandlers = [], mode = 'phone', checking=false, startupCheck=true, connectionFailures=0;
+  let sessionUnavailable=false;
 
   const css = document.createElement('style');
   css.textContent = `
     .tv-pair-actions{display:flex!important;flex-wrap:wrap!important;gap:12px!important}
     .tv-pair-actions button[hidden]{display:none!important}
     .tv-pair-actions button{min-width:155px;white-space:nowrap}
+    .tv-pair-dialog.tv-pair-session-recovery{visibility:visible!important;color:#fff!important}
+    .tv-pair-session-recovery .tv-pair-panel{grid-template-columns:minmax(0,1fr);max-width:640px;background:#171123!important;color:#fff!important}
+    .tv-pair-session-recovery .tv-pair-left{display:none!important}
+    .tv-pair-session-recovery .tv-pair-right{align-items:center;text-align:center;padding:24px}
+    .tv-pair-session-recovery :is(.tv-pair-step,.tv-pair-guide,.tv-pair-code,.tv-pair-expiry,.tv-pair-help){display:none!important}
+    .tv-pair-session-recovery .tv-pair-status{font:600 20px/1.5 system-ui,sans-serif;color:#fff!important;min-height:3em}
+    .tv-pair-session-recovery .tv-pair-actions button{background:#6742ad!important;color:#fff!important}
     .tv-pair-form{display:grid;gap:10px;max-width:530px;width:100%;margin-top:16px}
     .tv-pair-form[hidden]{display:none!important}
     .tv-pair-form label{display:block;color:#e5d5ff;font-size:16px;font-weight:700}
@@ -59,7 +68,7 @@
   oldRetry.hidden = false;
   oldRetry.disabled = false;
   oldRetry.removeAttribute('aria-hidden');oldRetry.removeAttribute('tabindex');
-  oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){switchMode('phone');void start();}});
+  oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){if(restorePreview&&sessionUnavailable){void check();return;}switchMode('phone');void start();}});
   signup.setAttribute('aria-controls', 'tvPairDirectForm');
   signin.setAttribute('aria-controls', 'tvPairDirectForm');
 
@@ -115,7 +124,7 @@
     if (!locked || dialog.hidden) return;
     if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
         !document.activeElement.hidden && focusables().includes(document.activeElement)) return;
-    const target = mode === 'phone' ? signin : email;
+    const target = restorePreview&&sessionUnavailable ? oldRetry : mode === 'phone' ? signin : email;
     focusControl(target);
   }
   function lock() {
@@ -127,6 +136,7 @@
   function unlock() {
     if (!locked) return;
     locked = false;
+    sessionUnavailable=false;
     version++;
     clearTimers();
     secret = '';
@@ -139,7 +149,7 @@
     }
   }
   async function json(path, body) {
-    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck();
+    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(restorePreview);
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
@@ -288,6 +298,18 @@
     }
   }
 
+  function showSessionRecovery(){
+    sessionUnavailable=true;startupCheck=false;dialog.hidden=false;
+    dialog.classList.add('tv-pair-session-recovery');
+    signup.hidden=true;signin.hidden=true;form.hidden=true;
+    oldRetry.textContent='Retry connection';
+    message('Restoring your saved account. Zorvi could not verify your session yet. Retrying automatically…');
+    window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
+  }
+  function showPairingChoices(){
+    sessionUnavailable=false;dialog.classList.remove('tv-pair-session-recovery');
+    signup.hidden=false;signin.hidden=false;oldRetry.textContent='New TV code';
+  }
   async function check() {
     if(checking||!locked)return;
     checking=true;
@@ -309,6 +331,11 @@
         }
       }
       if(!locked||version!==current)return;
+      if(restorePreview&&!resolved){
+        showSessionRecovery();clearTimers();
+        rotateTimer=setTimeout(()=>{if(locked&&version===current)void check();},3000);return;
+      }
+      if(restorePreview)showPairingChoices();
       startupCheck=false;dialog.hidden=false;
       window.ZorviTVStartup?.finish(resolved?'setup':'connection');
       if(mode!=='phone')return;
@@ -321,6 +348,7 @@
     version++;
     clearTimers();
     lock();
+    if(restorePreview)showPairingChoices();
     switchMode('phone');
     message('Signing out…');
     try {
@@ -343,6 +371,7 @@
     const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
       23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
     if (event.isComposing||event.keyCode===229) return;
+    if (restorePreview&&sessionUnavailable&&raw==='Enter'){event.preventDefault();event.stopImmediatePropagation();focusControl(oldRetry);void check();return;}
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
     if (['Escape','GoBack','BrowserBack'].includes(raw)) {
       event.preventDefault();event.stopImmediatePropagation();

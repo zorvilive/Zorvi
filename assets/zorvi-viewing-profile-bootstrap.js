@@ -20,12 +20,15 @@
     if(!fresh&&sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
     const controller=stagingTV&&typeof AbortController==='undefined'?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),8000):null;
     const epoch=sessionEpoch;
-    sessionJob=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',...(controller?{signal:controller.signal}:{})}).then(async res=>{
+    const request=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',...(controller?{signal:controller.signal}:{})}).then(async res=>{
       if(!res.ok)throw Object.assign(Error('Session unavailable'),{status:res.status});
       const data=await res.json();
       if(!data||!Object.prototype.hasOwnProperty.call(data,'user'))throw Error('Session response incomplete');
-      if(!stagingTV||epoch===sessionEpoch)sessionCache={time:Date.now(),data};return data;
-    }).finally(()=>{clearTimeout(timer);sessionJob=null;});
+      return data;
+    });
+    let hardTimeout;
+    const bounded=stagingTV?Promise.race([request,new Promise((_,reject)=>{hardTimeout=setTimeout(()=>{controller?.abort();reject(Error('Session check timed out'));},4000);})]):request;
+    sessionJob=bounded.then(data=>{if(!stagingTV||epoch===sessionEpoch)sessionCache={time:Date.now(),data};return data;}).finally(()=>{clearTimeout(timer);clearTimeout(hardTimeout);sessionJob=null;});
     return sessionJob;
   }
   window.ZorviSessionCheck=sessionCheck;
@@ -43,12 +46,12 @@
       const account=data.user?.id==null?null:String(data.user.id);
       if(!account){const wasSelected=Boolean(selected);clear();if(wasSelected&&allowRedirect){redirecting=true;location.reload();return false;}return true;}
       if(selected?.account!==account)clear();
-      if(!selected&&allowRedirect){redirect();return false;}
+      if(!selected&&allowRedirect){if(stagingTV&&window.ZorviTVPairing?.isLocked())return false;redirect();return false;}
       return true;
     }catch{return false;}
   }
   const shouldChoose=home||tv||location.pathname.startsWith('/profile');
-  if(shouldChoose&&!selected){
+  if(shouldChoose&&!selected&&!stagingTV){
     document.documentElement.classList.add('zvp-checking');
     const style=document.createElement('style');style.textContent='html.zvp-checking body{visibility:hidden}html.zvp-checking{background:#090714}html.zvp-checking body #tvStartup:not([hidden]){visibility:visible!important}';
     document.head.append(style);

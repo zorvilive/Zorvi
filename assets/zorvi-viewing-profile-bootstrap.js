@@ -100,7 +100,7 @@
   };
   document.addEventListener('DOMContentLoaded',()=>{
     if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
-      window.ZorviTVPairing.onUnlock(()=>{sessionCache=null;verified=false;retryAt=0;ready=ensureVerified()});
+      window.ZorviTVPairing.onUnlock(()=>{sessionCache=null;verified=false;retryAt=0;if(stagingTV){const pending=verification;ready=Promise.resolve(pending).catch(()=>false).then(()=>{sessionCache=null;verified=false;retryAt=0;return ensureVerified()});}else ready=ensureVerified()});
     }
     const update=()=>{
       if(!selected){for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}

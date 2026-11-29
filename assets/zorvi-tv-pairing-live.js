@@ -56,10 +56,10 @@
   signin.hidden = false;
   signup.textContent = 'Create account on TV';
   signin.textContent = 'Sign in on TV';
-  oldRetry.hidden = !staging;
-  oldRetry.disabled = !staging;
-  oldRetry.setAttribute('aria-hidden',String(!staging));
-  if(staging){oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){switchMode('phone');void start();}});}
+  oldRetry.hidden = false;
+  oldRetry.disabled = false;
+  oldRetry.removeAttribute('aria-hidden');oldRetry.removeAttribute('tabindex');
+  oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){switchMode('phone');void start();}});
   signup.setAttribute('aria-controls', 'tvPairDirectForm');
   signin.setAttribute('aria-controls', 'tvPairDirectForm');
 
@@ -109,12 +109,12 @@
   function focusControl(target) {
     if(!target||target.hidden||target.disabled)return;
     try{target.focus({preventScroll:true});}catch(_){target.focus();}
-    if(staging)try{target.scrollIntoView({block:'nearest',inline:'nearest'});}catch(_){}
+    try{target.scrollIntoView({block:'nearest',inline:'nearest'});}catch(_){}
   }
   function focus() {
     if (!locked || dialog.hidden) return;
     if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
-        !document.activeElement.hidden && (!staging || focusables().includes(document.activeElement))) return;
+        !document.activeElement.hidden && focusables().includes(document.activeElement)) return;
     const target = mode === 'phone' ? signin : email;
     focusControl(target);
   }
@@ -144,7 +144,7 @@
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(staging&&typeof AbortController==='undefined'?{}:{signal: typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal;})()}),
+      ...(typeof AbortController==='undefined'?{}:{signal: typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal;})()}),
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined
     });
@@ -155,7 +155,7 @@
   }
 
   async function confirmSession(){
-    const attempts=staging?3:1;
+    const attempts=3;
     for(let i=0;i<attempts;i++){
       try{const me=window.ZorviSessionCheck?await window.ZorviSessionCheck(true):await json('/api/auth/me');if(me.user?.id)return me;}
       catch(error){if(i===attempts-1)throw error;}
@@ -186,9 +186,7 @@
       message('Waiting for your phone to connect…');
     }
     password.value = '';
-    if(staging)focusControl(direct?email:signin);
-    else if (direct) email.focus({ preventScroll:true });
-    else signin.focus({ preventScroll:true });
+    focusControl(direct?email:signin);
   }
 
   function updateCountdown(current) {
@@ -239,7 +237,7 @@
       const data = await json('/api/tv/device/poll', { deviceSecret: secret });
       if (current !== version || !locked) return;
       if (data.status === 'approved') {
-        if(staging){
+        {
           // The pairing secret is consumed by the successful poll. Never poll it again.
           clearTimers();secret='';message('Code accepted. Opening Zorvi…');
           for(let attempt=0;attempt<3&&locked&&version===current;attempt++){
@@ -250,15 +248,6 @@
           message('Code accepted, but the session could not be verified. Please reconnect.');
           void start();return;
         }
-        // Poll sets a same-origin HttpOnly session cookie on the server.
-        // Keep the bearer response for existing native clients; never store it in browser JS.
-        const me = await confirmSession();
-        if (current !== version || !locked) return;
-        if (me.user?.id) { unlock(); return; }
-        message('The connection succeeded, but sign-in was not saved. Sign in on this TV or try again.');
-        secret = '';
-        void start();
-        return;
       }
       if (data.status !== 'pending') {
         message('Unexpected code response. Refreshing automatically…');
@@ -275,7 +264,7 @@
 
   async function submitAccount(event) {
     event.preventDefault();
-    if (!locked || (staging&&submit.disabled) || !(typeof form.reportValidity==='function'?form.reportValidity():form.checkValidity())) return;
+    if (!locked || submit.disabled || !(typeof form.reportValidity==='function'?form.reportValidity():form.checkValidity())) return;
     const action = mode;
     if (action !== 'login' && action !== 'register') return;
     const emailValue = email.value.trim();
@@ -305,7 +294,7 @@
     const current=version;
     let resolved=false;
     try{
-      for(let attempt=0;attempt<(staging?1:3)&&locked&&version===current;attempt++){
+      for(let attempt=0;attempt<1&&locked&&version===current;attempt++){
         try{
           window.ZorviTVStartup?.stage(attempt?'Reconnecting to Zorvi…':'Checking your account…');
           const data=await json('/api/auth/me');
@@ -316,7 +305,7 @@
         }catch(error){
           if(error.status===401){resolved=true;startupCheck=false;break;}
           window.ZorviClientHealth?.connectionRetry();
-          if(!staging&&attempt<2)await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
+
         }
       }
       if(!locked||version!==current)return;
@@ -324,12 +313,7 @@
       window.ZorviTVStartup?.finish(resolved?'setup':'connection');
       if(mode!=='phone')return;
       switchMode('phone');
-      if(resolved||staging)void start();
-      else {
-        message('Still connecting to Zorvi. We will retry automatically.');
-        code.textContent='CONNECTING…';
-        rotateTimer=setTimeout(()=>{if(locked&&version===current)void check();},5000);
-      }
+      void start();
       focus();
     }finally{checking=false;}
   }
@@ -350,7 +334,7 @@
   }
 
   function focusables() {
-    return [signup, signin, ...(staging?[oldRetry]:[]), email, password, submit, byPhone]
+    return [signup, signin, oldRetry, email, password, submit, byPhone]
       .filter(el => el && !el.hidden && !el.disabled && (el === signup || el === signin || el===oldRetry || !form.hidden));
   }
   function handleRemote(event) {
@@ -358,7 +342,7 @@
     if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
     const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
       23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
-    if (staging&&(event.isComposing||event.keyCode===229)) return;
+    if (event.isComposing||event.keyCode===229) return;
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
     if (['Escape','GoBack','BrowserBack'].includes(raw)) {
       event.preventDefault();event.stopImmediatePropagation();
@@ -368,7 +352,7 @@
     }
     if (raw === 'Enter') {
       const active = document.activeElement;
-      if(staging&&!focusables().includes(active)){event.preventDefault();event.stopImmediatePropagation();focus();return;}
+      if(!focusables().includes(active)){event.preventDefault();event.stopImmediatePropagation();focus();return;}
       if (active && active.tagName === 'BUTTON' && dialog.contains(active)) {
         event.preventDefault();event.stopImmediatePropagation();
         active.click();

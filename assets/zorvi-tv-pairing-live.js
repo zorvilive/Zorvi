@@ -149,7 +149,7 @@
     }
   }
   async function json(path, body) {
-    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(restorePreview);
+    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(restorePreview&&sessionUnavailable);
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',

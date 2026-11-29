@@ -14,11 +14,12 @@
   let redirecting=false;
   const redirect=()=>{if(!redirecting){redirecting=true;location.replace(chooser())}};
   let sessionJob=null,sessionCache=null,sessionEpoch=0;
-  const stagingTV=tv&&location.hostname==='zorvi.onrender.com';
+  // Shared TV session recovery for staging and both production hostnames.
+  const tvSessionRecovery=tv;
   function sessionCheck(fresh=false){
-    if(sessionJob){if(!stagingTV||!fresh)return sessionJob;return sessionJob.catch(()=>null).then(()=>sessionCheck(true));}
+    if(sessionJob){if(!tvSessionRecovery||!fresh)return sessionJob;return sessionJob.catch(()=>null).then(()=>sessionCheck(true));}
     if(!fresh&&sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
-    const controller=stagingTV&&typeof AbortController==='undefined'?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),8000):null;
+    const controller=tvSessionRecovery&&typeof AbortController==='undefined'?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),8000):null;
     const epoch=sessionEpoch;
     const request=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',...(controller?{signal:controller.signal}:{})}).then(async res=>{
       if(!res.ok)throw Object.assign(Error('Session unavailable'),{status:res.status});
@@ -27,8 +28,8 @@
       return data;
     });
     let hardTimeout;
-    const bounded=stagingTV?Promise.race([request,new Promise((_,reject)=>{hardTimeout=setTimeout(()=>{controller?.abort();reject(Error('Session check timed out'));},4000);})]):request;
-    sessionJob=bounded.then(data=>{if(!stagingTV||epoch===sessionEpoch)sessionCache={time:Date.now(),data};return data;}).finally(()=>{clearTimeout(timer);clearTimeout(hardTimeout);sessionJob=null;});
+    const bounded=tvSessionRecovery?Promise.race([request,new Promise((_,reject)=>{hardTimeout=setTimeout(()=>{controller?.abort();reject(Error('Session check timed out'));},4000);})]):request;
+    sessionJob=bounded.then(data=>{if(!tvSessionRecovery||epoch===sessionEpoch)sessionCache={time:Date.now(),data};return data;}).finally(()=>{clearTimeout(timer);clearTimeout(hardTimeout);sessionJob=null;});
     return sessionJob;
   }
   window.ZorviSessionCheck=sessionCheck;
@@ -46,12 +47,12 @@
       const account=data.user?.id==null?null:String(data.user.id);
       if(!account){const wasSelected=Boolean(selected);clear();if(wasSelected&&allowRedirect){redirecting=true;location.reload();return false;}return true;}
       if(selected?.account!==account)clear();
-      if(!selected&&allowRedirect){if(stagingTV&&window.ZorviTVPairing?.isLocked())return false;redirect();return false;}
+      if(!selected&&allowRedirect){if(tvSessionRecovery&&window.ZorviTVPairing?.isLocked())return false;redirect();return false;}
       return true;
     }catch{return false;}
   }
   const shouldChoose=home||tv||location.pathname.startsWith('/profile');
-  if(shouldChoose&&!selected&&!stagingTV){
+  if(shouldChoose&&!selected&&!tvSessionRecovery){
     document.documentElement.classList.add('zvp-checking');
     const style=document.createElement('style');style.textContent='html.zvp-checking body{visibility:hidden}html.zvp-checking{background:#090714}html.zvp-checking body #tvStartup:not([hidden]){visibility:visible!important}';
     document.head.append(style);
@@ -94,13 +95,13 @@
     if(response.ok&&url.pathname==='/api/tv/device/poll'){sessionCache=null;sessionEpoch++;}
     if(response.ok&&/^\/api\/auth\/(logout|login|register)$/.test(url.pathname)){
       sessionCache=null;sessionEpoch++;verified=false;retryAt=0;clear();
-      if(!auth&&url.pathname!=='/api/auth/logout'&&shouldChoose&&!(stagingTV&&window.ZorviTVPairing?.isLocked()))redirect();
+      if(!auth&&url.pathname!=='/api/auth/logout'&&shouldChoose&&!(tvSessionRecovery&&window.ZorviTVPairing?.isLocked()))redirect();
     }
     return response;
   };
   document.addEventListener('DOMContentLoaded',()=>{
     if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
-      window.ZorviTVPairing.onUnlock(()=>{sessionCache=null;verified=false;retryAt=0;if(stagingTV){const pending=verification;ready=Promise.resolve(pending).catch(()=>false).then(()=>{sessionCache=null;verified=false;retryAt=0;return ensureVerified()});}else ready=ensureVerified()});
+      window.ZorviTVPairing.onUnlock(()=>{sessionCache=null;verified=false;retryAt=0;if(tvSessionRecovery){const pending=verification;ready=Promise.resolve(pending).catch(()=>false).then(()=>{sessionCache=null;verified=false;retryAt=0;return ensureVerified()});}else ready=ensureVerified()});
     }
     const update=()=>{
       if(!selected){for(const link of document.querySelectorAll('[data-viewing-profile-switch]'))link.hidden=true;return;}

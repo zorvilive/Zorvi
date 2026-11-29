@@ -16,10 +16,11 @@
   let sessionJob=null,sessionCache=null,sessionEpoch=0;
   // Shared TV session recovery for staging and both production hostnames.
   const tvSessionRecovery=tv;
+  const restorePreview=tv&&location.hostname==='zorvi.onrender.com';
   function sessionCheck(fresh=false){
     if(sessionJob){if(!tvSessionRecovery||!fresh)return sessionJob;return sessionJob.catch(()=>null).then(()=>sessionCheck(true));}
     if(!fresh&&sessionCache&&Date.now()-sessionCache.time<1500)return Promise.resolve(sessionCache.data);
-    const controller=tvSessionRecovery&&typeof AbortController==='undefined'?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),8000):null;
+    const controller=tvSessionRecovery&&typeof AbortController==='undefined'?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),restorePreview?12000:8000):null;
     const epoch=sessionEpoch;
     const request=rawFetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',...(controller?{signal:controller.signal}:{})}).then(async res=>{
       if(!res.ok)throw Object.assign(Error('Session unavailable'),{status:res.status});
@@ -28,7 +29,7 @@
       return data;
     });
     let hardTimeout;
-    const bounded=tvSessionRecovery?Promise.race([request,new Promise((_,reject)=>{hardTimeout=setTimeout(()=>{controller?.abort();reject(Error('Session check timed out'));},4000);})]):request;
+    const bounded=tvSessionRecovery?Promise.race([request,new Promise((_,reject)=>{hardTimeout=setTimeout(()=>{controller?.abort();reject(Error('Session check timed out'));},restorePreview?12000:4000);})]):request;
     sessionJob=bounded.then(data=>{if(!tvSessionRecovery||epoch===sessionEpoch)sessionCache={time:Date.now(),data};return data;}).finally(()=>{clearTimeout(timer);clearTimeout(hardTimeout);sessionJob=null;});
     return sessionJob;
   }
@@ -45,7 +46,7 @@
         }catch(error){if(attempt===attempts-1)throw error;await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));}
       }
       const account=data.user?.id==null?null:String(data.user.id);
-      if(!account){const wasSelected=Boolean(selected);clear();if(wasSelected&&allowRedirect){redirecting=true;location.reload();return false;}return true;}
+      if(!account){const wasSelected=Boolean(selected);clear();if(wasSelected&&allowRedirect&&!restorePreview){redirecting=true;location.reload();return false;}return true;}
       if(selected?.account!==account)clear();
       if(!selected&&allowRedirect){if(tvSessionRecovery&&window.ZorviTVPairing?.isLocked())return false;redirect();return false;}
       return true;

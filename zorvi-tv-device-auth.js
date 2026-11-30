@@ -95,13 +95,12 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       await client.query(`UPDATE zorvi_tv_pairing SET consumed_at=$2 WHERE secret_hash=$1`,[h(secret),Date.now()]);
       await client.query('COMMIT');
       if (enhancedHost(req)) {
-        const origin=String(req.get('origin')||'');
-        const fetchSite=String(req.get('sec-fetch-site')||'');
-        // Only a same-origin Zorvi website request may set the TV browser cookie.
-        if ((origin==='https://'+String(req.get('host')||'').split(':')[0].toLowerCase() || (!origin && (!fetchSite || fetchSite==='same-origin'))) &&
-            (!fetchSite || fetchSite==='same-origin' || fetchSite==='none')) {
-          res.cookie('zorvi_sid',token,{httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:SESSION_AGE});
-        }
+        // A successful poll proves possession of the TV's 256-bit, one-time
+        // device secret. Native Fire TV WebViews may omit Origin or send
+        // Sec-Fetch-Site: none, so requiring browser-only headers here caused
+        // approval to succeed while the TV never received its login cookie.
+        // The cookie is still HttpOnly, Secure, host-only and SameSite=Strict.
+        res.cookie('zorvi_sid',token,{httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:SESSION_AGE});
       } else if (setBrowserSession) setBrowserSession(req, res, token);
       res.json({status:'approved',accessToken:token,tokenType:'Bearer',expiresIn:SESSION_AGE/1000});
     } catch(e){await client.query('ROLLBACK').catch(()=>{});next(e)}

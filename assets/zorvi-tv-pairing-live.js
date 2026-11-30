@@ -24,7 +24,7 @@
   const pollMs = 4000;
   let locked = true, version = 0, secret = '', expires = 0;
   let timer = null, rotateTimer = null, countdownTimer = null;
-  let unlockHandlers = [], mode = 'phone', checking=false, startupCheck=true, connectionFailures=0;
+  let unlockHandlers = [], mode = 'phone', checking=false, starting=false, startupCheck=true, connectionFailures=0;
   let sessionUnavailable=false;
 
   const css = document.createElement('style');
@@ -214,7 +214,10 @@
     if (current === version && locked && secret) timer = setTimeout(() => poll(current), pollMs);
   }
   async function start() {
-    if (!locked) return;
+    // Only one code-creation request may be in flight. This lets the pairing
+    // code start immediately while account-session restoration runs in parallel.
+    if (!locked || starting) return;
+    starting = true;
     const previous = secret;
     const current = ++version;
     clearTimers();
@@ -244,6 +247,8 @@
       if (mode === 'phone') message(connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
       code.textContent = '----';
       rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, Math.min(15000,2000*connectionFailures));
+    } finally {
+      starting = false;
     }
   }
   async function poll(current) {
@@ -346,7 +351,9 @@
       window.ZorviTVStartup?.finish(resolved?'setup':'connection');
       if(mode!=='phone')return;
       switchMode('phone');
-      void start();
+      // The initial code request is already running alongside /api/auth/me.
+      // Retry here only if no request or valid code exists.
+      if (!secret && !starting && !rotateTimer) void start();
       focus();
     }finally{checking=false;}
   }
@@ -428,5 +435,7 @@
     if (!locked) fn(); else unlockHandlers.push(fn);
   }, focus, signOut };
   lock();
+  // Start pairing immediately; do not make users wait for the session check.
+  void start();
   void check();
 })();

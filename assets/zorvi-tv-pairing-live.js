@@ -133,13 +133,17 @@
   }
   function lock() {
     locked = true;
-    // Do not expose or trap the sign-in dialog until the account check confirms
-    // that this TV is signed out. Keep the startup surface visible meanwhile.
-    dialog.hidden = !startupCheck;
+    // Keep the established Fire TV sign-in surface visible and focusable from
+    // the first frame. Waiting for /api/auth/me here made the TV look frozen:
+    // the native remote bridge correctly ignored keys while the dialog was
+    // hidden, even though device-code creation and session restoration ran.
+    // A valid saved session still unlocks and dismisses this surface as soon
+    // as the account check completes; transient failures use recovery below.
+    dialog.hidden = false;
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
-    // Keep the startup screen while the saved session is checked. A transient
-    // network failure must never force an already-authenticated TV into login.
+    window.ZorviTVStartup?.finish('setup');
+    focusControl(mode === 'phone' ? signin : email);
   }
   function unlock() {
     if (!locked) return;

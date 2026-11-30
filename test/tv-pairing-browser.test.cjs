@@ -27,7 +27,10 @@ async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux;
  await page.route('https://zorvi.live/**',async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/tv')return route.fulfill({status:200,contentType:'text/html',body:markup});
-  if(url.pathname==='/api/tv/device/start')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({code:'3141',deviceSecret:'a'.repeat(64),expiresIn:300})});
+  if(url.pathname==='/api/tv/device/start'){
+   if(sessionMode==='pending')await new Promise(resolve=>setTimeout(resolve,2500));
+   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({code:'3141',deviceSecret:'a'.repeat(64),expiresIn:300})});
+  }
   if(url.pathname==='/api/tv/device/poll')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'pending'})});
   if(url.pathname==='/api/auth/login')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true})});
   if(url.pathname==='/assets/zorvi-tv-activate-qr.svg')return route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>'});
@@ -40,6 +43,7 @@ async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux;
   window.ZorviSessionCheck=async()=>{
    if(mode==='signed-out')throw Object.assign(new Error('Signed out'),{status:401});
    if(mode==='offline')throw new Error('offline');
+   if(mode==='pending')return new Promise(()=>{});
    return {user:{id:'42'}};
   };
  },sessionMode);
@@ -51,6 +55,21 @@ test('Fire TV device user-agent is recognized on production without a query flag
  try{
   await page.waitForFunction(()=>window.ZorviTVPairing?.isApp===true);
   assert.equal(await page.evaluate(()=>typeof window.zorviTvRemoteKey),'function');
+ }finally{await browser.close();}
+});
+
+test('Fire TV login remains visible and remote-navigable while session and code requests are pending',async()=>{
+ const {browser,page}=await openTv('pending');
+ try{
+  await page.waitForFunction(()=>window.ZorviTVPairing?.isLocked()===true);
+  assert.equal(await page.evaluate(()=>document.getElementById('tvPairDialog').hidden),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'tvPairSignIn');
+  assert.equal(await page.evaluate(()=>document.getElementById('tvPairCode').textContent),'----');
+  assert.equal(await page.evaluate(()=>window.zorviTvRemoteKey('ArrowLeft')),true);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'tvPairSignUp');
+  assert.equal(await page.evaluate(()=>window.zorviTvRemoteKey('Enter')),true);
+  assert.equal(await page.evaluate(()=>document.getElementById('tvPairDirectForm').hidden),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'tvPairEmail');
  }finally{await browser.close();}
 });
 

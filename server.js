@@ -224,6 +224,8 @@ if (!process.env.DATABASE_URL) {
   }
   async function transaction(work) {
     const client = await observeTiming('db_pool_acquire',()=>pool.connect());
+    const rawClientQuery=client.query.bind(client);
+    client.query=(...args)=>observeTiming(databaseOperation(args[0]),()=>rawClientQuery(...args));
     try {
       await client.query('BEGIN');
       const result = await work(client);

@@ -741,7 +741,7 @@ function mergeReleased(payload){
 let catalogRefreshRunning = false;
 let lastCatalogRefresh = 0;
 const homepageCycleEnabled=()=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase());
-let homepageLastActivity=0,homepagePointerDown=false,homepageSnapshot=null,homepageRenderedHour=-1,homepageAttemptAt=0;
+let homepageLastActivity=0,homepagePointerDown=false,homepageSnapshot=null,homepageRenderedDay=-1,homepageAttemptAt=0;
 function homepageRefreshSafe(){
   return !document.hidden&&page==='home'&&!detailMode&&!titlePopupState&&
     $('searchOverlay').hidden&&!document.body.classList.contains('modal-open')&&!document.querySelector('.zpv-overlay, .zs-clean-menu[open], #navMore[open], .zstyle-panel:not([hidden])')&&
@@ -756,9 +756,9 @@ function normalizeHomeCollections(response){
 }
 async function refreshStagingHomepage(){
   if(!homepageRefreshSafe()||catalogRefreshRunning)return;
-  const now=Date.now(),hour=Math.floor(now/3600000);
-  if(homepageSnapshot&&homepageSnapshot.hour!==hour)homepageSnapshot=null;
-  if(!homepageSnapshot&&(now-lastCatalogRefresh>=CATALOG_REFRESH_MS||homepageRenderedHour!==hour)&&now-homepageAttemptAt>=120000){
+  const now=Date.now(),day=Math.floor(now/86400000);
+  if(homepageSnapshot&&homepageSnapshot.day!==day)homepageSnapshot=null;
+  if(!homepageSnapshot&&(now-lastCatalogRefresh>=CATALOG_REFRESH_MS||homepageRenderedDay!==day)&&now-homepageAttemptAt>=120000){
     catalogRefreshRunning=true;homepageAttemptAt=now;
     try{
       const names=['trending','movies','series','anime','collections'];
@@ -775,19 +775,19 @@ async function refreshStagingHomepage(){
           if(rows.length)changes[name]=rows;
         }
       });
-      if(Object.keys(changes).length)homepageSnapshot={changes,hour};
+      if(Object.keys(changes).length)homepageSnapshot={changes,day};
     }finally{catalogRefreshRunning=false;}
   }
   if(!homepageRefreshSafe())return;
-  const freshHour=Math.floor(Date.now()/3600000);
+  const freshDay=Math.floor(Date.now()/86400000);
   const snapshot=homepageSnapshot;
-  if(snapshot&&snapshot.hour!==freshHour){homepageSnapshot=null;return;}
+  if(snapshot&&snapshot.day!==freshDay){homepageSnapshot=null;return;}
   if(snapshot){
     Object.assign(catalog,snapshot.changes);
     homepageSnapshot=null;lastCatalogRefresh=Date.now();
   }
-  if(snapshot||homepageRenderedHour!==freshHour){
-    renderRails();homepageRenderedHour=freshHour;
+  if(snapshot||homepageRenderedDay!==freshDay){
+    renderRails();homepageRenderedDay=freshDay;
   }
   refreshFeaturedFilm();
 }
@@ -796,7 +796,7 @@ function installHomepageCycle(){
   for(const event of ['scroll','keydown','pointerdown','pointerup','touchmove'])window.addEventListener(event,activity,{passive:true});
   window.addEventListener('pointerdown',()=>{homepagePointerDown=true;},{passive:true});
   for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>{homepagePointerDown=false;});
-  homepageRenderedHour=Math.floor(Date.now()/3600000);
+  homepageRenderedDay=Math.floor(Date.now()/86400000);
   window.setInterval(()=>{void refreshAutomaticCatalog();},15000);
 }
 async function refreshNewReleases(){

@@ -1259,24 +1259,25 @@ let currentEpisode = 1;
   let tvReleaseAttempt=0,tvReleaseRequest=null,tvReleaseDirty=false;
   let netflixRankAttempt=0,netflixRankRequest=null,netflixRankDirty=false;
   async function refreshNetflixRanking(){
-    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname)||!expandedTvHome||readTvStyle()!=='netflix'||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked()||view!=='home')return;
+    const style=readTvStyle(),activeId=style==='netflix'?'netflix-top-picks':style==='prime'?'network-prime':'';
+    if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname)||!expandedTvHome||!activeId||!preferences||catalogLoading||document.hidden||overlay||!modal.hidden||window.ZorviTVPairing?.isLocked()||view!=='home')return;
     if(!netflixRankRequest&&Date.now()-netflixRankAttempt>=300000){
       netflixRankAttempt=Date.now();const revision=catalogRevision;
       netflixRankRequest=api('/api/collections',deadlineSignal(15000)).then(payload=>{
         if(revision!==catalogRevision)return;
-        const row=payload.collections?.find(x=>x.id==='netflix-top-picks');
+        const row=payload.collections?.find(x=>x.id===activeId);
         if(!row||!Array.isArray(row.results)){netflixRankAttempt=Date.now()-240000;return;}
         const items=row.results.map(raw=>catalogTitle(raw,'tv')).filter(Boolean).slice(0,10);
         if(!items.length){netflixRankAttempt=Date.now()-240000;return;}
-        const previous=catalog.curated.find(x=>x.id==='netflix-top-picks');
+        const previous=catalog.curated.find(x=>x.id===activeId);
         const signature=rows=>JSON.stringify(rows.map(x=>[titleKey(x),x.name,x.poster,x.backdrop]));
         if(signature(items)!==signature(previous?.items||[]))netflixRankDirty=true;
-        catalog.curated=[...catalog.curated.filter(x=>x.id!=='netflix-top-picks'),{id:'netflix-top-picks',title:row.title,items}];
+        catalog.curated=[...catalog.curated.filter(x=>x.id!==activeId),{id:activeId,title:row.title,items}];
         items.forEach(item=>byTitle.set(titleKey(item),item));
       }).catch(()=>{netflixRankAttempt=Date.now()-240000;}).finally(()=>{netflixRankRequest=null;});
       await netflixRankRequest;
     }
-    if(netflixRankDirty&&readTvStyle()==='netflix'&&!document.hidden&&!overlay&&modal.hidden&&view==='home'&&!shelves.contains(document.activeElement)){netflixRankDirty=false;renderView(true);}
+    if(netflixRankDirty&&readTvStyle()===style&&!document.hidden&&!overlay&&modal.hidden&&view==='home'&&!shelves.contains(document.activeElement)){netflixRankDirty=false;renderView(true);}
   }
   function applyTvReleases(payload){
     const today=new Date().toISOString().slice(0,10),cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10);

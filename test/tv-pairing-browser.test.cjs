@@ -24,11 +24,13 @@ const markup=`<!doctype html><html><head><meta name="viewport" content="width=de
 async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'){
  const browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1920,height:1080},userAgent:agent});
+ let startAttempts=0;
  await page.route('https://zorvi.live/**',async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/tv')return route.fulfill({status:200,contentType:'text/html',body:markup});
   if(url.pathname==='/api/tv/device/start'){
    if(sessionMode==='pending')await new Promise(resolve=>setTimeout(resolve,2500));
+   if(sessionMode==='rate-limited'&&startAttempts++===0)return route.fulfill({status:429,headers:{'Retry-After':'3'},contentType:'application/json',body:JSON.stringify({error:'Too many requests. Try again later.'})});
    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({code:'3141',deviceSecret:'a'.repeat(64),expiresIn:300})});
   }
   if(url.pathname==='/api/tv/device/poll')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'pending'})});
@@ -41,7 +43,7 @@ async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux;
   window.ZorviTVStartup={stage(){},finish(value){window.__startupOutcome=value}};
   window.ZorviClientHealth={connectionRetry(){}};
   window.ZorviSessionCheck=async()=>{
-   if(mode==='signed-out')throw Object.assign(new Error('Signed out'),{status:401});
+   if(mode==='signed-out'||mode==='rate-limited')throw Object.assign(new Error('Signed out'),{status:401});
    if(mode==='offline')throw new Error('offline');
    if(mode==='pending')return new Promise(()=>{});
    return {user:{id:'42'}};
@@ -70,6 +72,17 @@ test('Fire TV login remains visible and remote-navigable while session and code 
   assert.equal(await page.evaluate(()=>window.zorviTvRemoteKey('Enter')),true);
   assert.equal(await page.evaluate(()=>document.getElementById('tvPairDirectForm').hidden),false);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'tvPairEmail');
+ }finally{await browser.close();}
+});
+
+test('Fire TV respects Retry-After instead of hammering a rate-limited code endpoint',async()=>{
+ const {browser,page}=await openTv('rate-limited');
+ try{
+  await page.waitForFunction(()=>document.getElementById('tvPairMessage').textContent.includes('Retrying in 3 seconds'));
+  assert.equal(await page.locator('#tvPairCode').textContent(),'----');
+  await page.waitForTimeout(1000);
+  assert.equal(await page.locator('#tvPairCode').textContent(),'----');
+  await page.waitForFunction(()=>document.getElementById('tvPairCode').textContent==='3141',null,{timeout:5000});
  }finally{await browser.close();}
 });
 

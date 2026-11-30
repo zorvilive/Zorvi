@@ -369,8 +369,9 @@
   function handleRemote(event) {
     if (!locked) return;
     if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
-    const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
-      23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
+    const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',
+      21:'ArrowLeft',19:'ArrowUp',22:'ArrowRight',20:'ArrowDown',
+      13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
     if (event.isComposing||event.keyCode===229) return;
     if (restorePreview&&sessionUnavailable&&raw==='Enter'){event.preventDefault();event.stopImmediatePropagation();focusControl(oldRetry);void check();return;}
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }

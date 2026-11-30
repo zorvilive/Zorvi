@@ -13,6 +13,7 @@
     listJob: 0, sourceJob: 0, hls: null, activeType: '', modal: '', modalFocus: null,
     playing: false, busy: false, favorites: [], lastRowId: '', lastFocus: null
   };
+  let playbackStartTimer=0;
   const app = $('zflApp');
   if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
     const paint=()=>{let value='zorvi';try{const saved=localStorage.getItem('zorvi:browse-style:v1');if(['netflix','prime'].includes(saved))value=saved;}catch{}document.documentElement.dataset.tvExperience=value;};
@@ -345,6 +346,7 @@
     });
   }
   function destroyVideo() {
+    clearTimeout(playbackStartTimer);playbackStartTimer=0;
     state.sourceJob++;
     if(state.hls){try{state.hls.destroy()}catch{}state.hls=null}
     const video=$('zflVideo');try{video.pause()}catch{}video.removeAttribute('src');video.load();video.hidden=true;
@@ -422,8 +424,24 @@
   function togglePlayback() {
     if(state.selected?.sportsEvent&&!$('zflEmbedHost').hidden&&state.sourceIndex>=0){void playSource(state.sourceIndex);return;}
     const video=$('zflVideo');if(video.hidden||!state.selected)return;
-    if(video.paused){video.play().then(()=>{state.playing=true;$('zflPlay').textContent='Ⅱ Pause';status('Playing '+state.selected.name)}).catch(()=>status('Unable to start playback. Try Sources or another channel.'))}
-    else{video.pause();state.playing=false;$('zflPlay').textContent='▶ Play';status('Paused '+state.selected.name)}
+    if(video.paused){
+      const job=state.sourceJob;state.playing=false;$('zflPlay').textContent='Starting…';
+      status('Starting playback for '+state.selected.name+'…');
+      clearTimeout(playbackStartTimer);
+      playbackStartTimer=setTimeout(()=>{
+        if(job===state.sourceJob&&!state.playing&&!video.hidden){
+          $('zflPlay').textContent='▶ Play';
+          status('No video playback was confirmed. The source may be offline or incompatible; press Sources to try another.');
+        }
+      },12000);
+      video.play().catch(()=>{
+        clearTimeout(playbackStartTimer);playbackStartTimer=0;state.playing=false;
+        $('zflPlay').textContent='▶ Play';status('Unable to start playback. Try Sources or another channel.');
+      });
+    } else {
+      clearTimeout(playbackStartTimer);playbackStartTimer=0;video.pause();state.playing=false;
+      $('zflPlay').textContent='▶ Play';status('Paused '+state.selected.name);
+    }
   }
   function stopPlayback(){if(!state.selected)return;exitFullscreen({restoreFocus:false});destroyVideo();$('zflSources').disabled=!state.sources.length;
     status('Playback stopped. Choose Play or Sources to restart.');$('zflEmpty').querySelector('h2').textContent='Playback stopped';
@@ -548,8 +566,25 @@
     $('zflFavorites').textContent='☆ Favourites';$('zflListHeading').textContent=state.q?'Search results':'Live channels';
     closeModal();void loadChannels(false).then(()=>focus(document.querySelector('#zflList .zfl-channel')))});
   $('zflSearchClear').addEventListener('click',()=>{if(sports.enabled)sports.query='';else state.q='';$('zflSearchInput').value='';focus($('zflSearchInput'))});
-  $('zflVideo').addEventListener('error',()=>{if(!$('zflVideo').hidden)status('The stream cannot be decoded. Choose Sources to try an alternative.')});
-  $('zflVideo').addEventListener('ended',()=>{state.playing=false;$('zflPlay').textContent='▶ Play';status('Stream ended. Try Sources or another channel.')});
+  $('zflVideo').addEventListener('playing',()=>{
+    if($('zflVideo').hidden||!state.selected)return;
+    clearTimeout(playbackStartTimer);playbackStartTimer=0;state.playing=true;
+    $('zflPlay').textContent='Ⅱ Pause';status('Playing '+state.selected.name);
+  });
+  $('zflVideo').addEventListener('waiting',()=>{
+    if(!$('zflVideo').hidden&&!$('zflVideo').paused)status('Buffering '+(state.selected?.name||'channel')+'…');
+  });
+  $('zflVideo').addEventListener('error',()=>{
+    if(!$('zflVideo').hidden){
+      clearTimeout(playbackStartTimer);playbackStartTimer=0;state.playing=false;
+      $('zflPlay').textContent='▶ Play';
+      status('The stream did not produce playable video. Choose Sources to try another channel.');
+    }
+  });
+  $('zflVideo').addEventListener('ended',()=>{
+    clearTimeout(playbackStartTimer);playbackStartTimer=0;state.playing=false;
+    $('zflPlay').textContent='▶ Play';status('Stream ended. Try Sources or another channel.');
+  });
 
   function eventTime(value){return new Date(value).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
   function sportsFrame(value,kind,id){

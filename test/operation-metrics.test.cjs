@@ -29,6 +29,8 @@ test('TV diagnostics are read-only and timing instrumentation avoids request dat
  const fs=require('node:fs'),path=require('node:path');
  const server=fs.readFileSync(path.join(__dirname,'..','server.js'),'utf8');
  const tv=fs.readFileSync(path.join(__dirname,'..','zorvi-tv-device-auth.js'),'utf8');
+ const pairing=fs.readFileSync(path.join(__dirname,'..','assets','zorvi-tv-pairing-live.js'),'utf8');
+ const compose=fs.readFileSync(path.join(__dirname,'..','docker-compose.staging.yml'),'utf8');
  assert.match(server,/observeTiming\('auth_session_check'/);
  assert.match(server,/operation_timings:operationMetrics\.snapshot\(\)/);
  assert.match(server,/\/api\/admin\/tv-pairing-diagnostics/);
@@ -41,4 +43,11 @@ test('TV diagnostics are read-only and timing instrumentation avoids request dat
  assert.match(server,/transientDatabaseCodes\.has\(code\)/);
  assert.match(server,/Retry-After','2'/);
  assert.doesNotMatch(server,/console\.(?:log|warn|error)\([^\n]*(?:req\.body|password|token_hash|deviceSecret)/i);
+ assert.ok(pairing.includes(String.raw`const stagingHost=/^zorvi-audit-[a-z0-9-]+\.onrender\.com$/`));
+ assert.ok(pairing.includes("['localhost','127.0.0.1'].includes(location.hostname)"));
+ assert.match(compose,/POSTGRES_DB: zorvi_staging/);
+ assert.match(compose,/PUBLIC_ORIGIN: http:\/\/localhost:4173/);
+ assert.match(compose,/ZORVI_ISOLATED_STAGING: "true"/);
+ assert.doesNotMatch(compose,/zorvi\.live|zorvi\.onrender\.com|DATABASE_URL.*production/i);
+
 });

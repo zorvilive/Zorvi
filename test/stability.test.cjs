@@ -11,6 +11,7 @@ test('Fire TV keeps transient session failures out of the forced login and expos
  const pairing=read('assets/zorvi-tv-pairing-live.js');
  const tv=read('assets/zorvi-tv.js');
  assert.doesNotThrow(()=>new vm.Script(pairing,{filename:'zorvi-tv-pairing-live.js'}));
+ assert.doesNotThrow(()=>new vm.Script(tv,{filename:'zorvi-tv.js'}));
  assert.match(pairing,/dialog\.hidden = !startupCheck/);
  assert.match(pairing,/if\(!requiresLogin\)[\s\S]*showSessionRecovery\(\)/);
  assert.match(pairing,/sessionRetryTimer=setTimeout/);

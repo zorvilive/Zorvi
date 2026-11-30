@@ -4,6 +4,17 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const pairingScript=path.join(__dirname,'..','assets','zorvi-tv-pairing-live.js');
+const fs=require('node:fs');
+const guestRoutes=fs.readFileSync(path.join(__dirname,'..','zorvi-guest-routes.js'),'utf8');
+const tvRuntime=fs.readFileSync(path.join(__dirname,'..','assets','zorvi-tv.js'),'utf8');
+const playerRuntime=fs.readFileSync(path.join(__dirname,'..','assets','zorvi-player.js'),'utf8');
+test('guest-first TV startup uses the existing private guest identity and keeps TV playback unlocked',()=>{
+ assert.match(guestRoutes,/allowedPages = new Set\(\['home','tv'/);
+ assert.match(guestRoutes,/app\.post\('\/api\/guest\/ping'/);
+ assert.match(guestRoutes,/httpOnly: true/);
+ assert.match(tvRuntime,/window\.zorviTvPlayback = \{/);
+ assert.match(playerRuntime,/const premiumLocked = source => !tvPlayback && premiumProviders\.has\(source\?\.provider\) && !premiumSignedIn/);
+});
 const markup=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
 <div class="tv-shell"><button id="home">Home</button></div>
 <section id="tvPairDialog" class="tv-pair-dialog" role="dialog" aria-modal="true" hidden>

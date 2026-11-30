@@ -298,3 +298,28 @@ test('player session startup is bounded on mobile and a timeout cannot unlock pr
  assert.equal(await first,false);assert.equal(context.premiumSignedIn,false);assert.equal(context.authRequest,null);
  online=true;assert.equal(await context.check(),true);assert.equal(context.premiumSignedIn,true);assert.equal(callbacks.size,0);
 });
+
+
+test('Fire TV login dialog becomes visible and focusable before session validation completes',()=>{
+ const source=read('assets/zorvi-tv-pairing-live.js');
+ const start=source.indexOf('  function lock() {'),end=source.indexOf('  function unlock()',start);
+ assert.ok(start>=0&&end>start,'TV login lock handler must exist');
+ const lockSource=source.slice(start,end).trim();
+ for(const mode of ['phone','login']){
+  const calls=[],dialog={hidden:true},shell={inert:false},signin={},email={};
+  const context={locked:false,dialog,shell,mode,signin,email,
+   document:{body:{classList:{add:value=>calls.push(['class',value])}}},
+   window:{ZorviTVStartup:{finish:value=>calls.push(['finish',value])}},
+   focusControl:target=>calls.push(['focus',target])};
+  const lock=vm.runInNewContext('('+lockSource+')',context);
+  lock();
+  assert.equal(dialog.hidden,false,'login dialog must not wait for /api/auth/me');
+  assert.equal(context.locked,true);
+  assert.equal(shell.inert,true,'background TV shell stays inert while signed out');
+  assert.ok(calls.some(([kind,value])=>kind==='class'&&value==='tv-auth-locked'));
+  assert.ok(calls.some(([kind,value])=>kind==='finish'&&value==='setup'));
+  const focused=calls.find(([kind])=>kind==='focus');
+  assert.ok(focused,'first usable control receives focus immediately');
+  assert.equal(focused[1],mode==='phone'?signin:email);
+ }
+});

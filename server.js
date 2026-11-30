@@ -35,6 +35,7 @@ if (!process.env.DATABASE_URL) {
   const sessionAge = 30 * 24 * 60 * 60 * 1000;
   const sessionRenewWindow = 7 * 24 * 60 * 60 * 1000;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
+  const transientDatabaseCodes=new Set(['ECONNREFUSED','ECONNRESET','EPIPE','57P01','57P02','57P03','08000','08003','08006']);
   pool.on('error', err => {
     const code=typeof err?.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(err.code)?err.code:'UNEXPECTED';
     console.error(JSON.stringify({level:'error',event:'postgres_idle_client_error',code}));
@@ -1122,7 +1123,12 @@ if (!process.env.DATABASE_URL) {
     if(err.type==='entity.too.large')return res.status(413).json({error:'Request body too large'});
     if(err.type==='entity.parse.failed'||err.type==='request.size.invalid'||err instanceof URIError)return res.status(400).json({error:'Invalid request'});
     if(err.type==='encoding.unsupported'||err.type==='charset.unsupported')return res.status(415).json({error:'Unsupported request format'});
-    console.error(JSON.stringify({level:'error',event:'request_exception',code:typeof err.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(err.code)?err.code:'UNEXPECTED'}));
+    const code=typeof err.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(err.code)?err.code:'UNEXPECTED';
+    if(transientDatabaseCodes.has(code)){
+      console.warn(JSON.stringify({level:'warn',event:'database_temporarily_unavailable',code}));
+      return res.set('Retry-After','2').status(503).json({error:'Database is reconnecting. Please retry shortly.'});
+    }
+    console.error(JSON.stringify({level:'error',event:'request_exception',code}));
     res.status(500).json({ error: 'Request could not be completed' });
   });
 

@@ -51,8 +51,18 @@ function normalizeEvent(row) {
 // represent cached live status/scores as current, and respect retry delays.
 const MAX_STALE_MS = 6 * 60 * 60 * 1000;
 const MAX_RETRY_MS = 15 * 60 * 1000;
-function createEventFeed({ request = (...args) => fetch(...args), clock = Date.now, warn = (...args) => console.warn(...args) } = {}) {
-  let snapshot = null, expires = 0, pending = null, retryAt = 0, failures = 0;
+function createEventFeed({ request = (...args) => fetch(...args), clock = Date.now, warn = (...args) => console.warn(...args), schedule = (fn, ms) => setTimeout(fn, ms), cancelSchedule = handle => clearTimeout(handle) } = {}) {
+  let snapshot = null, expires = 0, pending = null, retryAt = 0, failures = 0, retryTimer = null;
+  function clearRetryTimer() {
+    if (retryTimer !== null) { cancelSchedule(retryTimer); retryTimer = null; }
+  }
+  function scheduleRetry(delay) {
+    clearRetryTimer();
+    try {
+      retryTimer = schedule(() => { retryTimer = null; return loadEvents(); }, delay + 25);
+      retryTimer?.unref?.();
+    } catch { retryTimer = null; }
+  }
   let lastAttempt = null, lastFailure = null, lastStatus = null, failedAttempts = 0, successfulAttempts = 0, recoveredAttempts = 0, cooldownRequests = 0;
   function staleResult(now) {
     const retryAfter = Math.max(1, Math.ceil((retryAt-now)/1000));
@@ -72,6 +82,7 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
     if (pending) return pending;
     if (snapshot && expires > now) return snapshot;
     if (retryAt > now) { cooldownRequests++; return staleResult(now); }
+    clearRetryTimer();
     pending = (async () => {
       let retryHint = 0;
       lastAttempt = clock();
@@ -102,6 +113,7 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
         expires = completed + CACHE_MS;
         successfulAttempts++;
         if (failures) recoveredAttempts++;
+        clearRetryTimer();
         retryAt = 0; failures = 0;
         return snapshot;
       } catch (error) {
@@ -110,6 +122,7 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
         failures = Math.min(5,failures+1);
         const delay = Math.min(MAX_RETRY_MS,Math.max(retryHint, CACHE_MS * 2 ** (failures-1)));
         retryAt = clock() + delay;
+        scheduleRetry(delay);
         warn('Sports event feed unavailable:', error.message, 'retry in',Math.ceil(delay/1000),'seconds');
         return staleResult(clock());
       }
@@ -121,7 +134,7 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
     const fresh = snapshot && expires > now;
     const stale = !fresh && failures > 0 ? staleResult(now) : null;
     const state = pending ? 'checking' : fresh ? 'fresh' : failures > 0 ? (stale && !stale.unavailable ? 'stale' : 'unavailable') : snapshot ? 'expired' : 'not_checked';
-    return { state, last_attempt_at:lastAttempt, last_success_at:snapshot ? Date.parse(snapshot.updatedAt) : null, last_failure_at:lastFailure, upstream_status:lastStatus, retry_at:retryAt > now ? retryAt : null, successful_attempts:successfulAttempts, failed_attempts:failedAttempts, recovered_attempts:recoveredAttempts, cooldown_requests:cooldownRequests, cached_upcoming:stale?.events.length ?? 0 };
+    return { state, last_attempt_at:lastAttempt, last_success_at:snapshot ? Date.parse(snapshot.updatedAt) : null, last_failure_at:lastFailure, upstream_status:lastStatus, retry_at:retryAt > now ? retryAt : null, retry_scheduled:Boolean(retryTimer), successful_attempts:successfulAttempts, failed_attempts:failedAttempts, recovered_attempts:recoveredAttempts, cooldown_requests:cooldownRequests, cached_upcoming:stale?.events.length ?? 0 };
   };
   return loadEvents;
 }

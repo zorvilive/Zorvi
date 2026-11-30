@@ -65,7 +65,7 @@
     </div>
   </section>
   <script>
-  (()=>{const params=new URLSearchParams(location.search);if(!/\\bZorviTV\\/|Fire[ -]?TV|\\bAFT[A-Z0-9]+/i.test(navigator.userAgent)&&params.get('app')!=='firetv'&&params.get('tvremote')!=='1')return;
+  (()=>{const params=new URLSearchParams(location.search);if(!/\bZorviTV\/|Fire[ -]?TV|\bAFT[A-Z0-9]+/i.test(navigator.userAgent)&&params.get('app')!=='firetv'&&params.get('tvremote')!=='1')return;
     const root=document.getElementById('tvStartup'),status=document.getElementById('tvStartupStatus');
     root.hidden=false;const started=performance.now();let closing=false;
     const finish=(outcome='ready')=>{if(closing||root.hidden)return;closing=true;window.ZorviClientHealth?.finish(outcome);clearTimeout(watchdog);setTimeout(()=>{root.classList.add('tv-startup-exit');setTimeout(()=>{root.hidden=true;},300);},Math.max(0,550-(performance.now()-started)));};

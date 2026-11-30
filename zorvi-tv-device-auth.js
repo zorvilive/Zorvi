@@ -90,7 +90,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
         await observe('db_tv_pairing_tx_rollback',()=>client.query('ROLLBACK'));
         return res.status(410).json({error:'Pairing expired. Start again.'});
       }
-      if (!row.user_id) {await client.query('ROLLBACK');return res.status(202).json({status:'pending'})}
+      if (!row.user_id) {await observe('db_tv_pairing_tx_rollback',()=>client.query('ROLLBACK'));return res.status(202).json({status:'pending'})}
       const token = crypto.randomBytes(32).toString('hex');
       await observe('db_tv_session_insert',()=>client.query(`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)`,[h(token),row.user_id,Date.now()+SESSION_AGE]));
       await observe('db_tv_pairing_consume',()=>client.query(`UPDATE zorvi_tv_pairing SET consumed_at=$2 WHERE secret_hash=$1`,[h(secret),Date.now()]));

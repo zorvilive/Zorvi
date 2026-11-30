@@ -21,7 +21,7 @@ test('session persistence choice is stored and active persistent sessions renew 
 });
 
 test('unchecked session-only login is not silently converted into a persistent login',()=>{
-  assert.match(server,/persistent: persistent/);
+  assert.match(server,/\[digest\(token\), userId, Date\.now\(\) \+ sessionAge, persistent\]/);
   assert.match(server,/session\.persistent === true/);
   assert.match(server,/if \(persistent\) options\.maxAge = sessionAge/);
 });

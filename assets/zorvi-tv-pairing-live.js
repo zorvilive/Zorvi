@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   // Both approved hosts use the same tested pairing logic.
-  const stagingHost=/^zorvi-audit-[a-z0-9-]+\\.onrender\\.com$/.test(location.hostname);
+  const stagingHost=/^zorvi-audit-[a-z0-9-]+\.onrender\.com$/.test(location.hostname)||['localhost','127.0.0.1'].includes(location.hostname);
   if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)&&!stagingHost) return;
   const staging=location.hostname==='zorvi.onrender.com'||stagingHost;
   const restorePreview=staging;

@@ -2575,7 +2575,8 @@ let currentEpisode = 1;
   // video iframe, where Zorvi's document-level keyboard listener cannot see them.
   // Activity.dispatchKeyEvent forwards to this function so the parent menu stays usable.
   window.zorviTvRemoteKey = function (key) {
-    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',
+    key=({DPAD_LEFT:'ArrowLeft',DPAD_RIGHT:'ArrowRight',DPAD_UP:'ArrowUp',DPAD_DOWN:'ArrowDown',DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'}[key]||key);
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack',
       'MediaPlayPause','MediaPlay','MediaPause','MediaRewind','MediaFastForward'].includes(key)) return false;
     try {
       if(window.ZorviTVPairing?.isLocked())return window.ZorviTVPairing.remoteKey?.(key)??true;

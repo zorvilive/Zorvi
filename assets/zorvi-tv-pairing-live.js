@@ -379,7 +379,7 @@
       showSessionRecovery();
       if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
       sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
-      console.warn('TV guest startup will retry:',error.message);
+      console.warn('TV guest startup will retry after a connection error.');
     }finally{checking=false;}
   }
   async function signOut() {

@@ -2,8 +2,9 @@
 (() => {
   'use strict';
   // Both approved hosts use the same tested pairing logic.
-  if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)) return;
-  const staging=location.hostname==='zorvi.onrender.com';
+  const stagingHost=/^zorvi-audit-[a-z0-9-]+\\.onrender\\.com$/.test(location.hostname);
+  if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)&&!stagingHost) return;
+  const staging=location.hostname==='zorvi.onrender.com'||stagingHost;
   const restorePreview=staging;
   const params=new URLSearchParams(location.search);
   const fireTvLaunch=/\bZorviTV\//i.test(navigator.userAgent)||/Fire[ -]?TV|\bAFT[A-Z0-9]*\b/i.test(navigator.userAgent||'')||params.get('app')==='firetv'||params.get('tvremote')==='1';
@@ -205,7 +206,7 @@
       qr.src = staging?'/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1':'/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
       qr.alt = 'Scan with your phone to activate Zorvi TV';
       qrCaption.textContent = 'Scan with your phone camera';
-      phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?'zorvi.onrender.com':'zorvi.live')+'/tv/activate and enter this code.';
+      phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?location.host:'zorvi.live')+'/tv/activate and enter this code.';
       message('Waiting for your phone to connect…');
     }
     password.value = '';

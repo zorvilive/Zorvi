@@ -24,3 +24,19 @@ test('operation metrics discard buckets older than fifteen minutes',async()=>{
  wall=16*60000;
  assert.deepEqual(metrics.snapshot(),{window_minutes:15,operations:{}});
 });
+
+test('TV diagnostics are read-only and timing instrumentation avoids request data',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const server=fs.readFileSync(path.join(__dirname,'..','server.js'),'utf8');
+ const tv=fs.readFileSync(path.join(__dirname,'..','zorvi-tv-device-auth.js'),'utf8');
+ assert.match(server,/observeTiming\('auth_session_check'/);
+ assert.match(server,/operation_timings:operationMetrics\.snapshot\(\)/);
+ assert.match(server,/\/api\/admin\/tv-pairing-diagnostics/);
+ assert.match(server,/EXPLAIN \(FORMAT JSON\)/);
+ assert.match(server,/pg_stat_user_tables/);
+ assert.doesNotMatch(server,/EXPLAIN ANALYZE/i);
+ for(const operation of ['tv_code_creation','db_tv_pairing_cleanup','db_tv_pairing_insert','db_tv_pairing_poll_lookup','db_tv_pairing_approve'])
+  assert(tv.includes(operation)||server.includes(operation),'Missing timing label '+operation);
+ assert.match(server,/postgres_idle_client_error/);
+ assert.doesNotMatch(server,/console\.(?:log|warn|error)\([^\n]*(?:req\.body|password|token_hash|deviceSecret)/i);
+});

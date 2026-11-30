@@ -91,7 +91,7 @@
   panel.querySelector('.tv-pair-right').appendChild(form);
   const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
   const byPhone = $('tvPairByPhone');
-  qr.src = '/assets/zorvi-tv-activate-qr.png?v=live-20261122-1';
+  qr.src = '/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
   qr.loading = 'eager';
   qr.addEventListener('error', () => {
     qrCaption.textContent = 'Open zorvi.live/tv/activate on your phone';
@@ -194,7 +194,7 @@
     } else {
       signup.setAttribute('aria-pressed', 'false');
       signin.setAttribute('aria-pressed', 'false');
-      qr.src = staging?'/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1':'/assets/zorvi-tv-activate-qr.png?v=live-20261122-1';
+      qr.src = staging?'/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1':'/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
       qr.alt = 'Scan with your phone to activate Zorvi TV';
       qrCaption.textContent = 'Scan with your phone camera';
       phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?'zorvi.onrender.com':'zorvi.live')+'/tv/activate and enter this code.';

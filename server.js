@@ -35,7 +35,10 @@ if (!process.env.DATABASE_URL) {
   const sessionAge = 30 * 24 * 60 * 60 * 1000;
   const sessionRenewWindow = 7 * 24 * 60 * 60 * 1000;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
-  pool.on('error', err => console.error('PostgreSQL idle connection error:', err.message));
+  pool.on('error', err => {
+    const code=typeof err?.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(err.code)?err.code:'UNEXPECTED';
+    console.error(JSON.stringify({level:'error',event:'postgres_idle_client_error',code}));
+  });
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1); // Render reverse proxy.
   // Stripe webhook must read the original request bytes before express.json().
@@ -152,6 +155,9 @@ if (!process.env.DATABASE_URL) {
   // Low-cardinality counters; no raw paths, bodies, IPs or account identifiers.
   const ops={started:Date.now(),requests:0,errors:0,aborted:0,slow:0,limited:0,overload:0,active:0,peak:0,groups:{}};
   const recentHealth=new Map();
+  const {createOperationMetrics}=require('./zorvi-operation-metrics');
+  const operationMetrics=createOperationMetrics();
+  const observeTiming=operationMetrics.observe;
   const recovery={retried:0,recovered:0,failed:0,circuitUntil:0,consecutive:0};
   function noteHealth(group,code,ms){
     const minute=Math.floor(Date.now()/60000);
@@ -206,9 +212,18 @@ if (!process.env.DATABASE_URL) {
   const authLimit = limit('auth', 8, 15 * 60000);
   const maintenancePreview=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
 
-  async function query(sql, values = []) { return pool.query(sql, values); }
+  function databaseOperation(sql) {
+    const text=String(sql).trim().replace(/\s+/g,' ').slice(0,240);
+    const command=(/^(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|WITH)\b/i.exec(text)?.[1]||'other').toLowerCase();
+    const target=/\b(?:FROM|INTO|UPDATE|TABLE)\s+([a-z_][a-z0-9_]*)/i.exec(text)?.[1]?.toLowerCase();
+    const table=['sessions','users','zorvi_tv_pairing'].includes(target)?target:'other';
+    return 'db_'+command+'_'+table;
+  }
+  async function query(sql, values = [], operation) {
+    return observeTiming(operation||databaseOperation(sql),()=>pool.query(sql, values));
+  }
   async function transaction(work) {
-    const client = await pool.connect();
+    const client = await observeTiming('db_pool_acquire',()=>pool.connect());
     try {
       await client.query('BEGIN');
       const result = await work(client);
@@ -331,7 +346,7 @@ if (!process.env.DATABASE_URL) {
       (req, res, next) => Promise.resolve(fn(req, res)).catch(next), production
   });
   // Register TV pairing API and prime its table before the first TV opens.
-  const tvDeviceAuth=require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
+  const tvDeviceAuth=require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit, observeTiming });
   async function requireUser(req, res, next) {
     try {
       req.user = await userFromRequest(req);
@@ -366,7 +381,8 @@ if (!process.env.DATABASE_URL) {
   const viewingProfiles=require('./zorvi-viewing-profiles')({app,query,transaction,requireUser,asyncHandler});
   const {requireViewingUser,scopedQuery}=viewingProfiles;
   app.get('/api/auth/me', asyncHandler(async (req, res) => {
-    res.json({ user: await userFromRequest(req) });
+    const user=await observeTiming('auth_session_check',()=>userFromRequest(req));
+    res.json({ user });
   }));
   app.post('/api/auth/register', authLimit, asyncHandler(async (req, res) => {
     if (production && process.env.ALLOW_REGISTRATION !== '1') {
@@ -938,6 +954,7 @@ if (!process.env.DATABASE_URL) {
       overload_rejections:ops.overload,active_requests:ops.active,peak_requests:ops.peak,
       route_groups:ops.groups,metadata_cache:metadataCache.snapshot(),
       database_pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},
+      operation_timings:operationMetrics.snapshot(),
       memory_mb:Math.round(process.memoryUsage().rss/1048576),maintenance:maintenanceState,
       ...(healthPreviewHost(req)?{recent:recentHealthSummary(),recovery:{retried:recovery.retried,recovered:recovery.recovered,failed:recovery.failed,paused:recovery.circuitUntil>Date.now()},
         live_tv:require('./zorvi-web-live-routes').healthSnapshot(),sports_schedule:sportsMetadata.healthSnapshot(),backup:{verified:false,message:'Managed backups must be confirmed in the Render database dashboard.'}}:{})});

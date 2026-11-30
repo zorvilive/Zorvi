@@ -950,6 +950,24 @@ if (!process.env.DATABASE_URL) {
     return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected);
   }});
   const maintenanceState={last_run:null,indexes_ready:false,last_error:false};
+  // Read-only TV pairing diagnostics for an authenticated administrator.
+  // EXPLAIN is deliberately run without ANALYZE: no writes or table scans are triggered.
+  app.get('/api/admin/tv-pairing-diagnostics',requireUser,asyncHandler(async(req,res)=>{
+    if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
+    const table=await query(`SELECT n_live_tup,n_dead_tup,last_autovacuum,last_autoanalyze
+      FROM pg_stat_user_tables WHERE relid=to_regclass('public.zorvi_tv_pairing')`);
+    if(!table.rowCount)return res.status(404).json({error:'TV pairing table is not initialized'});
+    const indexes=await query(`SELECT indexname,indexdef FROM pg_indexes
+      WHERE schemaname='public' AND tablename='zorvi_tv_pairing' ORDER BY indexname`);
+    const [cleanupPlan,secretPlan,codePlan]=await Promise.all([
+      query('EXPLAIN (FORMAT JSON) SELECT code FROM zorvi_tv_pairing WHERE expires_at < $1 OR consumed_at IS NOT NULL',[Date.now()]),
+      query('EXPLAIN (FORMAT JSON) SELECT code FROM zorvi_tv_pairing WHERE secret_hash=$1',['0'.repeat(64)]),
+      query('EXPLAIN (FORMAT JSON) SELECT code FROM zorvi_tv_pairing WHERE code=$1 AND expires_at>$2 AND user_id IS NULL AND consumed_at IS NULL',['0000',Date.now()])
+    ]);
+    res.set('Cache-Control','private, no-store');
+    res.json({as_of:Date.now(),table:table.rows[0],indexes:indexes.rows,
+      plans:{cleanup:cleanupPlan.rows[0]['QUERY PLAN'],secret_lookup:secretPlan.rows[0]['QUERY PLAN'],code_lookup:codePlan.rows[0]['QUERY PLAN']}});
+  }));
   app.get('/api/admin/backend-health',requireUser,asyncHandler(async(req,res)=>{
     if(!await admin.isAdmin(req.user))return res.status(403).json({error:'Access denied'});
     res.json({as_of:Date.now(),uptime_seconds:Math.floor((Date.now()-ops.started)/1000),

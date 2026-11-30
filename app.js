@@ -299,8 +299,8 @@ async function loadPersonalRecommendations(force=false){
   try{
     // A failure to load user feedback must not hide an otherwise working homepage.
     const [data, feedback]=await Promise.all([
-      api('/api/progress'),
-      api('/api/discovery/feedback').catch(()=>({not_interested:[]}))
+      apiWithDeadline('/api/progress',8000),
+      apiWithDeadline('/api/discovery/feedback',6000).catch(()=>({not_interested:[]}))
     ]);
     if(generation!==recommendationState.generation||currentUser?.id!==account||(window.ZorviViewingProfile?.id||'main')!==profile)return;
     recommendationState.hidden=new Set((Array.isArray(feedback?.not_interested)?feedback.not_interested:[]).filter(isValidId).slice(0,500));
@@ -326,7 +326,7 @@ async function loadPersonalRecommendations(force=false){
     // Cap requests and run small batches so an account with long history cannot flood TMDB.
     const seed=seeds;
     for(let offset=0;offset<seed.length;offset+=3){
-      const batch=await Promise.allSettled(seed.slice(offset,offset+3).map(row=>api(`/api/media/${row.media_type}/${row.media_id}`)));
+      const batch=await Promise.allSettled(seed.slice(offset,offset+3).map(row=>apiWithDeadline(`/api/media/${row.media_type}/${row.media_id}`,8000)));
       if(generation!==recommendationState.generation||currentUser?.id!==account||(window.ZorviViewingProfile?.id||'main')!==profile)return;
       batch.forEach((result,index)=>{
         if(result.status!=='fulfilled')return;

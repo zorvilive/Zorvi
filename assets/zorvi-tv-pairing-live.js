@@ -172,7 +172,7 @@
       body: body ? JSON.stringify(body) : undefined
     });
     const data = await response.json().catch(()=>({}));
-    if (!response.ok && response.status !== 202) throw Object.assign(Error(data.error || 'Connection failed. Try again.'),{status:response.status});
+    if (!response.ok && response.status !== 202) { const retryAfter=Number(response.headers?.get?.('Retry-After')); throw Object.assign(Error(data.error || 'Connection failed. Try again.'),{status:response.status,retryAfterMs:Number.isFinite(retryAfter)&&retryAfter>0?Math.min(15*60*1000,retryAfter*1000):0}); }
     if(path==='/api/auth/me'&&(!data||!Object.prototype.hasOwnProperty.call(data,'user')))throw Error('Session response incomplete');
     return data;
   }
@@ -253,9 +253,14 @@
     } catch (error) {
       if (current !== version || !locked) return;
       connectionFailures++;
-      if (mode === 'phone') message(connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
+      const retryDelay = error.status===429
+        ? Math.max(1000,Math.min(15*60*1000,error.retryAfterMs||30000))
+        : Math.min(15000,2000*Math.min(connectionFailures,8));
+      if (mode === 'phone') message(error.status===429
+        ? `Too many TV code requests. Retrying in ${Math.ceil(retryDelay/1000)} seconds…`
+        : connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
       code.textContent = '----';
-      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, Math.min(15000,2000*connectionFailures));
+      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, retryDelay);
     } finally {
       starting = false;
     }

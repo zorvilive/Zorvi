@@ -2,14 +2,8 @@ name: Stability regression checks
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'assets/**'
-      - '*.js'
-      - '*.html'
-      - 'test/**'
-      - 'scripts/**'
-      - 'render.staging.yaml'
-      - '.github/workflows/stability-checks.yml'
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:

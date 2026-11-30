@@ -264,3 +264,37 @@ test('feedback hub reuses existing request and staff reporting routes on approve
  assert.match(hub,/href="\/\?request=1"/);assert.match(hub,/href="\/report-issue"/);
  assert.match(help,/\['zorvi\.onrender\.com','zorvi\.live','www\.zorvi\.live'\]\.includes\(location\.hostname\.toLowerCase\(\)\)\)document\.getElementById\('zFeedbackCenter'\)\.hidden=false/);
 });
+
+test('older mobile browsers can check availability without AbortSignal.timeout and do not block on a failed request',async()=>{
+ const source=read('app.js');
+ const start=source.indexOf('function apiWithDeadline('),end=source.indexOf('window.zorviCheckTitleAvailability=checkTitleAvailability;',start);
+ assert.ok(start>=0&&end>start);
+ let requests=0,timers=0;const callbacks=new Map();
+ const context={window:{},location:{hostname:'zorvi.live'},document:{documentElement:{classList:{contains:()=>false}}},URLSearchParams,AbortSignal:{},AbortController:undefined,
+  setTimeout:(fn)=>{const id=++timers;callbacks.set(id,fn);return id;},clearTimeout:id=>callbacks.delete(id),
+  api:async()=>{requests++;throw Error('Unavailable');}};
+ vm.runInNewContext(source.slice(start,end)+';globalThis.check=checkTitleAvailability;globalThis.deadline=apiWithDeadline;',context);
+ const result=await context.check('movie-123');
+ assert.equal(result.status,'unconfirmed');assert.equal(result.check_failed,true);assert.equal(requests,1);assert.equal(callbacks.size,0);
+ await context.check('movie-123');assert.equal(requests,2,'failed checks must be retryable');
+ context.api=()=>new Promise(()=>{});
+ const pending=context.deadline('/api/auth/me',5000);
+ await flush();
+ assert.equal(callbacks.size,1);[...callbacks.values()][0]();
+ await assert.rejects(pending,/timed out/);assert.equal(callbacks.size,0);
+});
+test('player session startup is bounded on mobile and a timeout cannot unlock premium access',async()=>{
+ const source=read('assets/zorvi-player.js');
+ const start=source.indexOf('  function playerRequestDeadline('),end=source.indexOf('  function openPremiumUnlock()',start);
+ assert.ok(start>=0&&end>start);
+ let timers=0,requests=0,online=false;const callbacks=new Map();
+ const context={tvPlayback:null,authRequest:null,premiumSignedIn:false,premiumAuthReady:false,overlay:null,AbortSignal:{},AbortController:undefined,
+  setTimeout:fn=>{const id=++timers;callbacks.set(id,fn);return id;},clearTimeout:id=>callbacks.delete(id),
+  fetch:async()=>{requests++;if(!online)return new Promise(()=>{});return {ok:true,json:async()=>({user:{email:'fixture@example.test'}})};}};
+ vm.runInNewContext(source.slice(start,end)+';globalThis.check=checkPremiumSession;',context);
+ const first=context.check();assert.equal(context.check(),first);
+ await flush();assert.equal(requests,1);assert.equal(callbacks.size,1);
+ [...callbacks.values()][0]();
+ assert.equal(await first,false);assert.equal(context.premiumSignedIn,false);assert.equal(context.authRequest,null);
+ online=true;assert.equal(await context.check(),true);assert.equal(context.premiumSignedIn,true);assert.equal(callbacks.size,0);
+});

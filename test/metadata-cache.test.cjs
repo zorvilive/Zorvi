@@ -85,15 +85,16 @@ test('idle cleanup frees only fully expired metadata, preserving fallback and ac
  assert.equal((await cache.get('expired',async()=>({id:4}),{ttl:1000,stale:1000})).id,4);
 });
 
-test('Netflix ranking uses the first network popularity page on both public hosts',async()=>{
+test('Netflix ranking uses the current daily network popularity page on both public hosts',async()=>{
  const calls=[],routes=new Map();
  const row=(id,popularity)=>({id,name:'Netflix fixture '+id,first_air_date:'2024-01-01',poster_path:'/fixture.jpg',backdrop_path:'/wide.jpg',popularity});
  const items=Array.from({length:14},(_,i)=>row(i+500,100-i));
+ const dailyPage=1+((Math.floor(Date.now()/86400000)%5)+5)%5;
  const upstream=async(endpoint,params={})=>{
   calls.push([endpoint,params]);
   if(endpoint==='/tv/289892')return {...row(289892,1),name:'Helluva Boss',first_air_date:'2020-01-01'};
   if(endpoint==='/discover/tv'&&params.with_networks==='213'){
-   return {results:params.page===1?items:[row(9999,1)]};
+   return {results:params.page===dailyPage?items:[row(9999,1)]};
   }
   return {results:[]};
  };
@@ -107,5 +108,5 @@ test('Netflix ranking uses the first network popularity page on both public host
   assert.equal(ranked.results.every(x=>x.media_type==='tv'),true);
   assert.match(ranked.description,/not an official Netflix chart/);
  }
- assert.ok(calls.some(([path,p])=>path==='/discover/tv'&&p.with_networks==='213'&&p.page===1&&p.sort_by==='popularity.desc'));
+ assert.ok(calls.some(([path,p])=>path==='/discover/tv'&&p.with_networks==='213'&&p.page===dailyPage&&p.sort_by==='popularity.desc'));
 });

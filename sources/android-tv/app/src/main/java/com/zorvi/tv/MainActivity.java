@@ -170,13 +170,15 @@ public final class MainActivity extends Activity {
         if(pairingActive)return;pairingActive=true;
         pairingDialog=new android.app.AlertDialog.Builder(this)
             .setTitle("Connect your Zorvi TV")
-            .setMessage("Generating secure code…")
+            .setMessage("Generating your four-digit code…")
             .setNegativeButton("Cancel",(d,w)->{pairingActive=false;accountHandler.removeCallbacksAndMessages(null);})
             .create();
-        pairingDialog.setOnDismissListener(d->{pairingActive=false;accountHandler.removeCallbacksAndMessages(null);});pairingDialog.show();
+        pairingDialog.setOnDismissListener(d->{pairingActive=false;accountHandler.removeCallbacksAndMessages(null);});
+        pairingDialog.setOnShowListener(d->{Button cancel=pairingDialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);if(cancel!=null)cancel.requestFocus();});
+        pairingDialog.show();
         imagePool.submit(()->{try{JSONObject body=new JSONObject();body.put("deviceName","Android / Fire TV");
             JSONObject result=requestDevice("/start",body,null);String secret=result.getString("deviceSecret"),code=result.getString("code");
-            runOnUiThread(()->{if(pairingActive&&pairingDialog!=null){pairingDialog.setMessage("On your phone open:\nzorvi.live/tv/activate\n\nEnter this TV code:\n\n"+code+"\n\nExpires after 10 minutes.");pollPairing(secret,System.currentTimeMillis()+600000);}});
+            runOnUiThread(()->{if(pairingActive&&pairingDialog!=null){pairingDialog.setMessage("On your phone open:\nzorvi.live/tv/activate\n\nEnter this four-digit TV code:\n\n"+code+"\n\nExpires after 5 minutes.");pollPairing(secret,System.currentTimeMillis()+600000);}});
         }catch(Exception e){runOnUiThread(()->{if(pairingActive&&pairingDialog!=null)pairingDialog.setMessage("Could not connect to Zorvi. Check your network and retry.");});}});
     }
     private void pollPairing(String secret,long expiry){

@@ -2,15 +2,12 @@
 /** TV device authorization for Zorvi, registered from server.js. */
 const crypto = require('node:crypto');
 const path = require('node:path');
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TTL = 10 * 60 * 1000;
 const SESSION_AGE = 7 * 24 * 60 * 60 * 1000;
 const h = value => crypto.createHash('sha256').update(value).digest('hex');
 function makeCode() {
-  // 10 characters, 50 bits of entropy; readable grouping.
-  let code = '';
-  for (let i=0; i<10; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)];
-  return code.slice(0,5) + '-' + code.slice(5);
+  // Short numeric code; a separate 256-bit device secret protects the TV session.
+  return String(crypto.randomInt(0,10000)).padStart(4,'0');
 }
 function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSession}) {
   if (!app || !pool || !query || !userFromRequest) throw Error('Missing Zorvi auth dependencies');
@@ -69,7 +66,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       const user = await userFromRequest(req); // Uses same-origin login cookie.
       if (!user) return res.status(401).json({error:'Sign in to Zorvi first.'});
       const code = String(req.body?.code||'').trim().toUpperCase().replace(/\s/g,'');
-      if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(code)) return res.status(400).json({error:'Enter the code displayed on your TV.'});
+      if (!/^\d{4}$/.test(code)) return res.status(400).json({error:'Enter the code displayed on your TV.'});
       await ensure();
       const r=await query(`UPDATE zorvi_tv_pairing SET user_id=$2,approved_at=$3
         WHERE code=$1 AND expires_at>$3 AND user_id IS NULL AND consumed_at IS NULL RETURNING device_name`,

@@ -53,7 +53,7 @@
     .tv-pair-direct .tv-pair-expiry,.tv-pair-direct .tv-pair-step{display:none!important}
     .tv-pair-direct .tv-pair-panel{max-width:990px}
     .tv-pair-direct .tv-pair-right{justify-content:center}
-    .tv-pair-code{font-variant-numeric:tabular-nums}
+    .tv-pair-code{display:block!important;visibility:visible!important;opacity:1!important;color:#fff!important;font:800 clamp(42px,7vw,72px)/1.1 system-ui,sans-serif!important;letter-spacing:.22em!important;text-align:center!important;font-variant-numeric:tabular-nums;min-height:1.2em;text-shadow:0 2px 18px #a66cff88}
     .tv-pair-help{font-size:13px;color:#cbb7e1;margin:4px 0 12px}
     #tvPairCountdown{font-variant-numeric:tabular-nums}
     @media(max-height:640px){.tv-pair-form{gap:6px;margin-top:8px}.tv-pair-form input{min-height:44px;padding:8px}.tv-pair-form button{min-height:42px;padding:7px 12px}}
@@ -214,17 +214,18 @@
     const current = ++version;
     clearTimers();
     secret = '';
-    code.textContent = '·····–·····';
+    code.textContent = '----';
     countdown.textContent = 'Connecting…';
     if (mode === 'phone') message('Creating your secure TV code…');
     try {
       const data = await json('/api/tv/device/start', { deviceName: staging?'Zorvi TV':'Zorvi Fire TV', previousSecret: previous || undefined });
       if (current !== version || !locked) return;
-      if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(data.code || '') ||
+      if (!/^\d{4}$/.test(data.code || '') ||
           !/^[a-f0-9]{64}$/.test(data.deviceSecret || '')) throw Error('No valid code was returned.');
       connectionFailures=0;
       secret = data.deviceSecret;
       expires = Date.now() + Math.min(300, Number(data.expiresIn) || 300) * 1000;
+      code.setAttribute('aria-label','TV pairing code '+data.code);
       code.textContent = data.code;
       if (mode === 'phone') message('Waiting for your phone to connect…');
       updateCountdown(current);
@@ -236,7 +237,7 @@
       if (current !== version || !locked) return;
       connectionFailures++;
       if (mode === 'phone') message(connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
-      code.textContent = 'CONNECTING…';
+      code.textContent = '----';
       rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, Math.min(15000,2000*connectionFailures));
     }
   }
@@ -368,8 +369,9 @@
   function handleRemote(event) {
     if (!locked) return;
     if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
-    const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',
-      23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
+    const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',
+      21:'ArrowLeft',19:'ArrowUp',22:'ArrowRight',20:'ArrowDown',
+      13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
     if (event.isComposing||event.keyCode===229) return;
     if (restorePreview&&sessionUnavailable&&raw==='Enter'){event.preventDefault();event.stopImmediatePropagation();focusControl(oldRetry);void check();return;}
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }

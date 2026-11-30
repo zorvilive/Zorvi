@@ -449,7 +449,7 @@
     if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
   window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(!locked)return false;if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{
-    if(!locked)return false;
+    if(!locked||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(key))return false;
     // Returning false lets Activity.dispatchKeyEvent pass Select through to
     // WebView when an input owns focus, which opens Fire OS's native keyboard.
     if(key==='Enter'&&dialog.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return false;

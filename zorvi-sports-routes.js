@@ -180,13 +180,28 @@ module.exports = function installSportsRoutes(app) {
       const events = providerResults.flatMap(r => r.status === 'fulfilled' ? r.value : []);
       const failures = providerResults.filter(r => r.status === 'rejected').length;
       let source = 'Public sports scoreboards (unofficial integration)', fallbackSucceeded=false;
-      if (events.length === 0) {
-        try {
-          const today = new Date().toISOString().slice(0, 10);
-          const js = await getJSON('https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=' + today);
-          events.push(...(js.events || []).map(normaliseSportsDB).filter(Boolean));fallbackSucceeded=true;
-          source = 'TheSportsDB (free schedule; limited results)';
-        } catch (err) { console.warn('Sports schedule fallback unavailable:', err.message); }
+      // Supplement partial ESPN outages as well as total outages. The free
+      // TheSportsDB day endpoint is limited, so check a rolling seven-day window
+      // and merge by provider ID rather than replacing valid ESPN fixtures.
+      if (events.length === 0 || failures > 0) {
+        const dates = Array.from({length:7},(_,offset)=>toDay(new Date(now.getTime()+offset*86400e3)));
+        const backupResults = await Promise.allSettled(dates.map(date =>
+          getJSON('https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d='+date)
+        ));
+        const backupEvents = [];
+        const existing = new Set(events.map(event=>event.id));
+        for (const result of backupResults) {
+          if (result.status !== 'fulfilled' || !Array.isArray(result.value?.events)) continue;
+          fallbackSucceeded = true;
+          for (const raw of result.value.events) {
+            const event = normaliseSportsDB(raw);
+            if (event && !existing.has(event.id)) { existing.add(event.id); backupEvents.push(event); }
+          }
+        }
+        events.push(...backupEvents);
+        if (fallbackSucceeded) source = failures
+          ? 'ESPN + TheSportsDB (partial fallback)'
+          : 'TheSportsDB (free schedule; limited results)';
       }
       const config = loadConfig();
       for (const custom of config.events) {
@@ -219,12 +234,13 @@ module.exports = function installSportsRoutes(app) {
         .map(stream => safeString(stream.id, 90)));
       // Preserve PPV events even if a busy match day fills the generic schedule.
       const ordered = [...unique.filter(e => e.ppv), ...unique.filter(e => !e.ppv)].filter((e,i,arr) => arr.findIndex(x => x.id === e.id) === i).slice(0, MAX_EVENTS);
-      const output = { events: ordered.filter(e => !hiddenEventIds.has(e.id)).map(e => {
+      const visibleEvents = ordered.filter(e => !hiddenEventIds.has(e.id));
+      const output = { events: visibleEvents.map(e => {
         const stream = streamsById.get(e.id);
         return { ...e, video: Boolean(stream), access: stream?.access || null,
           geoRestricted: stream?.geoRestricted === true };
-      }), source, partial: failures > 0, stale:false, unavailable:false,
-        updatedAt: new Date().toISOString() };
+      }), source, partial: failures > 0 || fallbackSucceeded, fallback: fallbackSucceeded,
+        stale:false, unavailable:visibleEvents.length === 0, updatedAt: new Date().toISOString() };
       cache.data = { ...output, streamsById };
       cache.until = Date.now() + (events.length ? FEED_TTL : 45000);
       return cache.data;

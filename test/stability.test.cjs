@@ -182,6 +182,22 @@ test('sports admin diagnostics distinguish idle, fresh, stale, and recovered wit
  assert.equal(recovered.retry_at,null);assert.equal(recovered.upstream_status,200);assert.equal(calls,3);
 });
 
+test('CineVid retries automatically after an upstream 503 without waiting for another viewer request',async()=>{
+ const {createEventFeed}=require('../zorvi-cinevid-events');
+ let now=Date.parse('2026-11-30T10:00:00Z'),calls=0;const timers=[];
+ const load=createEventFeed({clock:()=>now,warn:()=>{},request:async()=>{
+  calls++;
+  if(calls===1)return {ok:false,status:503,headers:new Headers()};
+  return {ok:true,status:200,json:async()=>({events:[{id:'recovered',title:'One vs Two',sport:'soccer',date:'2026-11-30',time:'12:00',status:'ns'}]})};
+ },schedule:(fn,ms)=>{const timer={fn,at:now+ms,cancelled:false};timers.push(timer);return timer;},cancelSchedule:timer=>{timer.cancelled=true;}});
+ const unavailable=await load();assert.equal(unavailable.unavailable,true);assert.equal(calls,1);
+ assert.equal(load.healthSnapshot().retry_scheduled,true);
+ const timer=timers.find(item=>!item.cancelled);assert.ok(timer);assert.ok(timer.at>now+60000);
+ now=timer.at+1;await timer.fn();
+ assert.equal(calls,2);assert.equal(load.healthSnapshot().state,'fresh');
+ assert.equal(load.healthSnapshot().recovered_attempts,1);assert.equal(load.healthSnapshot().retry_scheduled,false);
+});
+
 test('admin sports health distinguishes missing, cached, and unavailable schedule state',()=>{
  const s=read('zorvi-admin.html'),start=s.indexOf('function simpleHealth('),end=s.indexOf('async function refreshSystemHealth',start);
  assert.ok(start>=0&&end>start);

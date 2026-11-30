@@ -318,7 +318,9 @@
     window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
   }
   function showPairingChoices(){
-    sessionUnavailable=false;dialog.classList.remove('tv-pair-session-recovery');
+    sessionUnavailable=false;
+    if(sessionRetryTimer!==null){clearTimeout(sessionRetryTimer);sessionRetryTimer=null;}
+    dialog.classList.remove('tv-pair-session-recovery');
     signup.hidden=false;signin.hidden=false;oldRetry.textContent='New TV code';
   }
   async function check() {

@@ -7,6 +7,19 @@ const path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 
+test('Fire TV keeps transient session failures out of the forced login and exposes native remote input early',()=>{
+ const pairing=read('assets/zorvi-tv-pairing-live.js');
+ const tv=read('assets/zorvi-tv.js');
+ assert.doesNotThrow(()=>new vm.Script(pairing,{filename:'zorvi-tv-pairing-live.js'}));
+ assert.match(pairing,/dialog\.hidden = !startupCheck/);
+ assert.match(pairing,/if\(!requiresLogin\)[\s\S]*showSessionRecovery\(\)/);
+ assert.match(pairing,/sessionRetryTimer=setTimeout/);
+ assert.match(pairing,/window\.zorviTvRemoteKey = key => window\.ZorviTVPairing\.remoteKey\(key\)/);
+ assert.match(pairing,/if\(key==='Enter'&&dialog\.contains\(document\.activeElement\)&&document\.activeElement\.tagName==='INPUT'\)return false/);
+ assert.doesNotMatch(pairing,/active\.focus\(\{preventScroll:true\}\); active\.click\(\)/);
+ assert.match(tv,/if\(window\.ZorviTVPairing\?\.isLocked\(\)\)return window\.ZorviTVPairing\.remoteKey\?\.\(key\)\?\?true/);
+});
+
 test('profile verification recovers after outage, preserves scope, and coalesces requests',async()=>{
  let now=100000,authCalls=0,profileCalls=0,online=false,redirects=0;
  const listeners={};

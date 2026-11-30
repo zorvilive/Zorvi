@@ -123,6 +123,25 @@ if (!process.env.DATABASE_URL) {
     next();
   });
 
+  // Observe every completed 404, including explicit API-route 404s and missing
+  // static assets. Keep paths query-free and never record client IPs or bodies.
+  app.use((req,res,next)=>{
+    res.once('finish',()=>{
+      if(res.statusCode!==404)return;
+      const userAgent=String(req.get('user-agent')||'').slice(0,180);
+      const automated=/bot|crawler|spider|slurp|curl|wget|python|scrapy|scanner|headless|uptime|monitor/i.test(userAgent);
+      let refererOrigin='',refererPath='';
+      try{
+        const referer=new URL(String(req.get('referer')||''));
+        refererOrigin=referer.origin;refererPath=referer.pathname.slice(0,180);
+      }catch{}
+      console.info(JSON.stringify({level:'info',event:'http_404',method:String(req.method||'GET').slice(0,10),
+        path:String(req.path||'/').slice(0,200),traffic:automated?'automated':'browser_or_unknown',
+        user_agent:userAgent,referer_origin:refererOrigin,referer_path:refererPath}));
+    });
+    next();
+  });
+
   // Staging-only presentation decoration; all existing route and permission checks remain.
   require('./zorvi-site-experience')(app);
 

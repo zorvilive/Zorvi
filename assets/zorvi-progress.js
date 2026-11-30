@@ -3,7 +3,20 @@
 (() => {
   const processed = new WeakSet();
   let signedIn = false;
-  const sessionReady = fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'})
+  function fetchWithDeadline(url, options={}, ms=8000) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer;
+    const timeout = new Promise((_,reject) => {
+      timer = setTimeout(() => { controller?.abort(); reject(new Error('Request timed out')); }, ms);
+    });
+    const request=Promise.resolve().then(() => fetch(url,{...options,...(controller?{signal:controller.signal}:{})}))
+      .then(async response=>{
+        const body=await response.json().catch(()=>({}));
+        return {ok:response.ok,status:response.status,json:async()=>body};
+      });
+    return Promise.race([request,timeout]).finally(() => clearTimeout(timer));
+  }
+  const sessionReady = fetchWithDeadline('/api/auth/me',{credentials:'same-origin',cache:'no-store'},8000)
     .then(r=>r.ok?r.json():{})
     .then(data=>{signedIn=Boolean(data.user);})
     .catch(()=>{});
@@ -56,7 +69,7 @@
     const cached=cachedBackdrop(kind,id);if(cached)return Promise.resolve(cached);
     const key=kind+'-'+id;
     if(!continueArtworkCache.has(key)){
-      const request=Promise.resolve().then(()=>fetch('/api/media/'+kind+'/'+id,{credentials:'same-origin',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(6000)}:{})})).then(r=>r.ok?r.json():null).then(d=>validBackdrop(d?.backdrop_path)).catch(()=> '').then(url=>{if(!url)continueArtworkCache.delete(key);return url;});
+      const request=Promise.resolve().then(()=>fetchWithDeadline('/api/media/'+kind+'/'+id,{credentials:'same-origin'},6000)).then(r=>r.ok?r.json():null).then(d=>validBackdrop(d?.backdrop_path)).catch(()=> '').then(url=>{if(!url)continueArtworkCache.delete(key);return url;});
       continueArtworkCache.set(key,request);
     }
     return continueArtworkCache.get(key);
@@ -134,7 +147,7 @@
     if (!continueItems) return;
     const version = ++refreshVersion;
     try {
-      const response = await fetch('/api/progress/continue', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      const response = await fetchWithDeadline('/api/progress/continue', { credentials: 'same-origin', cache: 'no-store' }, 8000);
       if (version !== refreshVersion) return;
       if (response.status === 401) {
         signedIn = false;
@@ -193,7 +206,7 @@
   }
   async function existingRecord(identity){
     try{
-      const response=await fetch('/api/progress',{credentials:'same-origin',cache:'no-store'});
+      const response=await fetchWithDeadline('/api/progress',{credentials:'same-origin',cache:'no-store'},8000);
       if(!response.ok)return null;
       const data=await response.json();
       return (data.results||[]).find(row=>row.media_type===identity.media_type &&
@@ -306,10 +319,10 @@
       const account = typeof currentUser !== 'undefined' ? currentUser?.id : null;
       if (lastOpened?.key === key && lastOpened.account === account && Date.now() - lastOpened.time < 15000) return;
       try {
-        const response = await fetch('/api/progress/open', {
-          method:'POST', credentials:'same-origin', keepalive:true, signal:AbortSignal.timeout(8000),
+        const response = await fetchWithDeadline('/api/progress/open', {
+          method:'POST', credentials:'same-origin', keepalive:true, 
           headers:{'Content-Type':'application/json'}, body:JSON.stringify(identity)
-        });
+        },8000);
         if (!response.ok) return;
         lastOpened = { key, account, time:Date.now() };
         void refreshContinue();

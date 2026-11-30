@@ -13,5 +13,8 @@ for(const host of hosts){
   assert.equal(health.status,200,`${host}/api/health returned HTTP ${health.status}`);
   const body=await health.json();
   assert.equal(body.status,'online');assert.equal(body.application,'Zorvi');assert.equal(body.database,'connected');
+  // Expose provider state in CI logs without printing URLs, secrets or user data.
+  if(body.sports_schedule)console.log(`[host-smoke] ${host} sports schedule: ${JSON.stringify(body.sports_schedule)}`);
+  if(Array.isArray(body.live_tv))console.log(`[host-smoke] ${host} live TV: ${JSON.stringify(body.live_tv.map(x=>({country:x.country,state:x.state,listed:x.listed,without_source:x.without_source,stale:x.stale}))) }`);
  });
 }

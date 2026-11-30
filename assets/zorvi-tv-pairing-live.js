@@ -129,9 +129,14 @@
   }
   function lock() {
     locked = true;
-    dialog.hidden = startupCheck;
+    // Render the TV sign-in surface immediately. Do not wait for /api/auth/me:
+    // slow session checks previously hid the dialog and left Fire TV with an
+    // unresponsive-looking startup screen for up to the request timeout.
+    dialog.hidden = false;
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
+    window.ZorviTVStartup?.finish('setup');
+    focusControl(mode === 'phone' ? signin : email);
   }
   function unlock() {
     if (!locked) return;

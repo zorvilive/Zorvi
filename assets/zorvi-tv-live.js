@@ -414,6 +414,8 @@
         if(!Hls.isSupported())throw Error('This Fire TV browser cannot play this HLS stream. Press Sources.');
         const hls=new Hls({enableWorker:true,lowLatencyMode:false});state.hls=hls;
         hls.on(Hls.Events.ERROR,(_ev,err)=>{if(!err.fatal||job!==state.sourceJob)return;
+          clearTimeout(playbackStartTimer);playbackStartTimer=0;state.playing=false;
+          $('zflPlay').textContent='▶ Play';
           status('Stream playback failed. Press Sources to try another available server.');
         });
         hls.loadSource(src.url);hls.attachMedia(video);

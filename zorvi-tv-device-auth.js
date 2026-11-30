@@ -14,7 +14,12 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
   const observe=typeof observeTiming==='function'?observeTiming:(_name,work)=>work();
   const safeLimit=(name,n,period)=>limit?limit(name,n,period):(_req,_res,next)=>next();
   // Five-minute pairing is enabled only for verified Zorvi site hostnames.
-  const enhancedHost = req => ['zorvi.onrender.com','zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
+  const enhancedHost = req => {
+    const host=String(req.get('host')||'').split(':')[0].toLowerCase();
+    if(['zorvi.onrender.com','zorvi.live'].includes(host))return true;
+    try{return process.env.ZORVI_ISOLATED_STAGING==='true'&&host===new URL(process.env.PUBLIC_ORIGIN).hostname;}
+    catch{return false;}
+  };
   const startLimit=safeLimit('tv-pair-start',12,15*60*1000), pollLimit=safeLimit('tv-pair-poll',120,60*1000), approveLimit=safeLimit('tv-pair-approve',10,15*60*1000);
   let init;
   async function ensure() {

@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check zorvi-media-routes.js && node --check zorvi-social-routes.js && node --check zorvi-password-reset.js && node --check app.js && node --check assets/zorvi-auth.js && node --check assets/zorvi-mobile.js && node --check assets/zorvi-activity.js",
+    "check": "node --check server.js && node --check zorvi-operation-metrics.js && node --check zorvi-media-routes.js && node --check zorvi-social-routes.js && node --check zorvi-password-reset.js && node --check app.js && node --check assets/zorvi-auth.js && node --check assets/zorvi-mobile.js && node --check assets/zorvi-activity.js",
     "test:security": "node --test test/security.test.cjs"
   },
   "type": "commonjs",

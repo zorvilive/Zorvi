@@ -184,7 +184,7 @@ module.exports = function installSportsRoutes(app) {
       // TheSportsDB day endpoint is limited, so check a rolling seven-day window
       // and merge by provider ID rather than replacing valid ESPN fixtures.
       if (events.length === 0 || failures > 0) {
-        const dates = Array.from({length:7},(_,offset)=>toDay(new Date(now.getTime()+offset*86400e3)));
+        const dates = Array.from({length:7},(_,offset)=>new Date(now.getTime()+offset*86400e3).toISOString().slice(0,10));
         const backupResults = await Promise.allSettled(dates.map(date =>
           getJSON('https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d='+date)
         ));
@@ -326,7 +326,7 @@ module.exports = function installSportsRoutes(app) {
   // Worldwide Live TV routes, available to desktop, mobile and TV clients.
   require('./zorvi-famelack-live-routes')(app);
   // Schedule only; omit all playback fields and internal stream mappings.
-  return {readSchedule:async()=>{const {events,partial,stale,unavailable,updatedAt,source}=await loadFeed();return {events,partial,stale,unavailable,updatedAt,source};}};
+  return {readSchedule:async()=>{const {events,partial,stale,unavailable,updatedAt,source,fallback}=await loadFeed();return {events,partial,stale,unavailable,updatedAt,source,fallback:Boolean(fallback)};}};
 };
 
 module.exports.staleSchedule=staleSchedule;

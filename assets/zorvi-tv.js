@@ -104,7 +104,8 @@ let currentEpisode = 1;
   // The installed Fire TV APK loads /tv?app=firetv or identifies as ZorviTV.
   // Enable multi-category browsing in the app; leave browser pages unchanged.
   const tvHostname = location.hostname.toLowerCase();
-  const appView = inZorviApp || new URLSearchParams(location.search).get('app') === 'firetv';
+  const appParams = new URLSearchParams(location.search);
+  const appView = inZorviApp || appParams.get('app') === 'firetv' || appParams.get('tvremote') === '1' || /Fire[ -]?TV|\\bAFT[A-Z0-9]{3,}\\b/i.test(navigator.userAgent||'');
   // Opt-in low-resource rescue mode when a Fire TV cannot complete the full homepage startup.
   // Staging-only: never alter production TV catalog behavior without owner approval.
   const lowResourceTv = ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(tvHostname) &&

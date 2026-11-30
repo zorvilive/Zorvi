@@ -448,11 +448,12 @@
     if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
   window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(!locked)return false;if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{
-    if(!locked||dialog.hidden||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(key))return false;
+    const normalized=({DPAD_LEFT:'ArrowLeft',DPAD_RIGHT:'ArrowRight',DPAD_UP:'ArrowUp',DPAD_DOWN:'ArrowDown',DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'}[key]||key);
+    if(!locked||dialog.hidden||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(normalized))return false;
     // Returning false lets Activity.dispatchKeyEvent pass Select through to
     // WebView when an input owns focus, which opens Fire OS's native keyboard.
-    if(key==='Enter'&&dialog.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return false;
-    handleRemote({key,keyCode:0,preventDefault:noop,stopImmediatePropagation:noop,repeat:false,isComposing:false});return true;
+    if(normalized==='Enter'&&dialog.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return false;
+    handleRemote({key:normalized,keyCode:0,preventDefault:noop,stopImmediatePropagation:noop,repeat:false,isComposing:false});return true;
   }, onUnlock:fn=>{
     if (!locked) fn(); else unlockHandlers.push(fn);
   }, focus, signOut };

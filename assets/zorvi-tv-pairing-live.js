@@ -129,9 +129,8 @@
   }
   function lock() {
     locked = true;
-    // Render the TV sign-in surface immediately. Do not wait for /api/auth/me:
-    // slow session checks previously hid the dialog and left Fire TV with an
-    // unresponsive-looking startup screen for up to the request timeout.
+    // Do not expose or trap the sign-in dialog until the account check confirms
+    // that this TV is signed out. Keep the startup surface visible meanwhile.
     dialog.hidden = !startupCheck;
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
@@ -155,7 +154,7 @@
     }
   }
   async function json(path, body) {
-    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(restorePreview&&sessionUnavailable);
+    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(sessionUnavailable);
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
@@ -395,7 +394,7 @@
   }
   function handleRemote(event) {
     if (!locked) return;
-    if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
+    if(dialog.hidden)return;
     const keyCode=event.keyCode||event.which||0;
     const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',
       21:'ArrowLeft',19:'ArrowUp',22:'ArrowRight',20:'ArrowDown',
@@ -449,7 +448,7 @@
     if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
   window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(!locked)return false;if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{
-    if(!locked||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(key))return false;
+    if(!locked||dialog.hidden||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(key))return false;
     // Returning false lets Activity.dispatchKeyEvent pass Select through to
     // WebView when an input owns focus, which opens Fire OS's native keyboard.
     if(key==='Enter'&&dialog.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return false;

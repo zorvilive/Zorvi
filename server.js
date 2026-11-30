@@ -1052,7 +1052,8 @@ if (!process.env.DATABASE_URL) {
     // account cookies all stay on zorvi.live.
     const requestHost=String(req.get('host')||'').split(':')[0].toLowerCase();
     const userAgent=String(req.get('user-agent')||'');
-    const fireTvLaunch=req.query.app==='firetv'||req.query.tvremote==='1'||/ZorviTV\\/|Fire[ -]?TV|\\bAFT[A-Z0-9]{3,}\\b/i.test(userAgent);
+    const uaLower=userAgent.toLowerCase();
+    const fireTvLaunch=req.query.app==='firetv'||req.query.tvremote==='1'||uaLower.includes('zorvitv/')||uaLower.includes('fire tv')||userAgent.toUpperCase().includes('AFT');
     if(requestHost==='zorvi.onrender.com'&&fireTvLaunch){
       return res.redirect(302,'https://zorvi.live'+String(req.originalUrl||'/tv'));
     }

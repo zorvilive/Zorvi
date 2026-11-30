@@ -2,7 +2,6 @@
 /** TV device authorization for Zorvi, registered from server.js. */
 const crypto = require('node:crypto');
 const path = require('node:path');
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TTL = 10 * 60 * 1000;
 const SESSION_AGE = 7 * 24 * 60 * 60 * 1000;
 const h = value => crypto.createHash('sha256').update(value).digest('hex');

@@ -10,6 +10,7 @@ const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 test('Fire TV keeps transient session failures out of the forced login and exposes native remote input early',()=>{
  const pairing=read('assets/zorvi-tv-pairing-live.js');
  const tv=read('assets/zorvi-tv.js');
+ const html=read('zorvi-tv.html');
  assert.doesNotThrow(()=>new vm.Script(pairing,{filename:'zorvi-tv-pairing-live.js'}));
  assert.doesNotThrow(()=>new vm.Script(tv,{filename:'zorvi-tv.js'}));
  assert.match(pairing,/dialog\.hidden = !startupCheck/);
@@ -24,6 +25,9 @@ test('Fire TV keeps transient session failures out of the forced login and expos
  assert.doesNotMatch(pairing,/active\.focus\(\{preventScroll:true\}\); active\.click\(\)/);
  assert.match(tv,/if\(window\.ZorviTVPairing\?\.isLocked\(\)\)return window\.ZorviTVPairing\.remoteKey\?\.\(key\)\?\?true/);
  assert.match(pairing,/DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'/);
+ assert.ok(pairing.includes("params.get('tvremote')==='1'"));
+ assert.ok(tv.includes("appParams.get('tvremote') === '1'"));
+ assert.ok(html.includes("params.get('tvremote')!=='1'"));
  assert.match(tv,/DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'/);
 });
 

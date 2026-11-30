@@ -81,3 +81,34 @@ test('Roku viewer navigation matches the Fire TV browse destinations without dia
 });
 
 test('compact Roku navigation preserves destinations and safe margins',()=>{const xml=read('sources/roku/components/ZorviScene.xml'),brs=read('sources/roku/components/ZorviScene.brs');assert.match(brs,/m.visibleNav = \[0,1,2,3,6,8\]/);assert.match(brs,/sub openMore\(\)/);for(const id of ['navGenres','navSubscriptions','navAppearance'])assert.match(xml,new RegExp('id="'+id+'"[^>]*visible="false"'));assert.match(xml,/id="navAccount"[^>]*text="More"/);});
+
+
+test('Fire TV poll sets its HttpOnly session cookie even when native WebView omits Origin',async()=>{
+ const routes={};let cookie=null;const calls=[];
+ const app={get(p,...handlers){routes[p]=handlers.at(-1)},post(p,...handlers){routes[p]=handlers.at(-1)}};
+ const pool={connect:async()=>({query:async(sql,args)=>{
+   calls.push(sql);
+   if(sql.startsWith('SELECT * FROM zorvi_tv_pairing'))return {rows:[{user_id:42,expires_at:Date.now()+300000,consumed_at:null}],rowCount:1};
+   return {rows:[],rowCount:1};
+ },release(){}})};
+ mount(app,{pool,userFromRequest:async()=>null,query:async()=>({rows:[],rowCount:1})});
+ const req={body:{deviceSecret:'a'.repeat(64)},hostname:'zorvi.live',get:name=>{
+   if(name==='host')return 'zorvi.live';
+   if(name==='sec-fetch-site')return 'none';
+   return '';
+ }};
+ const response={status:200,body:null,cookie:null,status(v){this.statusCode=v;return this},cookie(name,value,options){this.cookie={name,value,options};return this},json(value){this.body=value;return this}};
+ await routes['/api/tv/device/poll'](req,response,error=>{throw error});
+ assert.equal(response.body.status,'approved');
+ assert.equal(response.cookie.name,'zorvi_sid');
+ assert.equal(response.cookie.options.httpOnly,true);
+ assert.equal(response.cookie.options.secure,true);
+ assert.equal(response.cookie.options.sameSite,'strict');
+ assert.ok(calls.includes('COMMIT'));
+});
+
+test('Fire TV pairing code creation starts before account-session verification completes',()=>{
+ const src=read('assets/zorvi-tv-pairing-live.js');
+ assert.match(src,/if \(!locked \|\| starting\) return;/);
+ assert.match(src,/lock\(\);\\s*\\/\\/ Start pairing immediately[\\s\\S]*?void start\(\);\\s*void check\(\);/);
+});

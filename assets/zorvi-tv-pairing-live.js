@@ -6,7 +6,8 @@
   const staging=location.hostname==='zorvi.onrender.com';
   const restorePreview=staging;
   const params=new URLSearchParams(location.search);
-  const isApp = /\bZorviTV\//i.test(navigator.userAgent)||params.get('app')==='firetv'||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|Fire[ -]?TV|\bAFT[A-Z0-9]{3,}\b|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'||params.get('tvremote')==='1'));
+  const fireTvLaunch=/\bZorviTV\//i.test(navigator.userAgent)||/Fire[ -]?TV|\bAFT[A-Z0-9]*\b/i.test(navigator.userAgent||'')||params.get('app')==='firetv'||params.get('tvremote')==='1';
+  const isApp = fireTvLaunch||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'));
   const $ = id => document.getElementById(id);
   const noop = () => {};
   if (!isApp || !$('tvPairDialog')) {
@@ -23,7 +24,7 @@
   const codeTtlMs = 5 * 60 * 1000;
   const pollMs = 4000;
   let locked = true, version = 0, secret = '', expires = 0;
-  let timer = null, rotateTimer = null, countdownTimer = null;
+  let timer = null, rotateTimer = null, countdownTimer = null, sessionRetryTimer = null;
   let unlockHandlers = [], mode = 'phone', checking=false, starting=false, startupCheck=true, connectionFailures=0;
   let sessionUnavailable=false;
 
@@ -68,7 +69,7 @@
   oldRetry.hidden = false;
   oldRetry.disabled = false;
   oldRetry.removeAttribute('aria-hidden');oldRetry.removeAttribute('tabindex');
-  oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){if(restorePreview&&sessionUnavailable){void check();return;}switchMode('phone');void start();}});
+  oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){if(sessionUnavailable){void check();return;}switchMode('phone');void start();}});
   signup.setAttribute('aria-controls', 'tvPairDirectForm');
   signin.setAttribute('aria-controls', 'tvPairDirectForm');
 
@@ -111,9 +112,12 @@
   }
 
   function message(value) { status.textContent = value; }
-  function clearTimers() {
-    for (const handle of [timer, rotateTimer, countdownTimer]) if (handle!==null) clearTimeout(handle);
-    timer = rotateTimer = countdownTimer = null;
+  function clearTimers(includeSessionRetry=true) {
+    const handles=[timer,rotateTimer,countdownTimer];
+    if(includeSessionRetry)handles.push(sessionRetryTimer);
+    for(const handle of handles)if(handle!==null)clearTimeout(handle);
+    timer=rotateTimer=countdownTimer=null;
+    if(includeSessionRetry)sessionRetryTimer=null;
   }
   function focusControl(target) {
     if(!target||target.hidden||target.disabled)return;
@@ -124,19 +128,18 @@
     if (!locked || dialog.hidden) return;
     if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
         !document.activeElement.hidden && focusables().includes(document.activeElement)) return;
-    const target = restorePreview&&sessionUnavailable ? oldRetry : mode === 'phone' ? signin : email;
+    const target = sessionUnavailable ? oldRetry : mode === 'phone' ? signin : email;
     focusControl(target);
   }
   function lock() {
     locked = true;
-    // Render the TV sign-in surface immediately. Do not wait for /api/auth/me:
-    // slow session checks previously hid the dialog and left Fire TV with an
-    // unresponsive-looking startup screen for up to the request timeout.
-    dialog.hidden = false;
+    // Do not expose or trap the sign-in dialog until the account check confirms
+    // that this TV is signed out. Keep the startup surface visible meanwhile.
+    dialog.hidden = !startupCheck;
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
-    window.ZorviTVStartup?.finish('setup');
-    focusControl(mode === 'phone' ? signin : email);
+    // Keep the startup screen while the saved session is checked. A transient
+    // network failure must never force an already-authenticated TV into login.
   }
   function unlock() {
     if (!locked) return;
@@ -147,6 +150,7 @@
     secret = '';
     password.value = '';
     dialog.hidden = true;
+    window.ZorviTVStartup?.finish('ready');
     document.body.classList.remove('tv-auth-locked');
     if (shell) shell.inert = false;
     for (const callback of unlockHandlers.splice(0)) {
@@ -154,7 +158,7 @@
     }
   }
   async function json(path, body) {
-    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(restorePreview&&sessionUnavailable);
+    if(path==='/api/auth/me'&&window.ZorviSessionCheck)return window.ZorviSessionCheck(sessionUnavailable);
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
@@ -220,7 +224,8 @@
     starting = true;
     const previous = secret;
     const current = ++version;
-    clearTimers();
+    // Refresh only the device-code timers; keep account-session retries alive.
+    clearTimers(false);
     secret = '';
     code.textContent = '----';
     countdown.textContent = 'Connecting…';
@@ -318,42 +323,58 @@
     window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
   }
   function showPairingChoices(){
-    sessionUnavailable=false;dialog.classList.remove('tv-pair-session-recovery');
+    sessionUnavailable=false;
+    if(sessionRetryTimer!==null){clearTimeout(sessionRetryTimer);sessionRetryTimer=null;}
+    dialog.classList.remove('tv-pair-session-recovery');
     signup.hidden=false;signin.hidden=false;oldRetry.textContent='New TV code';
   }
   async function check() {
     if(checking||!locked)return;
     checking=true;
     const current=version;
-    let resolved=false;
+    let requiresLogin=false, connectionError=null;
     try{
-      for(let attempt=0;attempt<1&&locked&&version===current;attempt++){
-        try{
-          window.ZorviTVStartup?.stage(attempt?'Reconnecting to Zorvi…':'Checking your account…');
-          const data=await json('/api/auth/me');
-          if(!locked||version!==current)return;
-          resolved=true;startupCheck=false;
-          if(data.user?.id){window.ZorviTVStartup?.stage('Preparing your home…');unlock();return;}
-          break;
-        }catch(error){
-          if(error.status===401){resolved=true;startupCheck=false;break;}
+      try{
+        window.ZorviTVStartup?.stage('Checking your account…');
+        const data=await json('/api/auth/me');
+        if(!locked||version!==current)return;
+        startupCheck=false;
+        if(data.user?.id){
+          window.ZorviTVStartup?.stage('Preparing your home…');
+          unlock();
+          return;
+        }
+        // A valid 200 response with no user is an actual signed-out state.
+        requiresLogin=true;
+      }catch(error){
+        if(error.status===401){
+          startupCheck=false;
+          requiresLogin=true;
+        }else{
+          connectionError=error;
           window.ZorviClientHealth?.connectionRetry();
-
         }
       }
       if(!locked||version!==current)return;
-      if(restorePreview&&!resolved){
-        showSessionRecovery();clearTimers();
-        rotateTimer=setTimeout(()=>{if(locked&&version===current)void check();},3000);return;
+      if(!requiresLogin){
+        // Timeouts, offline responses and server errors are not proof that a
+        // member is signed out. Keep the TV session intact and offer a small,
+        // retryable connection panel instead of the full login screen.
+        showSessionRecovery();
+        window.ZorviTVStartup?.finish('connection');
+        if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
+        sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
+        if(connectionError)console.warn('TV session check will retry:',connectionError.message);
+        return;
       }
-      if(restorePreview)showPairingChoices();
-      startupCheck=false;dialog.hidden=false;
-      window.ZorviTVStartup?.finish(resolved?'setup':'connection');
-      if(mode!=='phone')return;
+      showPairingChoices();
+      startupCheck=false;
+      dialog.hidden=false;
+      window.ZorviTVStartup?.finish('setup');
+      if(mode!=='phone'){focus();return;}
       switchMode('phone');
-      // The initial code request is already running alongside /api/auth/me.
-      // Retry here only if no request or valid code exists.
-      if (!secret && !starting && !rotateTimer) void start();
+      // Pairing code generation already runs in parallel with session check.
+      if(!secret&&!starting&&!rotateTimer)void start();
       focus();
     }finally{checking=false;}
   }
@@ -380,12 +401,13 @@
   }
   function handleRemote(event) {
     if (!locked) return;
-    if(dialog.hidden){event.preventDefault();event.stopImmediatePropagation();return;}
+    if(dialog.hidden)return;
+    const keyCode=event.keyCode||event.which||0;
     const raw = ({37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',
       21:'ArrowLeft',19:'ArrowUp',22:'ArrowRight',20:'ArrowDown',
-      13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[event.keyCode] || event.key);
-    if (event.isComposing||event.keyCode===229) return;
-    if (restorePreview&&sessionUnavailable&&raw==='Enter'){event.preventDefault();event.stopImmediatePropagation();focusControl(oldRetry);void check();return;}
+      13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[keyCode] || event.key);
+    if (event.isComposing||keyCode===229) return;
+    if (sessionUnavailable&&raw==='Enter'){event.preventDefault();event.stopImmediatePropagation();focusControl(oldRetry);void check();return;}
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
     if (['Escape','GoBack','BrowserBack'].includes(raw)) {
       event.preventDefault();event.stopImmediatePropagation();
@@ -402,8 +424,9 @@
       }
       // Fire OS sometimes needs a direct click to bring up its input method.
       if (active && active.tagName === 'INPUT' && dialog.contains(active)) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        active.focus({preventScroll:true}); active.click();
+        // Let Fire OS receive Select on a focused input so its native on-screen
+        // keyboard opens. Programmatic click + preventDefault suppresses it.
+        return;
       }
       return;
     }
@@ -431,9 +454,21 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
-  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{if(!locked)return false;handleRemote({key,keyCode:0,preventDefault:noop,stopImmediatePropagation:noop});return true;}, onUnlock:fn=>{
+  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(!locked)return false;if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{
+    const normalized=({DPAD_LEFT:'ArrowLeft',DPAD_RIGHT:'ArrowRight',DPAD_UP:'ArrowUp',DPAD_DOWN:'ArrowDown',DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'}[key]||key);
+    if(!locked||dialog.hidden||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(normalized))return false;
+    // Returning false lets Activity.dispatchKeyEvent pass Select through to
+    // WebView when an input owns focus, which opens Fire OS's native keyboard.
+    if(normalized==='Enter'&&dialog.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return false;
+    handleRemote({key:normalized,keyCode:0,preventDefault:noop,stopImmediatePropagation:noop,repeat:false,isComposing:false});return true;
+  }, onUnlock:fn=>{
     if (!locked) fn(); else unlockHandlers.push(fn);
   }, focus, signOut };
+  // The native Fire TV Activity calls these globals. Define them here, before
+  // the much larger catalogue script loads, so login remains controllable even
+  // if that script is slow or fails to initialize.
+  window.zorviTvRemoteKey = key => window.ZorviTVPairing.remoteKey(key);
+  window.zorviTvBack = () => window.ZorviTVPairing.back();
   lock();
   // Start pairing immediately; do not make users wait for the session check.
   void start();

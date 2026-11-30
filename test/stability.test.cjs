@@ -7,6 +7,30 @@ const path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 
+test('Fire TV keeps transient session failures out of the forced login and exposes native remote input early',()=>{
+ const pairing=read('assets/zorvi-tv-pairing-live.js');
+ const tv=read('assets/zorvi-tv.js');
+ const html=read('zorvi-tv.html');
+ assert.doesNotThrow(()=>new vm.Script(pairing,{filename:'zorvi-tv-pairing-live.js'}));
+ assert.doesNotThrow(()=>new vm.Script(tv,{filename:'zorvi-tv.js'}));
+ assert.match(pairing,/dialog\.hidden = !startupCheck/);
+ assert.match(pairing,/if\(!requiresLogin\)[\s\S]*showSessionRecovery\(\)/);
+ assert.match(pairing,/sessionRetryTimer=setTimeout/);
+ assert.match(pairing,/function clearTimers\(includeSessionRetry=true\)/);
+ assert.match(pairing,/clearTimers\(false\)/);
+ assert.match(pairing,/ZorviSessionCheck\(sessionUnavailable\)/);
+ assert.match(pairing,/if\(dialog\.hidden\)return;/);
+ assert.match(pairing,/window\.zorviTvRemoteKey = key => window\.ZorviTVPairing\.remoteKey\(key\)/);
+ assert.match(pairing,/if\(normalized==='Enter'&&dialog\.contains\(document\.activeElement\)&&document\.activeElement\.tagName==='INPUT'\)return false/);
+ assert.doesNotMatch(pairing,/active\.focus\(\{preventScroll:true\}\); active\.click\(\)/);
+ assert.match(tv,/if\(window\.ZorviTVPairing\?\.isLocked\(\)\)return window\.ZorviTVPairing\.remoteKey\?\.\(key\)\?\?true/);
+ assert.match(pairing,/DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'/);
+ assert.ok(pairing.includes("params.get('tvremote')==='1'"));
+ assert.ok(tv.includes("appParams.get('tvremote') === '1'"));
+ assert.ok(html.includes("params.get('tvremote')!=='1'"));
+ assert.match(tv,/DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'/);
+});
+
 test('profile verification recovers after outage, preserves scope, and coalesces requests',async()=>{
  let now=100000,authCalls=0,profileCalls=0,online=false,redirects=0;
  const listeners={};

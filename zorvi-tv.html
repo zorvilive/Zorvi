@@ -33,8 +33,8 @@
   <script src="/assets/zorvi-samsung-remote.js?v=3" defer></script>
 
 
-  <script src="/assets/zorvi-tv-pairing-live.js?v=pairing-handoff-racefix2-20261130" defer></script>
-  <script src="/assets/zorvi-tv.js?v=daily-top10-20261130" defer></script>
+  <script src="/assets/zorvi-tv-pairing-live.js?v=firetv-legacy-detection-v2-20261130" defer></script>
+  <script src="/assets/zorvi-tv.js?v=firetv-legacy-detection-v2-20261130" defer></script>
   <script src="/assets/zorvi-player.js?v=interface-release-v43" defer></script>
   <script src="/assets/zorvi-progress.js?v=2" defer></script>
   <script src="/assets/zorvi-watch-page-time.js?v=watchtime-recovery-20261119" defer></script>
@@ -65,7 +65,7 @@
     </div>
   </section>
   <script>
-  (()=>{if(!/\bZorviTV\/|Fire[ -]?TV|\bAFT[A-Z0-9]+/i.test(navigator.userAgent)&&new URLSearchParams(location.search).get('app')!=='firetv')return;
+  (()=>{const params=new URLSearchParams(location.search);if(!/\bZorviTV\/|Fire[ -]?TV|\bAFT[A-Z0-9]*/i.test(navigator.userAgent)&&params.get('app')!=='firetv'&&params.get('tvremote')!=='1')return;
     const root=document.getElementById('tvStartup'),status=document.getElementById('tvStartupStatus');
     root.hidden=false;const started=performance.now();let closing=false;
     const finish=(outcome='ready')=>{if(closing||root.hidden)return;closing=true;window.ZorviClientHealth?.finish(outcome);clearTimeout(watchdog);setTimeout(()=>{root.classList.add('tv-startup-exit');setTimeout(()=>{root.hidden=true;},300);},Math.max(0,550-(performance.now()-started)));};

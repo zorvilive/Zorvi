@@ -32,7 +32,8 @@ if (!process.env.DATABASE_URL) {
   const renderOrigin = renderUrl ? new URL(renderUrl).origin : null;
   const apiKey = process.env.TMDB_API_KEY?.trim();
   const cookieName = 'zorvi_sid';
-  const sessionAge = 7 * 24 * 60 * 60 * 1000;
+  const sessionAge = 30 * 24 * 60 * 60 * 1000;
+  const sessionRenewWindow = 7 * 24 * 60 * 60 * 1000;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
   pool.on('error', err => console.error('PostgreSQL idle connection error:', err.message));
   app.disable('x-powered-by');
@@ -235,6 +236,8 @@ if (!process.env.DATABASE_URL) {
     )`);
     await query(`CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at)`);
     await query('CREATE INDEX IF NOT EXISTS sessions_user_expiry ON sessions(user_id,expires_at)');
+    // Persistent browser sessions can slide forward while the member is active.
+    await query(`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS persistent BOOLEAN NOT NULL DEFAULT TRUE`);
     await query(`CREATE TABLE IF NOT EXISTS watchlist (
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       item_id TEXT NOT NULL,
@@ -300,9 +303,26 @@ if (!process.env.DATABASE_URL) {
   async function userFromRequest(req) {
     const token = getToken(req);
     if (!token) return null;
-    const result = await query(`SELECT u.id, u.email FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.token_hash=$1 AND s.expires_at>$2`, [digest(token), Date.now()]);
-    return result.rows[0] ? { id: Number(result.rows[0].id), email: result.rows[0].email } : null;
+    const now = Date.now();
+    const tokenHash = digest(token);
+    const result = await query(`SELECT u.id, u.email, s.expires_at, s.persistent FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.token_hash=$1 AND s.expires_at>$2`, [tokenHash, now]);
+    const session = result.rows[0];
+    if (!session) return null;
+    // Keep active members signed in: renew persistent sessions only near expiry.
+    // Session-only logins remain session-only and are never silently upgraded.
+    if (session.persistent === true && Number(session.expires_at) <= now + sessionRenewWindow) {
+      const renewed = await query('UPDATE sessions SET expires_at=$2 WHERE token_hash=$1 AND expires_at>$3 RETURNING expires_at',
+        [tokenHash, now + sessionAge, now]);
+      if (!renewed.rowCount) return null;
+      resCookieForSession(req, token);
+    }
+    return { id: Number(session.id), email: session.email };
+  }
+  function resCookieForSession(req, token) {
+    const res = req.res;
+    if (!res || res.headersSent) return;
+    res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: 'strict', path: '/', maxAge: sessionAge });
   }
   // Guests have an anonymous, HttpOnly identity. They are not auth users and
   // never gain account-only permissions by receiving a guest tag.
@@ -326,8 +346,8 @@ if (!process.env.DATABASE_URL) {
       const account = await client.query('SELECT password_hash FROM users WHERE id=$1 FOR UPDATE', [userId]);
       if (account.rows[0]?.password_hash !== verifiedHash) return false;
       if (oldToken) await client.query('DELETE FROM sessions WHERE token_hash=$1', [digest(oldToken)]);
-      await client.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES ($1,$2,$3)',
-        [digest(token), userId, Date.now() + sessionAge]);
+      await client.query('INSERT INTO sessions(token_hash,user_id,expires_at,persistent) VALUES ($1,$2,$3,$4)',
+        [digest(token), userId, Date.now() + sessionAge, persistent]);
       return true;
     });
     if (!created) return false;

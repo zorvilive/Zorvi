@@ -2,14 +2,11 @@ name: Stability regression checks
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'assets/**'
-      - '*.js'
-      - '*.html'
-      - 'test/**'
-      - 'scripts/**'
-      - 'render.staging.yaml'
-      - '.github/workflows/stability-checks.yml'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -50,4 +47,4 @@ jobs:
           test "$(docker exec "$PG_CONTAINER" psql -U postgres -d zorvi_restore_fixture -Atc 'SELECT count(*) FROM audit_restore_fixture')" = "1"
           rm -f /tmp/zorvi-fixture.dump
       - run: npx playwright install --with-deps chromium
-      - run: node --test test/tv-layout.test.cjs test/watch-together-browser.test.cjs
+      - run: node --test test/tv-layout.test.cjs test/watch-together-browser.test.cjs test/host-smoke.test.cjs

@@ -35,13 +35,18 @@ const markup=`<!doctype html><html><head><meta name="viewport" content="width=de
 async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'){
  const browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1920,height:1080},userAgent:agent});
+ let guestAttempts=0;
  await page.addInitScript(()=>{window.__guestPings=0;window.__deviceStarts=0;});
  await page.route('https://zorvi.live/**',async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/tv')return route.fulfill({status:200,contentType:'text/html',body:markup});
   if(url.pathname==='/api/guest/ping'){
    await page.evaluate(()=>window.__guestPings++);
-   if(sessionMode==='guest-offline')return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Guest service unavailable'})});
+   guestAttempts++;
+   if(sessionMode==='pending')await new Promise(resolve=>setTimeout(resolve,1500));
+   if(sessionMode==='guest-offline'||(sessionMode==='guest-retry'&&guestAttempts===1))
+    return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Guest service unavailable'})});
+   if(sessionMode==='signed-in')return route.fulfill({status:204,body:''});
    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({type:'guest',tag:'Guest-TEST1234'})});
   }
   if(url.pathname==='/api/tv/device/start'){
@@ -52,16 +57,10 @@ async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux;
   return route.fulfill({status:404,contentType:'application/json',body:'{}'});
  });
  await page.goto('https://zorvi.live/tv'+query);
- await page.evaluate(mode=>{
+ await page.evaluate(()=>{
   window.ZorviTVStartup={stage(){},finish(value){window.__startupOutcome=value}};
   window.ZorviClientHealth={connectionRetry(){}};
-  window.ZorviSessionCheck=async()=>{
-   if(mode==='signed-out'||mode==='guest-offline')throw Object.assign(new Error('Signed out'),{status:401});
-   if(mode==='offline')throw new Error('offline');
-   if(mode==='pending')return new Promise(()=>{});
-   return {user:{id:'42'}};
-  };
- },sessionMode);
+ });
  await page.addScriptTag({path:pairingScript});
  return {browser,page};
 }
@@ -87,7 +86,7 @@ test('Fire TV opens directly as a guest without showing login or creating a TV p
   assert.equal(await page.evaluate(()=>document.getElementById('tvPairSignUp').hidden),true);
  }finally{await browser.close();}
 });
-test('Fire TV keeps a neutral startup surface while session restoration is pending',async()=>{
+test('Fire TV keeps a neutral startup surface while guest identity is being created',async()=>{
  const {browser,page}=await openTv('pending');
  try{
   await page.waitForFunction(()=>window.ZorviTVPairing?.isLocked()===true);
@@ -97,7 +96,9 @@ test('Fire TV keeps a neutral startup surface while session restoration is pendi
   assert.equal(await page.evaluate(()=>document.getElementById('tvPairSignUp').hidden),true);
   assert.equal(await page.locator('#tvPairMessage').textContent(),'Opening Zorvi…');
   assert.equal(await page.evaluate(()=>window.__deviceStarts),0);
-  assert.equal(await page.evaluate(()=>window.__guestPings),0);
+  assert.equal(await page.evaluate(()=>window.__guestPings),1);
+  await page.waitForFunction(()=>window.__startupOutcome==='ready');
+  assert.equal(await page.evaluate(()=>window.ZorviTVGuest?.tag),'Guest-TEST1234');
  }finally{await browser.close();}
 });
 test('Fire TV offers retry rather than forcing login if guest startup cannot reach the server',async()=>{
@@ -110,12 +111,24 @@ test('Fire TV offers retry rather than forcing login if guest startup cannot rea
   assert.equal(await page.evaluate(()=>window.__deviceStarts),0);
  }finally{await browser.close();}
 });
+test('Fire TV retries guest startup and enters playback without offering login',async()=>{
+ const {browser,page}=await openTv('guest-retry');
+ try{
+  await page.waitForFunction(()=>document.getElementById('tvPairDialog').classList.contains('tv-pair-session-recovery'));
+  await page.locator('#tvPairRetry').click();
+  await page.waitForFunction(()=>window.__startupOutcome==='ready');
+  assert.equal(await page.evaluate(()=>window.__guestPings),2);
+  assert.equal(await page.evaluate(()=>document.getElementById('tvPairDialog').hidden),true);
+  assert.equal(await page.evaluate(()=>document.querySelector('.tv-shell').inert),false);
+ }finally{await browser.close();}
+});
 test('Fire TV restores a valid existing member session without creating a guest',async()=>{
  const {browser,page}=await openTv('signed-in');
  try{
   await page.waitForFunction(()=>window.__startupOutcome==='ready');
   assert.equal(await page.evaluate(()=>document.getElementById('tvPairDialog').hidden),true);
   assert.equal(await page.evaluate(()=>document.querySelector('.tv-shell').inert),false);
-  assert.equal(await page.evaluate(()=>window.__guestPings),0);
+  assert.equal(await page.evaluate(()=>window.__guestPings),1);
+  assert.equal(await page.evaluate(()=>window.ZorviTVGuest),null);
  }finally{await browser.close();}
 });

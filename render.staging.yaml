@@ -4,7 +4,7 @@ services:
     runtime: node
     name: zorvi-audit-stage
     repo: https://github.com/zorvilive/Zorvi
-    branch: zorvi-cleanup-stability-20261128
+    branch: zorvi-staging
     region: ohio
     plan: 0.5c-512mb
     autoDeployTrigger: "off"
@@ -22,6 +22,12 @@ services:
         value: zorvi_audit_stage
       - key: ZORVI_PREWARM_PUBLIC_METADATA
         value: "true"
+      - key: ALLOW_REGISTRATION
+        value: "1"
+      - key: PUBLIC_ORIGIN
+        value: https://zorvi-audit-stage-1udm.onrender.com
+      - key: ZORVI_STAGING_HOST
+        value: zorvi-audit-stage-1udm.onrender.com
       - key: ZORVI_ADMIN_MFA_KEY
         generateValue: true
       - key: DATABASE_URL
@@ -29,10 +35,6 @@ services:
           name: zorvi-audit-stage-db
           property: connectionString
       - key: TMDB_API_KEY
-        sync: false
-      - key: ZORVI_ADMIN_EMAIL
-        sync: false
-      - key: ZORVI_ADMIN_USER_ID
         sync: false
 databases:
   - name: zorvi-audit-stage-db

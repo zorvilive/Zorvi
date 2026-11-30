@@ -6,7 +6,8 @@
   const staging=location.hostname==='zorvi.onrender.com';
   const restorePreview=staging;
   const params=new URLSearchParams(location.search);
-  const isApp = /\bZorviTV\//i.test(navigator.userAgent)||params.get('app')==='firetv'||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|Fire[ -]?TV|\bAFT[A-Z0-9]{3,}\b|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'||params.get('tvremote')==='1'));
+  const fireTvLaunch=/\\bZorviTV\\//i.test(navigator.userAgent)||/Fire[ -]?TV|\\bAFT[A-Z0-9]{3,}\\b/i.test(navigator.userAgent||'')||params.get('app')==='firetv'||params.get('tvremote')==='1';
+  const isApp = fireTvLaunch||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'));
   const $ = id => document.getElementById(id);
   const noop = () => {};
   if (!isApp || !$('tvPairDialog')) {

@@ -1046,6 +1046,16 @@ if (!process.env.DATABASE_URL) {
     return res.redirect(302,'/tv'+(suffix?'?'+suffix:''));
   });
   app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema', '/cinema/'], (req, res) => {
+    // The official Fire TV app must always use the production origin. Older
+    // installs can still launch the former onrender.com URL; redirect those
+    // app launches before serving HTML so QR activation, pairing APIs and
+    // account cookies all stay on zorvi.live.
+    const requestHost=String(req.get('host')||'').split(':')[0].toLowerCase();
+    const userAgent=String(req.get('user-agent')||'');
+    const fireTvLaunch=req.query.app==='firetv'||req.query.tvremote==='1'||/ZorviTV\\/|Fire[ -]?TV|\\bAFT[A-Z0-9]{3,}\\b/i.test(userAgent);
+    if(requestHost==='zorvi.onrender.com'&&fireTvLaunch){
+      return res.redirect(302,'https://zorvi.live'+String(req.originalUrl||'/tv'));
+    }
     res.set('Cache-Control','private, no-store, max-age=0');
     return res.sendFile(page('zorvi-tv.html'),{cacheControl:false,lastModified:false});
   });

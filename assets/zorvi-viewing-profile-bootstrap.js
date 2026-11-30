@@ -101,7 +101,10 @@
     return response;
   };
   document.addEventListener('DOMContentLoaded',()=>{
-    if(tv&&window.ZorviTVPairing?.isApp&&window.ZorviTVPairing.isLocked()){
+    if(tv&&window.ZorviTVPairing?.isApp){
+      // Register even when pairing has already unlocked. Fast TV sign-in can
+      // finish before DOMContentLoaded; gating on isLocked() missed that event
+      // and left the TV on its home/login surface without opening Who's Watching.
       window.ZorviTVPairing.onUnlock(()=>{sessionCache=null;verified=false;retryAt=0;if(tvSessionRecovery){const pending=verification;ready=Promise.resolve(pending).catch(()=>false).then(()=>{sessionCache=null;verified=false;retryAt=0;return ensureVerified()});}else ready=ensureVerified()});
     }
     const update=()=>{

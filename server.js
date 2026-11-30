@@ -330,8 +330,8 @@ if (!process.env.DATABASE_URL) {
     app, query, transaction, userFromRequest, asyncHandler: (fn) =>
       (req, res, next) => Promise.resolve(fn(req, res)).catch(next), production
   });
-  // Register TV pairing API and the /tv/activate website route.
-  require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
+  // Register TV pairing API and prime its table before the first TV opens.
+  const tvDeviceAuth=require('./zorvi-tv-device-auth')(app, { pool, query, userFromRequest, limit });
   async function requireUser(req, res, next) {
     try {
       req.user = await userFromRequest(req);
@@ -1122,6 +1122,7 @@ if (!process.env.DATABASE_URL) {
         throw Error('Isolated staging refused: dedicated hostname and database required');
     }
     await initDatabase();
+    await tvDeviceAuth.initialize();
     await stripeTips.initialize(query);
     await guestPresence.initialize();
     await initPasswordReset();

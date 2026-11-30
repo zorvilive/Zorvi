@@ -146,5 +146,6 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
   app.post('/api/tv/device/logout',async(req,res,next)=>{
     try{const {token}=await userFromBearer(req);if(token)await query('DELETE FROM sessions WHERE token_hash=$1',[h(token)]);res.json({ok:true})}catch(e){next(e)}
   });
+  return { initialize: ensure };
 }
 module.exports = installTVAuth;

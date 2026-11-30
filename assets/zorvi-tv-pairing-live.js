@@ -34,6 +34,15 @@
     .tv-pair-actions{display:flex!important;flex-wrap:wrap!important;gap:12px!important}
     .tv-pair-actions button[hidden]{display:none!important}
     .tv-pair-actions button{min-width:155px;white-space:nowrap}
+    .tv-pair-dialog.tv-pair-guest-startup{visibility:visible!important;color:#fff!important}
+    .tv-pair-guest-startup .tv-pair-panel{grid-template-columns:minmax(0,1fr);max-width:560px;background:#171123!important;color:#fff!important}
+    .tv-pair-guest-startup .tv-pair-left{display:none!important}
+    .tv-pair-guest-startup .tv-pair-right{align-items:center;text-align:center;padding:28px}
+    .tv-pair-guest-startup .tv-pair-actions,.tv-pair-guest-startup .tv-pair-step,
+    .tv-pair-guest-startup .tv-pair-guide,.tv-pair-guest-startup .tv-pair-code,
+    .tv-pair-guest-startup .tv-pair-expiry,.tv-pair-guest-startup .tv-pair-help,
+    .tv-pair-guest-startup #tvPairPhoneInstructions{display:none!important}
+    .tv-pair-guest-startup #tvPairMessage{font:600 22px/1.5 system-ui,sans-serif;color:#fff!important;min-height:2em}
     .tv-pair-dialog.tv-pair-session-recovery{visibility:visible!important;color:#fff!important}
     .tv-pair-session-recovery .tv-pair-panel{grid-template-columns:minmax(0,1fr);max-width:640px;background:#171123!important;color:#fff!important}
     .tv-pair-session-recovery .tv-pair-left{display:none!important}
@@ -134,17 +143,20 @@
   }
   function lock() {
     locked = true;
-    // Keep the established Fire TV sign-in surface visible and focusable from
-    // the first frame. Waiting for /api/auth/me here made the TV look frozen:
-    // the native remote bridge correctly ignored keys while the dialog was
-    // hidden, even though device-code creation and session restoration ran.
-    // A valid saved session still unlocks and dismisses this surface as soon
-    // as the account check completes; transient failures use recovery below.
+    // Fire TV starts in anonymous guest mode. Keep a neutral startup surface
+    // visible while the saved session is checked and, if needed, the existing
+    // privacy-preserving guest cookie is created. No login or pairing gate.
+    dialog.classList.remove('tv-pair-session-recovery');
+    dialog.classList.add('tv-pair-guest-startup');
     dialog.hidden = false;
+    signup.hidden = true;
+    signin.hidden = true;
+    oldRetry.hidden = true;
+    form.hidden = true;
+    message('Opening Zorvi…');
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
     window.ZorviTVStartup?.finish('setup');
-    focusControl(mode === 'phone' ? signin : email);
   }
   function unlock() {
     if (!locked) return;
@@ -326,8 +338,10 @@
 
   function showSessionRecovery(){
     sessionUnavailable=true;startupCheck=false;dialog.hidden=false;
+    dialog.classList.remove('tv-pair-guest-startup');
     dialog.classList.add('tv-pair-session-recovery');
     signup.hidden=true;signin.hidden=true;form.hidden=true;
+    oldRetry.hidden=false;
     oldRetry.textContent='Retry connection';
     message('Restoring your saved account. Zorvi could not verify your session yet. Retrying automatically…');
     window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
@@ -377,32 +391,49 @@
         if(connectionError)console.warn('TV session check will retry:',connectionError.message);
         return;
       }
-      showPairingChoices();
-      startupCheck=false;
-      dialog.hidden=false;
-      window.ZorviTVStartup?.finish('setup');
-      if(mode!=='phone'){focus();return;}
-      switchMode('phone');
-      // Pairing code generation already runs in parallel with session check.
-      if(!secret&&!starting&&!rotateTimer)void start();
-      focus();
+      // No account is required to watch on Fire TV. Create/reuse the same
+      // anonymous guest identity used by the website, then open the catalogue.
+      // This endpoint sets the HttpOnly guest cookie and records the TV tag.
+      try {
+        window.ZorviTVStartup?.stage('Starting guest session…');
+        const guest=await json('/api/guest/ping',{page:'tv'});
+        if(!locked||version!==current)return;
+        if(guest?.type==='guest'){
+          window.ZorviTVGuest={tag:typeof guest.tag==='string'?guest.tag:null};
+          startupCheck=false;
+          window.ZorviTVStartup?.stage('Preparing your home…');
+          unlock();
+          return;
+        }
+        // A session may have appeared between the initial check and guest ping.
+        const refreshed=await json('/api/auth/me');
+        if(!locked||version!==current)return;
+        if(refreshed.user?.id){unlock();return;}
+        throw Error('Zorvi could not start a guest session.');
+      } catch(error) {
+        if(!locked||version!==current)return;
+        connectionError=error;
+        showSessionRecovery();
+        window.ZorviTVStartup?.finish('connection');
+        if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
+        sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
+        console.warn('TV guest session will retry:',error.message);
+      }
     }finally{checking=false;}
   }
   async function signOut() {
     version++;
     clearTimers();
     lock();
-    if(restorePreview)showPairingChoices();
-    switchMode('phone');
     message('Signing out…');
     try {
       await json('/api/auth/logout', {});
-      message('Signed out. Sign in or connect another account.');
+      message('Opening Zorvi as a guest…');
     } catch (error) {
       message('Unable to sign out: ' + (error.message || 'Try again.'));
       return;
     }
-    void start();
+    void check();
   }
 
   function focusables() {
@@ -480,7 +511,7 @@
   window.zorviTvRemoteKey = key => window.ZorviTVPairing.remoteKey(key);
   window.zorviTvBack = () => window.ZorviTVPairing.back();
   lock();
-  // Start pairing immediately; do not make users wait for the session check.
-  void start();
+  // Restore a member session if one exists; otherwise continue as a guest.
+  // TV device-code creation is deliberately not part of normal startup.
   void check();
 })();

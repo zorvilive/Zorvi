@@ -4,21 +4,6 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths:
-      - 'zorvi-staff-routes.js'
-      - 'zorvi-staff.html'
-      - 'zorvi-report-issue.html'
-      - 'assets/zorvi-staff.js'
-      - 'assets/zorvi-player.js'
-      - 'assets/zorvi-staff.css'
-      - 'test/staff-center.test.cjs'
-      - 'test/staff-ui.test.cjs'
-      - '.github/workflows/staff-center-qa.yml'
-      - 'server.js'
-      - 'zorvi-admin-routes.js'
-      - 'assets/zorvi-announcement.js'
-      - 'zorvi-admin.html'
-      - 'test/security.test.cjs'
 permissions:
   contents: read
 jobs:

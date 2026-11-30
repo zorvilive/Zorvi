@@ -9,8 +9,9 @@ function makeCode() {
   // Short numeric code; a separate 256-bit device secret protects the TV session.
   return String(crypto.randomInt(0,10000)).padStart(4,'0');
 }
-function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSession}) {
+function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSession, observeTiming}) {
   if (!app || !pool || !query || !userFromRequest) throw Error('Missing Zorvi auth dependencies');
+  const observe=typeof observeTiming==='function'?observeTiming:(_name,work)=>work();
   const safeLimit=(name,n,period)=>limit?limit(name,n,period):(_req,_res,next)=>next();
   // Five-minute pairing is enabled only for verified Zorvi site hostnames.
   const enhancedHost = req => ['zorvi.onrender.com','zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
@@ -25,19 +26,19 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       expires_at BIGINT NOT NULL,
       approved_at BIGINT,
       consumed_at BIGINT
-    )`).catch(e=>{init=null;throw e});
+    )`, [], 'db_tv_pairing_schema').catch(e=>{init=null;throw e});
     await init;
   }
   async function userFromBearer(req) {
     const match = /^Bearer ([a-f0-9]{64})$/i.exec(String(req.get('authorization')||''));
     if (!match) return {user:null, token:null};
     const result = await query(`SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.token_hash=$1 AND s.expires_at>$2`, [h(match[1].toLowerCase()),Date.now()]);
+      WHERE s.token_hash=$1 AND s.expires_at>$2`, [h(match[1].toLowerCase()),Date.now()],'db_tv_session_lookup');
     return {user:result.rows[0]||null, token:match[1].toLowerCase()};
   }
   app.get('/tv/activate', (_req,res)=>res.sendFile(path.join(__dirname,'zorvi-tv-activate.html')));
-  app.post('/api/tv/device/start',startLimit,async (req,res,next)=>{
-    try {
+  app.post('/api/tv/device/start',startLimit,(req,res,next)=>{
+    observe('tv_code_creation',async()=>{
       await ensure();
       const name = String(req.body?.deviceName||'Zorvi TV').replace(/[^a-zA-Z0-9 ._-]/g,'').slice(0,40) || 'Zorvi TV';
       const secret = crypto.randomBytes(32).toString('hex');
@@ -46,20 +47,20 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       const ttl = trial ? 5 * 60 * 1000 : TTL;
       const previousSecret = String(req.body?.previousSecret||'');
       // Reuse no codes. Retry collisions; prune expired/consumed rows.
-      await query('DELETE FROM zorvi_tv_pairing WHERE expires_at < $1 OR consumed_at IS NOT NULL',[now]);
+      await query('DELETE FROM zorvi_tv_pairing WHERE expires_at < $1 OR consumed_at IS NOT NULL',[now],'db_tv_pairing_cleanup');
       if (trial && /^[a-f0-9]{64}$/.test(previousSecret)) {
-        await query('DELETE FROM zorvi_tv_pairing WHERE secret_hash=$1 AND user_id IS NULL AND consumed_at IS NULL',[h(previousSecret)]);
+        await query('DELETE FROM zorvi_tv_pairing WHERE secret_hash=$1 AND user_id IS NULL AND consumed_at IS NULL',[h(previousSecret)],'db_tv_pairing_replace');
       }
       let code;
       for (let i=0;i<5;i++) {
         code=makeCode();
         const r=await query(`INSERT INTO zorvi_tv_pairing(code,secret_hash,device_name,expires_at)
-          VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING code`,[code,h(secret),name,now+ttl]);
+          VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING code`,[code,h(secret),name,now+ttl],'db_tv_pairing_insert');
         if (r.rowCount) break;
         if (i===4) throw Error('Could not allocate pairing code');
       }
       res.status(201).json({code,deviceSecret:secret,verificationUrl:trial?'https://'+String(req.get('host')||'').split(':')[0].toLowerCase()+'/tv/activate':'https://zorvi.live/tv/activate',expiresIn:trial?300:600,pollAfter:4});
-    } catch(e){next(e)}
+    }).catch(next);
   });
   app.post('/api/tv/device/approve',approveLimit,async (req,res,next)=>{
     try {
@@ -70,7 +71,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
       await ensure();
       const r=await query(`UPDATE zorvi_tv_pairing SET user_id=$2,approved_at=$3
         WHERE code=$1 AND expires_at>$3 AND user_id IS NULL AND consumed_at IS NULL RETURNING device_name`,
-        [code,user.id,Date.now()]);
+        [code,user.id,Date.now()],'db_tv_pairing_approve');
       if (!r.rowCount) return res.status(404).json({error:'Code invalid, used or expired.'});
       res.json({ok:true,deviceName:r.rows[0].device_name});
     } catch(e){next(e)}
@@ -80,20 +81,20 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
     if (!/^[a-f0-9]{64}$/.test(secret)) return res.status(400).json({error:'Invalid device authorization request.'});
     try { await ensure() } catch(e) { return next(e) }
     let client;
-    try { client = await pool.connect() } catch(e) { return next(e) }
+    try { client = await observe('db_pool_acquire',()=>pool.connect()) } catch(e) { return next(e) }
     try {
-      await client.query('BEGIN');
-      const r=await client.query(`SELECT * FROM zorvi_tv_pairing WHERE secret_hash=$1 FOR UPDATE`,[h(secret)]);
+      await observe('db_tv_pairing_tx_begin',()=>client.query('BEGIN'));
+      const r=await observe('db_tv_pairing_poll_lookup',()=>client.query(`SELECT * FROM zorvi_tv_pairing WHERE secret_hash=$1 FOR UPDATE`,[h(secret)]));
       const row=r.rows[0];
       if (!row || Number(row.expires_at)<=Date.now() || row.consumed_at) {
-        await client.query('ROLLBACK');
+        await observe('db_tv_pairing_tx_rollback',()=>client.query('ROLLBACK'));
         return res.status(410).json({error:'Pairing expired. Start again.'});
       }
       if (!row.user_id) {await client.query('ROLLBACK');return res.status(202).json({status:'pending'})}
       const token = crypto.randomBytes(32).toString('hex');
-      await client.query(`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)`,[h(token),row.user_id,Date.now()+SESSION_AGE]);
-      await client.query(`UPDATE zorvi_tv_pairing SET consumed_at=$2 WHERE secret_hash=$1`,[h(secret),Date.now()]);
-      await client.query('COMMIT');
+      await observe('db_tv_session_insert',()=>client.query(`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)`,[h(token),row.user_id,Date.now()+SESSION_AGE]));
+      await observe('db_tv_pairing_consume',()=>client.query(`UPDATE zorvi_tv_pairing SET consumed_at=$2 WHERE secret_hash=$1`,[h(secret),Date.now()]));
+      await observe('db_tv_pairing_tx_commit',()=>client.query('COMMIT'));
       if (enhancedHost(req)) {
         // A successful poll proves possession of the TV's 256-bit, one-time
         // device secret. Native Fire TV WebViews may omit Origin or send
@@ -103,7 +104,7 @@ function installTVAuth(app, {pool, query, userFromRequest, limit, setBrowserSess
         res.cookie('zorvi_sid',token,{httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:SESSION_AGE});
       } else if (setBrowserSession) setBrowserSession(req, res, token);
       res.json({status:'approved',accessToken:token,tokenType:'Bearer',expiresIn:SESSION_AGE/1000});
-    } catch(e){await client.query('ROLLBACK').catch(()=>{});next(e)}
+    } catch(e){await observe('db_tv_pairing_tx_rollback',()=>client.query('ROLLBACK')).catch(()=>{});next(e)}
     finally {client.release()}
   });
   app.get('/api/tv/device/me',async(req,res,next)=>{

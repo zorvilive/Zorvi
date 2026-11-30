@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: zorvi_staging
+      POSTGRES_USER: zorvi_staging
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD}
+    volumes:
+      - zorvi_staging_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zorvi_staging -d zorvi_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    command: sh -c "npm ci && npm start"
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: postgresql://zorvi_staging:${STAGING_DB_PASSWORD}@db:5432/zorvi_staging
+      PUBLIC_ORIGIN: http://localhost:4173
+      ZORVI_ISOLATED_STAGING: "true"
+      ALLOW_REGISTRATION: "1"
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+    ports:
+      - "127.0.0.1:4173:3000"
+    volumes:
+      - .:/app
+      - zorvi_staging_node_modules:/app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  zorvi_staging_pgdata:
+  zorvi_staging_node_modules:

@@ -57,7 +57,8 @@ if (!process.env.DATABASE_URL) {
   const uiLanguageContext = new AsyncLocalStorage();
   const metadataPreviewContext = new AsyncLocalStorage();
   const healthPreviewContext=new AsyncLocalStorage();
-  const healthPreviewHost=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0]);
+  const isolatedStagingHost=req=>process.env.ZORVI_ISOLATED_STAGING==='true'&&String(req.get('host')||'').toLowerCase().split(':')[0]===new URL(publicOrigin).hostname;
+  const healthPreviewHost=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').toLowerCase().split(':')[0])||isolatedStagingHost(req);
   const {createMetadataCache,metadataPolicy,metadataKey}=require('./zorvi-metadata-cache');
   const metadataCache=createMetadataCache();
   // Idle cache cleanup does not evict usable or stale-fallback metadata.
@@ -210,7 +211,7 @@ if (!process.env.DATABASE_URL) {
   });
   stripeTips.mountCheckout(app, { publicOrigin, limit });
   const authLimit = limit('auth', 8, 15 * 60000);
-  const maintenancePreview=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
+  const maintenancePreview=req=>['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase())||isolatedStagingHost(req);
 
   function databaseOperation(sql) {
     const text=String(sql).trim().replace(/\s+/g,' ').slice(0,240);
@@ -989,7 +990,7 @@ if (!process.env.DATABASE_URL) {
   const enhancedWebsite = req =>
     ['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(
       String(req.get('host') || '').split(':')[0].toLowerCase()
-    );
+    ) || isolatedStagingHost(req);
   app.get('/updates', (req, res) => {
     if (!enhancedWebsite(req)) return res.status(404).end();
     return res.redirect(302, '/?updates=1');

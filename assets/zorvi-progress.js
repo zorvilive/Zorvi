@@ -9,10 +9,12 @@
     const timeout = new Promise((_,reject) => {
       timer = setTimeout(() => { controller?.abort(); reject(new Error('Request timed out')); }, ms);
     });
-    return Promise.race([
-      Promise.resolve().then(() => fetch(url,{...options,...(controller?{signal:controller.signal}:{})})),
-      timeout
-    ]).finally(() => clearTimeout(timer));
+    const request=Promise.resolve().then(() => fetch(url,{...options,...(controller?{signal:controller.signal}:{})}))
+      .then(async response=>{
+        const body=await response.json().catch(()=>({}));
+        return {ok:response.ok,status:response.status,json:async()=>body};
+      });
+    return Promise.race([request,timeout]).finally(() => clearTimeout(timer));
   }
   const sessionReady = fetchWithDeadline('/api/auth/me',{credentials:'same-origin',cache:'no-store'},8000)
     .then(r=>r.ok?r.json():{})

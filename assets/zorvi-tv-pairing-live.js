@@ -1,11 +1,10 @@
-/* Production Zorvi Fire TV: tested remote-safe sign in, registration and automatic device pairing. */
+/* Zorvi Fire TV: restore member sessions or enter safely as an anonymous guest. */
 (() => {
   'use strict';
   // Both approved hosts use the same tested pairing logic.
   const stagingHost=/^zorvi-audit-[a-z0-9-]+\.onrender\.com$/.test(location.hostname)||['localhost','127.0.0.1'].includes(location.hostname);
   if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)&&!stagingHost) return;
   const staging=location.hostname==='zorvi.onrender.com'||stagingHost;
-  const restorePreview=staging;
   const params=new URLSearchParams(location.search);
   const fireTvLaunch=/\bZorviTV\//i.test(navigator.userAgent)||/Fire[ -]?TV|\bAFT[A-Z0-9]*\b/i.test(navigator.userAgent||'')||params.get('app')==='firetv'||params.get('tvremote')==='1';
   const isApp = fireTvLaunch||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'));
@@ -343,7 +342,7 @@
     signup.hidden=true;signin.hidden=true;form.hidden=true;
     oldRetry.hidden=false;
     oldRetry.textContent='Retry connection';
-    message('Restoring your saved account. Zorvi could not verify your session yet. Retrying automatically…');
+    message('Connecting to Zorvi… Your TV will retry automatically.');
     window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
   }
   function showPairingChoices(){

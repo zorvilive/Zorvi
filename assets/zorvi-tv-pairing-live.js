@@ -355,69 +355,31 @@
     if(checking||!locked)return;
     checking=true;
     const current=version;
-    let requiresLogin=false, connectionError=null;
     try{
-      try{
-        window.ZorviTVStartup?.stage('Checking your account…');
-        const data=await json('/api/auth/me');
-        if(!locked||version!==current)return;
-        startupCheck=false;
-        if(data.user?.id){
-          window.ZorviTVStartup?.stage('Preparing your home…');
-          unlock();
-          return;
-        }
-        // A valid 200 response with no user is an actual signed-out state.
-        requiresLogin=true;
-      }catch(error){
-        if(error.status===401){
-          startupCheck=false;
-          requiresLogin=true;
-        }else{
-          connectionError=error;
-          window.ZorviClientHealth?.connectionRetry();
-        }
-      }
+      // This one endpoint resolves both cases: an existing member receives
+      // 204, while an anonymous viewer receives their HttpOnly guest cookie.
+      // There is no separate login/session gate before the TV catalogue.
+      window.ZorviTVStartup?.stage('Connecting to Zorvi…');
+      const identity=await json('/api/guest/ping',{page:'tv'});
       if(!locked||version!==current)return;
-      if(!requiresLogin){
-        // Timeouts, offline responses and server errors are not proof that a
-        // member is signed out. Keep the TV session intact and offer a small,
-        // retryable connection panel instead of the full login screen.
-        showSessionRecovery();
-        window.ZorviTVStartup?.finish('connection');
-        if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
-        sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
-        if(connectionError)console.warn('TV session check will retry:',connectionError.message);
-        return;
+      if(identity?.type==='guest'){
+        window.ZorviTVGuest={tag:typeof identity.tag==='string'?identity.tag:null};
+      }else{
+        // The guest endpoint returns 204 when a valid member session exists.
+        window.ZorviTVGuest=null;
       }
-      // No account is required to watch on Fire TV. Create/reuse the same
-      // anonymous guest identity used by the website, then open the catalogue.
-      // This endpoint sets the HttpOnly guest cookie and records the TV tag.
-      try {
-        window.ZorviTVStartup?.stage('Starting guest session…');
-        const guest=await json('/api/guest/ping',{page:'tv'});
-        if(!locked||version!==current)return;
-        if(guest?.type==='guest'){
-          window.ZorviTVGuest={tag:typeof guest.tag==='string'?guest.tag:null};
-          startupCheck=false;
-          window.ZorviTVStartup?.stage('Preparing your home…');
-          unlock();
-          return;
-        }
-        // A session may have appeared between the initial check and guest ping.
-        const refreshed=await json('/api/auth/me');
-        if(!locked||version!==current)return;
-        if(refreshed.user?.id){unlock();return;}
-        throw Error('Zorvi could not start a guest session.');
-      } catch(error) {
-        if(!locked||version!==current)return;
-        connectionError=error;
-        showSessionRecovery();
-        window.ZorviTVStartup?.finish('connection');
-        if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
-        sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
-        console.warn('TV guest session will retry:',error.message);
-      }
+      startupCheck=false;
+      window.ZorviTVStartup?.stage('Preparing your home…');
+      unlock();
+    }catch(error){
+      if(!locked||version!==current)return;
+      sessionUnavailable=true;
+      startupCheck=false;
+      window.ZorviClientHealth?.connectionRetry();
+      showSessionRecovery();
+      if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
+      sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
+      console.warn('TV guest startup will retry:',error.message);
     }finally{checking=false;}
   }
   async function signOut() {

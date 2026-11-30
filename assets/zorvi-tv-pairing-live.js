@@ -111,9 +111,12 @@
   }
 
   function message(value) { status.textContent = value; }
-  function clearTimers() {
-    for (const handle of [timer, rotateTimer, countdownTimer, sessionRetryTimer]) if (handle!==null) clearTimeout(handle);
-    timer = rotateTimer = countdownTimer = sessionRetryTimer = null;
+  function clearTimers(includeSessionRetry=true) {
+    const handles=[timer,rotateTimer,countdownTimer];
+    if(includeSessionRetry)handles.push(sessionRetryTimer);
+    for(const handle of handles)if(handle!==null)clearTimeout(handle);
+    timer=rotateTimer=countdownTimer=null;
+    if(includeSessionRetry)sessionRetryTimer=null;
   }
   function focusControl(target) {
     if(!target||target.hidden||target.disabled)return;
@@ -220,7 +223,8 @@
     starting = true;
     const previous = secret;
     const current = ++version;
-    clearTimers();
+    // Refresh only the device-code timers; keep account-session retries alive.
+    clearTimers(false);
     secret = '';
     code.textContent = '----';
     countdown.textContent = 'Connecting…';

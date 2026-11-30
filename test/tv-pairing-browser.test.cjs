@@ -24,7 +24,7 @@ const markup=`<!doctype html><html><head><meta name="viewport" content="width=de
 async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'){
  const browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1920,height:1080},userAgent:agent});
- await page.evaluateOnNewDocument(()=>{window.__guestPings=0;window.__deviceStarts=0;});
+ await page.addInitScript(()=>{window.__guestPings=0;window.__deviceStarts=0;});
  await page.route('https://zorvi.live/**',async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/tv')return route.fulfill({status:200,contentType:'text/html',body:markup});

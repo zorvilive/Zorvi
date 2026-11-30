@@ -123,6 +123,25 @@ if (!process.env.DATABASE_URL) {
     next();
   });
 
+  // Observe every completed 404, including explicit API-route 404s and missing
+  // static assets. Keep paths query-free and never record client IPs or bodies.
+  app.use((req,res,next)=>{
+    res.once('finish',()=>{
+      if(res.statusCode!==404)return;
+      const userAgent=String(req.get('user-agent')||'').slice(0,180);
+      const automated=/bot|crawler|spider|slurp|curl|wget|python|scrapy|scanner|headless|uptime|monitor/i.test(userAgent);
+      let refererOrigin='',refererPath='';
+      try{
+        const referer=new URL(String(req.get('referer')||''));
+        refererOrigin=referer.origin;refererPath=referer.pathname.slice(0,180);
+      }catch{}
+      console.info(JSON.stringify({level:'info',event:'http_404',method:String(req.method||'GET').slice(0,10),
+        path:String(req.path||'/').slice(0,200),traffic:automated?'automated':'browser_or_unknown',
+        user_agent:userAgent,referer_origin:refererOrigin,referer_path:refererPath}));
+    });
+    next();
+  });
+
   // Staging-only presentation decoration; all existing route and permission checks remain.
   require('./zorvi-site-experience')(app);
 
@@ -1047,22 +1066,7 @@ if (!process.env.DATABASE_URL) {
     '/profile/series','/profile/settings'], (req, res) => res.sendFile(page('zorvi-profile.html')));
   app.get(['/movies','/series','/anime','/discover','/my-list','/trending','/coming-soon',
     '/movie/:id','/series/:id','/watch/:kind/:id'], (req, res) => res.sendFile(page('index.html')));
-  app.use((req, res) => {
-    // Record a privacy-safe path/agent summary so missing links can be
-    // separated from crawlers and scanners in the next live audit.
-    const userAgent=String(req.get('user-agent')||'').slice(0,180);
-    const automated=/bot|crawler|spider|slurp|curl|wget|python|scrapy|scanner|headless|uptime|monitor/i.test(userAgent);
-    let refererOrigin='',refererPath='';
-    try {
-      const referer=new URL(String(req.get('referer')||''));
-      refererOrigin=referer.origin;
-      refererPath=referer.pathname.slice(0,180);
-    } catch {}
-    console.info(JSON.stringify({level:'info',event:'http_404',method:String(req.method||'GET').slice(0,10),
-      path:String(req.path||'/').slice(0,200),traffic:automated?'automated':'browser_or_unknown',
-      user_agent:userAgent,referer_origin:refererOrigin,referer_path:refererPath}));
-    return res.status(404).json({ error: 'Not found' });
-  });
+  app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((err, req, res, next) => {
     if(res.headersSent)return next(err);
     if(err.type==='entity.too.large')return res.status(413).json({error:'Request body too large'});

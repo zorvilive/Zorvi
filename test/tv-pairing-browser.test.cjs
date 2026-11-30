@@ -21,9 +21,9 @@ const markup=`<!doctype html><html><head><meta name="viewport" content="width=de
   </div>
  </div>
 </section></body></html>`;
-async function openTv(sessionMode){
+async function openTv(sessionMode,query='?tvremote=1',agent='Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'){
  const browser=await chromium.launch({headless:true});
- const page=await browser.newPage({viewport:{width:1920,height:1080},userAgent:'Mozilla/5.0 (Linux; Android 11; AFTMM) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'});
+ const page=await browser.newPage({viewport:{width:1920,height:1080},userAgent:agent});
  await page.route('https://zorvi.live/**',async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/tv')return route.fulfill({status:200,contentType:'text/html',body:markup});
@@ -33,7 +33,7 @@ async function openTv(sessionMode){
   if(url.pathname==='/assets/zorvi-tv-activate-qr.svg')return route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>'});
   return route.fulfill({status:404,contentType:'application/json',body:'{}'});
  });
- await page.goto('https://zorvi.live/tv?app=firetv');
+ await page.goto('https://zorvi.live/tv'+query);
  await page.evaluate(mode=>{
   window.ZorviTVStartup={stage(){},finish(value){window.__startupOutcome=value}};
   window.ZorviClientHealth={connectionRetry(){}};
@@ -46,6 +46,14 @@ async function openTv(sessionMode){
  await page.addScriptTag({path:pairingScript});
  return {browser,page};
 }
+test('Fire TV device user-agent is recognized on production without a query flag',async()=>{
+ const {browser,page}=await openTv('signed-out','','Mozilla/5.0 (Linux; Android 11; AFTMM) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36');
+ try{
+  await page.waitForFunction(()=>window.ZorviTVPairing?.isApp===true);
+  assert.equal(await page.evaluate(()=>typeof window.zorviTvRemoteKey),'function');
+ }finally{await browser.close();}
+});
+
 test('Fire TV direct login is remote-navigable and passes Select to the native keyboard',async()=>{
  const {browser,page}=await openTv('signed-out');
  try{

@@ -326,3 +326,13 @@ test('player session startup is bounded on mobile and a timeout cannot unlock pr
  assert.equal(await first,false);assert.equal(context.premiumSignedIn,false);assert.equal(context.authRequest,null);
  online=true;assert.equal(await context.check(),true);assert.equal(context.premiumSignedIn,true);assert.equal(callbacks.size,0);
 });
+
+test('default favicon request serves the existing Zorvi tab icon before the 404 fallback',()=>{
+ const server=read('server.js');
+ const icon=read('zorvi-tab-icon.svg');
+ const route=server.indexOf("app.get('/favicon.ico'");
+ const fallback=server.indexOf("app.use((req, res) => res.status(404).json");
+ assert.ok(route>=0&&fallback>route,'favicon fallback must be registered before the catch-all 404');
+ assert.match(server,/app\.get\('\/favicon\.ico',[\s\S]*?sendFile\(page\('zorvi-tab-icon\.svg'\)\)/);
+ assert.match(icon,/^<svg\\b/);
+});

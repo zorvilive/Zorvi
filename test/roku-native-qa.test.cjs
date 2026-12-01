@@ -107,8 +107,11 @@ test('Fire TV poll sets its HttpOnly session cookie even when native WebView omi
  assert.ok(calls.includes('COMMIT'));
 });
 
-test('Fire TV pairing code creation starts before account-session verification completes',()=>{
+test('Fire TV startup uses guest identity and does not require a pairing code',()=>{
  const src=read('assets/zorvi-tv-pairing-live.js');
- assert.match(src,/if \(!locked \|\| starting\) return;/);
- assert.match(src,/lock\(\);\s*\/\/ Start pairing immediately[\s\S]*?void start\(\);\s*void check\(\);/);
+ assert.match(src,/json\('\/api\/guest\/ping',\{page:'tv'\}\)/);
+ assert.match(src,/identity\?\.type==='guest'/);
+ assert.match(src,/response\.status!==204&&data\?\.type!=='guest'/);
+ assert.match(src,/lock\(\);[\s\S]*?void check\(\);/);
+ assert.doesNotMatch(src,/lock\(\);[\s\S]*?void start\(\);/);
 });

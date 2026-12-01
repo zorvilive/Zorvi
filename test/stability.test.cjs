@@ -334,5 +334,5 @@ test('default favicon request serves the existing Zorvi tab icon before the 404 
  const fallback=server.indexOf("app.use((req, res) => res.status(404).json");
  assert.ok(route>=0&&fallback>route,'favicon fallback must be registered before the catch-all 404');
  assert.match(server,/app\.get\('\/favicon\.ico',[\s\S]*?sendFile\(page\('zorvi-tab-icon\.svg'\)\)/);
- assert.match(icon,/^<svg\\b/);
+ assert.ok(icon.startsWith('<svg '),'existing tab icon must be a valid SVG asset');
 });

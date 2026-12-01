@@ -1077,6 +1077,9 @@ if (!process.env.DATABASE_URL) {
     res.sendFile(page('zorvi-party.html'));
   }));
   // /sports is handled by the Live TV redirect registered above.
+  // Browsers commonly request /favicon.ico even when a page declares an inline SVG icon.
+  // Reuse the existing Zorvi mark instead of returning a misleading 404.
+  app.get('/favicon.ico', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get(['/support', '/donate'], (req, res) => res.sendFile(page('zorvi-support.html')));
   app.get('/index.html', (req, res) => res.sendFile(page('index.html')));

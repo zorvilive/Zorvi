@@ -179,6 +179,8 @@ if (!process.env.DATABASE_URL) {
   // Rate-limited structured failure logs: do not include URLs, request bodies,
   // account identifiers, credentials or upstream exception text.
   const failureLogTimes=new Map();
+  const {createHttp404Diagnostics}=require('./zorvi-http-404-diagnostics');
+  app.use(createHttp404Diagnostics());
   app.use('/api',(req,res,next)=>{
     const start=performance.now(),section=req.path.split('/')[1]||'other';
     const group=['auth','profile','progress','watchlist','media','search','admin','staff','playback','player','web-live','tv','discovery','collections','browse','health','sports','party','social','friends','just-released','coming-soon'].includes(section)?section:'other';

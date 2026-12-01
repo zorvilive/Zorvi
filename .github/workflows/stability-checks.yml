@@ -37,7 +37,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: npm run check
       - name: Run backend, security and guest-playback regressions
-        run: node --test test/operation-metrics.test.cjs test/roku-native-qa.test.cjs test/stability.test.cjs test/auth-session-persistence.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs test/release-catalog.test.cjs test/watch-together-security.test.cjs test/security.test.cjs test/guest-playback.test.cjs
+        run: node --test test/operation-metrics.test.cjs test/http-404-diagnostics.test.cjs test/roku-native-qa.test.cjs test/stability.test.cjs test/auth-session-persistence.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs test/release-catalog.test.cjs test/watch-together-security.test.cjs test/security.test.cjs test/guest-playback.test.cjs
       - name: Exercise backup restoration using disposable CI data only
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}

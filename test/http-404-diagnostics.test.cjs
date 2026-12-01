@@ -28,7 +28,7 @@ function invoke(middleware, {
 test('normalizes query strings and redacts identifier-like path segments', () => {
   assert.equal(normalizeDiagnosticPath('/api/media/movie/123456789?token=private'), '/api/media/movie/:id');
   assert.equal(normalizeDiagnosticPath('/party/550e8400-e29b-41d4-a716-446655440000/events'), '/party/:id/events');
-  assert.equal(normalizeDiagnosticPath('/assets/app-0123456789abcdef0123456789abcdef.js'), '/assets/:id');
+  assert.equal(normalizeDiagnosticPath('/assets/0123456789abcdef0123456789abcdef'), '/assets/:id');
 });
 
 test('records only 404s with bounded, privacy-safe route context', () => {

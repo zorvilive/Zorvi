@@ -8,6 +8,10 @@ const fs=require('node:fs');
 const guestRoutes=fs.readFileSync(path.join(__dirname,'..','zorvi-guest-routes.js'),'utf8');
 const tvRuntime=fs.readFileSync(path.join(__dirname,'..','assets','zorvi-tv.js'),'utf8');
 const playerRuntime=fs.readFileSync(path.join(__dirname,'..','assets','zorvi-player.js'),'utf8');
+test('Fire TV navigation never exposes the website-only sign-in-to-sync page',()=>{
+ const tvHtml=fs.readFileSync(path.join(__dirname,'..','zorvi-tv.html'),'utf8');
+ assert.doesNotMatch(tvHtml,/tv-sync-link|Sign in to sync|\\/login\\?return=%2Ftv/i);
+});
 test('guest-first TV startup uses the existing private guest identity and keeps TV playback unlocked',()=>{
  assert.match(guestRoutes,/allowedPages = new Set\(\['home','tv'/);
  assert.match(guestRoutes,/app\.post\('\/api\/guest\/ping'/);

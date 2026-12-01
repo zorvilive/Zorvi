@@ -101,12 +101,8 @@
   panel.querySelector('.tv-pair-right').appendChild(form);
   const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
   const byPhone = $('tvPairByPhone');
-  qr.src = '/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
-  qr.loading = 'eager';
-  qr.addEventListener('error', () => {
-    qrCaption.textContent = 'Open zorvi.live/tv/activate on your phone';
-    message('QR image unavailable. Enter the address shown and use the code displayed on your TV.');
-  });
+  // Guest-first startup does not request or display the old phone-pairing QR.
+  // The QR is loaded only if the legacy phone-pairing mode is explicitly opened.
   const help = document.createElement('p');
   help.className = 'tv-pair-help';
   help.textContent = 'Remote: ↑ ↓ ← → move · OK select · Back to phone pairing';

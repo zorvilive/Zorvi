@@ -186,6 +186,7 @@
     const data = await response.json().catch(()=>({}));
     if (!response.ok && response.status !== 202) { const retryAfter=Number(response.headers?.get?.('Retry-After')); throw Object.assign(Error(data.error || 'Connection failed. Try again.'),{status:response.status,retryAfterMs:Number.isFinite(retryAfter)&&retryAfter>0?Math.min(15*60*1000,retryAfter*1000):0}); }
     if(path==='/api/auth/me'&&(!data||!Object.prototype.hasOwnProperty.call(data,'user')))throw Error('Session response incomplete');
+    if(path==='/api/guest/ping'&&response.status!==204&&data?.type!=='guest')throw Error('Guest session response incomplete');
     return data;
   }
 

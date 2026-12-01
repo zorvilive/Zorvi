@@ -13,12 +13,16 @@ test('Fire TV keeps transient session failures out of the forced login and expos
  const html=read('zorvi-tv.html');
  assert.doesNotThrow(()=>new vm.Script(pairing,{filename:'zorvi-tv-pairing-live.js'}));
  assert.doesNotThrow(()=>new vm.Script(tv,{filename:'zorvi-tv.js'}));
- assert.match(pairing,/dialog\.hidden = !startupCheck/);
- assert.match(pairing,/if\(!requiresLogin\)[\s\S]*showSessionRecovery\(\)/);
+ assert.match(pairing,/dialog\.classList\.add\('tv-pair-guest-startup'\)/);
+ assert.match(pairing,/json\('\/api\/guest\/ping',\{page:'tv'\}\)/);
+ assert.match(pairing,/identity\?\.type==='guest'/);
+ assert.match(pairing,/response\.status!==204&&data\?\.type!=='guest'/);
  assert.match(pairing,/sessionRetryTimer=setTimeout/);
  assert.match(pairing,/function clearTimers\(includeSessionRetry=true\)/);
  assert.match(pairing,/clearTimers\(false\)/);
  assert.match(pairing,/ZorviSessionCheck\(sessionUnavailable\)/);
+ assert.match(pairing,/message\('Connecting to Zorvi… Your TV will retry automatically\.'\)/);
+ assert.doesNotMatch(pairing,/lock\(\);[\s\S]*?void start\(\);\s*void check\(\);/);
  assert.match(pairing,/if\(dialog\.hidden\)return;/);
  assert.match(pairing,/window\.zorviTvRemoteKey = key => window\.ZorviTVPairing\.remoteKey\(key\)/);
  assert.match(pairing,/if\(normalized==='Enter'&&dialog\.contains\(document\.activeElement\)&&document\.activeElement\.tagName==='INPUT'\)return false/);

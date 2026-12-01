@@ -22,7 +22,7 @@ test('Fire TV keeps transient session failures out of the forced login and expos
  assert.match(pairing,/clearTimers\(false\)/);
  assert.match(pairing,/ZorviSessionCheck\(sessionUnavailable\)/);
  assert.match(pairing,/message\('Connecting to Zorvi… Your TV will retry automatically\.'\)/);
- assert.doesNotMatch(pairing,/lock\(\);[\s\S]*?void start\(\);\s*void check\(\);/);
+ assert.doesNotMatch(pairing,/\block\(\);[\s\S]*?void start\(\);\s*void check\(\);/);
  assert.match(pairing,/if\(dialog\.hidden\)return;/);
  assert.match(pairing,/window\.zorviTvRemoteKey = key => window\.ZorviTVPairing\.remoteKey\(key\)/);
  assert.match(pairing,/if\(normalized==='Enter'&&dialog\.contains\(document\.activeElement\)&&document\.activeElement\.tagName==='INPUT'\)return false/);

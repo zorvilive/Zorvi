@@ -112,6 +112,6 @@ test('Fire TV startup uses guest identity and does not require a pairing code',(
  assert.match(src,/json\('\/api\/guest\/ping',\{page:'tv'\}\)/);
  assert.match(src,/identity\?\.type==='guest'/);
  assert.match(src,/response\.status!==204&&data\?\.type!=='guest'/);
- assert.match(src,/lock\(\);[\s\S]*?void check\(\);/);
- assert.doesNotMatch(src,/lock\(\);[\s\S]*?void start\(\);/);
+ assert.match(src,/\block\(\);[\s\S]*?void check\(\);/);
+ assert.doesNotMatch(src,/\block\(\);[\s\S]*?void start\(\);/);
 });

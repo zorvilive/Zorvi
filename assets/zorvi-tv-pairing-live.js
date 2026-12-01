@@ -1,10 +1,10 @@
-/* Production Zorvi Fire TV: tested remote-safe sign in, registration and automatic device pairing. */
+/* Zorvi Fire TV: restore member sessions or enter safely as an anonymous guest. */
 (() => {
   'use strict';
   // Both approved hosts use the same tested pairing logic.
-  if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)) return;
-  const staging=location.hostname==='zorvi.onrender.com';
-  const restorePreview=staging;
+  const stagingHost=/^zorvi-audit-[a-z0-9-]+\.onrender\.com$/.test(location.hostname)||['localhost','127.0.0.1'].includes(location.hostname);
+  if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)&&!stagingHost) return;
+  const staging=location.hostname==='zorvi.onrender.com'||stagingHost;
   const params=new URLSearchParams(location.search);
   const fireTvLaunch=/\bZorviTV\//i.test(navigator.userAgent)||/Fire[ -]?TV|\bAFT[A-Z0-9]*\b/i.test(navigator.userAgent||'')||params.get('app')==='firetv'||params.get('tvremote')==='1';
   const isApp = fireTvLaunch||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'));
@@ -33,6 +33,15 @@
     .tv-pair-actions{display:flex!important;flex-wrap:wrap!important;gap:12px!important}
     .tv-pair-actions button[hidden]{display:none!important}
     .tv-pair-actions button{min-width:155px;white-space:nowrap}
+    .tv-pair-dialog.tv-pair-guest-startup{visibility:visible!important;color:#fff!important}
+    .tv-pair-guest-startup .tv-pair-panel{grid-template-columns:minmax(0,1fr);max-width:560px;background:#171123!important;color:#fff!important}
+    .tv-pair-guest-startup .tv-pair-left{display:none!important}
+    .tv-pair-guest-startup .tv-pair-right{align-items:center;text-align:center;padding:28px}
+    .tv-pair-guest-startup .tv-pair-actions,.tv-pair-guest-startup .tv-pair-step,
+    .tv-pair-guest-startup .tv-pair-guide,.tv-pair-guest-startup .tv-pair-code,
+    .tv-pair-guest-startup .tv-pair-expiry,.tv-pair-guest-startup .tv-pair-help,
+    .tv-pair-guest-startup #tvPairPhoneInstructions{display:none!important}
+    .tv-pair-guest-startup #tvPairMessage{font:600 22px/1.5 system-ui,sans-serif;color:#fff!important;min-height:2em}
     .tv-pair-dialog.tv-pair-session-recovery{visibility:visible!important;color:#fff!important}
     .tv-pair-session-recovery .tv-pair-panel{grid-template-columns:minmax(0,1fr);max-width:640px;background:#171123!important;color:#fff!important}
     .tv-pair-session-recovery .tv-pair-left{display:none!important}
@@ -92,12 +101,8 @@
   panel.querySelector('.tv-pair-right').appendChild(form);
   const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
   const byPhone = $('tvPairByPhone');
-  qr.src = '/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
-  qr.loading = 'eager';
-  qr.addEventListener('error', () => {
-    qrCaption.textContent = 'Open zorvi.live/tv/activate on your phone';
-    message('QR image unavailable. Enter the address shown and use the code displayed on your TV.');
-  });
+  // Guest-first startup does not request or display the old phone-pairing QR.
+  // The QR is loaded only if the legacy phone-pairing mode is explicitly opened.
   const help = document.createElement('p');
   help.className = 'tv-pair-help';
   help.textContent = 'Remote: ↑ ↓ ← → move · OK select · Back to phone pairing';
@@ -133,13 +138,20 @@
   }
   function lock() {
     locked = true;
-    // Do not expose or trap the sign-in dialog until the account check confirms
-    // that this TV is signed out. Keep the startup surface visible meanwhile.
-    dialog.hidden = !startupCheck;
+    // Fire TV starts in anonymous guest mode. Keep a neutral startup surface
+    // visible while the saved session is checked and, if needed, the existing
+    // privacy-preserving guest cookie is created. No login or pairing gate.
+    dialog.classList.remove('tv-pair-session-recovery');
+    dialog.classList.add('tv-pair-guest-startup');
+    dialog.hidden = false;
+    signup.hidden = true;
+    signin.hidden = true;
+    oldRetry.hidden = true;
+    form.hidden = true;
+    message('Opening Zorvi…');
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
-    // Keep the startup screen while the saved session is checked. A transient
-    // network failure must never force an already-authenticated TV into login.
+    window.ZorviTVStartup?.finish('setup');
   }
   function unlock() {
     if (!locked) return;
@@ -168,8 +180,9 @@
       body: body ? JSON.stringify(body) : undefined
     });
     const data = await response.json().catch(()=>({}));
-    if (!response.ok && response.status !== 202) throw Object.assign(Error(data.error || 'Connection failed. Try again.'),{status:response.status});
+    if (!response.ok && response.status !== 202) { const retryAfter=Number(response.headers?.get?.('Retry-After')); throw Object.assign(Error(data.error || 'Connection failed. Try again.'),{status:response.status,retryAfterMs:Number.isFinite(retryAfter)&&retryAfter>0?Math.min(15*60*1000,retryAfter*1000):0}); }
     if(path==='/api/auth/me'&&(!data||!Object.prototype.hasOwnProperty.call(data,'user')))throw Error('Session response incomplete');
+    if(path==='/api/guest/ping'&&response.status!==204&&data?.type!=='guest')throw Error('Guest session response incomplete');
     return data;
   }
 
@@ -201,7 +214,7 @@
       qr.src = staging?'/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1':'/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
       qr.alt = 'Scan with your phone to activate Zorvi TV';
       qrCaption.textContent = 'Scan with your phone camera';
-      phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?'zorvi.onrender.com':'zorvi.live')+'/tv/activate and enter this code.';
+      phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?location.host:'zorvi.live')+'/tv/activate and enter this code.';
       message('Waiting for your phone to connect…');
     }
     password.value = '';
@@ -249,9 +262,14 @@
     } catch (error) {
       if (current !== version || !locked) return;
       connectionFailures++;
-      if (mode === 'phone') message(connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
+      const retryDelay = error.status===429
+        ? Math.max(1000,Math.min(15*60*1000,error.retryAfterMs||30000))
+        : Math.min(15000,2000*Math.min(connectionFailures,8));
+      if (mode === 'phone') message(error.status===429
+        ? `Too many TV code requests. Retrying in ${Math.ceil(retryDelay/1000)} seconds…`
+        : connectionFailures<3?'Connecting securely. Retrying automatically…':'Zorvi is taking longer to connect. Check your connection; we will keep trying.');
       code.textContent = '----';
-      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, Math.min(15000,2000*connectionFailures));
+      rotateTimer = setTimeout(() => { if (current === version && locked) void start(); }, retryDelay);
     } finally {
       starting = false;
     }
@@ -316,10 +334,12 @@
 
   function showSessionRecovery(){
     sessionUnavailable=true;startupCheck=false;dialog.hidden=false;
+    dialog.classList.remove('tv-pair-guest-startup');
     dialog.classList.add('tv-pair-session-recovery');
     signup.hidden=true;signin.hidden=true;form.hidden=true;
+    oldRetry.hidden=false;
     oldRetry.textContent='Retry connection';
-    message('Restoring your saved account. Zorvi could not verify your session yet. Retrying automatically…');
+    message('Connecting to Zorvi… Your TV will retry automatically.');
     window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
   }
   function showPairingChoices(){
@@ -332,67 +352,46 @@
     if(checking||!locked)return;
     checking=true;
     const current=version;
-    let requiresLogin=false, connectionError=null;
     try{
-      try{
-        window.ZorviTVStartup?.stage('Checking your account…');
-        const data=await json('/api/auth/me');
-        if(!locked||version!==current)return;
-        startupCheck=false;
-        if(data.user?.id){
-          window.ZorviTVStartup?.stage('Preparing your home…');
-          unlock();
-          return;
-        }
-        // A valid 200 response with no user is an actual signed-out state.
-        requiresLogin=true;
-      }catch(error){
-        if(error.status===401){
-          startupCheck=false;
-          requiresLogin=true;
-        }else{
-          connectionError=error;
-          window.ZorviClientHealth?.connectionRetry();
-        }
-      }
+      // This one endpoint resolves both cases: an existing member receives
+      // 204, while an anonymous viewer receives their HttpOnly guest cookie.
+      // There is no separate login/session gate before the TV catalogue.
+      window.ZorviTVStartup?.stage('Connecting to Zorvi…');
+      const identity=await json('/api/guest/ping',{page:'tv'});
       if(!locked||version!==current)return;
-      if(!requiresLogin){
-        // Timeouts, offline responses and server errors are not proof that a
-        // member is signed out. Keep the TV session intact and offer a small,
-        // retryable connection panel instead of the full login screen.
-        showSessionRecovery();
-        window.ZorviTVStartup?.finish('connection');
-        if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
-        sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
-        if(connectionError)console.warn('TV session check will retry:',connectionError.message);
-        return;
+      if(identity?.type==='guest'){
+        window.ZorviTVGuest={tag:typeof identity.tag==='string'?identity.tag:null};
+      }else{
+        // The guest endpoint returns 204 when a valid member session exists.
+        window.ZorviTVGuest=null;
       }
-      showPairingChoices();
       startupCheck=false;
-      dialog.hidden=false;
-      window.ZorviTVStartup?.finish('setup');
-      if(mode!=='phone'){focus();return;}
-      switchMode('phone');
-      // Pairing code generation already runs in parallel with session check.
-      if(!secret&&!starting&&!rotateTimer)void start();
-      focus();
+      window.ZorviTVStartup?.stage('Preparing your home…');
+      unlock();
+    }catch(error){
+      if(!locked||version!==current)return;
+      sessionUnavailable=true;
+      startupCheck=false;
+      window.ZorviClientHealth?.connectionRetry();
+      showSessionRecovery();
+      if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
+      sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
+      console.warn('TV guest startup will retry after a connection error.');
     }finally{checking=false;}
   }
   async function signOut() {
     version++;
     clearTimers();
     lock();
-    if(restorePreview)showPairingChoices();
-    switchMode('phone');
     message('Signing out…');
     try {
       await json('/api/auth/logout', {});
-      message('Signed out. Sign in or connect another account.');
+      message('Opening Zorvi as a guest…');
     } catch (error) {
       message('Unable to sign out: ' + (error.message || 'Try again.'));
       return;
     }
-    void start();
+    void check();
   }
 
   function focusables() {
@@ -470,7 +469,7 @@
   window.zorviTvRemoteKey = key => window.ZorviTVPairing.remoteKey(key);
   window.zorviTvBack = () => window.ZorviTVPairing.back();
   lock();
-  // Start pairing immediately; do not make users wait for the session check.
-  void start();
+  // Restore a member session if one exists; otherwise continue as a guest.
+  // TV device-code creation is deliberately not part of normal startup.
   void check();
 })();

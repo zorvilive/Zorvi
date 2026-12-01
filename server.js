@@ -944,6 +944,11 @@ if (!process.env.DATABASE_URL) {
   const admin = require('./zorvi-admin-routes')({
     app, query, requireUser, userFromRequest, asyncHandler, clientHealthLimiter:limit('client-health',30,60000),adminStepUp:adminMfa.allowed
   });
+  // Restore the curated, rights-cleared Live TV catalog API used by /livetv.
+  // Public reads expose metadata only; mutations retain the existing admin gate.
+  const liveHub = require('./zorvi-live-routes')({
+    app, query, requireUser, asyncHandler, isAdmin:admin.isAdmin
+  });
   // Staff Center is isolated to zorvi.onrender.com until separately approved for .live.
   // Uses the existing owner allowlist/admin grants; no new login or prod publishing.
   adminMfa.install({app,requireUser,asyncHandler,isRoleAdmin:admin.isRoleAdmin,limit:limit('admin-mfa',8,60000),verifyPassword:async(id,password)=>{
@@ -1177,6 +1182,7 @@ if (!process.env.DATABASE_URL) {
     await initPasswordReset();
     await admin.initialize();
     await adminMfa.initialize();
+    await liveHub.initialize();
     await staffCenter.initialize();
     await playbackDiagnostics.initialize();
     await discovery.initialize();

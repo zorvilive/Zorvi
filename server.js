@@ -186,7 +186,7 @@ if (!process.env.DATABASE_URL) {
     const finish=()=>{if(done)return;done=true;ops.active--;ops.requests++;
       const ms=performance.now()-start,code=res.writableFinished?res.statusCode:499;
       const counts=ops.groups[group]||=( {requests:0,errors:0,aborted:0,slow:0} );
-      counts.requests++;if(code===499){ops.aborted++;counts.aborted++;}if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
+      counts.requests++;if(code===499){ops.aborted++;counts.aborted++;const key='abort:'+group,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.warn(JSON.stringify({level:'warn',event:'api_client_abort',group,duration_ms:Math.round(ms)}));}}if(code>=500){ops.errors++;counts.errors++;const key=group+':'+code,now=Date.now();if(now-(failureLogTimes.get(key)||0)>=60000){failureLogTimes.set(key,now);if(failureLogTimes.size>100)failureLogTimes.delete(failureLogTimes.keys().next().value);console.error(JSON.stringify({level:'error',event:'api_failure',group,status:code,duration_ms:Math.round(ms)}));}}
       if(ms>=1500){ops.slow++;counts.slow++;}
       if(code===429)ops.limited++;
       noteHealth(group,code,ms);

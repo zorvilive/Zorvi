@@ -39,6 +39,8 @@ test('TV diagnostics are read-only and timing instrumentation avoids request dat
  assert.doesNotMatch(server,/EXPLAIN ANALYZE/i);
  for(const operation of ['tv_code_creation','db_tv_pairing_cleanup','db_tv_pairing_insert','db_tv_pairing_poll_lookup','db_tv_pairing_approve'])
   assert(tv.includes(operation)||server.includes(operation),'Missing timing label '+operation);
+ assert.match(server,/event:'api_client_abort',group,duration_ms:Math\.round\(ms\)/);
+ assert.match(server,/key='abort:'\+group/);
  assert.match(server,/postgres_idle_client_error/);
  assert.match(server,/transientDatabaseCodes\.has\(code\)/);
  assert.match(server,/Retry-After','2'/);

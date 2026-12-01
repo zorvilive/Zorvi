@@ -35,9 +35,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - name: Validate JavaScript syntax
-        run: npm run check
+        run: npm run check && node --check zorvi-live-routes.js
       - name: Run backend, security and guest-playback regressions
-        run: node --test test/operation-metrics.test.cjs test/http-404-diagnostics.test.cjs test/roku-native-qa.test.cjs test/stability.test.cjs test/auth-session-persistence.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs test/release-catalog.test.cjs test/watch-together-security.test.cjs test/security.test.cjs test/guest-playback.test.cjs
+        run: node --test test/operation-metrics.test.cjs test/http-404-diagnostics.test.cjs test/roku-native-qa.test.cjs test/stability.test.cjs test/auth-session-persistence.test.cjs test/metadata-cache.test.cjs test/sports-recovery.test.cjs test/session-management.test.cjs test/community-trending.test.cjs test/admin-mfa.test.cjs test/staging-deployment.test.cjs test/release-catalog.test.cjs test/watch-together-security.test.cjs test/security.test.cjs test/guest-playback.test.cjs test/zorvi-live.test.cjs
       - name: Exercise backup restoration using disposable CI data only
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}

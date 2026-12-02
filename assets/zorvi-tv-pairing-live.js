@@ -25,7 +25,7 @@
   const pollMs = 4000;
   let locked = true, version = 0, secret = '', expires = 0;
   let timer = null, rotateTimer = null, countdownTimer = null, sessionRetryTimer = null;
-  let unlockHandlers = [], mode = 'phone', checking=false, starting=false, startupCheck=true, connectionFailures=0;
+  let unlockHandlers = [], mode = 'login', checking=false, starting=false, startupCheck=true, connectionFailures=0;
   let sessionUnavailable=false;
 
   const css = document.createElement('style');
@@ -33,7 +33,25 @@
     .tv-pair-actions{display:flex!important;flex-wrap:wrap!important;gap:12px!important}
     .tv-pair-actions button[hidden]{display:none!important}
     .tv-pair-actions button{min-width:155px;white-space:nowrap}
-    .tv-pair-dialog.tv-pair-guest-startup{visibility:visible!important;color:#fff!important}
+    .tv-pair-dialog.tv-pair-login-startup{visibility:visible!important;color:#fff!important}
+    .tv-pair-login-startup .tv-pair-panel{display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:min(86vw,620px);max-width:620px!important;background:#171123!important;color:#fff!important}
+    .tv-pair-login-startup .tv-pair-left{display:none!important}
+    .tv-pair-login-startup .tv-pair-right{display:flex!important;flex-direction:column;align-items:stretch!important;justify-content:center;text-align:left!important;gap:12px;padding:34px 40px!important}
+    .tv-pair-login-startup .tv-pair-right>:not(.tv-pair-form):not(#tvPairMessage){display:none!important}
+    .tv-pair-login-startup #tvPairMessage{display:block!important;order:2;min-height:1.5em;margin:0;color:#d8cae8!important;font:500 15px/1.5 system-ui,sans-serif!important}
+    .tv-pair-login-startup .tv-pair-form{order:1;max-width:none;width:100%;margin:0;gap:13px}
+    .tv-pair-form-heading{display:grid;gap:5px;margin-bottom:5px}
+    .tv-pair-form-brand{margin:0;color:#c4a5fd;font:800 12px/1.2 system-ui,sans-serif;letter-spacing:.18em}
+    .tv-pair-form-heading h2{margin:0;color:#fff;font:750 clamp(25px,3vw,34px)/1.15 system-ui,sans-serif}
+    .tv-pair-form-heading p:last-child{margin:0;color:#c8bfd4;font:400 15px/1.45 system-ui,sans-serif}
+    .tv-pair-login-startup .tv-pair-form label{font-size:16px}
+    .tv-pair-login-startup .tv-pair-form input{min-height:58px;padding:13px 16px;font-size:19px}
+    .tv-pair-login-startup .tv-pair-form button{min-height:54px}
+    .tv-pair-login-startup #tvPairSubmit{background:#7650c8;border-color:#b99af1}
+    .tv-pair-login-startup .tv-pair-form button:focus-visible,.tv-pair-login-startup .tv-pair-form input:focus-visible{outline:4px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px #a78bfa55}
+    .tv-pair-login-startup .tv-pair-form .tv-pair-alternative{background:#29213a;border-color:#74628e}
+    @media(max-width:700px){.tv-pair-login-startup .tv-pair-panel{width:92vw}.tv-pair-login-startup .tv-pair-right{padding:22px!important}.tv-pair-login-startup .tv-pair-form input{min-height:50px;font-size:17px}.tv-pair-login-startup .tv-pair-form button{min-height:48px}}
+    @media(max-height:640px){.tv-pair-login-startup .tv-pair-right{padding:16px 22px!important;gap:7px}.tv-pair-login-startup .tv-pair-form{gap:7px}.tv-pair-login-startup .tv-pair-form input{min-height:42px;padding:7px 11px}.tv-pair-login-startup .tv-pair-form button{min-height:40px;padding:7px 12px}}
     .tv-pair-guest-startup .tv-pair-panel{grid-template-columns:minmax(0,1fr);max-width:560px;background:#171123!important;color:#fff!important}
     .tv-pair-guest-startup .tv-pair-left{display:none!important}
     .tv-pair-guest-startup .tv-pair-right{align-items:center;text-align:center;padding:28px}
@@ -70,24 +88,21 @@
   `;
   document.head.appendChild(css);
 
-  // Keep existing page markup, but replace the old manual code control with account choices.
-  signup.hidden = false;
-  signin.hidden = false;
-  signup.textContent = 'Create account on TV';
-  signin.textContent = 'Sign in on TV';
-  oldRetry.hidden = false;
-  oldRetry.disabled = false;
-  oldRetry.removeAttribute('aria-hidden');oldRetry.removeAttribute('tabindex');
-  oldRetry.textContent='New TV code';oldRetry.addEventListener('click',()=>{if(locked){if(sessionUnavailable){void check();return;}switchMode('phone');void start();}});
-  signup.setAttribute('aria-controls', 'tvPairDirectForm');
-  signin.setAttribute('aria-controls', 'tvPairDirectForm');
-
+  // The Fire TV account form is the first screen. Guest access remains explicit.
+  signup.hidden = true;
+  signin.hidden = true;
+  oldRetry.hidden = true;
   const form = document.createElement('form');
   form.className = 'tv-pair-form';
   form.id = 'tvPairDirectForm';
-  form.hidden = true;
+  form.hidden = false;
   form.setAttribute('autocomplete', 'on');
   form.innerHTML = `
+    <div class="tv-pair-form-heading">
+      <p class="tv-pair-form-brand">ZORVI  /  FIRE TV</p>
+      <h2 id="tvPairFormTitle">Welcome back</h2>
+      <p id="tvPairFormCaption">Sign in to continue watching.</p>
+    </div>
     <label for="tvPairEmail">Email address
       <input id="tvPairEmail" type="email" inputmode="email" autocapitalize="none" autocomplete="username" spellcheck="false" maxlength="254" required>
     </label>
@@ -95,14 +110,17 @@
       <input id="tvPairPassword" type="password" autocomplete="current-password" maxlength="128" required>
     </label>
     <button type="submit" id="tvPairSubmit">Sign in</button>
-    <button type="button" id="tvPairByPhone" class="tv-pair-alternative">Use phone pairing instead</button>
-    <p>Sign in securely using your Fire TV keyboard. Passwords are sent only to Zorvi over HTTPS, never stored by this screen.</p>
+    <button type="button" id="tvPairCreateAccount" class="tv-pair-alternative">Create account</button>
+    <button type="button" id="tvPairByPhone" class="tv-pair-alternative">Continue as guest</button>
+    <button type="button" id="tvPairRetryConnection" class="tv-pair-alternative" hidden>Retry connection</button>
+    <p>Use the Fire TV remote to select a field. Press OK to open the on-screen keyboard.</p>
   `;
   panel.querySelector('.tv-pair-right').appendChild(form);
   const email = $('tvPairEmail'), password = $('tvPairPassword'), submit = $('tvPairSubmit');
-  const byPhone = $('tvPairByPhone');
-  // Guest-first startup does not request or display the old phone-pairing QR.
-  // The QR is loaded only if the legacy phone-pairing mode is explicitly opened.
+  const byPhone = $('tvPairByPhone'), createAccount = $('tvPairCreateAccount');
+  const retryConnection = $('tvPairRetryConnection');
+  const formTitle = $('tvPairFormTitle'), formCaption = $('tvPairFormCaption');
+  // Legacy phone-pairing markup stays inert on the direct-login screen.
   const help = document.createElement('p');
   help.className = 'tv-pair-help';
   help.textContent = 'Remote: ↑ ↓ ← → move · OK select · Back to phone pairing';
@@ -133,25 +151,26 @@
     if (!locked || dialog.hidden) return;
     if (dialog.contains(document.activeElement) && !document.activeElement.disabled &&
         !document.activeElement.hidden && focusables().includes(document.activeElement)) return;
-    const target = sessionUnavailable ? oldRetry : mode === 'phone' ? signin : email;
-    focusControl(target);
+    focusControl(email);
   }
   function lock() {
     locked = true;
-    // Fire TV starts in anonymous guest mode. Keep a neutral startup surface
-    // visible while the saved session is checked and, if needed, the existing
-    // privacy-preserving guest cookie is created. No login or pairing gate.
-    dialog.classList.remove('tv-pair-session-recovery');
-    dialog.classList.add('tv-pair-guest-startup');
+    mode = 'login';
+    sessionUnavailable = false;
+    dialog.classList.remove('tv-pair-session-recovery','tv-pair-guest-startup');
+    dialog.classList.add('tv-pair-login-startup','tv-pair-direct');
     dialog.hidden = false;
     signup.hidden = true;
     signin.hidden = true;
     oldRetry.hidden = true;
-    form.hidden = true;
-    message('Opening Zorvi…');
+    retryConnection.hidden = true;
+    form.hidden = false;
+    password.value = '';
+    message('Sign in with your Zorvi account, or continue as a guest.');
     document.body.classList.add('tv-auth-locked');
     if (shell) shell.inert = true;
     window.ZorviTVStartup?.finish('setup');
+    focusControl(email);
   }
   function unlock() {
     if (!locked) return;
@@ -196,29 +215,22 @@
     return {user:null};
   }
   function switchMode(next) {
-    mode = next;
-    const direct = next !== 'phone';
-    dialog.classList.toggle('tv-pair-direct', direct);
-    form.hidden = !direct;
-    if (direct) {
-      submit.textContent = next === 'register' ? 'Create account' : 'Sign in';
-      password.autocomplete = next === 'register' ? 'new-password' : 'current-password';
-      signup.setAttribute('aria-pressed', String(next === 'register'));
-      signin.setAttribute('aria-pressed', String(next === 'login'));
-      message(next === 'register'
-        ? 'Create an account here on your TV. Use a password with at least 12 characters.'
-        : (staging?'Sign in using your TV’s on-screen keyboard.':'Sign in using the on-screen Fire TV keyboard.'));
-    } else {
-      signup.setAttribute('aria-pressed', 'false');
-      signin.setAttribute('aria-pressed', 'false');
-      qr.src = staging?'/assets/zorvi-tv-preview-qr.png?v=verified-20261122-1':'/assets/zorvi-tv-activate-qr.svg?v=production-activation-qr-20261130';
-      qr.alt = 'Scan with your phone to activate Zorvi TV';
-      qrCaption.textContent = 'Scan with your phone camera';
-      phoneText.textContent = 'Sign in or register on your phone, then visit '+(staging?location.host:'zorvi.live')+'/tv/activate and enter this code.';
-      message('Waiting for your phone to connect…');
-    }
+    mode = next === 'register' ? 'register' : 'login';
+    dialog.classList.add('tv-pair-login-startup','tv-pair-direct');
+    form.hidden = false;
+    formTitle.textContent = mode === 'register' ? 'Create your account' : 'Welcome back';
+    formCaption.textContent = mode === 'register'
+      ? 'Create your free Zorvi account on this TV.'
+      : 'Sign in to continue watching.';
+    submit.textContent = mode === 'register' ? 'Create account' : 'Sign in';
+    password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+    createAccount.textContent = mode === 'register' ? 'Back to sign in' : 'Create account';
     password.value = '';
-    focusControl(direct?email:signin);
+    retryConnection.hidden = true;
+    message(mode === 'register'
+      ? 'Use an email address and a password of at least 12 characters.'
+      : 'Sign in with your Zorvi account, or continue as a guest.');
+    focusControl(email);
   }
 
   function updateCountdown(current) {
@@ -322,6 +334,7 @@
       const me = await confirmSession();
       if (!me.user?.id) throw Error('Sign-in session was not saved. Try again.');
       password.value = '';
+      window.ZorviTVGuest=null;
       unlock();
     } catch(error) {
       password.value = '';
@@ -333,50 +346,58 @@
   }
 
   function showSessionRecovery(){
-    sessionUnavailable=true;startupCheck=false;dialog.hidden=false;
-    dialog.classList.remove('tv-pair-guest-startup');
-    dialog.classList.add('tv-pair-session-recovery');
-    signup.hidden=true;signin.hidden=true;form.hidden=true;
-    oldRetry.hidden=false;
-    oldRetry.textContent='Retry connection';
-    message('Connecting to Zorvi… Your TV will retry automatically.');
-    window.ZorviTVStartup?.finish('connection');focusControl(oldRetry);
+    sessionUnavailable=true;
+    startupCheck=false;
+    dialog.hidden=false;
+    dialog.classList.remove('tv-pair-guest-startup','tv-pair-session-recovery');
+    dialog.classList.add('tv-pair-login-startup','tv-pair-direct');
+    form.hidden=false;
+    retryConnection.hidden=false;
+    message('Could not check your saved sign-in. You can still sign in; check your connection or retry.');
+    window.ZorviTVStartup?.finish('connection');
   }
-  function showPairingChoices(){
-    sessionUnavailable=false;
-    if(sessionRetryTimer!==null){clearTimeout(sessionRetryTimer);sessionRetryTimer=null;}
-    dialog.classList.remove('tv-pair-session-recovery');
-    signup.hidden=false;signin.hidden=false;oldRetry.textContent='New TV code';
+  async function continueAsGuest(){
+    if(!locked||byPhone.disabled)return;
+    byPhone.disabled=true;
+    message('Opening Zorvi as a guest…');
+    try{
+      const identity=await json('/api/guest/ping',{page:'tv'});
+      if(identity?.type==='guest')window.ZorviTVGuest={tag:typeof identity.tag==='string'?identity.tag:null};
+      else window.ZorviTVGuest=null;
+      unlock();
+    }catch(error){
+      message(error.message||'Could not start a guest session. Please retry.');
+      focusControl(byPhone);
+    }finally{byPhone.disabled=false;}
   }
   async function check() {
     if(checking||!locked)return;
     checking=true;
     const current=version;
     try{
-      // This one endpoint resolves both cases: an existing member receives
-      // 204, while an anonymous viewer receives their HttpOnly guest cookie.
-      // There is no separate login/session gate before the TV catalogue.
-      window.ZorviTVStartup?.stage('Connecting to Zorvi…');
+      window.ZorviTVStartup?.stage('Checking your saved sign-in…');
+      message('Checking your saved sign-in…');
       const identity=await json('/api/guest/ping',{page:'tv'});
       if(!locked||version!==current)return;
+      startupCheck=false;
+      sessionUnavailable=false;
+      retryConnection.hidden=true;
       if(identity?.type==='guest'){
         window.ZorviTVGuest={tag:typeof identity.tag==='string'?identity.tag:null};
-      }else{
-        // The guest endpoint returns 204 when a valid member session exists.
-        window.ZorviTVGuest=null;
+        message('Sign in to your Zorvi account, or continue as a guest.');
+        focus();
+        return;
       }
-      startupCheck=false;
+      window.ZorviTVGuest=null;
       window.ZorviTVStartup?.stage('Preparing your home…');
       unlock();
     }catch(error){
       if(!locked||version!==current)return;
-      sessionUnavailable=true;
-      startupCheck=false;
       window.ZorviClientHealth?.connectionRetry();
       showSessionRecovery();
       if(sessionRetryTimer!==null)clearTimeout(sessionRetryTimer);
       sessionRetryTimer=setTimeout(()=>{sessionRetryTimer=null;if(locked&&version===current)void check();},3000);
-      console.warn('TV guest startup will retry after a connection error.');
+      console.warn('TV session check will retry while the sign-in form remains available.');
     }finally{checking=false;}
   }
   async function signOut() {
@@ -386,17 +407,15 @@
     message('Signing out…');
     try {
       await json('/api/auth/logout', {});
-      message('Opening Zorvi as a guest…');
+      await continueAsGuest();
     } catch (error) {
       message('Unable to sign out: ' + (error.message || 'Try again.'));
-      return;
     }
-    void check();
   }
 
   function focusables() {
-    return [signup, signin, oldRetry, email, password, submit, byPhone]
-      .filter(el => el && !el.hidden && !el.disabled && (el === signup || el === signin || el===oldRetry || !form.hidden));
+    return [email, password, submit, createAccount, byPhone, retryConnection]
+      .filter(el => el && !el.hidden && !el.disabled && !form.hidden);
   }
   function handleRemote(event) {
     if (!locked) return;
@@ -406,11 +425,10 @@
       21:'ArrowLeft',19:'ArrowUp',22:'ArrowRight',20:'ArrowDown',
       13:'Enter',23:'Enter',66:'Enter',27:'Escape',4:'GoBack',461:'GoBack',10009:'GoBack'}[keyCode] || event.key);
     if (event.isComposing||keyCode===229) return;
-    if (sessionUnavailable&&raw==='Enter'){event.preventDefault();event.stopImmediatePropagation();focusControl(oldRetry);void check();return;}
     if (event.repeat && raw === 'Enter') { event.preventDefault();event.stopImmediatePropagation();return; }
     if (['Escape','GoBack','BrowserBack'].includes(raw)) {
       event.preventDefault();event.stopImmediatePropagation();
-      if (mode !== 'phone') switchMode('phone');
+      if (mode === 'register') switchMode('login');
       else focus();
       return;
     }
@@ -444,7 +462,9 @@
 
   signup.addEventListener('click', () => switchMode('register'));
   signin.addEventListener('click', () => switchMode('login'));
-  byPhone.addEventListener('click', () => switchMode('phone'));
+  createAccount.addEventListener('click', () => switchMode(mode === 'register' ? 'login' : 'register'));
+  byPhone.addEventListener('click', () => void continueAsGuest());
+  retryConnection.addEventListener('click', () => { retryConnection.disabled=true;void check().finally(()=>{retryConnection.disabled=false;}); });
   form.addEventListener('submit', submitAccount);
   document.addEventListener('keydown', handleRemote, true);
   dialog.addEventListener('focusout', () => {
@@ -453,7 +473,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && locked && !secret && !checking && !startupCheck) void check();
   });
-  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(!locked)return false;if(mode!=='phone')switchMode('phone');else focus();return true;}, remoteKey:key=>{
+  window.ZorviTVPairing = { isApp:true, isLocked:()=>locked, back:()=>{if(!locked)return false;if(mode==='register')switchMode('login');else focus();return true;}, remoteKey:key=>{
     const normalized=({DPAD_LEFT:'ArrowLeft',DPAD_RIGHT:'ArrowRight',DPAD_UP:'ArrowUp',DPAD_DOWN:'ArrowDown',DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'}[key]||key);
     if(!locked||dialog.hidden||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','GoBack','BrowserBack'].includes(normalized))return false;
     // Returning false lets Activity.dispatchKeyEvent pass Select through to
@@ -469,7 +489,7 @@
   window.zorviTvRemoteKey = key => window.ZorviTVPairing.remoteKey(key);
   window.zorviTvBack = () => window.ZorviTVPairing.back();
   lock();
-  // Restore a member session if one exists; otherwise continue as a guest.
-  // TV device-code creation is deliberately not part of normal startup.
+  // Show the login form immediately. Restore members automatically; guests
+  // can sign in or explicitly choose Continue as guest.
   void check();
 })();

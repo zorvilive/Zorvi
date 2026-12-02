@@ -32,6 +32,7 @@ test('Fire TV opens a usable email/password sign-in form and preserves native re
  assert.ok(pairing.includes("params.get('tvremote')==='1'"));
  assert.ok(tv.includes("appParams.get('tvremote') === '1'"));
  assert.ok(html.includes("params.get('tvremote')!=='1'"));
+ assert.ok(html.includes("firetv-direct-login-20261201-v1"),"Fire TV login script URL must be cache-busted");
  assert.match(tv,/DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'/);
 });
 

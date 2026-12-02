@@ -7,26 +7,26 @@ const path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 
-test('Fire TV keeps transient session failures out of the forced login and exposes native remote input early',()=>{
+test('Fire TV opens a usable email/password sign-in form and preserves native remote keyboard handling',()=>{
  const pairing=read('assets/zorvi-tv-pairing-live.js');
  const tv=read('assets/zorvi-tv.js');
  const html=read('zorvi-tv.html');
  assert.doesNotThrow(()=>new vm.Script(pairing,{filename:'zorvi-tv-pairing-live.js'}));
  assert.doesNotThrow(()=>new vm.Script(tv,{filename:'zorvi-tv.js'}));
- assert.match(pairing,/dialog\.classList\.add\('tv-pair-guest-startup'\)/);
+ assert.match(pairing,/dialog\.classList\.add\('tv-pair-login-startup','tv-pair-direct'\)/);
+ assert.match(pairing,/form\.hidden = false/);
+ assert.match(pairing,/focusControl\(email\)/);
+ assert.match(pairing,/id="tvPairEmail"/);
+ assert.match(pairing,/id="tvPairPassword"/);
+ assert.match(pairing,/id="tvPairSubmit"/);
+ assert.match(pairing,/function continueAsGuest\(\)/);
  assert.match(pairing,/json\('\/api\/guest\/ping',\{page:'tv'\}\)/);
  assert.match(pairing,/identity\?\.type==='guest'/);
- assert.match(pairing,/response\.status!==204&&data\?\.type!=='guest'/);
  assert.match(pairing,/sessionRetryTimer=setTimeout/);
  assert.match(pairing,/function clearTimers\(includeSessionRetry=true\)/);
- assert.match(pairing,/clearTimers\(false\)/);
  assert.match(pairing,/ZorviSessionCheck\(sessionUnavailable\)/);
- assert.match(pairing,/message\('Connecting to Zorvi… Your TV will retry automatically\.'\)/);
- assert.doesNotMatch(pairing,/\block\(\);[\s\S]*?void start\(\);\s*void check\(\);/);
- assert.match(pairing,/if\(dialog\.hidden\)return;/);
  assert.match(pairing,/window\.zorviTvRemoteKey = key => window\.ZorviTVPairing\.remoteKey\(key\)/);
  assert.match(pairing,/if\(normalized==='Enter'&&dialog\.contains\(document\.activeElement\)&&document\.activeElement\.tagName==='INPUT'\)return false/);
- assert.doesNotMatch(pairing,/active\.focus\(\{preventScroll:true\}\); active\.click\(\)/);
  assert.match(tv,/if\(window\.ZorviTVPairing\?\.isLocked\(\)\)return window\.ZorviTVPairing\.remoteKey\?\.\(key\)\?\?true/);
  assert.match(pairing,/DPAD_CENTER:'Enter',Select:'Enter',Back:'GoBack'/);
  assert.ok(pairing.includes("params.get('tvremote')==='1'"));

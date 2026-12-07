@@ -13,11 +13,20 @@ module.exports = ({ app, query, requireUser, asyncHandler, tmdb, publicOrigin, m
   const validKey = id => /^[1-9]\d{0,9}:[1-9]\d{0,2}:[1-9]\d{0,3}$/.test(id);
 
   const releases=require('./zorvi-release-catalog').createReleaseCatalog({tmdb,locale:metadataLocale});
+  const releaseNetworks=Object.freeze({netflix:'213',hbo:'49',prime:'1024',disney:'2739',apple:'2552',hulu:'453'});
   async function releaseResponse(req,res,mode){
-    const [movies,series]=await Promise.allSettled([releases.load('movie',mode),releases.load('tv',mode)]);
+    const includeNetworks=mode==='upcoming'&&['netflix','prime'].includes(String(req.query?.experience||''));
+    const names=includeNetworks?Object.keys(releaseNetworks):[];
+    const results=await Promise.allSettled([
+      releases.load('movie',mode),releases.load('tv',mode),
+      ...names.map(name=>releases.load('tv','upcoming',releaseNetworks[name]))
+    ]);
+    const [movies,series,...networkResults]=results;
     if(movies.status==='rejected'&&series.status==='rejected')return res.status(503).json({error:'Release listings temporarily unavailable.'});
     res.set('Cache-Control','private, max-age=60');
-    res.json({movies:movies.status==='fulfilled'?movies.value:null,series:series.status==='fulfilled'?series.value:null,updated_at:new Date().toISOString()});
+    const networks=includeNetworks?Object.fromEntries(names.map((name,index)=>[name,networkResults[index].status==='fulfilled'?networkResults[index].value:null])):undefined;
+    const partial=movies.status!=='fulfilled'||series.status!=='fulfilled'||networkResults.some(result=>result.status!=='fulfilled');
+    res.json({movies:movies.status==='fulfilled'?movies.value:null,series:series.status==='fulfilled'?series.value:null,...(networks?{networks}:{}),partial,updated_at:new Date().toISOString()});
   }
   app.get('/api/just-released',asyncHandler((req,res)=>releaseResponse(req,res,'released')));
   app.get('/api/coming-soon',asyncHandler((req,res)=>releaseResponse(req,res,'upcoming')));

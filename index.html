@@ -736,7 +736,7 @@ html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .zs-scrol
 html.zstyle-preview:is([data-zstyle=netflix],[data-zstyle=prime]) body.zorvi-browse-page #rails .zs-scroll-rail .rail-arrow{width:32px!important;height:32px!important;min-height:32px!important}
 }
 </style>
-<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=cinema-header-alignment-20261126">
+<link rel="stylesheet" href="/assets/zorvi-browse-experiences.css?v=coming-soon-categories-20261207">
 <style id="zorvi-cinema-app-shortcut">
 .zs-cinema-get-app{display:none!important}
 html.zstyle-preview[data-zstyle=netflix].zs-clean-ready body.zorvi-browse-page .topbar .header-actions .zs-cinema-get-app{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;gap:7px;min-height:36px;box-sizing:border-box;padding:7px 12px;margin-inline:4px;color:#FFFFFF;background:#ffffff0d;border:1px solid #ffffff38;border-radius:7px;font:650 12px/1.2 'DM Sans',system-ui,sans-serif;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
@@ -972,6 +972,10 @@ html.zorvi-tv-device body .topbar .header-actions :is(.zs-cinema-get-app,.z-univ
         <h2 id="comingSoonSeriesTitle">Upcoming Series</h2>
         <div class="catalog-grid" id="comingSoonSeries"></div>
       </section>
+      <section class="upcoming-section" aria-labelledby="comingSoonAnimeTitle">
+        <h2 id="comingSoonAnimeTitle">Upcoming Anime</h2>
+        <div class="catalog-grid" id="comingSoonAnime"></div>
+      </section>
     </section>
 
     <section class="catalog-view" id="catalogView" hidden>
@@ -1028,8 +1032,9 @@ html.zorvi-tv-device body .topbar .header-actions :is(.zs-cinema-get-app,.z-univ
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/zorvi-mobile.js?v=get-app-visibility-20261127-2" defer></script>
   <script src="/assets/zorvi-header-fit.js?v=ui-audit-20261126" defer></script>
-  <script src="/assets/zorvi-browse-experiences.js?v=tv-mobile-audit-20261126" defer></script>
-  <script id="zorvi-main-app" src="/app.js?v=inline-search-audit-20261126" defer></script>
+  <script src="/assets/zorvi-browse-experiences.js?v=coming-soon-categories-20261207" defer></script>
+  <script src="/assets/zorvi-upcoming-rails.js?v=coming-soon-categories-20261207" defer></script>
+  <script id="zorvi-main-app" src="/app.js?v=coming-soon-categories-20261207" defer></script>
   
   <!-- Staging title audio metadata guide removed; actual playback controls remain provider-owned. -->
   <script src="/assets/zorvi-retention.js?v=maintenance-notices-live-20261126" defer></script>

@@ -369,3 +369,5 @@ html.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page] bo
 html.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page > .topbar .zs-clean-menu summary{width:32px!important;min-width:32px!important}
 html.zstyle-preview.zs-independent-nav[data-zstyle=netflix][data-zstyle-page] body.zorvi-browse-page > .main-stage{padding-inline:12px!important}
 }
+html.zstyle-preview[data-zstyle=netflix] body.zorvi-browse-page #rails .cinema-shelf.coming-soon-shelf .cinema-shelf-heading{border-left:3px solid #e50914;padding-left:12px}
+html.zstyle-preview[data-zstyle=prime] body.zorvi-browse-page #rails .prime-shelf.coming-soon-shelf .prime-shelf-heading{border-left:3px solid #1375ec;padding-left:12px}

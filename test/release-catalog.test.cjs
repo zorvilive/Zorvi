@@ -43,3 +43,22 @@ test('TV premiere dates use first air date; date windows do not overlap',async()
  assert.deepEqual((await c.load('tv','released')).map(x=>[x.id,x.media_type]),[[1,'tv']]);
  assert.deepEqual((await c.load('tv','upcoming')).map(x=>x.id),[2]);
 });
+
+test('upcoming network shelves use bounded, isolated TMDB filters and caches',async()=>{
+ const calls=[];
+ const now=Date.parse('2026-12-07T12:00:00Z');
+ const c=createReleaseCatalog({clock:()=>now,tmdb:async(endpoint,params)=>{
+  calls.push({endpoint,params});
+  return {total_pages:8,results:[{id:Number(params.with_networks),name:'Network premiere',first_air_date:'2026-12-20',poster_path:'/poster.jpg',genre_ids:[18]}]};
+ }});
+ const [netflixA,netflixB,prime]=await Promise.all([
+  c.load('tv','upcoming','213'),c.load('tv','upcoming','213'),c.load('tv','upcoming','1024')
+ ]);
+ assert.equal(calls.length,2);
+ assert.deepEqual(netflixA.map(x=>x.id),[213]);
+ assert.deepEqual(netflixB.map(x=>x.id),[213]);
+ assert.deepEqual(prime.map(x=>x.id),[1024]);
+ assert.deepEqual(new Set(calls.map(x=>x.params.with_networks)),new Set(['213','1024']));
+ assert.ok(calls.every(x=>x.endpoint==='/discover/tv'&&x.params.page===1&&x.params['first_air_date.gte']==='2026-12-08'));
+ await assert.rejects(c.load('movie','upcoming','213'),/Invalid release network filter/);
+});

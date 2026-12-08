@@ -95,7 +95,6 @@ function compactHomeOrder(map,primary){
   const extra=optional.length?optional[Math.floor(Date.now()/3600000)%optional.length]:null;
   return [...core.filter(id=>map.get(id)?.items?.length),...(extra?[extra]:[])];
 }
-function renderUpcomingCompanion(row,api,render){const companion=api.upcomingFor?.(row);if(companion?.items?.length)render(companion,companion.items,api,false);}
 function cinemaHome(rows,api){
   api.host.replaceChildren();api.host.dataset.experience='cinema';
   const labels={popular:'Top 10 popular movies',trending:'Trending this week',series:'Popular TV shows','just-released':'Recently added','because-watched':'Because you watched','hidden-gems':'Hidden gems',anime:'Anime',christmas:'Christmas movies',space:'Science fiction',thrillers:'Thrillers',comedy:'Comedies',family:'Family movies',action:'Action movies',acclaimed:'Critically acclaimed',fantasy:'Fantasy movies',drama:'Drama series',classics:'Classic movies'};
@@ -109,7 +108,7 @@ function cinemaHome(rows,api){
     const row=map.get(id);if(!row)continue;
     // Rankings come from the movie catalog's popularity ordering, not invented Zorvi viewing statistics.
     const items=id==='netflix-top-picks'?row.items:id==='popular'?row.items.filter(item=>!api.hidden(item.id)&&!api.isUpcoming(item)).slice(0,10):api.itemsFor(row);
-    if(items.length){const shown={...row,title:labels[id]||row.title};cinemaShelf(shown,items,api,id==='popular'||id==='netflix-top-picks');renderUpcomingCompanion(shown,api,cinemaShelf);}
+    if(items.length){const shown={...row,title:labels[id]||row.title};cinemaShelf(shown,items,api,id==='popular'||id==='netflix-top-picks');}
   }
 }
 function titleAccent(node,value){const words=value.split(' ');if(words[0]!=='Prime')return;node.replaceChildren(el('span','prime-rank-heading-accent','Prime'),document.createTextNode(' '+words.slice(1).join(' ')));}
@@ -123,20 +122,20 @@ function primeHome(rows,api){
   if(picks.length)map.set('prime-top-picks',{id:'prime-top-picks',title:network?.items?.length?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',items:picks});
   for(const id of compactHomeOrder(map,'prime')){
     const row=map.get(id);if(!row)continue;const items=id==='prime-top-picks'?row.items:api.itemsFor(row);
-    if(items.length){const shown={...row,title:id==='prime-top-picks'?row.title:labels[id]||row.title};primeShelf(shown,items,api,id==='prime-top-picks');renderUpcomingCompanion(shown,api,primeShelf);}
+    if(items.length){const shown={...row,title:id==='prime-top-picks'?row.title:labels[id]||row.title};primeShelf(shown,items,api,id==='prime-top-picks');}
   }
 }
 function navButton(label,page,api,iconName){const b=el('button','zs-experience-nav-item');b.type='button';b.dataset.page=page;if(iconName)b.innerHTML=api.icon(iconName);b.append(el('span','',label));b.addEventListener('click',()=>api.navigate(page));return b;}
 function navLink(label,href){const a=el('a','zs-experience-nav-item',label);a.href=href;return a;}
 function cinemaNavigation(api){
   const nav=el('nav','zs-experience-nav cinema-navigation');nav.setAttribute('aria-label','Cinema navigation');
-  for(const [label,page,ico] of [['Home','home','home'],['Movies','movies','film'],['Shows','series','tv'],['Genres','genres','grid'],['Subscriptions','subscriptions','layers'],['Anime','anime','sparkles'],['My List','list','layers']])nav.append(navButton(label,page,api,ico));
+  for(const [label,page,ico] of [['Home','home','home'],['Movies','movies','film'],['Shows','series','tv'],['Genres','genres','grid'],['Subscriptions','subscriptions','layers'],['Anime','anime','sparkles'],['Coming Soon','coming-soon','clock'],['My List','list','layers']])nav.append(navButton(label,page,api,ico));
   const live=navLink('Live TV','/livetv');nav.insertBefore(live,nav.lastElementChild);
   return nav;
 }
 function primeNavigation(api){
   const nav=el('nav','zs-experience-nav prime-navigation');nav.setAttribute('aria-label','Prime-inspired navigation');
-  for(const [label,page] of [['Home','home'],['Movies','movies'],['TV shows','series'],['Genres','genres'],['Subscriptions','subscriptions'],['Anime','anime']])nav.append(navButton(label,page,api));
+  for(const [label,page] of [['Home','home'],['Movies','movies'],['TV shows','series'],['Genres','genres'],['Subscriptions','subscriptions'],['Anime','anime'],['Coming Soon','coming-soon']])nav.append(navButton(label,page,api));
   nav.append(navLink('Live TV','/livetv'),navButton('My stuff','list',api));
   return nav;
 }

@@ -43,6 +43,7 @@ function fakeElement(tag){
   const node={tagName:tag.toUpperCase(),children:[],dataset:{},attributes:{},className:'',parentNode:null,style:{},
     classList:{add(...names){node.className=[...new Set((node.className+' '+names.join(' ')).trim().split(/\s+/))].join(' ')},toggle(){},contains(name){return node.className.split(/\s+/).includes(name)}},
     append(...items){for(const item of items){if(item&&typeof item==='object')item.parentNode=node;node.children.push(item);}},
+    insertBefore(item,reference){const index=node.children.indexOf(reference);if(item&&typeof item==='object')item.parentNode=node;node.children.splice(index<0?node.children.length:index,0,item);},
     replaceChildren(...items){node.children=[];node.append(...items);},
     setAttribute(name,value){node.attributes[name]=String(value);},
     getAttribute(name){return node.attributes[name]||null;},
@@ -53,7 +54,7 @@ function fakeElement(tag){
   return node;
 }
 
-test('Netflix and Prime home renderers place native-style non-playable companion shelves after their matching rows',()=>{
+test('Netflix and Prime home renderers keep Coming Soon off homepage shelves and expose its navigation tab',()=>{
   const root={classList:{toggle(){},contains(){return false}}};
   const document={documentElement:root,createElement:fakeElement,createTextNode:text=>({textContent:text})};
   const window={scrollY:0,addEventListener(){}};
@@ -61,33 +62,31 @@ test('Netflix and Prime home renderers place native-style non-playable companion
   vm.runInNewContext(fs.readFileSync(require.resolve('../assets/zorvi-browse-experiences.js'),'utf8'),sandbox);
   const currentMovie=make(20,'Current Film','movie',[28],{releaseDate:'2025-01-01',upcomingDateISO:'',upcomingDate:''});
   const currentSeries=make(21,'Current Series','tv',[35],{releaseDate:'2025-01-01',upcomingDateISO:'',upcomingDate:''});
-  const feed={movies:[make(22,'Future Film','movie',[28])],series:[make(23,'Future Series','tv',[35])],networks:{netflix:[make(24,'Future Netflix Show','tv',[18])],prime:[make(25,'Future Prime Show','tv',[18])]}};
   const makeApi=()=>{
     const host=fakeElement('div');
-    return {host,mobile:false,image:url=>url,icon:()=>'',itemsFor:r=>r.items,hidden:()=>false,isUpcoming:item=>Boolean(item.upcomingDate),
-      upcomingFor:r=>upcoming.createCompanion(r,feed,Date.parse(today+'T12:00:00Z')),wire(){},open(){}};
+    return {host,mobile:false,image:url=>url,icon:()=>'',itemsFor:r=>r.items,hidden:()=>false,isUpcoming:item=>Boolean(item.upcomingDate),wire(){},open(){}};
   };
+  const navApi={icon:()=>'',navigate(){}};
+  const hasComingSoonTab=nav=>nav.children.some(node=>node.dataset.page==='coming-soon'&&node.children.some(child=>child.textContent==='Coming Soon'));
+  assert.equal(hasComingSoonTab(sandbox.window.ZorviBrowseExperiences.netflix.navigation(navApi)),true);
+  assert.equal(hasComingSoonTab(sandbox.window.ZorviBrowseExperiences.prime.navigation(navApi)),true);
+
   const netflix=makeApi();
   sandbox.window.ZorviBrowseExperiences.netflix.renderHome([row('popular',[currentMovie])],netflix);
-  assert.deepEqual(netflix.host.children.map(node=>node.dataset.rail),['popular','coming-soon-popular']);
+  assert.deepEqual(netflix.host.children.map(node=>node.dataset.rail),['popular']);
   assert.ok(netflix.host.children[0].className.includes('cinema-top-ten'));
-  assert.ok(netflix.host.children[1].className.includes('coming-soon-shelf'));
-  const netflixCard=netflix.host.children[1].children.find(node=>node.className==='rail-track').children[0];
-  assert.match(netflixCard.getAttribute('aria-label'),/Coming soon: Future Film.*playback is unavailable/);
+  assert.ok(!netflix.host.children.some(node=>node.dataset.rail.startsWith('coming-soon-')));
 
   const netflixNetwork=makeApi();
   sandbox.window.ZorviBrowseExperiences.netflix.renderHome([row('netflix-top-picks',[currentSeries]),row('network-netflix',[currentSeries])],netflixNetwork);
-  assert.deepEqual(netflixNetwork.host.children.map(node=>node.dataset.rail),['netflix-top-picks','network-netflix','coming-soon-network-netflix']);
+  assert.deepEqual(netflixNetwork.host.children.map(node=>node.dataset.rail),['netflix-top-picks','network-netflix']);
   assert.ok(netflixNetwork.host.children[0].className.includes('cinema-top-ten'));
   assert.ok(!netflixNetwork.host.children[0].className.includes('coming-soon-shelf'));
 
   const prime=makeApi();
   sandbox.window.ZorviBrowseExperiences.prime.renderHome([row('network-prime',[currentSeries])],prime);
-  assert.deepEqual(prime.host.children.map(node=>node.dataset.rail),['prime-top-picks','network-prime','coming-soon-network-prime']);
+  assert.deepEqual(prime.host.children.map(node=>node.dataset.rail),['prime-top-picks','network-prime']);
   assert.ok(prime.host.children[0].className.includes('prime-top-ten'));
   assert.ok(!prime.host.children[0].className.includes('coming-soon-shelf'));
-  assert.ok(prime.host.children[2].className.includes('prime-shelf'));
-  assert.ok(prime.host.children[2].className.includes('coming-soon-shelf'));
-  const primeCard=prime.host.children[2].children.find(node=>node.className==='rail-track').children[0];
-  assert.match(primeCard.getAttribute('aria-label'),/Coming soon: Future Prime Show.*playback is unavailable/);
+  assert.ok(!prime.host.children.some(node=>node.dataset.rail.startsWith('coming-soon-')));
 });

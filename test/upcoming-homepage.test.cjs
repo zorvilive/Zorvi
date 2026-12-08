@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const upcoming=require('../assets/zorvi-upcoming-rails');
+const siteExperience=require('../zorvi-site-experience');
 
 const today='2026-12-07';
 const make=(id,title,media,genreIds,extra={})=>({
@@ -55,6 +56,9 @@ function fakeElement(tag){
 }
 
 test('Netflix and Prime home renderers keep Coming Soon off homepage shelves and expose its navigation tab',()=>{
+  const decorated=siteExperience.decorate(fs.readFileSync(require.resolve('../index.html'),'utf8'),'browse');
+  assert.match(decorated,/zorvi-browse-experiences\.js\?v=coming-soon-tab-20261208/);
+  assert.match(decorated,/app\.js\?v=coming-soon-tab-20261208/);
   const root={classList:{toggle(){},contains(){return false}}};
   const document={documentElement:root,createElement:fakeElement,createTextNode:text=>({textContent:text})};
   const window={scrollY:0,addEventListener(){}};

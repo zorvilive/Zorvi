@@ -1,7 +1,7 @@
 'use strict';
 // First-party, consent-respecting playback diagnostics. Provider iframe loading is
 // NEVER counted as a successful play. No URLs, IP addresses or user agents stored.
-const PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest','my-server','zorvi-native']);
+const PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest','superembed','my-server','zorvi-native']);
 const EVENTS = new Set(['selected','embed_loaded','confirmed_start','user_confirmed','provider_error','reported_failure','retry','switch','buffering','verified_progress']);
 const DEVICES = new Set(['web','mobile','fire_tv']);
 function validateEvent(raw) {

@@ -106,7 +106,9 @@
     {id:'nontongo',name:'NontonGo',host:'www.nontongo.win',premium:false,
       link:()=>type==='movie'?'/embed/movie/'+id:'/embed/tv/'+id+'/'+season+'/'+episode},
     {id:'vidnest',name:'VidNest',host:'vidnest.fun',premium:false,
-      link:()=>type==='movie'?'/movie/'+id:'/tv/'+id+'/'+season+'/'+episode}
+      link:()=>type==='movie'?'/movie/'+id:'/tv/'+id+'/'+season+'/'+episode},
+    {id:'superembed',name:'SuperEmbed',host:'multiembed.mov',premium:false,
+      link:()=>type==='movie'? '/?video_id='+id+'&tmdb=1' : '/?video_id='+id+'&tmdb=1&s='+season+'&e='+episode}
   ];
   function stopping() {
     resetting=true;generation++;clearTimeout(retryTimer);retryTimer=null;

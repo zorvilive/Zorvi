@@ -7,7 +7,7 @@ const STATUSES = ['new','assigned','investigating','waiting','resolved','closed'
 const PRIORITIES = ['low','normal','high','urgent'];
 const ROLES = ['support','content_manager','moderator','senior_admin'];
 // Approved first-party player adapters only. Never let staff inject a new embed URL.
-const STREAM_PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
+const STREAM_PROVIDERS = new Set(['stellar','cinesrc','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest','superembed']);
 const REPORT_PROVIDERS = new Set([...STREAM_PROVIDERS,'my-server']);
 const ROLE_PERMISSIONS = {
   support: ['support','playback','repair'],

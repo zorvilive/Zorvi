@@ -431,7 +431,7 @@
   }
   const providerNames={stellar:'Stellar',cinesrc:'CineSrc',vidlink:'VidLink',
     embedwave:'EmbedWave',vidcore:'VidCore',vidsrc:'VidSrc',vidfast:'VidFast',
-    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest','my-server':'My Media Server'};
+    vixsrc:'VixSrc',nontongo:'NontonGo',vidnest:'VidNest',superembed:'SuperEmbed','my-server':'My Media Server'};
   function policyInput(){
     const media_type=$('policyType').value,media_id=$('policyId').value.trim();
     if(!/^[1-9]\d{0,9}$/.test(media_id)||Number(media_id)>2147483647)
@@ -606,7 +606,7 @@
       ['movie','tv'].includes(type)&&/^[1-9]\d{0,9}$/.test(id)&&Number(id)<=2147483647;
     const exact=linked&&(type==='movie'||(Number.isInteger(season)&&Number.isInteger(episode)&&season>0&&episode>0&&season<=999&&episode<=999));
     let select,verified,change,pass,frame,previewHint,policyReady=false,testOpened=false,inlineFailed=false;
-    const testProviders=new Set(['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest']);
+    const testProviders=new Set(['cinesrc','stellar','vidlink','embedwave','vidcore','vidsrc','vidfast','vixsrc','nontongo','vidnest','superembed']);
     const separateTestProviders=new Set(['stellar','vidlink']);
     const inlineProviders=new Set([...testProviders].filter(p=>!separateTestProviders.has(p)));
     const canVerify=()=>testProviders.has(select?.value)&&((inlineProviders.has(select.value)&&!inlineFailed)||testOpened);

@@ -37,6 +37,11 @@
       path: (kind,id,s,e) => kind === 'movie' ? `/embed/movie/${id}` : `/embed/tv/${id}/${s}/${e}` },
     { id: 'vidnest', name: 'VidNest', group: 'More Servers', host: 'vidnest.fun',
       path: (kind,id,s,e) => kind === 'movie' ? `/movie/${id}` : `/tv/${id}/${s}/${e}` },
+    { id: 'superembed', name: 'SuperEmbed', group: 'More Servers', host: 'multiembed.mov',
+      // SuperEmbed's documented simple install accepts TMDB IDs with tmdb=1.
+      path: (kind,id,s,e) => kind === 'movie'
+        ? `/?video_id=${id}&tmdb=1`
+        : `/?video_id=${id}&tmdb=1&s=${s}&e=${e}` },
     { id: 'my-server', name: 'My Media Server', group: 'Premium', local: true }
   ];
   const GROUPS = ['Premium', 'More Servers', 'Beta / Testing'];

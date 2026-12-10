@@ -4,7 +4,7 @@ services:
     runtime: node
     name: zorvi-audit-stage
     repo: https://github.com/zorvilive/Zorvi
-    branch: zorvi-cleanup-stability-20261128
+    branch: codex/avatar-upload-staging
     region: ohio
     plan: 0.5c-512mb
     autoDeployTrigger: "off"

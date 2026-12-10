@@ -121,6 +121,19 @@ html.vp-tv .vp-main .vp-actions .vp-outline:focus{outline:2px solid white!import
 html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-nebula{display:none!important}
 html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-intro>p:last-child{margin-bottom:calc(1.1 * var(--vu))}
 
+/* Custom uploads are square-cropped in the preview and clipped to the existing avatar shape. */
+.vp-tile[data-avatar=upload]{background:linear-gradient(145deg,#ab75ff,#442073)}
+.vp-tile .vp-uploaded-avatar{position:absolute;inset:0;z-index:2;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 50%;border:0;border-radius:inherit;padding:0;margin:0}
+.vp-preview>.vp-tile{display:grid;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden}
+.vp-upload-section{margin:10px 0 16px;text-align:center}
+.vp-upload-section .vp-label{margin:4px 0 10px}
+.vp-upload-button{min-height:42px;padding:9px 18px}
+.vp-upload-hint{margin:8px 0 0;color:#b8a9cc;font-size:11px;line-height:1.45}
+.vp-editor :is(.vp-upload-button,.vp-outline):disabled{opacity:.6;cursor:wait}
+html:not(.vp-tv) .vp-collections,html:not(.vp-tv) .vp-avatar-options,html:not(.vp-tv) .vp-colors{display:none!important}
+html.vp-tv .vp-upload-section{display:none!important}
+@media(max-width:600px){.vp-upload-section{margin:6px 0 13px}.vp-upload-button{width:100%}.vp-upload-hint{font-size:10px}}
+
 
 /* v75: full-bleed avatar artwork, one clipping boundary, no underlying grey frame. */
 html.vp-tv .vp-main .vp-grid>.vp-card:not(.vp-add) .vp-tile,

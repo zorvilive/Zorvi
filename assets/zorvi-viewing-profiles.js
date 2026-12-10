@@ -44,14 +44,16 @@
  }
  let didWarm=false;
 
- let profiles=[],account=null,manage=false,editing=null,avatar='',busy=false,confirmDelete=false;
+ let profiles=[],account=null,manage=false,editing=null,avatar='',busy=false,confirmDelete=false,usingUpload=false,uploadBlob=null,uploadPreviewUrl='',preparingUpload=false;
  const categories=[['movies','Movies · cast photos'],['television','TV characters'],['anime','Anime characters']];
  const galleries=new Map();let category='movies',galleryRequest=0;
  function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
- function tile(name){const t=node('span','vp-tile');if(name==='plus'){t.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20v60M20 50h60" stroke="#d0b6ff" stroke-width="10" stroke-linecap="round"/></svg>';return t}const p=catalog.parse(name)||catalog.parse('nova');t.dataset.avatar=p.shape;const colors=catalog.colors[p.color];t.style.setProperty('--light',colors[0]);t.style.setProperty('--dark',colors[1]);t.innerHTML=catalog.svg(p.value);if(t.querySelector('.zvp-photo'))t.classList.add('vp-photo-tile');return t}
+ function uploadId(value){const match=typeof value==='string'&&value.match(/^upload:(main|[1-9]\d{0,15})$/);return match?match[1]:null}
+ function uploadTile(id,src){const t=node('span','vp-tile vp-custom-tile');t.dataset.avatar='upload';t.innerHTML=catalog.svg(catalog.parse('nova').value);const img=node('img','vp-uploaded-avatar');img.alt='';img.draggable=false;img.src=src||'/api/viewing-profiles/'+encodeURIComponent(id)+'/avatar';img.addEventListener('error',()=>img.remove(),{once:true});t.append(img);return t}
+ function tile(name){const t=node('span','vp-tile');if(name==='plus'){t.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20v60M20 50h60" stroke="#d0b6ff" stroke-width="10" stroke-linecap="round"/></svg>';return t}const id=uploadId(name);if(id)return uploadTile(id);const p=catalog.parse(name)||catalog.parse('nova');t.dataset.avatar=p.shape;const colors=catalog.colors[p.color];t.style.setProperty('--light',colors[0]);t.style.setProperty('--dark',colors[1]);t.innerHTML=catalog.svg(p.value);if(t.querySelector('.zvp-photo'))t.classList.add('vp-photo-tile');return t}
  async function api(path,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
-  let res;try{res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{'Content-Type':'application/json',...(options.headers||{})},signal:controller.signal});}finally{clearTimeout(timer);}
+  let res;try{res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body!==undefined?{'Content-Type':'application/json'}:{}),...(options.headers||{})},signal:controller.signal});}finally{clearTimeout(timer);}
   if(res.status===204)return {};
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw Object.assign(Error(data.error||'Could not load profiles. Try again.'),{status:res.status});
@@ -125,10 +127,16 @@
    });
  }
  if(tvProfileEditor)initTvEditor();
- function closeEditor(){if(editor.open)editor.close();if(tvProfileEditor&&editorReturnFocus?.isConnected)editorReturnFocus.focus({preventScroll:true});}
+ function clearLocalUpload(){if(uploadPreviewUrl)URL.revokeObjectURL(uploadPreviewUrl);uploadPreviewUrl='';uploadBlob=null}
+ function renderAvatarPreview(){
+  const host=$('vpPreview');
+  if(usingUpload){if(uploadPreviewUrl)host.replaceChildren(uploadTile(editing?.id||'main',uploadPreviewUrl));else if(editing)host.replaceChildren(tile('upload:'+editing.id));else host.replaceChildren(node('span','vp-empty-photo','Choose an image'));return}
+  const choice=catalog.parse(avatar);host.replaceChildren(choice?tile(choice.value):node('span','vp-empty-photo','Choose a picture'));
+ }
+ function closeEditor(){if(editor.open)editor.close();clearLocalUpload();usingUpload=false;if(tvProfileEditor&&editorReturnFocus?.isConnected)editorReturnFocus.focus({preventScroll:true});}
  function openEditor(p){
   editorReturnFocus=document.activeElement;
-  editing=p;avatar=catalog.parse(p?.avatar)?.value||(tvProfileEditor?catalog.parse('nova').value:'');category='movies';confirmDelete=false;$('vpName').value=p?.name||'';
+  clearLocalUpload();editing=p;usingUpload=Boolean(uploadId(p?.avatar));avatar=catalog.parse(p?.avatar)?.value||catalog.parse('nova').value;category='movies';confirmDelete=false;$('vpName').value=p?.name||'';$('vpUploadButton').textContent='Upload an image';
   $('vpEditorTitle').textContent=p?'Edit profile':'Add profile';
   $('vpDelete').hidden=!p||p.primary;$('vpDelete').textContent='Delete profile';$('vpEditorStatus').textContent='';
   if(tvProfileEditor){tvPictures.hidden=true;tvPictureToggle.setAttribute('aria-expanded','false');tvPictureToggle.textContent='Change picture';}
@@ -136,8 +144,9 @@
   editor.showModal();(tvProfileEditor?tvKeyboard.querySelector('button'):$('vpName')).focus({preventScroll:true});editor.scrollTop=0;
  }
  function renderAvatarEditor(){
+  renderAvatarPreview();
+  if(!tvProfileEditor)return;
   const choice=catalog.parse(avatar),host=$('vpAvatars'),palette=$('vpColors'),tabs=$('vpCollections');
-  $('vpPreview').replaceChildren(choice?tile(choice.value):node('span','vp-empty-photo','Choose a picture'));
   tabs.replaceChildren();palette.replaceChildren();
   for(const [id,label] of categories){
    const tab=node('button','vp-collection-tab',label);tab.type='button';tab.dataset.category=id;tab.setAttribute('aria-pressed',String(category===id));
@@ -145,7 +154,7 @@
   }
   for(const [color,colors] of Object.entries(catalog.colors)){
     const b=node('button','vp-color');b.type='button';b.dataset.color=color;b.style.setProperty('--swatch',colors[0]);b.setAttribute('aria-label',color+' background');b.setAttribute('aria-pressed',String((choice?.color||'violet')===color));b.disabled=!choice;
-    b.addEventListener('click',()=>{if(!choice)return;avatar=choice.shape+':'+color;renderAvatarEditor();palette.querySelector('[data-color="'+color+'"]')?.focus({preventScroll:true})});palette.append(b);
+    b.addEventListener('click',()=>{if(!choice)return;clearLocalUpload();usingUpload=false;avatar=choice.shape+':'+color;renderAvatarEditor();palette.querySelector('[data-color="'+color+'"]')?.focus({preventScroll:true})});palette.append(b);
   }
   function show(groups){
     host.replaceChildren();
@@ -156,7 +165,7 @@
        const b=node('button','vp-photo-card');b.type='button';b.dataset.shape=entry.id;b.title=entry.name+(entry.subtitle?' · '+entry.subtitle:'');b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(choice?.shape===entry.id));
        const art=tile(photo.value);const img=art.querySelector('img');if(img){img.loading='lazy';img.addEventListener('error',()=>{b.hidden=true},{once:true});}
        b.append(art,node('span','vp-character-name',entry.name));
-       b.addEventListener('click',()=>{avatar=photo.value;renderAvatarEditor();[...host.querySelectorAll('[data-shape]')].find(el=>el.dataset.shape===entry.id)?.focus()});host.append(b);
+       b.addEventListener('click',()=>{clearLocalUpload();usingUpload=false;avatar=photo.value;renderAvatarEditor();[...host.querySelectorAll('[data-shape]')].find(el=>el.dataset.shape===entry.id)?.focus()});host.append(b);
       }
     }
     if(!host.querySelector('button'))host.append(node('p','vp-gallery-status','No images are available in this collection right now. Try another collection.'));
@@ -170,7 +179,38 @@
    if(request===galleryRequest&&category===current)show(groups);
   }).catch(()=>{if(request!==galleryRequest)return;host.replaceChildren();const retry=node('button','vp-outline','Retry loading pictures');retry.type='button';retry.addEventListener('click',renderAvatarEditor);host.append(retry);});
  }
- function setBusy(value){busy=value;$('vpSave').disabled=value;$('vpCancel').disabled=value;$('vpDelete').disabled=value}
+ async function prepareUpload(file){
+  if(!file.type.startsWith('image/')||file.type==='image/svg+xml')throw Error('Choose a supported photo such as JPEG, PNG, WebP or HEIC.');
+  if(file.size>10*1024*1024)throw Error('Choose an image smaller than 10 MB.');
+  let image,dispose=()=>{};
+  if(window.createImageBitmap){try{image=await createImageBitmap(file);dispose=()=>image.close?.()}catch{}}
+  if(!image){
+   const source=URL.createObjectURL(file);image=new Image();
+   try{await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('This image could not be opened.'));image.src=source;});dispose=()=>URL.revokeObjectURL(source)}
+   catch(error){URL.revokeObjectURL(source);throw error}
+  }
+  try{
+   const width=image.width||image.naturalWidth,height=image.height||image.naturalHeight;
+   if(width<32||height<32||width>12000||height>12000||width*height>50000000)throw Error('Choose a clear image under 50 megapixels.');
+   const side=Math.min(width,height),left=(width-side)/2,top=(height-side)/2,canvas=document.createElement('canvas'),context=canvas.getContext('2d',{alpha:false});
+   if(!context)throw Error('Image preview is unavailable in this browser.');
+   for(const [size,quality] of [[512,.86],[448,.8],[384,.74]]){
+    canvas.width=size;canvas.height=size;context.fillStyle='#241834';context.fillRect(0,0,size,size);context.imageSmoothingQuality='high';context.drawImage(image,left,top,side,side,0,0,size,size);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+    if(blob&&blob.size<=384*1024)return blob;
+   }
+   throw Error('This image is too detailed to fit. Try a smaller picture.');
+  }finally{dispose()}
+ }
+ $('vpUploadButton').addEventListener('click',()=>{if(!busy)$('vpUpload').click()});
+ $('vpUpload').addEventListener('change',async()=>{
+  const input=$('vpUpload'),file=input.files?.[0];if(!file)return;
+  preparingUpload=true;$('vpUploadButton').disabled=true;$('vpSave').disabled=true;$('vpCancel').disabled=true;$('vpEditorStatus').textContent='Preparing your photo…';
+  try{const blob=await prepareUpload(file);clearLocalUpload();uploadBlob=blob;uploadPreviewUrl=URL.createObjectURL(blob);usingUpload=true;avatar=catalog.parse(avatar)?.value||catalog.parse('nova').value;$('vpUploadButton').textContent='Change image';$('vpEditorStatus').textContent='';renderAvatarPreview()}
+  catch(error){$('vpEditorStatus').textContent=error.message||'Could not prepare this image.'}
+  finally{input.value='';preparingUpload=false;$('vpUploadButton').disabled=busy;$('vpSave').disabled=busy;$('vpCancel').disabled=busy}
+ });
+ function setBusy(value){busy=value;$('vpSave').disabled=value||preparingUpload;$('vpCancel').disabled=value||preparingUpload;$('vpDelete').disabled=value;$('vpUploadButton').disabled=value||preparingUpload}
  $('vpManage').addEventListener('click',()=>{manage=!manage;render()});
  $('vpTvSignOut').addEventListener('click',async()=>{
   if(!tv||busy)return;
@@ -183,10 +223,16 @@
  });
  $('vpCancel').addEventListener('click',()=>{if(!busy)closeEditor()});
  form.addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;const name=$('vpName').value.trim();if(!name){$('vpEditorStatus').textContent='Enter a profile name first.';if(tvProfileEditor)tvKeyboard.querySelector('button')?.focus();return;}
-  if(!catalog.parse(avatar)){ $('vpEditorStatus').textContent='Choose a profile picture first.';return;}
+  e.preventDefault();if(busy||preparingUpload)return;const name=$('vpName').value.trim();if(!name){$('vpEditorStatus').textContent='Enter a profile name first.';if(tvProfileEditor)tvKeyboard.querySelector('button')?.focus();return;}
+  if(!usingUpload&&!catalog.parse(avatar)){ $('vpEditorStatus').textContent='Choose a profile picture first.';return;}
+  if(usingUpload&&!uploadBlob&&!editing){$('vpEditorStatus').textContent='Choose an image before saving this new profile.';return;}
   setBusy(true);$('vpEditorStatus').textContent='';
-  try{const result=await api('/api/viewing-profiles'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:JSON.stringify({name,avatar})});closeEditor();await load();if(tvProfileEditor&&result.profile?.id)[...grid.querySelectorAll('[data-profile]')].find(b=>b.dataset.profile===String(result.profile.id))?.focus({preventScroll:true})}
+  try{
+   let result;
+   if(usingUpload&&uploadBlob){const params=new URLSearchParams({name,avatar}),path=editing?'/api/viewing-profiles/'+encodeURIComponent(editing.id)+'/avatar?'+params:'/api/viewing-profiles/avatar?'+params;result=await api(path,{method:editing?'PUT':'POST',body:uploadBlob,headers:{'Content-Type':'image/jpeg'}})}
+   else{const saveAvatar=usingUpload?'upload:'+editing.id:avatar;result=await api('/api/viewing-profiles'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:JSON.stringify({name,avatar:saveAvatar})})}
+   closeEditor();await load();if(tvProfileEditor&&result.profile?.id)[...grid.querySelectorAll('[data-profile]')].find(b=>b.dataset.profile===String(result.profile.id))?.focus({preventScroll:true})
+  }
   catch(e){$('vpEditorStatus').textContent=e.message}finally{setBusy(false)}
  });
  $('vpDelete').addEventListener('click',async()=>{
@@ -194,7 +240,7 @@
   if(!confirmDelete){confirmDelete=true;$('vpDelete').textContent='Confirm deletion';$('vpEditorStatus').textContent='This removes this profile’s viewing history and watchlist permanently.';return}
   setBusy(true);try{await api('/api/viewing-profiles/'+editing.id,{method:'DELETE'});closeEditor();await load()}catch(e){$('vpEditorStatus').textContent=e.message}finally{setBusy(false)}
  });
- editor.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ editor.addEventListener('cancel',e=>{if(busy||preparingUpload)e.preventDefault()});
  const focusables=()=>[...(editor.open?editor:document.querySelector('.vp-main')).querySelectorAll('button:not(:disabled),a[href],input:not(:disabled):not([readonly])')].filter(el=>el.getClientRects().length&&!el.closest('[hidden],.vp-credits,.vp-brand'));
  function move(direction){
   const controls=focusables(),active=document.activeElement;

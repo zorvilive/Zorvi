@@ -11,6 +11,7 @@ function read(){
  try{const p=JSON.parse(sessionStorage.getItem(key)||'null');return p&&typeof p.account==='string'&&typeof p.avatar==='string'&&(p.id==='main'||/^[1-9]\d{0,15}$/.test(p.id))?p:null}catch{return null}
 }
 function same(a,b){return !!a&&!!b&&a.account===b.account&&a.id===b.id&&a.avatar===b.avatar}
+function uploadedId(p){return p&&p.avatar==='upload:'+p.id&&(p.id==='main'||/^[1-9]\d{0,15}$/.test(p.id))?p.id:null}
 function restore(frame){
  const old=original.get(frame);
  if(old){frame.replaceChildren(...old.children);if(old.background)frame.style.setProperty('background',old.background);else frame.style.removeProperty('background');frame.classList.remove('zvp-picture-frame');delete frame.dataset.zvpPicture;original.delete(frame);}
@@ -22,16 +23,19 @@ function clear(){
  navFrames.clear();
 }
 function paint(frame,p){
- const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(p.avatar);if(!choice||failed.has(choice.value))return;
+ const catalog=window.ZorviAvatarCatalog,choice=catalog?.parse(p.avatar),profileId=uploadedId(p),picture=profileId?p.avatar:choice?.value;
+ if(!picture||failed.has(picture))return;
  const existing=frame.querySelector(':scope > .zvp-picture-art');
- if(frame.dataset.zvpPicture===choice.value&&existing)return;
+ if(frame.dataset.zvpPicture===picture&&existing)return;
  if(!original.has(frame))original.set(frame,{children:[...frame.childNodes].map(n=>n.cloneNode(true)),background:frame.style.getPropertyValue('background')});
- const template=document.createElement('template');template.innerHTML=catalog.svg(choice.value);
- const art=template.content.firstElementChild;if(!art)return;
+ let art;
+ if(profileId){art=document.createElement('img');art.src='/api/viewing-profiles/'+encodeURIComponent(profileId)+'/avatar';}
+ else{const template=document.createElement('template');template.innerHTML=catalog.svg(choice.value);art=template.content.firstElementChild;}
+ if(!art)return;
  art.classList.add('zvp-picture-art');art.setAttribute('aria-hidden','true');
- if(art.tagName==='IMG'){art.alt='';art.addEventListener('error',()=>{if(frame.dataset.zvpPicture===choice.value&&art.isConnected){failed.add(choice.value);clear()}},{once:true})}
- frame.classList.add('zvp-picture-frame');frame.dataset.zvpPicture=choice.value;
- frame.style.background='linear-gradient(145deg,'+catalog.colors[choice.color].join(',')+')';
+ if(art.tagName==='IMG'){art.alt='';art.addEventListener('error',()=>{if(frame.dataset.zvpPicture===picture&&art.isConnected){failed.add(picture);clear()}},{once:true})}
+ frame.classList.add('zvp-picture-frame');frame.dataset.zvpPicture=picture;
+ frame.style.background=choice?'linear-gradient(145deg,'+catalog.colors[choice.color].join(',')+')':'linear-gradient(145deg,#ab75ff,#442073)';
  frame.replaceChildren(art);activeFrames.add(frame);
 }
 function nav(link,p){
@@ -50,7 +54,7 @@ function nav(link,p){
 function render(){
  const p=read();if(!same(p,verified)){clear();return}
  if(!window.ZorviAvatarCatalog)return;
- const choice=window.ZorviAvatarCatalog.parse(p.avatar);if(!choice||failed.has(choice.value)){clear();return;}
+ const choice=window.ZorviAvatarCatalog.parse(p.avatar),custom=uploadedId(p);if((!custom&&!choice)||(custom&&failed.has(p.avatar))||(!custom&&failed.has(choice?.value))){clear();return;}
  for(const frame of [...activeFrames])if(!frame.isConnected){activeFrames.delete(frame);original.delete(frame)}
  for(const [link] of navFrames)if(!link.isConnected)navFrames.delete(link);
  for(const frame of document.querySelectorAll(directSelector))paint(frame,p);
@@ -72,7 +76,7 @@ async function verify(){
  finally{if(revision===generation)checking=null}
 }
 function boot(){
- const css=document.createElement('link');css.rel='stylesheet';css.href='/assets/zorvi-profile-picture.css?v=2';document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/assets/zorvi-profile-picture.css?v=profile-image-upload-20261209';document.head.append(css);
  const catalog=document.createElement('script');catalog.src='/assets/zorvi-avatar-catalog.js?v=photos-20261125';catalog.onload=schedule;
  if(!window.ZorviAvatarCatalog)document.head.append(catalog);
  const observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true});

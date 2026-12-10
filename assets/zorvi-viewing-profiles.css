@@ -131,7 +131,7 @@ html.vp-tv:is([data-tv-experience=netflix],[data-tv-experience=prime]) .vp-intro
 .vp-upload-hint{margin:8px 0 0;color:#b8a9cc;font-size:11px;line-height:1.45}
 .vp-editor :is(.vp-upload-button,.vp-outline):disabled{opacity:.6;cursor:wait}
 html:not(.vp-tv) .vp-collections,html:not(.vp-tv) .vp-avatar-options,html:not(.vp-tv) .vp-colors{display:none!important}
-html.vp-tv .vp-upload-section{display:none!important}
+html.vp-tv:not(.vp-upload-supported) .vp-upload-section{display:none!important}
 @media(max-width:600px){.vp-upload-section{margin:6px 0 13px}.vp-upload-button{width:100%}.vp-upload-hint{font-size:10px}}
 
 

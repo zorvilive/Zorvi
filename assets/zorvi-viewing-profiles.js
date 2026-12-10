@@ -9,8 +9,10 @@
  if(location.hostname.toLowerCase()==='zorvi.onrender.com'&&target==='/'){
    try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:livetv|sports|music|friends|lists(?:\/[A-Za-z0-9_-]+)?|party\/[A-Za-z0-9_-]+|help|support|donate|get-app|report-issue)\/?$/.test(u.pathname))target=u.pathname+u.search+u.hash;}catch{}
  }
- const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
+ const tvDevice=/ZorviTV|Fire TV|AFT[A-Z0-9]/i.test(navigator.userAgent);
+ const tv=/^\/(tv(?:\/|\?|$)|firetv(?:\/|\?|$)|cinema(?:\/|\?|$)|zorvi-tv\.html)/.test(target)||tvDevice;
  if(tv)document.documentElement.classList.add('vp-tv');
+ if(!tvDevice)document.documentElement.classList.add('vp-upload-supported');
  if(tv&&['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
   const paint=()=>{let style='zorvi';try{const saved=localStorage.getItem('zorvi:browse-style:v1');if(['netflix','prime'].includes(saved))style=saved;}catch{}document.documentElement.dataset.tvExperience=style;};
   paint();window.addEventListener('storage',event=>{if(event.key==='zorvi:browse-style:v1'||event.key===null)paint();});

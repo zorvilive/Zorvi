@@ -1,0 +1,51 @@
+name: Roku live playback readiness audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/roku-live-playback-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect live catalogue, package and first-party QA clip
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, io, zipfile, re
+          base='https://zorvi.live'
+          def get(path,limit=8000000,headers=None):
+              req=urllib.request.Request(base+path,headers={'User-Agent':'Zorvi-Roku-QA/1.0',**(headers or {})})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  return r.status,dict(r.headers),r.read(limit)
+          status,_,body=get('/api/tv/catalog?region=US&language=en')
+          catalog=json.loads(body)
+          assert status==200
+          def direct(item):
+              values=[item.get('nativeStreamUrl')]
+              values += [x.get('url') for x in item.get('nativeStreams',[]) if isinstance(x,dict)]
+              return any(isinstance(x,str) and x.startswith('https://') and re.search(r'\.(mp4|m3u8)(?:[?#]|$)',x,re.I) for x in values)
+          unique={}
+          for key in ('trending','movies','series','regional','languageTitles'):
+              rows=catalog.get(key,[])
+              rows=[t for t in rows if isinstance(t,dict) and t.get('id') and not t.get('adult') and t.get('media_type') in (None,'tv','movie')]
+              print(key, 'titles:',len(rows),'native stream fields:',sum(direct(t) for t in rows))
+              for t in rows: unique[(t.get('media_type') or ('tv' if t.get('first_air_date') else 'movie'),t['id'])]=t
+          print('Unique catalog titles:',len(unique),'with native source candidates:',sum(direct(t) for t in unique.values()))
+          print('Series with episode stream candidates:',sum(any(direct(e) for e in t.get('episodes',[]) if isinstance(e,dict)) for t in unique.values()))
+          status,_,body=get('/api/tv/roku/config')
+          config=json.loads(body)
+          print('Roku live config:',status,'revision',config.get('revision'),'published build',config.get('latestBuild'))
+          status,_,body=get('/assets/downloads/Zorvi-Roku-Developer-Preview-2026-11.zip')
+          with zipfile.ZipFile(io.BytesIO(body)) as z:
+              assert z.testzip() is None
+              manifest=z.read('manifest').decode()
+              print('Live Roku ZIP:', status, re.search(r'build_version=\d+',manifest).group())
+          status,headers,body=get('/assets/downloads/zorvi-native-video-test.mp4',4096,{'Range':'bytes=0-4095'})
+          print('First-party QA clip:',status,'content type',headers.get('Content-Type'),'range',headers.get('Content-Range'),'MP4 header',b'ftyp' in body[:64])
+          assert status in (200,206) and b'ftyp' in body[:64]
+          print('Transport checks only. Not a physical Roku decode or playback test.')
+          PY

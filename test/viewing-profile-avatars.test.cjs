@@ -3,7 +3,18 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {once}=require('node:events');
 const express=require('express');
+const fs=require('node:fs');
+const path=require('node:path');
+const decorateSitePage=require('../zorvi-site-experience').decorate;
 const mountViewingProfiles=require('../zorvi-viewing-profiles');
+
+test('the viewing profile editor publishes upload-aware asset URLs',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','zorvi-viewing-profiles.html'),'utf8');
+  const decorated=decorateSitePage(html,'viewing-profiles');
+  assert.match(decorated,/zorvi-viewing-profiles\.css\?v=profile-image-upload-web-20261209/);
+  assert.match(decorated,/zorvi-viewing-profiles\.js\?v=profile-image-upload-web-20261209/);
+  assert.match(decorated,/id="vpUploadButton"/);
+});
 
 function fixture(){
   const app=express(),profiles=[],images=new Map(),settings=new Map();

@@ -15,7 +15,7 @@ const comingSoonNavigationVersion='coming-soon-tab-20261208';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;
- const profileVersion=page==='viewing-profiles'?'stability-audit-v79':version;
+ const profileVersion=page==='viewing-profiles'?'profile-image-upload-web-20261209':version;
  const bootstrap='<script src="/assets/zorvi-site-experience.js?v='+version+'" data-zsite-page="'+page+'"></script>';
  const stylesheet='<link rel="stylesheet" href="/assets/zorvi-site-experience.css?v='+version+'"><link rel="stylesheet" href="/assets/zorvi-flat-experience.css?v='+version+'-get-app-1">';
  return html.replace(/\/assets\/(zorvi-appearance|zorvi-founder|zorvi-viewing-profiles|zorvi-progress|zorvi-mobile|zorvi-browse-experiences|zorvi-player)\.js\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.js?v='+(name==='zorvi-viewing-profiles'?profileVersion:name==='zorvi-progress'?'continue-artwork-live-20261128':name==='zorvi-browse-experiences'?comingSoonNavigationVersion:version)).replace(/\/assets\/(zorvi-viewing-profiles|zorvi-browse-experiences)\.css\?v=[^"']+/g,(_,name)=>'/assets/'+name+'.css?v='+(name==='zorvi-viewing-profiles'?profileVersion:version)).replace(/\/app\.js\?v=[^"']+/g,'/app.js?v='+comingSoonNavigationVersion).replace(head,m=>m+bootstrap).replace(/<\/head\s*>/i,m=>stylesheet+m);

@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.zorvi.tv'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.zorvi.tv.official'
+        minSdk 26
+        targetSdk 28
+        versionCode 8
+        versionName '1.7.5-zorvi-tv'
+        ndk {
+            // Current supported 32-bit Fire TV build; prevents 64-bit/desktop GeckoView libraries.
+            abiFilters 'armeabi-v7a'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Direct Fire TV sideloading; retain target SDK 28 proven with this GeckoView build.
+    // Google Play's newer-target requirement is not applicable to this release channel.
+    lint { disable 'ExpiredTargetSdkVersion' }
+
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+}
+dependencies {
+    // Keep the exact GeckoView version used in the working v1.7.0 release.
+    implementation 'org.mozilla.geckoview:geckoview:153.0.20260810162159'
+}

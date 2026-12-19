@@ -166,15 +166,35 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(BACKGROUND);
         root.setFitsSystemWindows(false);
+        setContentView(root);
+        showBrandedSplash();
+        // Let Android submit the native splash before loading the Gecko libraries.
+        root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (root == null) return true;
+                root.getViewTreeObserver().removeOnPreDrawListener(this);
+                root.postOnAnimation(() -> {
+                    if (root == null || isFinishing() || retryVisible) return;
+                    try {
+                        startBrowser();
+                    } catch (RuntimeException | LinkageError failure) {
+                        android.util.Log.e("ZorviStartup", "Browser initialization failed", failure);
+                        recovery("Could not start the TV browser");
+                    }
+                });
+                return true;
+            }
+        });
+    }
+
+    private void startBrowser() {
         view = new GeckoView(this);
         alternateDisplay = getIntent().getBooleanExtra("alternative", false);
         if (alternateDisplay) view.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
         view.coverUntilFirstPaint(BACKGROUND);
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
-        root.addView(view, new FrameLayout.LayoutParams(-1, -1));
-        setContentView(root);
-        showBrandedSplash();
+        root.addView(view, 0, new FrameLayout.LayoutParams(-1, -1));
 
         if (runtime == null) runtime = GeckoRuntime.create(getApplicationContext());
         // Keep the working GeckoView playback and embedded player configuration.
@@ -272,7 +292,7 @@ public final class MainActivity extends Activity {
         if (root != null) root.removeCallbacks(timeout);
         if (splash != null) { splash.animate().cancel(); splash = null; }
         if (view != null) { view.releaseSession(); view = null; }
-        if (session != null) { session.close(); session = null; }
+        if (session != null) { if (session.isOpen()) session.close(); session = null; }
         root = null;
         super.onDestroy();
     }

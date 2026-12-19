@@ -168,12 +168,11 @@ module.exports = function installSportsRoutes(app) {
     if (cache.job) return cache.job;
     cache.job = (async () => {
       const now = new Date();
-      // Wider discovery horizon for newly announced future fixtures.
-      // UFC events are checked further ahead because major cards are announced early.
+      // League scoreboards select their own current matchday/week. Several
+      // reject multi-day ranges (HTTP 400); UFC supports its longer window.
       const providerResults = await Promise.allSettled(LEAGUES.map(async league => {
-        const horizonDays = league.key === 'ufc' ? 35 : 10;
-        const dates = toDay(now) + '-' + toDay(new Date(now.getTime() + horizonDays * 86400e3));
-        const api = `https://site.api.espn.com/apis/site/v2/sports/${league.path}/scoreboard?dates=${dates}&limit=60`;
+        const base='https://site.api.espn.com/apis/site/v2/sports/'+league.path+'/scoreboard';
+        const api=league.key==='ufc'?base+'?dates='+toDay(now)+'-'+toDay(new Date(now.getTime()+35*86400e3))+'&limit=60':base;
         const json = await getJSON(api);
         return (json.events || []).slice(0, 90).map(e => normalizeEspn(e, league)).filter(Boolean);
       }));

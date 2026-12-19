@@ -11,7 +11,18 @@ module.exports=function installFireWebview(app){
   const page=read('zorvi-tv.html');
   const scripts=new Map();
   const html=page.replace(/<script src="\/assets\/([\w-]+\.js)(?:\?[^"]*)?"( defer)?><\/script>/g,(_,file)=>{
-    const {code}=transformSync(read('assets/'+file),{target:'chrome64',minify:true,legalComments:'inline',format:'iife',sourcefile:file});
+    // These are classic scripts, not independent modules. In particular,
+    // zorvi-tv.js defines currentDetail/currentSeason/currentEpisode for
+    // zorvi-player.js and zorvi-progress.js. Do not wrap them in IIFEs or
+    // rename shared identifiers across separately transformed files.
+    const {code}=transformSync(read('assets/'+file),{
+      target:'chrome64',
+      minifyWhitespace:true,
+      minifySyntax:true,
+      minifyIdentifiers:false,
+      legalComments:'inline',
+      sourcefile:file
+    });
     const digest=createHash('sha256').update(code).digest('hex').slice(0,16);
     const url='/tv-assets/'+digest+'/'+file;
     scripts.set(url,code);

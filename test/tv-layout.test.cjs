@@ -385,7 +385,7 @@ test('Netflix Top 10 uses ranked network titles, preserves order and isolates ot
  const browser=await chromium.launch({headless:true});
  const ranked=series.slice(0,10).map((x,i)=>({...x,id:8000+i,name:'Netflix fixture '+(i+1),popularity:100-i}));
  const prime=series.slice(0,10).map((x,i)=>({...x,id:9000+i,name:'Prime fixture '+(i+1),popularity:100-i}));
- const collections=[{id:'netflix-top-picks',title:'Netflix Top 10 picks',type:'tv',results:ranked},{id:'network-netflix',title:'From Netflix',type:'tv',results:ranked.slice().reverse()},{id:'network-prime',title:'From Prime Video',type:'tv',results:prime}];
+ const collections=[{id:'netflix-top-picks',title:'Netflix Top 10 picks',type:'tv',results:ranked},{id:'network-netflix',title:'From Netflix',type:'tv',results:ranked.slice().reverse()},{id:'network-prime',title:'From Prime Video',type:'tv',results:[...prime,{...prime[0],id:11001,name:'Extra Prime title'}]}];
  try{
   for(const host of ['zorvi.onrender.com','zorvi.live'])for(const width of [390,1440]){
    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
@@ -417,7 +417,7 @@ test('Netflix Top 10 uses ranked network titles, preserves order and isolates ot
      await row.locator('.tv-card').first().focus();await page.keyboard.press('ArrowRight');
      assert.ok(await page.evaluate(()=>document.activeElement?.classList.contains('tv-card')));
     }else{
-     await page.getByRole('heading',{name:'From Prime Video',exact:true}).first().waitFor({state:'attached'}).catch(()=>{});
+     await page.getByRole('heading',{name:'From Prime Video',exact:true}).first().waitFor({state:'attached',timeout:10000});
      assert.equal(await page.locator('.tv-netflix-ranked').count(),0);
     }
    }finally{await context.close();}

@@ -1038,16 +1038,16 @@ function refreshPrimeHeroLogo(item){
   });
 }
 function renderHeroMetadata(item){
+  const duration=item.duration===item.type||item.duration==='TV Series'&&item.type==='Series'?'':item.duration;
   if(browseStyle()==='prime'){
     const host=$('heroMeta');host.replaceChildren();
-    const fields=[item.year,item.duration,item.type,item.genres==='Entertainment'?'':item.genres].map(x=>String(x||'').trim()).filter(x=>x&&x!=='TBA'&&x!=='N/A');
+    const fields=[item.year,duration,item.type,item.genres==='Entertainment'?'':item.genres].map(x=>String(x||'').trim()).filter(x=>x&&x!=='TBA'&&x!=='N/A');
     const seen=new Set();
     const append=label=>{if(host.childNodes.length){const sep=document.createElement('span');sep.className='meta-divider';sep.textContent='·';host.append(sep);}const text=document.createElement('span');text.textContent=label;host.append(text);};
     if(item.rating&&item.rating!=='N/A'){const score=document.createElement('span');score.className='score';score.innerHTML=icon('star')+' '+escapeHTML(item.rating);host.append(score);}
     for(const field of fields){const key=field.toLowerCase();if(seen.has(key))continue;seen.add(key);append(field);}
     return;
   }
-  const duration=item.duration===item.type||item.duration==='TV Series'&&item.type==='Series'?'':item.duration;
   $('heroMeta').innerHTML=`<span class="score">${icon('star')} ${escapeHTML(item.rating)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.year)}</span><span class="meta-divider">|</span>${duration?'<span>'+escapeHTML(duration)+'</span><span class="meta-divider">|</span>':''}<span>${escapeHTML(item.type)}</span>`;
 }
 function displayHero(item){featured=item;currentDetail=item.id;if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){$('heroSection').style.setProperty('--zs-feature-poster','url('+JSON.stringify(safeImage(item.image))+')');}document.dispatchEvent(new Event('zorvi:title'));$('heroBackdrop').src=displayImage(item.backdrop||item.image, 'w780');$('heroBackdrop').alt=`Background for ${item.title}`;errorImage($('heroBackdrop'),item.image);$('heroPoster').src=safeImage(item.image);$('heroPoster').alt=`Poster for ${item.title}`;errorImage($('heroPoster'),item.backdrop);if((cinematicDetailsPreview&&detailMode)||['netflix','prime'].includes(browseStyle()))$('detailTitle').textContent=item.title;else $('detailTitle').innerHTML=heroTitleHTML(item.title);$('heroEyebrow').textContent=heroEyebrowText(item);$('heroTagline').textContent=heroTaglineText(item);renderHeroMetadata(item);$('heroGenres').replaceChildren();for(const genre of item.genres.split(',').filter(Boolean).slice(0,4)){const span=document.createElement('span');span.textContent=genre.trim();$('heroGenres').append(span)}$('heroDescription').textContent=item.description;$('heroCounter').textContent=heroCounterText(item);refreshPrimeHeroLogo(item);applyHeroVariant(item);updateSaves(!cinematicDetailsPreview);refreshTitleAvailability(item)}

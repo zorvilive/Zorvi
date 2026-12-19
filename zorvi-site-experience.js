@@ -11,7 +11,7 @@ const pages=Object.freeze({
  'zorvi-native-player-preview.html':'player','zorvi-security.html':'security','zorvi-report-issue.html':'report'
 });
 const version='20261128-mobile-startup-v76';
-const comingSoonNavigationVersion='catalog-recovery-20261218';
+const comingSoonNavigationVersion='catalog-recovery-20261218b';
 function decorate(html,page){
  const head=/<head(?:\s[^>]*)?>/i;
  if(!head.test(html)||!/<\/head\s*>/i.test(html))return null;

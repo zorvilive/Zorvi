@@ -57,8 +57,8 @@ function fakeElement(tag){
 
 test('Netflix and Prime home renderers keep Coming Soon off homepage shelves and expose its navigation tab',()=>{
   const decorated=siteExperience.decorate(fs.readFileSync(require.resolve('../index.html'),'utf8'),'browse');
-  assert.match(decorated,/zorvi-browse-experiences\.js\?v=catalog-recovery-20261218/);
-  assert.match(decorated,/app\.js\?v=catalog-recovery-20261218/);
+  assert.match(decorated,/zorvi-browse-experiences\.js\?v=catalog-recovery-20261218b/);
+  assert.match(decorated,/app\.js\?v=catalog-recovery-20261218b/);
   const root={classList:{toggle(){},contains(){return false}}};
   const document={documentElement:root,createElement:fakeElement,createTextNode:text=>({textContent:text})};
   const window={scrollY:0,addEventListener(){}};

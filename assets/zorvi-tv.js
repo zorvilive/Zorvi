@@ -1261,6 +1261,8 @@ let currentEpisode = 1;
     void loadCatalog();
   });
   let tvReleaseAttempt=0,tvReleaseRequest=null,tvReleaseDirty=false;
+  const normalized = (rows, hint) => preferContentTitles((Array.isArray(rows) ? rows : [])
+      .map(item => catalogTitle(item, item?.media_type || hint)).filter(Boolean));
   let netflixRankAttempt=0,netflixRankRequest=null,netflixRankDirty=false;
   async function refreshNetflixRanking(){
     const style=readTvStyle(),activeId=style==='netflix'?'netflix-top-picks':style==='prime'?'prime-top-picks':'';
@@ -1269,15 +1271,20 @@ let currentEpisode = 1;
       netflixRankAttempt=Date.now();const revision=catalogRevision;
       netflixRankRequest=api('/api/collections',deadlineSignal(15000)).then(payload=>{
         if(revision!==catalogRevision)return;
-        const row=payload.collections?.find(x=>x.id===activeId);
-        if(!row||!Array.isArray(row.results)){netflixRankAttempt=Date.now()-240000;return;}
-        const items=row.results.map(raw=>catalogTitle(raw,'tv')).filter(Boolean).slice(0,10);
-        if(!items.length){netflixRankAttempt=Date.now()-240000;return;}
-        const previous=catalog.curated.find(x=>x.id===activeId);
+        // Commit both rows from the same response, preserving the last good
+        // data for any category missing during a partial upstream outage.
         const signature=rows=>JSON.stringify(rows.map(x=>[titleKey(x),x.name,x.poster,x.backdrop]));
-        if(signature(items)!==signature(previous?.items||[]))netflixRankDirty=true;
-        catalog.curated=[...catalog.curated.filter(x=>x.id!==activeId),{id:activeId,title:row.title,items}];
-        items.forEach(item=>byTitle.set(titleKey(item),item));
+        for(const id of [activeId,'network-'+style]){
+          const row=payload.collections?.find(x=>x.id===id);
+          if(!Array.isArray(row?.results)){netflixRankAttempt=Date.now()-240000;continue;}
+          const items=id===activeId?row.results.map(raw=>catalogTitle(raw,'tv')).filter(Boolean).slice(0,10):normalized(row.results,row.type);
+          if(!items.length){netflixRankAttempt=Date.now()-240000;continue;}
+          const previous=catalog.curated.find(x=>x.id===id);
+          if(previous&&previous.title===row.title&&signature(items)===signature(previous.items))continue;
+          netflixRankDirty=true;
+          catalog.curated=[...catalog.curated.filter(x=>x.id!==id),{id,title:row.title,items}];
+          items.forEach(item=>byTitle.set(titleKey(item),item));
+        }
       }).catch(()=>{netflixRankAttempt=Date.now()-240000;}).finally(()=>{netflixRankRequest=null;});
       await netflixRankRequest;
     }
@@ -1321,8 +1328,6 @@ let currentEpisode = 1;
       api('/api/anime', deadlineSignal(12000))
     ]);
     if (revision !== catalogRevision) return;
-    const normalized = (rows, hint) => preferContentTitles((Array.isArray(rows) ? rows : [])
-      .map(item => catalogTitle(item, item?.media_type || hint)).filter(Boolean));
     if (collections.status === 'fulfilled') {
       if(collections.value.collections?.some(row=>row.id===readTvStyle()+'-top-picks'))netflixRankAttempt=Date.now();
       catalog.curated = (Array.isArray(collections.value.collections)

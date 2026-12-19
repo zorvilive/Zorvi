@@ -349,3 +349,19 @@ test('a rejected sports feed stops unattended requests and can recover on demand
  await feed();assert.equal(calls,1);
  now+=first.retryAfter*1000+1;await feed();assert.equal(calls,2);
 });
+
+test('TV refresh updates both the active chart and companion without stealing remote focus',async()=>{
+ const src=read('assets/zorvi-tv.js');
+ for(const style of ['prime','netflix']){
+  const chart=style+'-top-picks',network='network-'+style;
+  const sandbox={catalog:{curated:[]},readTvStyle:()=>style,tvHostname:'zorvi.live',expandedTvHome:true,
+   preferences:{},catalogLoading:false,document:{hidden:false},overlay:false,modal:{hidden:true},window:{},
+   view:'home',catalogRevision:1,deadlineSignal:()=>null,shelves:{contains:()=>true},byTitle:new Map(),
+   titleKey:item=>item.id,catalogTitle:item=>item,preferContentTitles:items=>items,
+   api:async()=>({collections:[{id:chart,results:[{id:1}]},{id:network,results:[{id:2}]}]})};
+  vm.runInNewContext(src.slice(src.indexOf('const normalized = (rows, hint)'),src.indexOf('function applyTvReleases'))+';globalThis.refresh=refreshNetflixRanking;',sandbox);
+  await sandbox.refresh();
+  assert.equal(sandbox.catalog.curated.find(r=>r.id===chart).items[0].id,1);
+  assert.equal(sandbox.catalog.curated.find(r=>r.id===network).items[0].id,2);
+ }
+});

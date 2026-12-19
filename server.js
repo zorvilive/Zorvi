@@ -1108,7 +1108,7 @@ if (!process.env.DATABASE_URL) {
     const userAgent=String(req.get('user-agent')||'');
     const uaLower=userAgent.toLowerCase();
     const fireTvLaunch=req.query.tv==='fire'||req.query.app==='firetv'||req.query.tvremote==='1'||uaLower.includes('zorvitv/')||uaLower.includes('fire tv')||userAgent.toUpperCase().includes('AFT');
-    if(requestHost==='zorvi.onrender.com'&&fireTvLaunch){
+    if(requestHost==='zorvi.onrender.com'&&fireTvLaunch&&!isolatedStagingHost(req)){
       return res.redirect(302,'https://zorvi.live'+String(req.originalUrl||'/tv'));
     }
     res.set('Cache-Control','private, no-store, max-age=0');

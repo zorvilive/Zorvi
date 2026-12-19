@@ -177,3 +177,37 @@ test('Fire TV restores a valid existing member session without creating a guest'
   assert.equal(await page.evaluate(()=>window.ZorviTVGuest),null);
  }finally{await browser.close();}
 });
+
+test('installed APK URL boots with legacy APIs and exposes a recovery button on script failure',async()=>{
+ const scripts=new Map();
+ const html=require('../zorvi-fire-webview')({get(route,handler){scripts.set(route,handler)}});
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const fail of [false,true]){
+   const page=await browser.newPage({viewport:{width:1280,height:720}});
+   await page.addInitScript(()=>{delete Element.prototype.replaceChildren;delete Promise.allSettled;delete Array.prototype.flatMap;delete Object.fromEntries;delete window.queueMicrotask;});
+   await page.route('**/*',route=>{
+    const url=new URL(route.request().url()),pathname=url.pathname;
+    if(pathname==='/tv')return route.fulfill({contentType:'text/html',body:html});
+    if(pathname.startsWith('/tv-assets/')){
+     if(fail&&pathname.endsWith('/zorvi-tv.js'))return route.abort();
+     const response={type(){return this},set(){return this},send(body){return route.fulfill({contentType:'application/javascript',body})}};
+     return [...scripts.values()][0]({path:pathname},response);
+    }
+    if(pathname.startsWith('/assets/')&&pathname.endsWith('.css'))return route.fulfill({path:path.join(__dirname,'..',pathname)});
+    return route.fulfill({json:pathname==='/api/guest/ping'?{type:'guest'}:{results:[]}});
+   });
+   await page.goto('https://zorvi.live/tv?tv=fire');
+   if(fail){
+    await page.locator('#tvBootReload').waitFor({state:'visible',timeout:3000});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'tvBootReload');
+   }else{
+    await page.locator('#tvPairEmail').waitFor({state:'visible',timeout:3000});
+    assert.equal(await page.evaluate(()=>!!window.ZorviTVMainReady&&window.ZorviTVPairing.isLocked()),true);
+    await page.locator('#tvPairByPhone').click({timeout:4000});
+    await page.locator('#tvUiLanguage').waitFor({state:'visible',timeout:4000});
+   }
+   await page.close();
+  }
+ }finally{await browser.close();}
+});

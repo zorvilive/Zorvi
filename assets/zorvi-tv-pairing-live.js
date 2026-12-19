@@ -6,7 +6,7 @@
   if (!['zorvi.live','www.zorvi.live','zorvi.onrender.com'].includes(location.hostname)&&!stagingHost) return;
   const staging=location.hostname==='zorvi.onrender.com'||stagingHost;
   const params=new URLSearchParams(location.search);
-  const fireTvLaunch=/\bZorviTV\//i.test(navigator.userAgent)||/Fire[ -]?TV|\bAFT[A-Z0-9]*\b/i.test(navigator.userAgent||'')||params.get('app')==='firetv'||params.get('tvremote')==='1';
+  const fireTvLaunch=/\bZorviTV\//i.test(navigator.userAgent)||/Fire[ -]?TV|\bAFT[A-Z0-9]*\b/i.test(navigator.userAgent||'')||params.get('tv')==='fire'||params.get('app')==='firetv'||params.get('tvremote')==='1';
   const isApp = fireTvLaunch||(staging&&(/SMART[- ]?TV|Tizen|webOS|web0S|NetCast|HbbTV|BRAVIA|Viera|Roku|GoogleTV|Android[ -]?TV|SHIELD|Vega OS|VIDAA|Vizio|Titan OS|TiVo OS/i.test(navigator.userAgent||'')||params.get('zorviSamsungApp')==='1'));
   const $ = id => document.getElementById(id);
   const noop = () => {};
@@ -143,7 +143,7 @@
     if(includeSessionRetry)sessionRetryTimer=null;
   }
   function focusControl(target) {
-    if(!target||target.hidden||target.disabled)return;
+    if(!target||target.hidden||target.disabled||document.querySelector('#tvBootRetry:not([hidden])'))return;
     try{target.focus({preventScroll:true});}catch(_){target.focus();}
     try{target.scrollIntoView({block:'nearest',inline:'nearest'});}catch(_){}
   }

@@ -34,3 +34,20 @@ test('secondary sports feed expires stale data and strips scores, live status an
  assert.equal(staleSchedule(data,now+16*60000),null);
  assert.equal(staleSchedule(null,now),null);
 });
+
+test('scoreboards use league defaults, share one fetch per league and keep the UFC horizon',async t=>{
+ const routes=new Map(),calls=[];
+ const app={get(paths,...handlers){for(const p of [paths].flat())routes.set(p,handlers.at(-1));}};
+ t.mock.method(global,'fetch',async url=>{
+  calls.push(url);
+  assert.match(url,/^https:\/\/site\.api\.espn\.com\//);
+  return {ok:true,json:async()=>({events:[{id:'101',date:new Date().toISOString(),name:'Match',status:{type:{state:'in'}}}]})};
+ });
+ const schedule=require('../zorvi-sports-routes')(app);
+ const [a,b]=await Promise.all([schedule.readSchedule(),schedule.readSchedule()]);
+ assert.ok(a.events.length>5);assert.equal(a.events.length,b.events.length);
+ assert.equal(new Set(calls).size,calls.length);
+ for(const url of calls)assert.equal(url.includes('?dates='),url.includes('/mma/ufc/'));
+ assert.equal(routes.get('/api/sports/events'),routes.get('/api/sports/cinevid/events'));
+ assert.equal(schedule.healthSnapshot().state,'fresh');
+});

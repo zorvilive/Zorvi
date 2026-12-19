@@ -109,18 +109,27 @@
   }
 
   async function post(endpoint, body) {
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),20000);
+    try {
     const response = await fetch('/api/auth/' + endpoint, {
+      signal:controller.signal,
       method: 'POST', mode: 'same-origin', credentials: 'same-origin', referrerPolicy: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch(() => null);
+    if (!data || typeof data!=='object') throw new Error('The account service did not respond correctly. Please try again.');
     if (!response.ok) {
       const error = new Error(data.error || 'Something went wrong. Please try again.');
       error.code = data.code;
       throw error;
     }
     return data;
+    } catch(error) {
+      if(controller.signal.aborted)throw new Error('The request timed out. Check your connection and account status before retrying.');
+      throw error;
+    } finally {clearTimeout(timer);}
   }
 
   async function run(action, label) {

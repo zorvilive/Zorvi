@@ -95,20 +95,31 @@ function compactHomeOrder(map,primary){
   const extra=optional.length?optional[Math.floor(Date.now()/3600000)%optional.length]:null;
   return [...core.filter(id=>map.get(id)?.items?.length),...(extra?[extra]:[])];
 }
+function rankedPicks(source,api){
+  const seen=new Set();
+  return source.filter(item=>{
+    if(seen.has(item.id)||api.hidden(item.id)||api.isUpcoming(item))return false;
+    seen.add(item.id);return true;
+  }).slice(0,10);
+}
 function cinemaHome(rows,api){
   api.host.replaceChildren();api.host.dataset.experience='cinema';
   const labels={popular:'Top 10 popular movies',trending:'Trending this week',series:'Popular TV shows','just-released':'Recently added','because-watched':'Because you watched','hidden-gems':'Hidden gems',anime:'Anime',christmas:'Christmas movies',space:'Science fiction',thrillers:'Thrillers',comedy:'Comedies',family:'Family movies',action:'Action movies',acclaimed:'Critically acclaimed',fantasy:'Fantasy movies',drama:'Drama series',classics:'Classic movies'};
   const map=new Map(rows.map(row=>[row.id,row]));
   if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){
     const row=map.get('netflix-top-picks');
-    const picks=(row?.items||[]).filter(item=>item.media==='tv'&&!api.hidden(item.id)&&!api.isUpcoming(item)).slice(0,10);
-    if(picks.length)map.set('netflix-top-picks',{...row,title:'Netflix Top '+picks.length+' picks',items:picks});else map.delete('netflix-top-picks');
+    const picks=rankedPicks((row?.items||[]).filter(item=>item.media==='tv'),api);
+    if(picks.length){
+      map.set('netflix-top-picks',{...row,title:'Netflix Top '+picks.length+' picks',items:picks});
+      const network=map.get('network-netflix'),ids=new Set(picks.map(item=>item.id));
+      if(network)map.set('network-netflix',{...network,items:network.items.filter(item=>!ids.has(item.id))});
+    }else map.delete('netflix-top-picks');
   }else map.delete('netflix-top-picks');
   for(const id of compactHomeOrder(map,'netflix')){
     const row=map.get(id);if(!row)continue;
     // Rankings come from the movie catalog's popularity ordering, not invented Zorvi viewing statistics.
-    const items=id==='netflix-top-picks'?row.items:id==='popular'?row.items.filter(item=>!api.hidden(item.id)&&!api.isUpcoming(item)).slice(0,10):api.itemsFor(row);
-    if(items.length){const shown={...row,title:labels[id]||row.title};cinemaShelf(shown,items,api,id==='popular'||id==='netflix-top-picks');}
+    const items=id==='netflix-top-picks'?row.items:id==='popular'?rankedPicks(row.items,api):api.itemsFor(row);
+    if(items.length){const shown={...row,title:id==='popular'?'Top '+items.length+' popular movies':labels[id]||row.title};cinemaShelf(shown,items,api,id==='popular'||id==='netflix-top-picks');}
   }
 }
 function titleAccent(node,value){const words=value.split(' ');if(words[0]!=='Prime')return;node.replaceChildren(el('span','prime-rank-heading-accent','Prime'),document.createTextNode(' '+words.slice(1).join(' ')));}
@@ -117,9 +128,15 @@ function primeHome(rows,api){
   const labels={'prime-top-picks':'Prime Top 10 picks','network-prime':'From Prime Video',popular:'Popular movies',series:'TV shows',trending:'Trending now','just-released':'New releases','because-watched':'Recommended for you','hidden-gems':'Hidden gems for you',anime:'Explore anime',christmas:'Christmas favourites'};
   const map=new Map(rows.map(row=>[row.id,row]));
   const network=map.get('network-prime');
-  const source=network?.items?.length?network.items:map.get('popular')?.items||[];
-  const picks=source.filter(item=>!api.hidden(item.id)&&!api.isUpcoming(item)).sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,10);
-  if(picks.length)map.set('prime-top-picks',{id:'prime-top-picks',title:network?.items?.length?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',items:picks});
+  const chart=map.get('prime-top-picks');
+  const source=chart?.items?.length?chart.items:[...(network?.items?.length?network.items:map.get('popular')?.items||[])].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0));
+  const picks=rankedPicks(source,api);
+  map.delete('prime-top-picks');
+  if(picks.length){
+    map.set('prime-top-picks',{id:'prime-top-picks',title:chart?.items?.length||network?.items?.length?'Prime Top '+picks.length+' picks':'Top '+picks.length+' popular movies',items:picks});
+    const ids=new Set(picks.map(item=>item.id));
+    if(network)map.set('network-prime',{...network,items:network.items.filter(item=>!ids.has(item.id))});
+  }
   for(const id of compactHomeOrder(map,'prime')){
     const row=map.get(id);if(!row)continue;const items=id==='prime-top-picks'?row.items:api.itemsFor(row);
     if(items.length){const shown={...row,title:id==='prime-top-picks'?row.title:labels[id]||row.title};primeShelf(shown,items,api,id==='prime-top-picks');}

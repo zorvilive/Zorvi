@@ -88,9 +88,12 @@ async function api(url,options={}){const response=await fetch(url,{credentials:'
 // Bound the whole JSON request even on mobile engines without AbortSignal.timeout.
 function apiWithDeadline(url,ms,options={}){
   const controller=typeof AbortController==='function'?new AbortController():null;
+  const cancel=()=>controller?.abort();
+  if(options.signal?.aborted)cancel();
+  else options.signal?.addEventListener('abort',cancel,{once:true});
   let timer;
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(new Error('Request timed out'));controller?.abort();},ms);});
-  return Promise.race([timeout,Promise.resolve().then(()=>api(url,{...options,...(controller?{signal:controller.signal}:{})}))]).finally(()=>clearTimeout(timer));
+  return Promise.race([timeout,Promise.resolve().then(()=>api(url,{...options,...(controller?{signal:controller.signal}:{})}))]).finally(()=>{clearTimeout(timer);options.signal?.removeEventListener('abort',cancel);});
 }
 function notify(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function isValidId(id){return /^(movie|tv)-[1-9]\d{0,9}$/.test(String(id))}
@@ -151,7 +154,7 @@ function refreshTitleAvailability(item){
   paintAvailability(item,null);
   void checkTitleAvailability(item.id).then(result=>{if(result)paintAvailability(item,result);});
 }
-function normalize(raw,source){if(!raw||!Number.isInteger(raw.id)||raw.adult===true)return null;const media=raw.media_type||(['movies'].includes(source)?'movie':'tv');if(!['movie','tv'].includes(media))return null;const title=raw.title||raw.name;if(!title)return null;const genreIds=raw.genre_ids||(Array.isArray(raw.genres)?raw.genres.map(g=>g.id):[]);const type=media==='movie'?'Movie':source==='anime'||(raw.original_language==='ja'&&genreIds.includes(16))?'Anime':'Series';const item={id:`${media}-${raw.id}`,title:String(title),type,genres:genreIds.map(g=>genres[g]).filter(Boolean).slice(0,4).join(', ')||'Entertainment',genreIds,releaseDate:String(raw.release_date||raw.first_air_date||'').slice(0,10),year:String(raw.release_date||raw.first_air_date||'').slice(0,4)||'TBA',duration:media==='movie'?'Movie':'TV Series',rating:Number(raw.vote_average)>0?Number(raw.vote_average).toFixed(1):'N/A',votes:Number(raw.vote_count)||0,popularity:Number(raw.popularity)||0,description:raw.overview||'Description unavailable.',badge:source==='trending'?'TRENDING':source==='anime'?'ANIME':'POPULAR',image:imageURL(raw.poster_path),backdrop:imageURL(raw.backdrop_path,'w1280'),media};const previous=byId.get(item.id);if(previous){if(type==='Anime')previous.type=type;if(item.releaseDate)previous.releaseDate=item.releaseDate;if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){if(item.image)previous.image=item.image;if(item.backdrop)previous.backdrop=item.backdrop;if(item.description!=='Description unavailable.')previous.description=item.description;}return previous}byId.set(item.id,item);return item}
+function normalize(raw,source){if(!raw||!Number.isInteger(raw.id)||raw.adult===true)return null;const media=raw.media_type||(['movies'].includes(source)?'movie':'tv');if(!['movie','tv'].includes(media))return null;const title=raw.title||raw.name;if(!title)return null;const genreIds=raw.genre_ids||(Array.isArray(raw.genres)?raw.genres.map(g=>g.id):[]);const type=media==='movie'?'Movie':source==='anime'||(raw.original_language==='ja'&&genreIds.includes(16))?'Anime':'Series';const item={id:`${media}-${raw.id}`,title:String(title),type,genres:genreIds.map(g=>genres[g]).filter(Boolean).slice(0,4).join(', ')||'Entertainment',genreIds,releaseDate:String(raw.release_date||raw.first_air_date||'').slice(0,10),year:String(raw.release_date||raw.first_air_date||'').slice(0,4)||'TBA',duration:media==='movie'?'Movie':'TV Series',rating:Number(raw.vote_average)>0?Number(raw.vote_average).toFixed(1):'N/A',votes:Number(raw.vote_count)||0,popularity:Number(raw.popularity)||0,description:raw.overview||'Description unavailable.',badge:source==='trending'?'TRENDING':source==='anime'?'ANIME':'POPULAR',image:imageURL(raw.poster_path),backdrop:imageURL(raw.backdrop_path,'w1280'),media};const previous=byId.get(item.id);if(previous){if(type==='Anime')previous.type=type;if(item.releaseDate)previous.releaseDate=item.releaseDate;if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){if(Number.isFinite(raw.popularity))previous.popularity=raw.popularity;if(item.image)previous.image=item.image;if(item.backdrop)previous.backdrop=item.backdrop;if(item.description!=='Description unavailable.')previous.description=item.description;}return previous}byId.set(item.id,item);return item}
 function cleanSaved(raw){if(!isValidId(raw?.id)||typeof raw.title!=='string')return null;return {...raw,title:raw.title.slice(0,250),image:safeImage(raw.image),backdrop:safeImage(raw.backdrop)}}
 function guestSaved(){try{const data=JSON.parse(localStorage.getItem(GUEST_KEY)||'[]');return Array.isArray(data)?data.map(cleanSaved).filter(Boolean):[]}catch{return []}}
 function updateSaves(refreshList=true){const badge=$('listBadge');badge.textContent=String(saved.size);badge.hidden=!saved.size;const button=$('heroSave');if(featured){let yes=saved.has(featured.id);button.innerHTML=icon(yes?'check':'plus')+`<span>${yes?'In My List':'Watchlist'}</span>`;button.setAttribute('aria-pressed',String(yes));button.disabled=savedBusy}if(refreshList&&page==='list')renderCatalog()}
@@ -406,7 +409,7 @@ function wirePreviewRail(section,track,head){
   requestAnimationFrame(update);if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>{if(!section.isConnected){observer.disconnect();return;}update();});observer.observe(track);}
 }
 function renderRails(){
-  const relevantCurated=catalog.curated.filter(row=>(row.id!=='netflix-top-picks'||browseStyle()==='netflix')&&(row.id!=='hindi-cinema'||showHindiCinema()));
+  const relevantCurated=catalog.curated.filter(row=>(row.id!=='netflix-top-picks'||browseStyle()==='netflix')&&(row.id!=='prime-top-picks'||browseStyle()==='prime')&&(row.id!=='hindi-cinema'||showHindiCinema()));
   const discoveryPool=[...new Map([...recommendationState.candidates,...catalog.trending,...catalog.movies,...catalog.series,...relevantCurated.flatMap(row=>row.items)].map(item=>[item.id,item])).values()]
     .filter(item=>item?.image&&!recommendationState.watched.has(item.id)&&!recommendationState.hidden.has(item.id));
   const personalRows=recommendationState.active?[{
@@ -500,7 +503,7 @@ function renderSeasonFeature(){
 async function loadCollections(){
   let incoming=[];
   try {
-    const response=await api('/api/collections');
+    const response=await apiWithDeadline('/api/collections',15000);
     incoming=(response.collections||[]).map(row=>({
       id:String(row.id).slice(0,32),title:String(row.title).slice(0,70),
       description:String(row.description).slice(0,130),seasonal:row.seasonal===true,
@@ -519,7 +522,7 @@ async function loadCollections(){
       group('action','FULL THROTTLE','The biggest action adventures',28,'movie')
     ].filter(row=>row.items.length);
     try {
-      const holiday=await api('/api/search?q=christmas');
+      const holiday=await apiWithDeadline('/api/search?q=christmas',8000);
       const items=(holiday.results||[]).filter(x=>x.media_type==='movie'&&
         /christmas|holiday|santa/i.test((x.title||'')+' '+(x.overview||'')))
         .map(x=>normalize(x,'movies')).filter(Boolean);
@@ -529,7 +532,7 @@ async function loadCollections(){
     }catch(err){console.warn('Holiday fallback unavailable:',err.message);}
   }
   catalog.curated=incoming;
-  renderRails();
+  if($('rails').contains(document.activeElement))releaseNeedsRender=true;else renderRails();
   if(browseStyle()==='prime'&&page==='home'&&!detailMode&&homepageRefreshSafe()){const next=pickFeaturedFilmForHour();if(next&&next.id!==featured?.id){displayHero(next);lastHeroHourKey=heroHourKey();}}
 }
 
@@ -848,7 +851,7 @@ async function loadComingSoon() {
     const isAnime=raw=>raw?.original_language==='ja'&&Array.isArray(raw.genre_ids)&&raw.genre_ids.includes(16);
     const upcomingAnime=(Array.isArray(movies)?movies.filter(isAnime):[]).concat(Array.isArray(series)?series.filter(isAnime):[]);
     for (const [host, releases, source] of [
-      [$('comingSoonMovies'), movies, 'movies'],
+      [$('comingSoonMovies'), Array.isArray(movies)?movies.filter(raw=>!isAnime(raw)):movies, 'movies'],
       [$('comingSoonSeries'), Array.isArray(series)?series.filter(raw=>!isAnime(raw)):series, 'series'],
       [$('comingSoonAnime'), Array.isArray(movies)&&Array.isArray(series)?upcomingAnime:null, 'anime']
     ]) {
@@ -858,7 +861,7 @@ async function loadComingSoon() {
         if(!host.childElementCount){const empty=document.createElement('p');empty.className='empty-state';empty.textContent='These releases are temporarily unavailable.';host.append(empty);}
         continue;
       }
-      const signature=JSON.stringify((Array.isArray(releases)?releases:[]).filter(raw=>raw.upcoming_date>releaseDay()).map(raw=>[raw.id,raw.upcoming_date,raw.poster_path,raw.title||raw.name]));
+      const signature=browseStyle()+':'+JSON.stringify((Array.isArray(releases)?releases:[]).filter(raw=>raw.upcoming_date>releaseDay()).map(raw=>[raw.id,raw.upcoming_date,raw.poster_path,raw.title||raw.name]));
       if(Array.isArray(releases)&&host.dataset.releaseSignature===signature&&host.childElementCount)continue;
       if(host.contains(document.activeElement)){comingSoonLoadedAt=0;continue;}
       host.dataset.releaseSignature=signature;
@@ -1044,7 +1047,8 @@ function renderHeroMetadata(item){
     for(const field of fields){const key=field.toLowerCase();if(seen.has(key))continue;seen.add(key);append(field);}
     return;
   }
-  $('heroMeta').innerHTML=`<span class="score">${icon('star')} ${escapeHTML(item.rating)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.year)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.duration)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.type)}</span>`;
+  const duration=item.duration===item.type||item.duration==='TV Series'&&item.type==='Series'?'':item.duration;
+  $('heroMeta').innerHTML=`<span class="score">${icon('star')} ${escapeHTML(item.rating)}</span><span class="meta-divider">|</span><span>${escapeHTML(item.year)}</span><span class="meta-divider">|</span>${duration?'<span>'+escapeHTML(duration)+'</span><span class="meta-divider">|</span>':''}<span>${escapeHTML(item.type)}</span>`;
 }
 function displayHero(item){featured=item;currentDetail=item.id;if(['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname.toLowerCase())){$('heroSection').style.setProperty('--zs-feature-poster','url('+JSON.stringify(safeImage(item.image))+')');}document.dispatchEvent(new Event('zorvi:title'));$('heroBackdrop').src=displayImage(item.backdrop||item.image, 'w780');$('heroBackdrop').alt=`Background for ${item.title}`;errorImage($('heroBackdrop'),item.image);$('heroPoster').src=safeImage(item.image);$('heroPoster').alt=`Poster for ${item.title}`;errorImage($('heroPoster'),item.backdrop);if((cinematicDetailsPreview&&detailMode)||['netflix','prime'].includes(browseStyle()))$('detailTitle').textContent=item.title;else $('detailTitle').innerHTML=heroTitleHTML(item.title);$('heroEyebrow').textContent=heroEyebrowText(item);$('heroTagline').textContent=heroTaglineText(item);renderHeroMetadata(item);$('heroGenres').replaceChildren();for(const genre of item.genres.split(',').filter(Boolean).slice(0,4)){const span=document.createElement('span');span.textContent=genre.trim();$('heroGenres').append(span)}$('heroDescription').textContent=item.description;$('heroCounter').textContent=heroCounterText(item);refreshPrimeHeroLogo(item);applyHeroVariant(item);updateSaves(!cinematicDetailsPreview);refreshTitleAvailability(item)}
 async function selectTitle(item,scroll=true,showDetails=true){
@@ -1319,7 +1323,7 @@ function searchTitles(term,manual=false){
   const run=async()=>{
     if(token!==searchToken||$('searchOverlay').hidden)return;
     const controller=new AbortController();smartSearchAbort=controller;let remote=[],unavailable=false;
-    try{const data=await api('/api/search?q='+encodeURIComponent(query),{signal:controller.signal});remote=Array.isArray(data.results)?data.results:[];}catch{if(controller.signal.aborted||token!==searchToken)return;unavailable=true;}
+    try{const data=await apiWithDeadline('/api/search?q='+encodeURIComponent(query),12000,{signal:controller.signal});remote=Array.isArray(data.results)?data.results:[];}catch{if(controller.signal.aborted||token!==searchToken)return;unavailable=true;}
     if(controller.signal.aborted||token!==searchToken||$('searchOverlay').hidden)return;
     const ranked=rankSearch(query,remote,knownSearchTitles()),items=ranked.map(x=>x.raw?normalize(x.raw,'trending'):x.item).filter(Boolean);
     const label=unavailable?'Search temporarily unavailable — local matches':!remote.length&&items.length?'Possible matches for “'+query+'”':items.length+' result'+(items.length===1?'':'s')+' for “'+query+'”';
@@ -1371,13 +1375,41 @@ async function initSession(){
 }
 let communityTrendingJob=null,communityTrendingAt=0;
 function refreshCommunityTrending(){
-  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname)||communityTrendingJob||Date.now()-communityTrendingAt<300000)return;
-  communityTrendingJob=api('/api/community-trending').then(data=>{
-    catalog.communityTrending=(Array.isArray(data.results)?data.results:[]).map(row=>normalize(row,'trending')).filter(Boolean);
-    communityTrendingAt=Date.now();if(page==='home'&&!detailMode)renderRails();
+  if(!['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(location.hostname)||document.hidden||page!=='home'||browseStyle()!=='zorvi'||communityTrendingJob||Date.now()-communityTrendingAt<300000)return;
+  communityTrendingJob=apiWithDeadline('/api/community-trending',15000).then(data=>{
+    const next=(Array.isArray(data.results)?data.results:[]).map(row=>normalize(row,'trending')).filter(Boolean);
+    communityTrendingAt=Date.now();
+    if(next.map(x=>x.id).join()===catalog.communityTrending.map(x=>x.id).join())return;
+    catalog.communityTrending=next;
+    if(homepageRefreshSafe())renderRails();else releaseNeedsRender=true;
   }).catch(()=>{communityTrendingAt=Date.now()-240000;}).finally(()=>{communityTrendingJob=null;});
 }
-async function loadCatalog(){refreshCommunityTrending();const names=['trending','movies','series','anime'];const results=await Promise.allSettled(names.map(async name=>{const json=await api(`/api/${name}`);return (json.results||[]).map(raw=>normalize(raw,name)).filter(Boolean)}));let count=0;results.forEach((result,i)=>{if(result.status==='fulfilled'){catalog[names[i]]=result.value;count++}else console.warn('Catalog',names[i],result.reason)});if(count){renderRails();if(browseStyle()!=='zorvi'&&!$('searchOverlay').hidden&&!$('searchInput').value.trim())renderSearchSuggestions();void loadCollections();const first=pickFeaturedFilmForHour() || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0];if(first&&!detailMode){displayHero(first);lastHeroHourKey=heroHourKey();}scheduleFeaturedFilmRotation();const hash=decodeURIComponent(location.hash.slice(1));if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{$('rails').innerHTML='<div class="empty-state">Unable to load the catalog. Check your Zorvi server and refresh.</div>'}}
+async function loadCatalog(){
+  refreshCommunityTrending();
+  const names=['trending','movies','series','anime'];
+  let count=0,painted=false;
+  const early=setTimeout(()=>{
+    if(count&&!detailMode&&page==='home'){
+      renderRails();painted=true;
+      const first=pickFeaturedFilmForHour()||catalog.trending[0]||catalog.movies[0]||catalog.series[0]||catalog.anime[0];
+      if(first&&!featured)displayHero(first);
+    }
+  },650);
+  await Promise.all(names.map(async name=>{
+    try{
+      const data=await apiWithDeadline('/api/'+name,15000);
+      const items=data.results.map(raw=>normalize(raw,name)).filter(Boolean);
+      if(items.length){catalog[name]=items;count++;}
+    }catch(error){console.warn('Catalog',name,error.message);}
+  }));
+  clearTimeout(early);
+  if(count){if(!painted||homepageRefreshSafe())renderRails();else releaseNeedsRender=true;if(browseStyle()!=='zorvi'&&!$('searchOverlay').hidden&&!$('searchInput').value.trim())renderSearchSuggestions();void loadCollections();const first=pickFeaturedFilmForHour() || catalog.movies.find(x=>x.backdrop&&x.image) || catalog.trending.find(x=>x.backdrop&&x.image) || catalog.trending[0]||catalog.series[0]||catalog.anime[0];if(first&&!detailMode){displayHero(first);lastHeroHourKey=heroHourKey();}scheduleFeaturedFilmRotation();let hash='';try{hash=decodeURIComponent(location.hash.slice(1));}catch{/* Ignore malformed bookmarks. */}if(isValidId(hash)){const known=byId.get(hash);if(known)void selectTitle(known,false);else{const [kind,id]=hash.split('-');void api(`/api/media/${kind}/${id}`).then(raw=>{const item=normalize(raw,kind==='movie'?'movies':'series');if(item)void selectTitle(item,false)}).catch(()=>{})}}if(!['home','coming-soon'].includes(page)&&!isFullBrowse())renderCatalog()}else{
+    const retry=document.createElement('button');retry.type='button';retry.className='empty-state';
+    retry.textContent='Catalog temporarily unavailable. Try again';
+    retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='Loading...';void loadCatalog();},{once:true});
+    $('rails').replaceChildren(retry);
+  }
+}
 function installMovieLanguageFilter(){
   // Put Hindi alongside existing genre/year/sort filters. Keep other site files intact.
   const filters=$('filters');

@@ -45,7 +45,7 @@ if (!process.env.DATABASE_URL) {
   // Stripe webhook must read the original request bytes before express.json().
   const stripeTips = require('./zorvi-stripe-routes');
   stripeTips.mountWebhook(app, express, query);
-  app.use(express.json({ limit: '12kb' }));
+
   // Localize catalog metadata only when a supported Zorvi hostname requests
   // a valid UI locale; unrelated clients and API calls remain unchanged.
   const uiLanguages = Object.freeze({
@@ -129,6 +129,8 @@ if (!process.env.DATABASE_URL) {
     next();
   });
 
+  // Reject disallowed origins before parsing bodies. Keep signed webhooks above this parser.
+  app.use(express.json({ limit: '12kb' }));
   // Staging-only presentation decoration; all existing route and permission checks remain.
   require('./zorvi-site-experience')(app);
 
@@ -1084,6 +1086,8 @@ if (!process.env.DATABASE_URL) {
   // /sports is handled by the Live TV redirect registered above.
   // Browsers commonly request /favicon.ico even when a page declares an inline SVG icon.
   // Reuse the existing Zorvi mark instead of returning a misleading 404.
+  app.get(['/apple-touch-icon.png','/apple-touch-icon-precomposed.png'],(req,res)=>res.sendFile(page('assets/zorvi-icon-192.png'),{maxAge:'1d'}));
+  app.get('/robots.txt',(req,res)=>res.type('text/plain').set('Cache-Control','public, max-age=3600').send('User-agent: *\nDisallow: /api/\n'));
   app.get('/favicon.ico', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get('/zorvi-tab-icon.svg', (req, res) => res.sendFile(page('zorvi-tab-icon.svg')));
   app.get(['/support', '/donate'], (req, res) => res.sendFile(page('zorvi-support.html')));
@@ -1111,7 +1115,9 @@ if (!process.env.DATABASE_URL) {
   });
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));
   app.get('/app.js', (req, res) => res.sendFile(page('app.js')));
-  app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false }));
+  app.use('/assets', express.static(page('assets'), { dotfiles: 'deny', index: false, setHeaders(res,file){
+    if(/\.(png|jpg|jpeg|webp|avif|woff2)$/i.test(file))res.setHeader('Cache-Control','public, max-age=86400');
+  } }));
   app.get(['/login', '/register'], (req, res) => res.sendFile(page('zorvi-auth.html')));
   app.get(['/forgot-password', '/reset-password'], (req, res) => {
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'same-origin');

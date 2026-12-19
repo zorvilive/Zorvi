@@ -115,7 +115,9 @@ function homepageCollectionPage(id,day){
 }
 async function rotatingCollection(id,title,description,type,endpoint,params,refreshDates,day){
   const filters=refreshDates?currentCollectionParams(id,params):params;
-  const page=homepageCollectionPage(id,day);
+  // Ranked shelves own page one. Daily discovery draws from the next four pages.
+  const rankedNetwork=Number.isSafeInteger(day)&&['network-prime','network-netflix'].includes(id);
+  const page=rankedNetwork?2+((day%4)+4)%4:homepageCollectionPage(id,day);
   let results;
   if(page>1){
     try{results=verifiedItems(await tmdb(endpoint,{...filters,page}),type);}catch{}
@@ -139,24 +141,31 @@ const networkSpecs=[
 // A ranked shelf must always use the first popularity page, not the hourly
 // rotating network discovery page. These are TMDB-based Netflix network picks,
 // not Netflix's official viewing figures or a guarantee of playback.
-async function netflixTopPicks(day=null){
-  const page=Number.isSafeInteger(day)?1+((day%5)+5)%5:1;
-  const data=await tmdb('/discover/tv',{with_networks:'213',sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax(),page});
+async function networkTopPicks(id,brand,network){
+  const data=await tmdb('/discover/tv',{with_networks:network,sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax(),page:1});
   const results=verifiedItems(data,'tv').filter(item=>/^\d{4}-\d{2}-\d{2}$/.test(item.first_air_date||'')).sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,10);
-  return {id:'netflix-top-picks',title:'Netflix Top '+results.length+' picks',description:'Netflix network series ranked by TMDB popularity; not an official Netflix chart.',type:'tv',results};
+  return {id,title:brand+' Top '+results.length+' picks',description:brand+' network series ranked by TMDB popularity; not an official '+brand+' chart.',type:'tv',results};
 }
-async function buildCollections(refreshDates=false,repair=false,day=null,netflixRankPreview=false) {
+async function buildCollections(refreshDates=false,repair=false,day=null,rankPreview=false) {
   const results = await Promise.allSettled([
     christmasCollection(),
     requestedAnimationCollection(repair),
-    ...(netflixRankPreview?[netflixTopPicks(day)]:[]),
+    ...(rankPreview?[networkTopPicks('netflix-top-picks','Netflix','213'),networkTopPicks('prime-top-picks','Prime','1024')]:[]),
     ...collectionSpecs.map(([id,title,description,type,endpoint,params]) =>
       rotatingCollection(id,title,description,type,endpoint,params,refreshDates,day)),
     ...(Number.isSafeInteger(day)?networkSpecs.map(([id,title,network])=>rotatingCollection(id,title,'Series associated with this original network. Availability varies by region.','tv','/discover/tv',{with_networks:network,sort_by:'popularity.desc',include_adult:'false','first_air_date.lte':releaseMax()},true,day)):[])
   ]);
-  return { collections: results.flatMap((r,i) => r.status==='fulfilled' && r.value.results.length
-    ? [r.value] : ((r.status==='rejected'?console.error(JSON.stringify({level:'error',event:'collection_failed',collection_index:i})):console.info(JSON.stringify({level:'info',event:'collection_empty',collection_index:i}))), [])),
-    generatedAt: new Date().toISOString() };
+  const collections=results.flatMap((r,i) => r.status==='fulfilled' && r.value.results.length
+    ? [r.value] : ((r.status==='rejected'?console.error(JSON.stringify({level:'error',event:'collection_failed',collection_index:i})):console.info(JSON.stringify({level:'info',event:'collection_empty',collection_index:i}))), []));
+  // Day boundaries, sparse pages and movements in popularity can produce overlap.
+  for(const brand of ['netflix','prime']){
+    const top=collections.find(row=>row.id===brand+'-top-picks');
+    const network=collections.find(row=>row.id==='network-'+brand);
+    if(!top||!network)continue;
+    const ids=new Set(top.results.map(item=>item.id));
+    network.results=network.results.filter(item=>!ids.has(item.id));
+  }
+  return {collections:collections.filter(row=>row.results.length),generatedAt:new Date().toISOString()};
 }
 const customItemCache=new Map();
 async function customItem(mediaId){
@@ -202,10 +211,10 @@ app.get('/api/collections', async (req, res) => {
     if(metadataPreviewEnabled()||rotating){
       const repair=['zorvi.onrender.com','zorvi.live','www.zorvi.live'].includes(String(req.get('host')||'').split(':')[0].toLowerCase());
       const day=rotating?Math.floor(Date.now()/86400000):null;
-      const netflixRankPreview=rotating;
-      const key=JSON.stringify([metadataLocale(),releaseMax(),repair,day,netflixRankPreview]);
+      const rankPreview=rotating;
+      const key=JSON.stringify([metadataLocale(),releaseMax(),repair,day,rankPreview]);
       const data=await previewCollections.get(key,async()=>{
-        const value=await buildCollections(true,repair,day,netflixRankPreview);
+        const value=await buildCollections(true,repair,day,rankPreview);
         if(!value.collections.length)throw new Error('Collections temporarily unavailable');
         return value;
       },{ttl:5*60000,stale:60*60000});

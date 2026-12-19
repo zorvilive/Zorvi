@@ -42,17 +42,24 @@ public final class MainActivity extends Activity {
     private boolean splashDismissed = false;
 
     private boolean retryVisible;
+    private FrameLayout retryPanel;
+    private boolean waitingForPaint;
     private boolean alternateDisplay;
     private final Runnable timeout = () -> {
         if (firstPaint) finishSplashWhenReady();
-        else recovery("Zorvi is taking too long to open");
+        else if (!retryVisible && root != null) {
+            recovery("Still opening Zorvi. You can wait or retry.");
+            waitingForPaint = true;
+        }
     };
 
     private void recovery(String reason) {
+        waitingForPaint = false;
         if (root == null || retryVisible || isFinishing()) return;
         root.removeCallbacks(timeout);
         retryVisible = true;
         FrameLayout panel = new FrameLayout(this);
+        retryPanel = panel;
         panel.setBackgroundColor(BACKGROUND);
         TextView message = text(reason + "\n\nPress OK to retry   /   Back to exit", 18,
                 Color.WHITE, .02f, true);
@@ -209,6 +216,11 @@ public final class MainActivity extends Activity {
             @Override public void onFirstContentfulPaint(GeckoSession page) {
                 runOnUiThread(() -> {
                     if (root == null || page != session) return;
+                    if (waitingForPaint) {
+                        root.removeView(retryPanel);
+                        retryPanel = null;
+                        waitingForPaint = retryVisible = false;
+                    }
                     firstPaint = true;
                     // Slow third-party subresources must not block an already painted sign-in page.
                     if (pageComplete) finishSplashWhenReady();
@@ -266,7 +278,14 @@ public final class MainActivity extends Activity {
     // Restore engine focus before forwarding D-pad/Select through the normal Android path.
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         final int key = event.getKeyCode();
-        if (retryVisible) return super.dispatchKeyEvent(event);
+        if (retryVisible) {
+            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
+                    key == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) retry();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
         // An invisible hardware surface can still report successful page loads.
         if (key == KeyEvent.KEYCODE_MENU && event.isLongPress()) {
             recovery("Try a different display mode");

@@ -939,8 +939,8 @@ if (!process.env.DATABASE_URL) {
   ], (req, res) => {
     res.set('Cache-Control', 'no-store').status(410).json({ error: 'Live playback is unavailable on Zorvi.' });
   });
-  const sportsMetadata = require('./zorvi-cinevid-events')(app,{readFallback:()=>sportsSchedule.readSchedule()});
   sportsSchedule=require('./zorvi-sports-routes')(app);
+  const sportsMetadata=sportsSchedule;
 
   const adminMfa=require('./zorvi-admin-mfa').createAdminMfa({query,transaction,getToken,digest,requestContext});
   const admin = require('./zorvi-admin-routes')({
@@ -1098,6 +1098,7 @@ if (!process.env.DATABASE_URL) {
     res.set('Cache-Control','private, no-store, max-age=0');
     return res.redirect(302,'/tv'+(suffix?'?'+suffix:''));
   });
+  const firePage=require('./zorvi-fire-webview')(app);
   app.get(['/tv', '/tv/', '/firetv', '/firetv/', '/zorvi-tv.html', '/cinema', '/cinema/'], (req, res) => {
     // The official Fire TV app must always use the production origin. Older
     // installs can still launch the former onrender.com URL; redirect those
@@ -1106,11 +1107,12 @@ if (!process.env.DATABASE_URL) {
     const requestHost=String(req.get('host')||'').split(':')[0].toLowerCase();
     const userAgent=String(req.get('user-agent')||'');
     const uaLower=userAgent.toLowerCase();
-    const fireTvLaunch=req.query.app==='firetv'||req.query.tvremote==='1'||uaLower.includes('zorvitv/')||uaLower.includes('fire tv')||userAgent.toUpperCase().includes('AFT');
+    const fireTvLaunch=req.query.tv==='fire'||req.query.app==='firetv'||req.query.tvremote==='1'||uaLower.includes('zorvitv/')||uaLower.includes('fire tv')||userAgent.toUpperCase().includes('AFT');
     if(requestHost==='zorvi.onrender.com'&&fireTvLaunch){
       return res.redirect(302,'https://zorvi.live'+String(req.originalUrl||'/tv'));
     }
     res.set('Cache-Control','private, no-store, max-age=0');
+    if(fireTvLaunch)return res.type('html').send(firePage);
     return res.sendFile(page('zorvi-tv.html'),{cacheControl:false,lastModified:false});
   });
   app.get('/styles.css', (req, res) => res.sendFile(page('styles.css')));

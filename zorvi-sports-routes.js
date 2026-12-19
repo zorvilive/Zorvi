@@ -218,7 +218,8 @@ module.exports = function installSportsRoutes(app) {
         .filter(stream => requiresAccount(stream))
         .map(stream => safeString(stream.id, 90)));
       // Preserve PPV events even if a busy match day fills the generic schedule.
-      const ordered = [...unique.filter(e => e.ppv), ...unique.filter(e => !e.ppv)].filter((e,i,arr) => arr.findIndex(x => x.id === e.id) === i).slice(0, MAX_EVENTS);
+      const priority=e=>e.status==='live'?0:e.status==='finished'?3:e.ppv?1:2;
+      const ordered=unique.sort((a,b)=>priority(a)-priority(b)).slice(0,MAX_EVENTS);
       const output = { events: ordered.filter(e => !hiddenEventIds.has(e.id)).map(e => {
         const stream = streamsById.get(e.id);
         return { ...e, video: Boolean(stream), access: stream?.access || null,
@@ -293,11 +294,15 @@ module.exports = function installSportsRoutes(app) {
     loadFeed().catch(err => console.warn('Sports scheduled refresh:', err.message));
   }, 4 * 60 * 1000);
   sportsRefreshTimer.unref?.();
-  app.get('/api/sports/events', async (req, res, next) => {
-    try {
-      const { streamsById, ...feed } = await loadFeed();
-      res.json(feed);
-    } catch (err) { next(err); }
+  // The old CineVid URL only serves HTML. Both public aliases now use
+  // the same cached scoreboard and expose metadata only, never stream URLs.
+  app.get(['/api/sports/events','/api/sports/cinevid/events'],async(req,res,next)=>{
+    try{
+      const {streamsById,...feed}=await loadFeed();
+      if(feed.unavailable)return res.set('Retry-After','60').status(503).json({...feed,error:'Schedule temporarily unavailable.'});
+      const events=feed.events.map(event=>({...event,video:false,access:null,geoRestricted:false}));
+      res.json({...feed,events});
+    }catch(error){next(error);}
   });
   app.get('/api/sports/stream/:eventId', async (req, res, next) => {
     try {
@@ -310,7 +315,13 @@ module.exports = function installSportsRoutes(app) {
   // Worldwide Live TV routes, available to desktop, mobile and TV clients.
   require('./zorvi-famelack-live-routes')(app);
   // Schedule only; omit all playback fields and internal stream mappings.
-  return {readSchedule:async()=>{const {events,partial,stale,unavailable,updatedAt,source}=await loadFeed();return {events,partial,stale,unavailable,updatedAt,source};}};
+  function healthSnapshot(){
+    const data=cache.data;
+    const state=cache.job?'checking':!data?'not_checked':data.unavailable?'unavailable':data.stale?'stale':Date.now()>=cache.until?'expired':'fresh';
+    return {state,source:data?.source,last_success_at:data?.updatedAt?Date.parse(data.updatedAt):null,
+      cached_upcoming:data?.events?.filter(e=>e.status==='scheduled').length||0,retry_at:cache.until||null};
+  }
+  return {healthSnapshot,readSchedule:async()=>{const {events,partial,stale,unavailable,updatedAt,source}=await loadFeed();return {events,partial,stale,unavailable,updatedAt,source};}};
 };
 
 module.exports.staleSchedule=staleSchedule;

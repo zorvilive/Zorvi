@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private FrameLayout splash;
     private GeckoView view;
     private GeckoSession session;
+    private boolean siteStarted;
     private boolean firstPaint = false;
     private boolean pageComplete = false;
     private boolean splashDismissed = false;
@@ -215,7 +216,7 @@ public final class MainActivity extends Activity {
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
             @Override public void onFirstContentfulPaint(GeckoSession page) {
                 runOnUiThread(() -> {
-                    if (root == null || page != session) return;
+                    if (root == null || page != session || !siteStarted) return;
                     if (waitingForPaint) {
                         root.removeView(retryPanel);
                         retryPanel = null;
@@ -238,9 +239,15 @@ public final class MainActivity extends Activity {
             }
         });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+            @Override public void onPageStart(GeckoSession page, String url) {
+                // Gecko emits a successful about:blank stop before the site even starts.
+                if (page != session || splashDismissed) return;
+                siteStarted = url != null && url.startsWith("https://zorvi.live/tv");
+                firstPaint = pageComplete = false;
+            }
             @Override public void onPageStop(GeckoSession page, boolean success) {
                 runOnUiThread(() -> {
-                    if (page != session || splashDismissed) return;
+                    if (page != session || splashDismissed || !siteStarted) return;
                     if (success) {
                         pageComplete = true;
                         finishSplashWhenReady();

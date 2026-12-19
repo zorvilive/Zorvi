@@ -122,7 +122,8 @@ function createEventFeed({ request = (...args) => fetch(...args), clock = Date.n
         failures = Math.min(5,failures+1);
         const delay = Math.min(MAX_RETRY_MS,Math.max(retryHint, CACHE_MS * 2 ** (failures-1)));
         retryAt = clock() + delay;
-        scheduleRetry(delay);
+        // Bound unattended retries. Viewer requests can still retry after the cooldown.
+        if(failures<5 && (lastStatus===null||lastStatus>=500||[408,429].includes(lastStatus)))scheduleRetry(delay);
         warn('Sports event feed unavailable:', error.message, 'retry in',Math.ceil(delay/1000),'seconds');
         return staleResult(clock());
       }

@@ -57,8 +57,8 @@ function fakeElement(tag){
 
 test('Netflix and Prime home renderers keep Coming Soon off homepage shelves and expose its navigation tab',()=>{
   const decorated=siteExperience.decorate(fs.readFileSync(require.resolve('../index.html'),'utf8'),'browse');
-  assert.match(decorated,/zorvi-browse-experiences\.js\?v=coming-soon-tab-20261208/);
-  assert.match(decorated,/app\.js\?v=coming-soon-tab-20261208/);
+  assert.match(decorated,/zorvi-browse-experiences\.js\?v=catalog-recovery-20261218/);
+  assert.match(decorated,/app\.js\?v=catalog-recovery-20261218/);
   const root={classList:{toggle(){},contains(){return false}}};
   const document={documentElement:root,createElement:fakeElement,createTextNode:text=>({textContent:text})};
   const window={scrollY:0,addEventListener(){}};
@@ -82,13 +82,13 @@ test('Netflix and Prime home renderers keep Coming Soon off homepage shelves and
   assert.ok(!netflix.host.children.some(node=>node.dataset.rail.startsWith('coming-soon-')));
 
   const netflixNetwork=makeApi();
-  sandbox.window.ZorviBrowseExperiences.netflix.renderHome([row('netflix-top-picks',[currentSeries]),row('network-netflix',[currentSeries])],netflixNetwork);
+  sandbox.window.ZorviBrowseExperiences.netflix.renderHome([row('netflix-top-picks',[currentSeries]),row('network-netflix',[currentSeries,{...currentSeries,id:'tv-929'}])],netflixNetwork);
   assert.deepEqual(netflixNetwork.host.children.map(node=>node.dataset.rail),['netflix-top-picks','network-netflix']);
   assert.ok(netflixNetwork.host.children[0].className.includes('cinema-top-ten'));
   assert.ok(!netflixNetwork.host.children[0].className.includes('coming-soon-shelf'));
 
   const prime=makeApi();
-  sandbox.window.ZorviBrowseExperiences.prime.renderHome([row('network-prime',[currentSeries])],prime);
+  sandbox.window.ZorviBrowseExperiences.prime.renderHome([row('prime-top-picks',[currentSeries,currentSeries]),row('network-prime',[currentSeries,{...currentSeries,id:'tv-929'}])],prime);
   assert.deepEqual(prime.host.children.map(node=>node.dataset.rail),['prime-top-picks','network-prime']);
   assert.ok(prime.host.children[0].className.includes('prime-top-ten'));
   assert.ok(!prime.host.children[0].className.includes('coming-soon-shelf'));

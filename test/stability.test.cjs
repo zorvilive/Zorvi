@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8').replace(/\r\n/g,'\n');
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 
 test('Fire TV opens a usable email/password sign-in form and preserves native remote keyboard handling',()=>{
@@ -336,4 +336,16 @@ test('default favicon request serves the existing Zorvi tab icon before the 404 
  assert.ok(route>=0&&fallback>route,'favicon fallback must be registered before the catch-all 404');
  assert.match(server,/app\.get\('\/favicon\.ico',[\s\S]*?sendFile\(page\('zorvi-tab-icon\.svg'\)\)/);
  assert.ok(icon.startsWith('<svg '),'existing tab icon must be a valid SVG asset');
+});
+
+test('a rejected sports feed stops unattended requests and can recover on demand',async()=>{
+ const {createEventFeed}=require('../zorvi-cinevid-events');
+ let now=Date.now(),calls=0;
+ const feed=createEventFeed({clock:()=>now,warn:()=>{},request:async()=>++calls===1
+   ?{ok:false,status:406,headers:new Headers()}
+   :{ok:true,status:200,json:async()=>({events:[]})}});
+ const first=await feed();assert.equal(first.unavailable,true);
+ assert.equal(feed.healthSnapshot().retry_scheduled,false);
+ await feed();assert.equal(calls,1);
+ now+=first.retryAfter*1000+1;await feed();assert.equal(calls,2);
 });

@@ -85,16 +85,16 @@ test('idle cleanup frees only fully expired metadata, preserving fallback and ac
  assert.equal((await cache.get('expired',async()=>({id:4}),{ttl:1000,stale:1000})).id,4);
 });
 
-test('Netflix ranking uses the current daily network popularity page on both public hosts',async()=>{
+test('Ranked charts use page one while network discoveries rotate without repeating picks on both hosts',async()=>{
  const calls=[],routes=new Map();
  const row=(id,popularity)=>({id,name:'Netflix fixture '+id,first_air_date:'2024-01-01',poster_path:'/fixture.jpg',backdrop_path:'/wide.jpg',popularity});
  const items=Array.from({length:14},(_,i)=>row(i+500,100-i));
- const dailyPage=1+((Math.floor(Date.now()/86400000)%5)+5)%5;
+ const discoveryPage=2+Math.floor(Date.now()/86400000)%4;
  const upstream=async(endpoint,params={})=>{
   calls.push([endpoint,params]);
   if(endpoint==='/tv/289892')return {...row(289892,1),name:'Helluva Boss',first_air_date:'2020-01-01'};
-  if(endpoint==='/discover/tv'&&params.with_networks==='213'){
-   return {results:params.page===dailyPage?items:[row(9999,1)]};
+  if(endpoint==='/discover/tv'&&['213','1024'].includes(params.with_networks)){
+   return {results:params.page===1?[items[0],...items]:[items[0],row(9999,1)]};
   }
   return {results:[]};
  };
@@ -107,6 +107,10 @@ test('Netflix ranking uses the current daily network popularity page on both pub
   assert.deepEqual(ranked.results.map(x=>x.id),items.slice(0,10).map(x=>x.id));
   assert.equal(ranked.results.every(x=>x.media_type==='tv'),true);
   assert.match(ranked.description,/not an official Netflix chart/);
+  for(const brand of ['prime','netflix']){
+    assert.deepEqual(body.collections.find(x=>x.id===brand+'-top-picks').results.map(x=>x.id),items.slice(0,10).map(x=>x.id));
+    assert.deepEqual(body.collections.find(x=>x.id==='network-'+brand).results.map(x=>x.id),[9999]);
+  }
  }
- assert.ok(calls.some(([path,p])=>path==='/discover/tv'&&p.with_networks==='213'&&p.page===dailyPage&&p.sort_by==='popularity.desc'));
+ assert.ok(calls.some(([path,p])=>path==='/discover/tv'&&p.with_networks==='213'&&p.page===discoveryPage&&p.sort_by==='popularity.desc'));
 });
